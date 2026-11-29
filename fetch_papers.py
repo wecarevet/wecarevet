@@ -9,7 +9,7 @@ import sys
 import hashlib
 import html as html_lib
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 # 한글 요약은 논문 수가 많아 순차로 하면 30분 가까이 걸린다.
@@ -18,6 +18,15 @@ SUMMARY_WORKERS = int(os.environ.get("SUMMARY_WORKERS", "6") or 6)
 SUMMARY_ATTEMPTS = 4
 # 초록 저장 상한. 예전에는 500자로 잘라 문장이 중간에서 끊겼다(2,000자로 상향).
 ABSTRACT_MAX_CHARS = 2000
+
+# 수집일(added_at)은 한국 시간 기준 날짜로 남긴다. GitHub Actions 러너는 UTC라
+# datetime.now()를 그대로 쓰면 밤사이 실행이 전날로 찍힌다.
+KST = timezone(timedelta(hours=9))
+
+
+def kst_today():
+    """한국 시간(KST) 기준 오늘 날짜 'YYYY-MM-DD'."""
+    return datetime.now(KST).strftime("%Y-%m-%d")
 
 JOURNALS = [
     {"name": "AJVR",         "query": '"Am J Vet Res"[jour]',                          "type": "vet"},
@@ -428,6 +437,15 @@ def _block_id(block, idtype):
     return m.group(1).strip() if m else ""
 
 
+def normalize_pmc_id(value):
+    """PMC ID를 'PMC1234567' 형식으로 맞춘다.
+    efetch·esummary가 드물게 앞의 PMC를 빼고 숫자만 줄 때가 있어
+    (2026-11-29 43104514) 그대로 링크로 쓰면 무료 전문 주소가 깨졌다."""
+    v = str(value or "").strip()
+    digits = re.sub(r'\D', '', v)
+    return "PMC" + digits if digits else ""
+
+
 def parse_efetch(xml):
     """efetch XML을 pmid별 {abstract, pmc_id, doi}로 변환한다.
 
@@ -450,7 +468,7 @@ def parse_efetch(xml):
             doi = m.group(1).strip() if m else ""
         out[pmid_m.group(1)] = {
             "abstract": abstract,
-            "pmc_id": _block_id(block, "pmc"),
+            "pmc_id": normalize_pmc_id(_block_id(block, "pmc")),
             "doi": doi,
         }
     return out
@@ -460,7 +478,7 @@ def esummary_pmc_id(item):
     """esummary JSON의 articleids에서 PMC ID를 꺼낸다(XML에 없을 때 대체)."""
     for aid in (item or {}).get("articleids", []) or []:
         if str(aid.get("idtype", "")).lower() == "pmc" and aid.get("value"):
-            return str(aid["value"]).strip()
+            return normalize_pmc_id(aid["value"])
     return ""
 
 
@@ -507,6 +525,7 @@ def get_papers(journal):
 
         paper = {
             "id": pid,
+            "added_at": kst_today(),
             "title": title,
             "authors": ", ".join(a.get("name", "") for a in item.get("authors", [])[:5]),
             "journal": journal["name"],
@@ -623,6 +642,21 @@ def parse_pub_date(value):
         return (int(m.group(1)), 0, 0)
     return (0, 0, 0)
 
+def paper_sort_key(item):
+    """최신순 정렬 키: (수집일, 발행일) 내림차순.
+
+    발행일만 쓰면 미래 호수 날짜(2026 Dec 1 등)가 맨 위를 차지해 오늘 새로 들어온 논문이
+    아래로 밀렸다. 먼저 수집일(added_at)로 비교하고, 같은 날 들어온 논문끼리만 발행일로
+    가른다. added_at이 없는 예전 항목은 ''(가장 오래된 수집일)로 두어 맨 아래로 간다.
+    """
+    return (str(item.get("added_at") or ""), parse_pub_date(item.get("date")))
+
+
+def sort_papers(papers):
+    """논문 목록을 저장 순서(수집일·발행일 내림차순)로 정렬해 돌려준다."""
+    return sorted(papers, key=paper_sort_key, reverse=True)
+
+
 def load_previous_papers():
     """이전 papers.json의 PubMed 논문 목록(누적 병합의 기준)."""
     try:
@@ -645,6 +679,7 @@ def merge_papers(fresh, previous):
 
     - 고유 키(pmid/id/url)가 같은 논문은 이미 만들어 둔 summary_ko·specialty를 그대로 살린다.
       (summarize_papers가 summary_ko 있는 논문을 건너뛰므로 API 비용도 다시 들지 않는다)
+    - 이미 있던 논문의 added_at(처음 수집한 날)은 건드리지 않는다.
     - 빈 값은 덮어쓰지 않으므로, 새 수집에 pmc_id·doi가 없어도 예전에 받아 둔 값이 남는다.
     - 이번 수집 범위(retmax=30, 최근 60일) 밖으로 밀려난 과거 논문도 하나도 버리지 않고 유지한다.
     - 반환값: (병합된 전체 목록, 이번에 새로 추가된 편수). 정렬은 호출 쪽에서 한다.
@@ -671,10 +706,15 @@ def merge_papers(fresh, previous):
         # 이미 있던 논문: 수집값(제목·날짜·초록 등)은 새 값으로 갱신하되 요약·태그는 보존
         item = dict(old)
         for field, value in p.items():
-            if field in ("summary_ko", "specialty"):
+            if field in ("summary_ko", "specialty", "added_at"):
                 continue
             if value not in (None, "", []):
                 item[field] = value
+        # 처음 수집한 날짜(added_at)는 기존 값을 유지한다
+        item["added_at"] = old.get("added_at") or ""
+        # 예전에 숫자만 저장된 PMC ID는 링크가 깨지므로 함께 교정한다
+        if item.get("pmc_id"):
+            item["pmc_id"] = normalize_pmc_id(item["pmc_id"])
         if not item.get("summary_ko") and p.get("summary_ko"):
             item["summary_ko"] = p["summary_ko"]
         if not item.get("specialty") and p.get("specialty"):
@@ -804,28 +844,40 @@ def repair_existing():
 
 
 def check_existing():
-    """papers.json에 카드용이 아닌 원문 JSON 문자열이 남았는지 검사한다.
-    실행: python fetch_papers.py --check (깨진 값이 있으면 종료코드 1)"""
+    """papers.json에 카드용이 아닌 원문 JSON 문자열이 남았는지, 그리고 각 항목에
+    수집일(added_at, YYYY-MM-DD)이 들어 있는지 검사한다.
+    실행: python fetch_papers.py --check (문제가 있으면 종료코드 1)"""
     try:
         data = _load_papers_json()
     except (OSError, ValueError) as e:
         print(f"papers.json을 읽지 못했습니다: {e}")
         return 1
     broken = []
+    bad_added = []
     for group in ("papers", "clinicians_brief"):
         for item in data.get(group, []):
+            key = paper_key(item) or item.get("url", "")
             if looks_like_raw_json(item.get("summary_ko")):
-                broken.append((group, paper_key(item) or item.get("url", "")))
+                broken.append((group, key))
             if not isinstance(item.get("specialty"), list):
-                print(f"  specialty 형식 이상(목록 아님): {paper_key(item) or item.get('url', '')}")
+                print(f"  specialty 형식 이상(목록 아님): {key}")
+            added = str(item.get("added_at") or "").strip()
+            if not re.match(r'^\d{4}-\d{2}-\d{2}$', added):
+                bad_added.append((group, key, added))
     print(f"검사 대상: 논문 {len(data.get('papers', []))}편 + CB {len(data.get('clinicians_brief', []))}편")
+    if bad_added:
+        print(f"수집일(added_at)이 없거나 형식이 틀린 항목 {len(bad_added)}건:")
+        for group, key, added in bad_added[:20]:
+            print(f"  - [{group}] {key} added_at={added!r}")
+    else:
+        print("수집일(added_at) 누락 0건")
     if broken:
         print(f"원문 JSON이 남은 항목 {len(broken)}건:")
         for group, key in broken:
             print(f"  - [{group}] {key}")
-        return 1
-    print("원문 JSON이 남은 항목 0건")
-    return 0
+    else:
+        print("원문 JSON이 남은 항목 0건")
+    return 1 if (broken or bad_added) else 0
 
 
 def load_previous_cb():
@@ -921,7 +973,7 @@ def merge_cb_articles(fresh, previous):
         item = dict(old)
         for field, value in a.items():
             # 처음 확인한 날짜와 이미 만든 요약·태그·ID는 유지한다
-            if field in ("date", "summary_ko", "specialty", "id"):
+            if field in ("date", "summary_ko", "specialty", "id", "added_at"):
                 continue
             if value not in (None, "", []):
                 item[field] = value
@@ -942,12 +994,15 @@ def merge_cb_articles(fresh, previous):
         url = a.get("url") or ""
         a["id"] = a.get("id") or (cb_article_id(url) if url else "")
         a["date"] = normalize_date(a.get("date")) or str(a.get("date") or "")
+        # CB는 '처음 확인한 날짜(date)'가 곧 수집일이다. 기존 항목은 date로 채운다.
+        if not a.get("added_at"):
+            a["added_at"] = normalize_date(a.get("date")) or ""
         a.setdefault("category", "Clinician's Brief")
     return merged, added
 
 def fetch_clinicians_brief():
     previous = load_previous_cb()
-    today = datetime.now().strftime("%Y-%m-%d")
+    today = kst_today()
     cards_out = []
     seen = set()
     for page_url, default_category in CB_CATEGORY_PAGES:
@@ -981,6 +1036,7 @@ def fetch_clinicians_brief():
 
             cards_out.append({
                 "id": cb_article_id(url),
+                "added_at": prev.get("added_at") or today,
                 "title": title,
                 "authors": "Clinician's Brief",
                 "journal": "Clinician's Brief",
@@ -1004,7 +1060,7 @@ def fetch_clinicians_brief():
 
     # 기존에 저장돼 있던 CB 글을 모두 유지하고 새 글만 위에 병합한다
     merged, added = merge_cb_articles(cards_out, list(previous.values()))
-    merged.sort(key=lambda a: parse_pub_date(a.get("date")), reverse=True)
+    merged.sort(key=paper_sort_key, reverse=True)
     print(f"  → Clinician's Brief {len(merged)}편 (기존 {len(merged) - added}편 + 신규 {added}편)")
     return merged
 
@@ -1039,7 +1095,7 @@ def main():
     summarize_papers(all_papers, "PubMed ")
     trim_abstracts(all_papers)
 
-    all_papers.sort(key=lambda x: parse_pub_date(x.get("date")), reverse=True)
+    all_papers = sort_papers(all_papers)
 
     print("Fetching Clinician's Brief...")
     cb_articles = fetch_clinicians_brief()

@@ -1153,11 +1153,77 @@ function specialtyOf(p) {
   return found.length ? found : ['기타'];
 }
 
-function isNew(dateStr) {
-  if (!dateStr) return false;
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return false;
-  return (Date.now() - d) < 14 * 24 * 60 * 60 * 1000;
+/* ── NEW 배지 · 날짜 정렬 키 ──
+   예전에는 발행일(new Date(date))이 14일 안이면 NEW를 달았는데, 미래 호수 날짜
+   ('2026 Dec 1')로 발행된 논문이 계속 맨 위에 NEW로 남았다. 이제는 수집일
+   (papers.json의 added_at)로 '마지막 수집에서 새로 추가된 논문'만 NEW로 표시한다. */
+const MONTH_NUM = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+                    jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+
+let newAddedDay = '';   // 마지막 수집분의 수집일(YYYY-MM-DD, KST)
+
+// 수집일 키. 형식이 맞지 않거나 없는 레거시 항목은 ''(가장 오래된 수집일)로 본다.
+function addedAtKey(p) {
+  const v = String((p && p.added_at) || '').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+}
+
+// '2026-11-29 04:57 UTC' 같은 updated 문자열을 KST 날짜(YYYY-MM-DD)로 바꾼다.
+function kstDay(value) {
+  const s = String(value || '').trim();
+  if (!s) return '';
+  let iso;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) iso = s + 'T00:00:00+09:00';
+  else iso = s.replace(/\s*UTC$/i, 'Z').replace(/\s*KST$/i, '+09:00').replace(' ', 'T');
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(d);
+  } catch (e) { return ''; }
+}
+
+// 마지막 수집분의 날짜 = max(papers.json의 updated KST 날짜, 목록에서 가장 최근 added_at).
+// 그날 새 논문이 없었던 실행이면 updated 날짜만 앞서므로 어느 카드에도 배지가 붙지 않는다.
+function computeNewAddedDay(data) {
+  let newest = '';
+  const lists = [(data && data.papers) || [], (data && data.clinicians_brief) || []];
+  lists.forEach(function (list) {
+    list.forEach(function (p) { const a = addedAtKey(p); if (a > newest) newest = a; });
+  });
+  const updDay = kstDay(data && data.updated);
+  return updDay > newest ? updDay : newest;
+}
+
+function isNewPaper(p) {
+  const added = addedAtKey(p);
+  return !!added && !!newAddedDay && added === newAddedDay;
+}
+
+// 발행일('2026-11-05', '2026 Nov 5', '2026 Dec', '2026' …)을 비교 가능한 숫자 배열로.
+function pubDateKey(value) {
+  const s = String(value || '').trim();
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (m) return [+m[1], +m[2], +m[3]];
+  m = s.match(/^(\d{4})\s+([A-Za-z]{3})(?:\s*[-\u2013]\s*[A-Za-z]{3})?(?:\s+(\d{1,2}))?$/);
+  if (m) return [+m[1], MONTH_NUM[m[2].toLowerCase()] || 0, +(m[3] || 0)];
+  m = s.match(/^(\d{4})$/);
+  if (m) return [+m[1], 0, 0];
+  return [0, 0, 0];
+}
+
+function cmpPubDate(a, b) {
+  const ka = pubDateKey(a && a.date), kb = pubDateKey(b && b.date);
+  for (let i = 0; i < 3; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
+  return 0;
+}
+
+// 최신순 비교: 수집일(added_at) 내림차순 → 같으면 발행일(date) 내림차순.
+function cmpRecent(a, b) {
+  const aa = addedAtKey(a), ab = addedAtKey(b);
+  if (aa !== ab) return aa < ab ? -1 : 1;
+  return cmpPubDate(a, b);
 }
 
 function abstractOf(p) {
@@ -1395,7 +1461,7 @@ function cardHTML(p, i) {
         ${kwBadges}
         ${guideBadge}
         <span class="date-badge">${esc(p.date || '')}</span>
-        ${isNew(p.date) ? '<span class="new-badge">NEW</span>' : ''}
+        ${isNewPaper(p) ? '<span class="new-badge" title="이번 수집에 새로 추가된 논문">NEW</span>' : ''}
         <span class="read-badge ${isRead ? 'visible' : ''}" id="read-badge-${i}">✓ 읽음</span>
         <button class="bookmark-btn ${isBookmarked ? 'active' : ''}" id="bm-btn-${i}"
                 onclick="toggleBookmark(${i})" title="북마크">${isBookmarked ? '⭐' : '☆'}</button>
@@ -1764,9 +1830,14 @@ function showToast(msg) {
 /* ── 정렬 · 필터 ── */
 function getSorted(papers) {
   const arr = [...papers];
-  if (currentSort === 'date_desc') arr.sort((a, b) => new Date(b.date) - new Date(a.date));
-  else if (currentSort === 'date_asc') arr.sort((a, b) => new Date(a.date) - new Date(b.date));
-  else if (currentSort === 'journal') arr.sort((a, b) => String(a.journal).localeCompare(String(b.journal)));
+  // 기본 최신순 = 수집일(added_at) 내림차순 → 같으면 발행일(date) 내림차순.
+  // 발행일만 보면 미래 호수 날짜(2026 Dec 1 등)가 늘 맨 위에 있어 오늘 추가된 논문이
+  // 아래로 밀렸다. added_at이 없는 레거시 항목은 ''(가장 오래됨)으로 두고 발행일로만 비교한다.
+  if (currentSort === 'date_desc') arr.sort((a, b) => cmpRecent(b, a));
+  else if (currentSort === 'date_asc') arr.sort((a, b) => cmpRecent(a, b));
+  else if (currentSort === 'journal') {
+    arr.sort((a, b) => String(a.journal || '').localeCompare(String(b.journal || '')) || cmpRecent(b, a));
+  }
   return arr;
 }
 
@@ -2213,6 +2284,7 @@ async function init() {
     vetPapers = papers.filter(p => p.type === 'vet' || !p.type);
     humanPapers = papers.filter(p => p.type === 'human');
     cbPapers = data.clinicians_brief || [];
+    newAddedDay = computeNewAddedDay(data);
     tabPapers = vetPapers;
     document.getElementById('update-time').textContent =
       `마지막 업데이트: ${data.updated} · 수의학 ${vetPapers.length}편 · 인의학 심장 ${humanPapers.length}편 · CB ${cbPapers.length}편`;

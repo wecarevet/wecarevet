@@ -6,6 +6,9 @@
 import os
 import sys
 import unittest
+from datetime import datetime, timedelta, timezone
+
+import re
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -324,6 +327,143 @@ class BackfillTest(unittest.TestCase):
         self.assertEqual(merged[0]["doi"], "10.1/a")
         self.assertEqual(merged[0]["title"], "T2")
         self.assertEqual(merged[0]["summary_ko"], "[핵심 결론] 요약.")
+
+
+class AddedAtTest(unittest.TestCase):
+    """수집일(added_at) 기록·보존·정렬 (미래 호수 날짜 문제 수정)."""
+
+    def test_kst_today_format(self):
+        self.assertRegex(fp.kst_today(), r'^\d{4}-\d{2}-\d{2}$')
+
+    def test_kst_today_uses_kst_not_runner_utc(self):
+        expected = (datetime.now(timezone.utc) + timedelta(hours=9)).strftime("%Y-%m-%d")
+        self.assertEqual(fp.kst_today(), expected)
+
+    def test_get_papers_marks_added_at_today(self):
+        """네트워크 없이: 새로 수집된 논문에 실행일(KST)이 붙는다."""
+        def fake_fetch(url):
+            if "esearch" in url:
+                return {"esearchresult": {"idlist": ["43106145"]}}
+            return {"result": {"43106145": {
+                "title": "Cats with pyothorax <b>retrospective</b>",
+                "authors": [{"name": "Allen-Deal AG"}],
+                "pubdate": "2026 Nov 28", "articleids": [],
+            }}}
+
+        def fake_efetch(ids, timeout=30):
+            return ('<PubmedArticleSet><PubmedArticle><MedlineCitation><PMID>43106145</PMID>'
+                    '<Article><Abstract><AbstractText>Thirty-seven cats were reviewed.'
+                    '</AbstractText></Abstract></Article></MedlineCitation></PubmedArticle>'
+                    '</PubmedArticleSet>')
+
+        old = (fp.fetch, fp.fetch_efetch_xml, fp.time.sleep)
+        fp.fetch, fp.fetch_efetch_xml, fp.time.sleep = fake_fetch, fake_efetch, lambda *a: None
+        try:
+            papers = fp.get_papers(fp.JOURNALS[0])
+        finally:
+            fp.fetch, fp.fetch_efetch_xml, fp.time.sleep = old
+        self.assertEqual(len(papers), 1)
+        self.assertEqual(papers[0]["added_at"], fp.kst_today())
+        self.assertEqual(papers[0]["date"], "2026 Nov 28")
+
+    def test_merge_keeps_existing_added_at(self):
+        prev = [{"id": "43000001", "added_at": "2026-11-20", "title": "old",
+                 "summary_ko": "[핵심 결론] 요약.", "specialty": ["심장"]}]
+        fresh = [{"id": "43000001", "added_at": "2026-11-29", "title": "new"}]
+        merged, added = fp.merge_papers(fresh, prev)
+        self.assertEqual(added, 0)
+        self.assertEqual(merged[0]["added_at"], "2026-11-20")
+        self.assertEqual(merged[0]["title"], "new")
+        self.assertEqual(merged[0]["summary_ko"], "[핵심 결론] 요약.")
+
+    def test_merge_does_not_invent_added_at_for_legacy_entry(self):
+        prev = [{"id": "43000002", "title": "legacy"}]
+        fresh = [{"id": "43000002", "added_at": fp.kst_today(), "title": "legacy"}]
+        merged, _ = fp.merge_papers(fresh, prev)
+        self.assertEqual(merged[0]["added_at"], "")
+
+    def test_merge_counts_new_paper(self):
+        merged, added = fp.merge_papers([{"id": "9", "added_at": "2026-11-29"}], [])
+        self.assertEqual(added, 1)
+        self.assertEqual(merged[0]["added_at"], "2026-11-29")
+
+    def test_sort_today_added_above_future_dated_old_paper(self):
+        future = {"id": "42833272", "date": "2026 Dec 1", "added_at": "2026-11-17"}
+        new = {"id": "43106145", "date": "2026 Nov 28", "added_at": "2026-11-29"}
+        ordered = fp.sort_papers([future, new])
+        self.assertEqual([p["id"] for p in ordered], ["43106145", "42833272"])
+
+    def test_sort_same_added_day_uses_pub_date(self):
+        older = {"id": "1", "date": "2026 Nov 25", "added_at": "2026-11-29"}
+        newer = {"id": "2", "date": "2026 Nov 28", "added_at": "2026-11-29"}
+        ordered = fp.sort_papers([older, newer])
+        self.assertEqual([p["id"] for p in ordered], ["2", "1"])
+
+    def test_sort_legacy_without_added_at_sinks_but_keeps_date_order(self):
+        legacy_new = {"id": "a", "date": "2026 Dec 1"}
+        legacy_old = {"id": "b", "date": "2026 Nov 1"}
+        added = {"id": "c", "date": "2020 Jan 1", "added_at": "2026-11-29"}
+        ordered = fp.sort_papers([legacy_old, added, legacy_new])
+        self.assertEqual([p["id"] for p in ordered], ["c", "a", "b"])
+
+    def test_sort_all_legacy_keeps_old_behaviour(self):
+        a = {"id": "a", "date": "2026 Nov 1"}
+        b = {"id": "b", "date": "2026 Dec 1"}
+        self.assertEqual([p["id"] for p in fp.sort_papers([a, b])], ["b", "a"])
+
+    def test_cb_merge_keeps_first_seen_added_at(self):
+        prev = [{"url": "https://x/1", "date": "2026-11-20", "added_at": "2026-11-20",
+                 "summary_ko": "[핵심 결론] 요약.", "specialty": ["심장"]}]
+        fresh = [{"url": "https://x/1", "date": "2026-11-29", "added_at": "2026-11-29",
+                  "title": "t"}]
+        merged, added = fp.merge_cb_articles(fresh, prev)
+        self.assertEqual(added, 0)
+        self.assertEqual(merged[0]["added_at"], "2026-11-20")
+        self.assertEqual(merged[0]["date"], "2026-11-20")
+
+    def test_cb_legacy_item_gets_added_at_from_date(self):
+        prev = [{"url": "https://x/2", "date": "2026-11-21"}]
+        merged, _ = fp.merge_cb_articles([], prev)
+        self.assertEqual(merged[0]["added_at"], "2026-11-21")
+
+
+class PapersJsonAddedAtDataTest(unittest.TestCase):
+    """저장된 papers.json 자체가 수집일을 갖고 그 순서로 정렬돼 있는지(파일이 있을 때만)."""
+
+    def _data(self):
+        import json
+        path = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "papers.json")
+        if not os.path.exists(path):
+            self.skipTest("papers.json 없음")
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+
+    def test_every_item_has_added_at(self):
+        data = self._data()
+        missing = [p.get("id") or p.get("url") for group in ("papers", "clinicians_brief")
+                   for p in data.get(group, [])
+                   if not re.match(r'^\d{4}-\d{2}-\d{2}$', str(p.get("added_at") or ""))]
+        self.assertEqual(missing, [])
+
+    def test_papers_are_sorted_by_added_at_then_date(self):
+        data = self._data()
+        keys = [fp.paper_sort_key(p) for p in data.get("papers", [])]
+        self.assertEqual(keys, sorted(keys, reverse=True))
+
+    def test_newest_added_papers_are_at_top_even_with_future_pub_date(self):
+        data = self._data()
+        papers = data.get("papers", [])
+        if not papers:
+            self.skipTest("논문 없음")
+        latest = max(str(p.get("added_at") or "") for p in papers)
+        first_older = next((i for i, p in enumerate(papers)
+                            if str(p.get("added_at") or "") != latest), len(papers))
+        self.assertTrue(all(str(p.get("added_at")) == latest for p in papers[:first_older]))
+        # 미래 호수 날짜(발행일이 가장 미래) 논문이 최신 수집일 논문보다 위에 있으면 안 된다
+        future = max(papers, key=lambda p: fp.parse_pub_date(p.get("date")))
+        if str(future.get("added_at") or "") != latest:
+            self.assertGreater(papers.index(future), 0)
+            self.assertNotEqual(papers[0].get("id"), future.get("id"))
 
 
 class PapersJsonTest(unittest.TestCase):
