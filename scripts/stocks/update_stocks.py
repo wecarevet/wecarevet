@@ -19,6 +19,15 @@ Yahoo Finance 공개 chart API 에서 실제 일별 종가를 받아
 계산 항목: 현재가, 1일/1개월/3개월/YTD %, 52주 최고·최저와 그 안에서의 위치,
 최근 1년 배당 합계와 배당수익률, 1년 스파크라인, USD/KRW 환율.
 값은 전부 실제 시세이며 절대 임의로 만들지 않습니다.
+
+── 뒤로 가지 않기(regression) 방지 ─────────────────────────────────────────
+Yahoo 일별 시계열은 장 마감 뒤에도 한동안 직전 세션까지만 갱신되거나(특히 한국장),
+지수 봉의 종가가 null 로 비어 있는 경우가 있다. 이때 그대로 덮어쓰면 보드가 하루
+과거로 되돌아간다. 그래서 두 겹으로 막는다.
+  1) 마지막 봉이 비었거나 밀렸으면 meta.regularMarketPrice/regularMarketTime 으로
+     그 세션의 종가를 보완한다(정규장이 끝난 뒤에만).
+  2) 그래도 새 값의 날짜가 이미 stocks.json 에 있는 값보다 과거면, 새 값으로 덮지 않고
+     기존 값을 그대로 둔다(--ignore-previous 로 끌 수 있음).
 """
 
 from __future__ import annotations
@@ -191,6 +200,37 @@ def fetch_symbol(entry) -> dict | None:
         return None
     rows.sort(key=lambda r: r[0])
 
+    # ── 일별 봉이 최신 세션을 못 채웠을 때 meta 로 보완 ──
+    #  · 지수 봉의 마지막 종가가 null(예: ^KS11)이거나
+    #  · 장 마감 뒤에도 시계열이 전일까지만 갱신된 경우(한국장에서 잦음)
+    # 장중에 채우면 '종가' 자리에 장중가가 들어가므로 정규장 마감 시각 이후에만 쓴다.
+    if market == "KR" or (market == "IDX" and sym.startswith("^K")):
+        close_min = 15 * 60 + 30
+    elif market == "US" or market == "IDX":
+        close_min = 16 * 60
+    else:
+        close_min = 0
+    mp, mt = meta.get("regularMarketPrice"), meta.get("regularMarketTime")
+    if mp and mt:
+        try:
+            meta_dt = datetime.fromtimestamp(int(mt), timezone.utc) + timedelta(seconds=offset)
+            meta_px = float(mp)
+        except (TypeError, ValueError, OSError):
+            meta_dt, meta_px = None, None
+        if (
+            meta_dt is not None
+            and meta_px
+            and meta_px > 0
+            and meta_dt.date() > rows[-1][0]
+            and meta_dt.hour * 60 + meta_dt.minute >= close_min
+        ):
+            print(
+                f"  · {sym}: 일별 봉은 {rows[-1][0]} 까지뿐 → "
+                f"meta 현재가로 {meta_dt.date()} 종가 보완({meta_px:g})",
+                file=sys.stderr,
+            )
+            rows.append((meta_dt.date(), meta_px))
+
     last_day, price = rows[-1]
     prev = rows[-2][1]
 
@@ -262,7 +302,58 @@ def _r(v):
 
 
 # ── 빌드 ─────────────────────────────────────────────────────────────────────
-def build(only=None) -> dict:
+def load_previous(json_path: str) -> dict:
+    """직전 stocks.json (없거나 깨졌으면 빈 dict)."""
+    if not json_path or not os.path.exists(json_path):
+        return {}
+    try:
+        with open(json_path, encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
+    except Exception as exc:
+        print(f"  ! 직전 JSON 읽기 실패({exc}) — 병합 없이 진행", file=sys.stderr)
+        return {}
+
+
+def merge_with_previous(items: list, prev_data: dict) -> tuple[list, list]:
+    """새 시세가 이미 보드에 있는 값보다 과거면 기존 값을 유지한다.
+
+    Yahoo 가 전일까지만 준 상태로 실행되더라도(자정 이후 실행 포함) 보드가
+    하루 과거 종가로 되돌아가지 않게 하는 마지막 방어선.
+    수집에 실패한 종목도 기존 값으로 채워 종목이 사라지지 않게 한다.
+    """
+    prev_items = {
+        it.get("sym"): it
+        for it in (prev_data or {}).get("items") or []
+        if isinstance(it, dict) and it.get("sym")
+    }
+    by_sym = {it["sym"]: it for it in items}
+    merged, kept = [], []
+    for sym, _, _, _ in TICKERS:
+        new, old = by_sym.get(sym), prev_items.get(sym)
+        if new is None:
+            if old is not None:
+                merged.append(old)
+                kept.append((sym, "수집 실패 → 직전 값 유지"))
+            continue
+        if old is not None and str(old.get("date") or "") > str(new.get("date") or ""):
+            merged.append(old)
+            kept.append((sym, f"{new.get('date')} 회귀 → 직전 {old.get('date')} 유지"))
+        else:
+            merged.append(new)
+    return merged, kept
+
+
+def close_dates(items: list) -> dict:
+    dates = {}
+    for it in items:
+        if it.get("mkt") in ("US", "KR") and it.get("grp") != "지수":
+            key = "KR" if it["mkt"] == "KR" else "US"
+            dates[key] = max(dates.get(key, ""), str(it.get("date") or ""))
+    return {"US": dates.get("US") or None, "KR": dates.get("KR") or None}
+
+
+def build(only=None, prev_data: dict | None = None) -> dict:
     entries = [t for t in TICKERS if not only or t[0] in only]
     print(f"· {len(entries)}개 종목 시세 수집 (Yahoo Finance chart API)")
     items, failed = [], []
@@ -275,12 +366,14 @@ def build(only=None) -> dict:
     order = {t[0]: i for i, t in enumerate(TICKERS)}
     items.sort(key=lambda it: order.get(it["sym"], 999))
 
+    items, kept = merge_with_previous(items, prev_data or {})
+    if kept:
+        print(f"· 회귀 방지로 기존 값 유지 {len(kept)}건", file=sys.stderr)
+        for sym, why in kept:
+            print(f"    - {sym}: {why}", file=sys.stderr)
+
     fx = next((it for it in items if it["sym"] == "KRW=X"), None)
-    dates = {}
-    for it in items:
-        if it["mkt"] in ("US", "KR") and it["grp"] != "지수":
-            key = "KR" if it["mkt"] == "KR" else "US"
-            dates[key] = max(dates.get(key, ""), it["date"])
+    dates = close_dates(items)
 
     now = datetime.now(KST)
     return {
@@ -293,7 +386,7 @@ def build(only=None) -> dict:
             "d1": fx["d1"] if fx else None,
             "date": fx["date"] if fx else None,
         },
-        "close_date": {"US": dates.get("US"), "KR": dates.get("KR")},
+        "close_date": dates,
         "items": items,
         "count": len(items),
         "failed": len(failed),
@@ -344,6 +437,11 @@ def main() -> None:
     ap.add_argument("--json", default=os.path.join(root, "stocks.json"))
     ap.add_argument("--only", default=None)
     ap.add_argument("--offline", default=None, help="기존 JSON 으로 HTML 만 재생성")
+    ap.add_argument(
+        "--ignore-previous",
+        action="store_true",
+        help="직전 stocks.json 과 비교하지 않고 받은 값 그대로 씀(디버깅용)",
+    )
     args = ap.parse_args()
 
     if args.offline:
@@ -352,7 +450,15 @@ def main() -> None:
         print(f"· 오프라인 모드: {args.offline}")
     else:
         only = {s.strip().upper() for s in args.only.split(",")} if args.only else None
-        data = build(only)
+        prev = {} if args.ignore_previous else load_previous(args.json)
+        data = build(only, prev)
+        before = (prev.get("close_date") or {})
+        for key in ("US", "KR"):
+            if before.get(key) and data["close_date"].get(key) and data["close_date"][key] < before[key]:
+                print(
+                    f"  ! {key} 기준일이 {before[key]} → {data['close_date'][key]} 로 되돌아갔습니다",
+                    file=sys.stderr,
+                )
 
     write_outputs(data, args.html, args.json)
     report(data)
