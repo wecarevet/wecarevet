@@ -474,6 +474,19 @@
     margin-top: 8px;
     line-height: 1.7;
   }
+  /* P-2: 초록·요약이 둘 다 없는 Clinician's Brief 카드. 빈 카드로 두지 않고
+     원문으로 바로 가도록 안내한다. */
+  .cb-empty-note {
+    font-size: 13px;
+    color: #6b7280;
+    background: #f9fafb;
+    border: 1px dashed #d1d5db;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-top: 8px;
+    line-height: 1.7;
+  }
+  .cb-empty-note a { color: #2e6da8; font-weight: 700; }
 
   .filter-btn.bookmark-filter {
     background: #fff8e1;
@@ -853,7 +866,7 @@
 
 <div class="search-bar">
   <input class="search-input" id="search-input" type="search"
-         placeholder="🔍 제목 · 저자 · 초록 · 한글 요약 · 저널 검색"
+         placeholder="🔍 제목 · 저자 · 초록 · 한글 요약 · 저널 · 진료과목 검색"
          oninput="onSearch(this.value)">
   <button class="filter-btn toggle bookmark-toggle" id="toggle-bookmark" onclick="toggleOnly('bookmark')">⭐ 북마크만</button>
   <button class="filter-btn toggle" id="toggle-unread" onclick="toggleOnly('unread')">📖 안 읽은 논문만</button>
@@ -913,6 +926,7 @@
   <button class="filter-btn" onclick="filterBy(this, '종양')">종양</button>
   <button class="filter-btn" onclick="filterBy(this, '피부')">피부</button>
   <button class="filter-btn" onclick="filterBy(this, '고양이')">고양이</button>
+  <button class="filter-btn" onclick="filterBy(this, '기타')">기타</button>
   <select class="sort-select" onchange="sortBy(this.value)">
     <option value="date_desc">최신순</option>
     <option value="date_asc">오래된순</option>
@@ -1202,14 +1216,18 @@ function isNewPaper(p) {
 }
 
 // 발행일('2026-11-05', '2026 Nov 5', '2026 Dec', '2026' …)을 비교 가능한 숫자 배열로.
+// 정규화(P-8): 일·월이 없는 날짜는 해당 기간의 첫날로 본다.
+// '2026 Nov-Dec' → [2026,11,1](범위 시작월 1일), '2026 Nov' → [2026,11,1],
+// '2026' → [2026,1,1]. 표기(date 문자열)는 그대로 두고 정렬 키만 정규화한다.
+// 예전에는 일 없는 날짜가 [연,월,0]으로 정렬돼 같은 달 1일 논문보다 뒤로 밀렸다.
 function pubDateKey(value) {
   const s = String(value || '').trim();
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
   if (m) return [+m[1], +m[2], +m[3]];
   m = s.match(/^(\d{4})\s+([A-Za-z]{3})(?:\s*[-\u2013]\s*[A-Za-z]{3})?(?:\s+(\d{1,2}))?$/);
-  if (m) return [+m[1], MONTH_NUM[m[2].toLowerCase()] || 0, +(m[3] || 0)];
+  if (m) return [+m[1], MONTH_NUM[m[2].toLowerCase()] || 1, +(m[3] || 1)];
   m = s.match(/^(\d{4})$/);
-  if (m) return [+m[1], 0, 0];
+  if (m) return [+m[1], 1, 1];
   return [0, 0, 0];
 }
 
@@ -1379,6 +1397,15 @@ function updateSmartBar() {
 
 // ── 스터디 노트 렌더링 ──
 // [핵심 결론]/[방법·수치]/[임상 적용·한계] 구조면 라벨별로, 예전 평문 요약이면 그대로 보여준다.
+// P-2: 초록·요약이 둘 다 없는 Clinician's Brief 카드용 안내.
+// 빈 카드로 두지 않고 원문 링크를 분명히 보여준다. 둘 중 하나라도 있으면 ''.
+function emptyCBHTML(p) {
+  if (!p || p.type !== 'cb') return '';
+  if (String(p.abstract || '').trim() || String(p.summary_ko || '').trim()) return '';
+  return `<div class="cb-empty-note">요약이 제공되지 않는 글입니다. 원문에서 확인해 주세요. `
+    + `<a href="${esc(p.url)}" target="_blank" rel="noopener">Clinician's Brief 원문 보기 →</a></div>`;
+}
+
 function summaryHTML(p) {
   const text = (p.summary_ko || '').trim();
   if (!text) return '';
@@ -1471,6 +1498,7 @@ function cardHTML(p, i) {
       </div>
       <div class="translated-title" id="trans-${i}"></div>
       ${summaryHTML(p)}
+      ${emptyCBHTML(p)}
       <div class="paper-authors">${esc(p.authors || '')}</div>
       ${noteHTML(p, i)}
       ${abstractHTML(p, i)}
@@ -1855,7 +1883,9 @@ function getFilteredPapers() {
   }
   const q = searchQuery.trim().toLowerCase();
   if (q) {
-    papers = papers.filter(p => [p.title, p.authors, p.abstract, p.summary_ko, p.journal, p.category]
+    // P-3: 진료과목 태그도 검색 대상에 포함한다. 태그만 붙고 본문에 '심장' 같은
+    // 단어가 없는 논문(심장 태그 113편 중 75편)이 검색에서 빠졌었다.
+    papers = papers.filter(p => [p.title, p.authors, p.abstract, p.summary_ko, p.journal, p.category, ...specialtyOf(p)]
       .filter(Boolean).join(' ').toLowerCase().includes(q));
   }
   if (onlyGuideline) papers = papers.filter(isGuideline);

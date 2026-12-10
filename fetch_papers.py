@@ -627,7 +627,13 @@ MONTH_NUM = {m: i + 1 for i, m in enumerate(
 def parse_pub_date(value):
     """PubMed·ISO 날짜 표기를 정렬용 (연, 월, 일) 튜플로 바꾼다.
     '2026-11-05', '2026 Nov 5', '2026 Nov', '2026 Nov-Dec', '2026' 등을 처리하고,
-    해석할 수 없는 값은 (0, 0, 0)으로 두어 맨 뒤로 보낸다."""
+    해석할 수 없는 값은 (0, 0, 0)으로 두어 맨 뒤로 보낸다.
+
+    정규화 규칙(P-8): 일·월이 없는 날짜는 해당 기간의 첫날로 본다.
+    '2026 Nov-Dec' → (2026, 11, 1) (범위 시작월 1일), '2026 Nov' → (2026, 11, 1),
+    '2026' → (2026, 1, 1). date 문자열 표기 자체는 그대로 두고 정렬 키만
+    정규화한다. 예전에는 일 없는 날짜가 (연, 월, 0)으로 정렬돼 같은 달 1일
+    논문보다 뒤로 밀렸다."""
     s = str(value or "").strip()
     if not s:
         return (0, 0, 0)
@@ -636,10 +642,10 @@ def parse_pub_date(value):
         return (int(m.group(1)), int(m.group(2)), int(m.group(3)))
     m = re.match(r'^(\d{4})\s+([A-Za-z]{3})(?:\s*[-\u2013]\s*[A-Za-z]{3})?(?:\s+(\d{1,2}))?$', s)
     if m:
-        return (int(m.group(1)), MONTH_NUM.get(m.group(2).title(), 0), int(m.group(3) or 0))
+        return (int(m.group(1)), MONTH_NUM.get(m.group(2).title(), 1), int(m.group(3) or 1))
     m = re.match(r'^(\d{4})$', s)
     if m:
-        return (int(m.group(1)), 0, 0)
+        return (int(m.group(1)), 1, 1)
     return (0, 0, 0)
 
 def paper_sort_key(item):
@@ -674,31 +680,106 @@ def paper_key(item):
             return str(v).strip()
     return ""
 
+
+def normalize_content_text(value):
+    """제목·저자 비교용 정규화: 소문자화, 구두점·공백 정리.
+    대소문자·공백·구두점 차이만 있는 동일 논문을 같은 것으로 본다."""
+    s = str(value or "").lower()
+    s = re.sub(r"[^\w\s]", " ", s, flags=re.UNICODE)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def content_key(item):
+    """제목+저자 기준 중복 판별 키. 제목이 없으면 빈 문자열(판별 불가)."""
+    title = normalize_content_text(item.get("title"))
+    if not title:
+        return ""
+    return title + "|" + normalize_content_text(item.get("authors"))
+
+
+def _dedupe_rank(item):
+    """중복 쌍에서 남길 항목의 우선순위: DOI 보유 > 초록+요약 길이 > 발행일 최신순."""
+    return (
+        1 if (item.get("doi") or "").strip() else 0,
+        len(item.get("abstract") or "") + len(item.get("summary_ko") or ""),
+        parse_pub_date(item.get("date")),
+    )
+
+
+def dedupe_papers(papers):
+    """제목+저자가 같은 중복 논문을 하나로 합친다(P-1).
+
+    - pmid가 달라 merge_papers의 id 기준 중복 제거를 빠져나간 쌍이 대상이다.
+      (예: 42901211/42896600 — 동일 제목·저자·초록, 한쪽만 DOI 보유)
+    - 남기는 쪽: DOI 보유 → 초록+요약이 긴 쪽 → 발행일이 최신인 쪽 순.
+    - 버려지는 쪽에 있던 식별자(pmc_id·doi)와 빈 필드는 남는 쪽에 채워 넣는다.
+    - added_at은 두 쪽 중 더 이른 수집일을 유지한다.
+    """
+    kept = []
+    by_content = {}
+    for p in papers:
+        key = content_key(p) or ("__key__" + paper_key(p))
+        old = by_content.get(key)
+        if old is None:
+            by_content[key] = p
+            kept.append(p)
+            continue
+        if _dedupe_rank(p) > _dedupe_rank(old):
+            winner, loser = p, old
+        else:
+            winner, loser = old, p
+        for field in ("pmc_id", "doi", "abstract", "summary_ko"):
+            if not (winner.get(field) or "").strip() and (loser.get(field) or "").strip():
+                winner[field] = loser[field]
+        if not normalize_specialty(winner.get("specialty")) and loser.get("specialty"):
+            winner["specialty"] = loser["specialty"]
+        old_added, new_added = (old.get("added_at") or ""), (p.get("added_at") or "")
+        winner["added_at"] = min(a for a in (old_added, new_added) if a) if (old_added or new_added) else ""
+        if winner is not old:
+            kept[kept.index(old)] = winner
+            by_content[key] = winner
+    return kept
+
 def merge_papers(fresh, previous):
     """새로 받아온 논문을 기존 papers.json 목록에 누적 병합한다.
 
     - 고유 키(pmid/id/url)가 같은 논문은 이미 만들어 둔 summary_ko·specialty를 그대로 살린다.
       (summarize_papers가 summary_ko 있는 논문을 건너뛰므로 API 비용도 다시 들지 않는다)
+    - pmid가 달라 id 기준으로는 잡히지 않지만 제목+저자가 같은 논문도 같은 논문으로
+      본다(P-1). 새로 들어온 쪽이 기존 쪽의 DOI·PMC ID를 채워 주고, added는 세지 않는다.
     - 이미 있던 논문의 added_at(처음 수집한 날)은 건드리지 않는다.
     - 빈 값은 덮어쓰지 않으므로, 새 수집에 pmc_id·doi가 없어도 예전에 받아 둔 값이 남는다.
     - 이번 수집 범위(retmax=30, 최근 60일) 밖으로 밀려난 과거 논문도 하나도 버리지 않고 유지한다.
+    - 마지막에 dedupe_papers()로 기존 목록 안에 이미 쌓인 제목+저자 중복도 함께 정리한다.
     - 반환값: (병합된 전체 목록, 이번에 새로 추가된 편수). 정렬은 호출 쪽에서 한다.
     """
     prev_by_key = {}
+    prev_by_content = {}
     for p in previous:
         k = paper_key(p)
         if k and k not in prev_by_key:
             prev_by_key[k] = p
+        ck = content_key(p)
+        if ck and ck not in prev_by_content:
+            prev_by_content[ck] = p
 
     merged = []
     seen = set()
+    seen_content = set()
     added = 0
     for p in fresh:
         k = paper_key(p)
         if not k or k in seen:
             continue
         seen.add(k)
+        ck = content_key(p)
+        if ck and ck in seen_content:
+            continue
+        if ck:
+            seen_content.add(ck)
         old = prev_by_key.get(k)
+        if old is None and ck:
+            old = prev_by_content.get(ck)
         if old is None:
             merged.append(p)
             added += 1
@@ -727,8 +808,13 @@ def merge_papers(fresh, previous):
         if not k or k in seen:
             continue
         seen.add(k)
+        ck = content_key(p)
+        if ck and ck in seen_content:
+            continue
+        if ck:
+            seen_content.add(ck)
         merged.append(p)
-    return merged, added
+    return dedupe_papers(merged), added
 
 def _load_papers_json():
     with open("papers.json", encoding="utf-8") as f:
@@ -854,17 +940,32 @@ def check_existing():
         return 1
     broken = []
     bad_added = []
+    dup_content = []
+    seen_content = {}
     for group in ("papers", "clinicians_brief"):
         for item in data.get(group, []):
             key = paper_key(item) or item.get("url", "")
             if looks_like_raw_json(item.get("summary_ko")):
                 broken.append((group, key))
+            if group == "papers":
+                ck = content_key(item)
+                if ck:
+                    if ck in seen_content:
+                        dup_content.append((seen_content[ck], key))
+                    else:
+                        seen_content[ck] = key
             if not isinstance(item.get("specialty"), list):
                 print(f"  specialty 형식 이상(목록 아님): {key}")
             added = str(item.get("added_at") or "").strip()
             if not re.match(r'^\d{4}-\d{2}-\d{2}$', added):
                 bad_added.append((group, key, added))
     print(f"검사 대상: 논문 {len(data.get('papers', []))}편 + CB {len(data.get('clinicians_brief', []))}편")
+    if dup_content:
+        print(f"제목+저자 중복 {len(dup_content)}쌍:")
+        for a, b in dup_content[:20]:
+            print(f"  - {a} / {b}")
+    else:
+        print("제목+저자 중복 0쌍")
     if bad_added:
         print(f"수집일(added_at)이 없거나 형식이 틀린 항목 {len(bad_added)}건:")
         for group, key, added in bad_added[:20]:
@@ -877,7 +978,7 @@ def check_existing():
             print(f"  - [{group}] {key}")
     else:
         print("원문 JSON이 남은 항목 0건")
-    return 1 if (broken or bad_added) else 0
+    return 1 if (broken or bad_added or dup_content) else 0
 
 
 def load_previous_cb():
@@ -917,16 +1018,77 @@ def parse_cb_page(page_html, default_category):
 def clean_text(text):
     return html_lib.unescape(re.sub(r'\s+', ' ', text)).strip()
 
+def cb_extract_excerpt(page_html):
+    """아티클 페이지 HTML에서 요약용 본문(원문 제공 텍스트만)을 꺼낸다(P-2).
+
+    Clinician's Brief는 meta description이 비어 있는 글이 많다(2026-12-10 확인:
+    초록·요약 둘 다 없던 9편 모두 description이 ""). 그래서 순서대로 찾는다.
+    1) meta description / og:description / twitter:description / JSON-LD description
+       (비어 있지 않은 것만)
+    2) <main> 안 첫 번째 실질 문단들(스폰서 고지·저자 약력·제작 크레딧 제외)을
+       500자까지 이어 붙인 것. 문장 경계에서 자른다(truncate_abstract).
+    원문에 없는 문장은 만들지 않는다. 찾지 못하면 ""를 돌려준다.
+    """
+    page = page_html or ""
+
+    def _meta_content(pattern):
+        m = re.search(pattern, page)
+        return clean_text(m.group(1)) if m else ""
+
+    for pattern in (
+        r'<meta[^>]+name="description"[^>]+content="([^"]+)"',
+        r'<meta[^>]+property="og:description"[^>]+content="([^"]+)"',
+        r'<meta[^>]+name="twitter:description"[^>]+content="([^"]+)"',
+    ):
+        text = _meta_content(pattern)
+        if text:
+            return text[:500]
+    m = re.search(
+        r'<script type="application/ld\+json">(.*?)</script>', page, re.DOTALL)
+    if m:
+        try:
+            ld = json.loads(m.group(1))
+            text = clean_text(ld.get("description") or "")
+            if text:
+                return text[:500]
+        except ValueError:
+            pass
+
+    main = page[page.find("<main"):] if "<main" in page else page
+    paras = []
+    for raw in re.findall(r'<p[^>]*>(.*?)</p>', main, re.DOTALL):
+        text = clean_text(re.sub(r'<[^>]+>', '', raw))
+        if len(text) < 40:
+            continue
+        # 공유 버튼·스폰서 고지가 본문 첫 문장과 한 <p>에 섞여 들어오는 경우가 있다
+        if "PostPost" in text or text.startswith("Sponsored by"):
+            continue
+        if text.startswith("This content is provided by"):
+            continue
+        if any(s in text for s in ("LinkedIn.com", "Producer", "Project Manager",
+                                   "Sound Editing", "SUGGESTED READING")):
+            continue
+        # 저자 약력 문단(자격증 나열, 마침표 거의 없음)은 본문이 아니다.
+        # 약력이 여러 <p>로 쪼개져 있는 경우도 있어, 마침표가 전혀 없는 문단은
+        # 자격증이 1개만 있어도 약력으로 본다.
+        creds = len(re.findall(r'\b(?:DVM|DACVIM|DACVNU|PhD|MS|VMD)\b', text))
+        if text.count(".") == 0 and creds >= 1:
+            continue
+        if creds >= 3 and text.count(".") <= 1:
+            continue
+        paras.append(text)
+        if len(" ".join(paras)) >= 500:
+            break
+    return truncate_abstract(" ".join(paras), 500) if paras else ""
+
+
 def cb_article_excerpt(url):
-    """아티클 페이지의 meta description을 요약용 본문으로 사용한다."""
+    """아티클 페이지에서 요약용 본문을 가져온다. 없으면 ""(만들지 않는다)."""
     try:
         req = urllib.request.Request(url, headers={"User-Agent": CB_UA})
         with urllib.request.urlopen(req, timeout=15) as r:
             page = r.read().decode("utf-8", errors="ignore")
-        m = re.search(r'<meta[^>]+name="description"[^>]+content="([^"]+)"', page)
-        if not m:
-            m = re.search(r'<meta[^>]+property="og:description"[^>]+content="([^"]+)"', page)
-        return clean_text(m.group(1))[:500] if m else ""
+        return cb_extract_excerpt(page)
     except Exception as e:
         print(f"    CB 본문 오류: {e}")
         return ""

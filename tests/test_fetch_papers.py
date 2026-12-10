@@ -329,6 +329,163 @@ class BackfillTest(unittest.TestCase):
         self.assertEqual(merged[0]["summary_ko"], "[핵심 결론] 요약.")
 
 
+class DedupTest(unittest.TestCase):
+    """P-1: pmid가 달라도 제목+저자가 같은 중복 논문 제거."""
+
+    TITLE = "Target-controlled infusion of propofol induces rapid hypertriglyceridemia in healthy cats."
+    AUTHORS = "Arboit F, Mangini LT, Gasparotto JC, Griebeler LB, Oliveira JO"
+    ABSTRACT = "To evaluate serum triglyceride concentrations during target-controlled infusion (TCI) of propofol in healthy cats."
+
+    def _paper(self, pid, **kw):
+        base = {"id": pid, "title": self.TITLE, "authors": self.AUTHORS,
+                "journal": "AJVR", "type": "vet", "date": "2026 Dec 7",
+                "url": f"https://pubmed.ncbi.nlm.nih.gov/{pid}/",
+                "abstract": self.ABSTRACT, "summary_ko": "[핵심 결론] 요약.",
+                "specialty": ["마취/진통", "고양이"], "added_at": "2026-11-17"}
+        base.update(kw)
+        return base
+
+    def test_normalize_ignores_case_whitespace_punctuation(self):
+        self.assertEqual(
+            fp.normalize_content_text("  Target-Controlled  Infusion of Propofol! "),
+            fp.normalize_content_text("target-controlled infusion of propofol"))
+        self.assertEqual(fp.content_key(self._paper("1")),
+                         fp.content_key(self._paper("2", title=self.TITLE.upper(),
+                                                    authors=self.AUTHORS.lower())))
+
+    def test_dedupe_keeps_doi_entry(self):
+        with_doi = self._paper("42901211", doi="10.2460/ajvr.26.05.0217")
+        without_doi = self._paper("42896600", date="2026 Oct 19")
+        out = fp.dedupe_papers([with_doi, without_doi])
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["id"], "42901211")
+        self.assertEqual(out[0]["doi"], "10.2460/ajvr.26.05.0217")
+
+    def test_dedupe_keeps_doi_entry_regardless_of_order(self):
+        with_doi = self._paper("42901211", doi="10.2460/ajvr.26.05.0217")
+        without_doi = self._paper("42896600", date="2026 Oct 19")
+        out = fp.dedupe_papers([without_doi, with_doi])
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0]["id"], "42901211")
+
+    def test_dedupe_fills_missing_fields_from_loser(self):
+        winner = self._paper("1", doi="10.1/x")
+        loser = self._paper("2", pmc_id="PMC99")
+        out = fp.dedupe_papers([winner, loser])
+        self.assertEqual(out[0].get("pmc_id"), "PMC99")
+
+    def test_dedupe_does_not_merge_different_titles(self):
+        a = self._paper("1")
+        b = self._paper("2", title="A completely different study in dogs.")
+        self.assertEqual(len(fp.dedupe_papers([a, b])), 2)
+
+    def test_merge_treats_same_title_authors_as_existing(self):
+        prev = [self._paper("42896600", date="2026 Oct 19")]
+        fresh = [self._paper("42901211", date="2026 Dec 7",
+                             doi="10.2460/ajvr.26.05.0217")]
+        merged, added = fp.merge_papers(fresh, prev)
+        self.assertEqual(added, 0)
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(merged[0]["doi"], "10.2460/ajvr.26.05.0217")
+        self.assertEqual(merged[0]["summary_ko"], "[핵심 결론] 요약.")
+        self.assertEqual(merged[0]["added_at"], "2026-11-17")
+
+    def test_merge_dedupes_preexisting_previous_duplicates(self):
+        prev = [self._paper("42901211", doi="10.2460/ajvr.26.05.0217"),
+                self._paper("42896600", date="2026 Oct 19")]
+        merged, added = fp.merge_papers([], prev)
+        self.assertEqual(len(merged), 1)
+        self.assertEqual(merged[0]["id"], "42901211")
+
+
+class ParsePubDateTest(unittest.TestCase):
+    """P-8: 일·월 없는 날짜는 해당 기간의 첫날로 정규화한다."""
+
+    def test_full_date_unchanged(self):
+        self.assertEqual(fp.parse_pub_date("2026-11-05"), (2026, 11, 5))
+        self.assertEqual(fp.parse_pub_date("2026 Nov 5"), (2026, 11, 5))
+
+    def test_month_range_uses_first_month_first_day(self):
+        self.assertEqual(fp.parse_pub_date("2026 Nov-Dec"), (2026, 11, 1))
+
+    def test_month_only_uses_first_day(self):
+        self.assertEqual(fp.parse_pub_date("2026 Nov"), (2026, 11, 1))
+
+    def test_year_only_uses_jan_first(self):
+        self.assertEqual(fp.parse_pub_date("2026"), (2026, 1, 1))
+
+    def test_unparseable_sorts_last(self):
+        self.assertEqual(fp.parse_pub_date(""), (0, 0, 0))
+        self.assertEqual(fp.parse_pub_date("unknown"), (0, 0, 0))
+
+    def test_month_only_not_before_first_day_of_same_month(self):
+        # '2026 Nov'은 이제 (2026,11,1)로, 같은 달 1일 논문과 동점으로 정렬된다
+        self.assertEqual(fp.parse_pub_date("2026 Nov"),
+                         fp.parse_pub_date("2026 Nov 1"))
+
+
+class CbExcerptTest(unittest.TestCase):
+    """P-2: meta description이 비어도 원문 본문에서 발췌한다. 없는 내용은 만들지 않는다."""
+
+    PAGE = """<html><head>
+<meta name="description" content="">
+<meta property="og:description" content="">
+<script type="application/ld+json">{"@type": "Article", "description": ""}</script>
+</head><body><main>
+<p>PostPostPostEmailPrint</p>
+<p>This content is provided by IDEXX. Clinician's Brief does not endorse any product.</p>
+<p>A dog seems fine. Playing, eating, wagging its tail at the door. Then, almost overnight, everything changes. Weakness and pale gums led to an emergency visit.</p>
+<p>That is how canine hemangiosarcoma usually shows up: late and without warning. It is one of the most aggressive cancers in veterinary medicine.</p>
+</main></body></html>"""
+
+    def test_meta_description_used_when_present(self):
+        page = '<html><head><meta name="description" content="A short summary here."></head></html>'
+        self.assertEqual(fp.cb_extract_excerpt(page), "A short summary here.")
+
+    def test_empty_meta_falls_back_to_main_paragraphs(self):
+        text = fp.cb_extract_excerpt(self.PAGE)
+        self.assertIn("A dog seems fine.", text)
+        self.assertIn("hemangiosarcoma", text)
+        self.assertNotIn("PostPost", text)
+        self.assertNotIn("provided by IDEXX", text)
+
+    def test_split_byline_fragments_skipped(self):
+        page = ('<html><body><main>'
+                '<p>Joseph Bisignano, DVM, DACVIM, Pacific Coast Veterinary Specialists, Calabasas, California</p>'
+                '<p>Eva Furrow, VMD, PhD, DACVIM, DACVNU, University of Minnesota</p>'
+                '<p>Urinary tract disease spans a spectrum from self-limiting cystitis to life-threatening obstruction, and the approach to diagnosis varies greatly.</p>'
+                '</main></body></html>')
+        text = fp.cb_extract_excerpt(page)
+        self.assertIn("Urinary tract disease spans", text)
+        self.assertNotIn("Bisignano", text)
+        self.assertNotIn("Furrow", text)
+
+    def test_credit_and_byline_paragraphs_skipped(self):
+        page = ('<html><body><main>'
+                '<p>LinkedIn: LinkedIn.com/showcase/CliniciansBrief/ Sarah Pate - Producer &amp; Project Manager, Brief Studio Taylor Argo - Podcast Producer and Sound Editing Specialist</p>'
+                '<p>Joseph Bisignano, DVM, DACVIM, Pacific Coast Veterinary Specialists, Calabasas, California Eva Furrow, VMD, PhD, DACVIM, DACVNU, University of Minnesota Leslie Hancock, DVM, Hill\u2019s Pet Nutrition</p>'
+                '<p>Urinary tract disease spans a spectrum from self-limiting cystitis to life-threatening obstruction, and the approach to diagnosis varies greatly.</p>'
+                '</main></body></html>')
+        text = fp.cb_extract_excerpt(page)
+        self.assertIn("Urinary tract disease spans", text)
+        self.assertNotIn("LinkedIn", text)
+        self.assertNotIn("Bisignano", text)
+
+    def test_share_buttons_and_sponsor_merged_paragraph_skipped(self):
+        page = ('<html><body><main>'
+                '<p>PostPostPostEmailPrintSponsored by Vetoquinol Osteoarthritis (OA) does not wait for patients to get old, so why are we waiting to look for it?</p>'
+                '<p>In this episode, a specialist joins the host to unpack why OA begins far earlier than we may think and which puppies warrant the closest watch.</p>'
+                '</main></body></html>')
+        text = fp.cb_extract_excerpt(page)
+        self.assertIn("In this episode, a specialist joins", text)
+        self.assertNotIn("PostPost", text)
+        self.assertNotIn("Sponsored by", text)
+
+    def test_nothing_found_returns_empty_not_fabricated(self):
+        self.assertEqual(fp.cb_extract_excerpt("<html><body><main></main></body></html>"), "")
+        self.assertEqual(fp.cb_extract_excerpt(""), "")
+
+
 class AddedAtTest(unittest.TestCase):
     """수집일(added_at) 기록·보존·정렬 (미래 호수 날짜 문제 수정)."""
 
