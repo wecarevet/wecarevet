@@ -578,6 +578,7 @@ function drawChart(){
   const W=narrow?390:720, H=narrow?360:430;
   const padL=narrow?32:46, padR=narrow?34:64, padT=narrow?12:16, padB=narrow?34:42;
   const fs=narrow?11:10, fsAxis=narrow?11:10.5;
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
   const x0=Math.min(6,d.start-1), x1=d.end;
   const yMax=Math.ceil(d.ymax*1.08);
   const plotW=W-padL-padR, plotH=H-padT-padB;
