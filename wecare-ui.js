@@ -102,7 +102,7 @@
   }
 
   var CSS = [
-    '.wc-status{background:#eef4fb;border-bottom:1px solid #dbe5f0;color:#2c4a6b;font-family:\'Noto Sans KR\',sans-serif;-webkit-font-smoothing:antialiased}',
+    '.wc-status{background:#eef4fb;border-bottom:1px solid #dbe5f0;color:#2c4a6b;font-family:\'Pretendard Variable\',Pretendard,\'Noto Sans KR\',-apple-system,BlinkMacSystemFont,sans-serif;-webkit-font-smoothing:antialiased}',
     '.wc-status-in{max-width:var(--max,860px);margin:0 auto;padding:.4rem 1.35rem;display:flex;align-items:center;gap:.5rem;line-height:1.5;word-break:keep-all}',
     '.wc-status-main{font-size:12px;font-weight:700;letter-spacing:-.01em;white-space:nowrap}',
     '.wc-status[data-state="open"] .wc-status-main{color:#156f3d}',
@@ -114,7 +114,7 @@
     '.wc-bar{display:none}',
     '.wc-spacer{display:none}',
     '@media(max-width:820px){',
-    '.wc-bar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:400;background:rgba(255,255,255,.97);border-top:1px solid #d7e2ef;box-shadow:0 -6px 20px -12px rgba(16,51,94,.45);padding-bottom:env(safe-area-inset-bottom,0px);font-family:\'Noto Sans KR\',sans-serif}',
+    '.wc-bar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:400;background:rgba(255,255,255,.97);border-top:1px solid #d7e2ef;box-shadow:0 -6px 20px -12px rgba(16,51,94,.45);padding-bottom:env(safe-area-inset-bottom,0px);font-family:\'Pretendard Variable\',Pretendard,\'Noto Sans KR\',-apple-system,BlinkMacSystemFont,sans-serif}',
     '.wc-bar-btn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-height:58px;padding:.45rem .15rem;text-decoration:none;color:#10335E;font-size:11.5px;font-weight:700;line-height:1.25;border-right:1px solid #eaf0f7;-webkit-tap-highlight-color:transparent}',
     '.wc-bar-btn:last-child{border-right:0}',
     '.wc-bar-btn:active{background:#f2f6fb}',

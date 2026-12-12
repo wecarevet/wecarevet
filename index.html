@@ -76,9 +76,8 @@
   ]
 }
 </script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Noto+Serif+KR:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{
   --navy:#10335E;--navy-deep:#0a2240;--navy-xlight:#f2f6fb;--navy-light:#e8eef6;
@@ -86,12 +85,13 @@
   --text:#1a2a3a;--text-mid:#4a5a6a;--text-muted:#8a9aaa;
   --border:#d0dae6;--bg:#f5f8fc;--white:#ffffff;
   --sand:#faf6ee;--sand-line:#e9e0d1;--sand-ink:#8a6d3b;
-  --serif:'Noto Serif KR',Georgia,'Times New Roman',serif;
+  --font:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',system-ui,'Segoe UI',Roboto,sans-serif;
+  --font-head:var(--font);
   --max:860px;--radius:16px;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;scroll-padding-top:76px}
-body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);line-height:1.7;font-size:15px;min-height:100vh;-webkit-font-smoothing:antialiased;word-break:keep-all}
+body{font-family:var(--font);background:var(--bg);color:var(--text);line-height:1.72;font-size:15px;min-height:100vh;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;word-break:keep-all}
 .wrap{max-width:var(--max);margin:0 auto;padding:0 1.35rem}
 a{color:inherit}
 ::selection{background:var(--accent-light);color:var(--navy)}
@@ -117,7 +117,7 @@ img{max-width:100%}
 .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.22),transparent)}
 .hero-grid{position:relative;z-index:1;display:grid;grid-template-columns:1.32fr .88fr;gap:2.4rem;align-items:end}
 .hero-badge{display:inline-block;font-size:10px;font-weight:500;letter-spacing:.15em;color:rgba(255,255,255,.66);text-transform:uppercase;border-left:2px solid rgba(142,194,248,.7);padding-left:.6rem;margin-bottom:1rem;line-height:1.4}
-.hero h1{font-family:var(--serif);font-size:31px;font-weight:600;color:#fff;line-height:1.46;letter-spacing:-.015em;word-break:keep-all}
+.hero h1{font-family:var(--font-head);font-size:31px;font-weight:600;color:#fff;line-height:1.46;letter-spacing:-.015em;word-break:keep-all}
 .hero h1 .hl{color:#9ecaf8}
 .hero-lead{margin-top:1rem;font-size:14px;font-weight:400;color:rgba(255,255,255,.9);line-height:1.85;letter-spacing:-.01em}
 .hero-lead::before{content:"— ";color:rgba(158,202,248,.85)}
@@ -162,7 +162,7 @@ img{max-width:100%}
 .sec-head.l{text-align:left}
 .kicker{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.16em;color:var(--accent);text-transform:uppercase;margin-bottom:.55rem}
 .kicker.light{color:#8ec2f8}
-.sec-title{font-family:var(--serif);font-size:22px;font-weight:600;color:var(--navy);letter-spacing:-.02em;line-height:1.45}
+.sec-title{font-family:var(--font-head);font-size:22px;font-weight:600;color:var(--navy);letter-spacing:-.02em;line-height:1.45}
 .sec-title.light{color:#fff}
 .sec-sub{font-size:12.5px;color:var(--text-muted);line-height:1.8;margin-top:.5rem}
 .sec-sub.light{color:rgba(255,255,255,.62)}
@@ -171,8 +171,8 @@ img{max-width:100%}
 .core-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem}
 .core-card{position:relative;background:var(--white);border:1px solid var(--border);border-radius:var(--radius);padding:1.3rem 1.25rem 1.2rem;overflow:hidden;display:flex;flex-direction:column}
 .core-card::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent-light)}
-.core-num{font-family:var(--serif);font-size:12px;font-weight:600;letter-spacing:.12em;color:var(--accent);margin-bottom:.5rem}
-.core-card h3{font-family:var(--serif);font-size:17px;font-weight:600;color:var(--navy);letter-spacing:-.02em;line-height:1.45}
+.core-num{font-family:var(--font-head);font-size:12px;font-weight:600;letter-spacing:.12em;color:var(--accent);margin-bottom:.5rem}
+.core-card h3{font-family:var(--font-head);font-size:17px;font-weight:600;color:var(--navy);letter-spacing:-.02em;line-height:1.45}
 .core-card p{font-size:12.6px;color:var(--text-mid);line-height:1.85;margin-top:.5rem}
 .core-list{list-style:none;margin-top:.8rem;display:grid;gap:.28rem}
 .core-list li{position:relative;padding-left:.85rem;font-size:11.5px;color:var(--text-mid);line-height:1.6}
@@ -219,7 +219,7 @@ img{max-width:100%}
 .ask-answer[hidden]{display:none}
 .ans-q{font-size:11.5px;color:var(--text-muted);line-height:1.6;margin-bottom:.5rem}
 .ans-q b{color:var(--navy);font-weight:600}
-.ans-title{font-family:var(--serif);font-size:16.5px;font-weight:600;color:var(--navy);line-height:1.5;letter-spacing:-.01em}
+.ans-title{font-family:var(--font-head);font-size:16.5px;font-weight:600;color:var(--navy);line-height:1.5;letter-spacing:-.01em}
 .ans-body{font-size:12.8px;color:var(--text-mid);line-height:1.95;margin-top:.55rem}
 .ans-body strong{color:var(--navy);font-weight:600}
 .ans-links{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.85rem}
@@ -244,7 +244,7 @@ img{max-width:100%}
 .doc-label{font-size:9.5px;font-weight:600;letter-spacing:.15em;color:rgba(255,255,255,.5);text-transform:uppercase}
 .doc-name{font-size:14px;font-weight:600;color:#fff;margin-top:2px;line-height:1.4}
 .doc-name small{display:block;font-size:10.5px;font-weight:400;color:rgba(255,255,255,.55);margin-top:2px;letter-spacing:.02em}
-.doc-quote{font-family:var(--serif);font-size:14px;font-weight:500;color:#fff;line-height:1.8;letter-spacing:-.01em;padding-left:.85rem;border-left:3px solid #7eb8f7;word-break:keep-all}
+.doc-quote{font-family:var(--font-head);font-size:14px;font-weight:500;color:#fff;line-height:1.8;letter-spacing:-.01em;padding-left:.85rem;border-left:3px solid #7eb8f7;word-break:keep-all}
 .doc-quote em{font-style:normal;color:#a9d0fa}
 .doc-tags{display:flex;flex-wrap:wrap;gap:.35rem}
 .dtag{font-size:10.5px;font-weight:500;padding:3px 9px;border-radius:999px;color:rgba(255,255,255,.74);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.14)}
@@ -305,23 +305,38 @@ img{max-width:100%}
 .note-meta{display:flex;align-items:center;gap:.5rem;margin-bottom:.7rem}
 .note-cat{display:inline-block;font-size:10px;font-weight:600;letter-spacing:.02em;color:#5c6a79;background:#f2f5f9;border-radius:999px;padding:3px 9px;line-height:1.6;white-space:nowrap}
 .note-date{font-size:10.5px;font-weight:500;color:#9aa6b3;letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
-.note-title{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-family:var(--serif);font-size:14.5px;font-weight:700;color:#16273a;line-height:1.6;letter-spacing:-.015em}
+.note-title{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-family:var(--font-head);font-size:14.5px;font-weight:700;color:#16273a;line-height:1.6;letter-spacing:-.015em}
 .note-sum{display:-webkit-box;-webkit-line-clamp:5;line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;font-size:12.2px;color:#6b7684;line-height:1.85;margin-top:.55rem}
 .note-go{margin-top:auto;padding-top:.95rem;font-size:11.5px;font-weight:700;color:var(--accent);letter-spacing:.01em;transition:transform .18s,color .18s}
 .note a:hover .note-go{transform:translateX(3px);color:var(--navy)}
 
-/* ── STORIES ──────────────────────────── */
-.stories{margin-top:3.2rem;padding:2.9rem 0;background:linear-gradient(152deg,#123a6b 0%,#10335E 58%,#0a2240 100%);color:#fff}
-.stories-grid{display:grid;grid-template-columns:1.12fr .88fr;gap:1.8rem;align-items:center}
-.stories h2{font-family:var(--serif);font-size:21px;font-weight:600;line-height:1.5;letter-spacing:-.02em}
-.stories p{font-size:12.6px;color:rgba(255,255,255,.68);line-height:1.95;margin-top:.7rem}
-.stories-btns{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1.3rem}
-.stories-btns .pill{font-size:12px;padding:.62rem 1rem}
-.slots{list-style:none;display:grid;gap:.55rem}
-.slot{display:flex;flex-direction:column;gap:.15rem;border:1px dashed rgba(255,255,255,.26);border-radius:12px;padding:.75rem .9rem;background:rgba(255,255,255,.035)}
-.slot b{font-size:12px;font-weight:700;color:#fff;letter-spacing:-.01em}
-.slot em{font-style:normal;font-size:11px;color:rgba(255,255,255,.55);line-height:1.5}
-.slot i{font-style:normal;font-size:9.5px;font-weight:600;letter-spacing:.09em;color:rgba(255,255,255,.38);margin-top:.15rem}
+/* ── STORIES · 네이버 플레이스 방문자 리뷰 ── */
+.stories{margin-top:3.2rem;padding:3rem 0 2.7rem;background:linear-gradient(152deg,#123a6b 0%,#10335E 58%,#0a2240 100%);color:#fff}
+.stories-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1.2rem;flex-wrap:wrap}
+.stories-txt{min-width:0}
+.stories-title{font-family:var(--font-head);font-size:22px;font-weight:700;line-height:1.45;letter-spacing:-.03em;color:#fff}
+.stories-sub{font-size:12.6px;color:rgba(255,255,255,.66);line-height:1.9;margin-top:.6rem;max-width:48ch}
+.stories-side{display:flex;flex-direction:column;align-items:flex-end;gap:.75rem;flex-shrink:0}
+.rv-total{display:flex;align-items:baseline;gap:.32rem;line-height:1}
+.rv-total b{font-size:29px;font-weight:700;letter-spacing:-.03em;color:#fff;font-variant-numeric:tabular-nums}
+.rv-total span{font-size:11px;font-weight:600;letter-spacing:.02em;color:rgba(255,255,255,.56)}
+.stories-side .pill{font-size:12px;padding:.66rem 1.05rem}
+.rv-list{list-style:none;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.85rem;margin-top:1.7rem;align-items:stretch}
+.rv{display:flex;flex-direction:column;background:#fff;border:1px solid rgba(255,255,255,.55);border-radius:15px;padding:1.1rem 1.15rem 1rem;box-shadow:0 18px 34px -30px rgba(0,0,0,.9)}
+.rv-top{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem;margin-bottom:.7rem}
+.rv-tag{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:-.01em;color:#255aa0;background:#e3eefb;border-radius:999px;padding:3px 9px;line-height:1.55}
+.rv-visit{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:-.01em;color:#8a6d3b;background:var(--sand);border:1px solid var(--sand-line);border-radius:999px;padding:3px 9px;line-height:1.55}
+.rv-text{font-size:12.7px;color:#23323f;line-height:1.92;letter-spacing:-.008em;word-break:keep-all}
+.rv-meta{display:flex;align-items:center;gap:.4rem;margin-top:auto;padding-top:.85rem;font-size:10.5px;color:#93a0ad;font-weight:500}
+.rv-meta::before{content:"";flex:1;height:1px;background:#eaeff5;order:-1;margin-right:.15rem}
+.rv-meta .rv-who{font-weight:600;color:#5d6b79;letter-spacing:.01em}
+.rv-meta .rv-date{font-variant-numeric:tabular-nums}
+.rv-meta .rv-dot{color:#c6d0da}
+.stories-foot{display:flex;align-items:center;gap:.85rem;flex-wrap:wrap;margin-top:1.35rem;justify-content:center}
+.stories-foot a{font-size:11.5px;font-weight:600;color:#a9cdf5;text-decoration:none;border-bottom:1px solid rgba(169,205,245,.32);padding-bottom:1px;transition:color .16s,border-color .16s}
+.stories-foot a:hover{color:#fff;border-bottom-color:rgba(255,255,255,.6)}
+.stories-foot .sep{font-size:10px;color:rgba(255,255,255,.24)}
+.rv-note{margin-top:1.2rem;font-size:10.5px;color:rgba(255,255,255,.4);line-height:1.8;text-align:center}
 
 /* ── TOOLS ────────────────────────────── */
 .tools{padding-top:3.1rem}
@@ -351,6 +366,14 @@ img{max-width:100%}
 .foot-disc a{color:rgba(255,255,255,.72);text-decoration:none;border-bottom:1px solid rgba(255,255,255,.2)}
 .foot-ref{margin-top:1rem;font-size:10.5px;color:rgba(255,255,255,.28);letter-spacing:.03em}
 
+/* ── TYPEFACE TUNING (Pretendard) ─────── */
+.hero h1{font-weight:700;letter-spacing:-.032em;line-height:1.42}
+.sec-title,.stories-title{font-weight:700;letter-spacing:-.03em}
+.core-card h3,.core-card.feat h3,.ans-title,.note-title,.cv-title,.vp-name{font-weight:700;letter-spacing:-.025em}
+.core-card p,.core-list li,.note-sum,.tool-desc,.qdesc{letter-spacing:-.005em}
+.doc-quote,.vp-quote,.bk-t{letter-spacing:-.012em}
+.kicker,.hero-badge,.hours-k,.rv-total span{letter-spacing:.14em}
+
 /* ── RESPONSIVE ───────────────────────── */
 @media(max-width:820px){
   .cards{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -364,7 +387,10 @@ img{max-width:100%}
   .hero-desc{font-size:12px}
   .ask-grid{grid-template-columns:1fr;gap:1.2rem}
   .ask{padding:2.4rem 0 2.5rem}
-  .stories-grid{grid-template-columns:1fr;gap:1.4rem}
+  .stories-head{flex-direction:column;align-items:flex-start;gap:1rem}
+  .stories-side{flex-direction:row;flex-wrap:wrap;align-items:center;gap:.9rem}
+  .rv-list{grid-template-columns:1fr;gap:.75rem}
+  .stories-sub{max-width:none}
   .core-card.feat .core-list{grid-template-columns:1fr}
   .core-card.wide{grid-template-columns:1fr;gap:.6rem}
   .notes-head{align-items:flex-start}
@@ -425,10 +451,10 @@ img{max-width:100%}
 .vp-cap b{font-size:9.5px;font-weight:700;letter-spacing:.1em;color:var(--navy)}
 
 .vp-body{padding:1.75rem 1.8rem 1.65rem;display:flex;flex-direction:column;gap:.95rem;min-width:0}
-.vp-name{font-family:var(--serif);font-size:30px;font-weight:600;color:var(--navy);letter-spacing:-.02em;line-height:1.2;display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
-.vp-name span{font-family:'Noto Sans KR',sans-serif;font-size:11px;font-weight:700;color:var(--navy);background:var(--accent-light);border:1px solid #c9dcf3;border-radius:6px;padding:2px 8px;letter-spacing:.01em;line-height:1.5}
+.vp-name{font-family:var(--font-head);font-size:30px;font-weight:600;color:var(--navy);letter-spacing:-.02em;line-height:1.2;display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+.vp-name span{font-family:var(--font);font-size:11px;font-weight:700;color:var(--navy);background:var(--accent-light);border:1px solid #c9dcf3;border-radius:6px;padding:2px 8px;letter-spacing:.01em;line-height:1.5}
 .vp-org{font-size:12.3px;color:var(--text-muted);margin-top:-.5rem;letter-spacing:.01em}
-.vp-quote{font-family:var(--serif);font-size:13.8px;font-weight:500;color:var(--navy);line-height:1.85;letter-spacing:-.01em;border-left:3px solid var(--accent-light);padding-left:.85rem;word-break:keep-all}
+.vp-quote{font-family:var(--font-head);font-size:13.8px;font-weight:500;color:var(--navy);line-height:1.85;letter-spacing:-.01em;border-left:3px solid var(--accent-light);padding-left:.85rem;word-break:keep-all}
 .vp-play{font-style:normal;color:var(--accent);font-weight:600}
 .vp-foot{margin-top:auto;padding-top:.7rem;border-top:1px dashed #e6eef8;width:100%}
 .vp-more{display:inline-flex;align-items:center;gap:.3rem;font-size:11.3px;font-weight:600;color:var(--navy);text-decoration:none;border-bottom:1px solid rgba(16,51,94,.24);padding-bottom:1px;line-height:1.6;transition:color .15s,border-color .15s}
@@ -453,7 +479,7 @@ img{max-width:100%}
 .cv{scroll-margin-top:1.5rem;margin-top:.9rem;background:var(--white);border:1px solid var(--border);border-radius:18px;padding:1.45rem 1.55rem 1.3rem;box-shadow:0 18px 40px -34px rgba(16,51,94,.8)}
 .cv-head{display:flex;align-items:flex-end;justify-content:space-between;gap:.8rem 1rem;flex-wrap:wrap;margin-bottom:.95rem}
 .cv-kicker{font-size:9.5px;font-weight:700;letter-spacing:.16em;color:var(--accent);text-transform:uppercase;line-height:1.5}
-.cv-title{font-family:var(--serif);font-size:18px;font-weight:600;color:var(--navy);letter-spacing:-.02em;line-height:1.45;margin-top:.15rem}
+.cv-title{font-family:var(--font-head);font-size:18px;font-weight:600;color:var(--navy);letter-spacing:-.02em;line-height:1.45;margin-top:.15rem}
 .cv-sum{font-size:10.3px;color:var(--text-muted);line-height:1.7;font-variant-numeric:tabular-nums;padding-bottom:.15rem}
 .cv-sum b{color:var(--navy);font-weight:700}
 .cv-tabs{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:1rem}
@@ -466,8 +492,8 @@ img{max-width:100%}
 .cv-panel[hidden]{display:none}
 .bk-grid{display:grid;grid-template-columns:1fr 1fr;gap:.4rem .5rem;list-style:none}
 .bk{display:flex;gap:.5rem;align-items:flex-start;padding:.55rem .65rem;border:1px solid #e9f0f8;border-radius:10px;background:#fbfdff}
-.bk-n{font-family:var(--serif);font-size:10.5px;font-weight:600;color:#a7b8c9;letter-spacing:.03em;flex-shrink:0;padding-top:.12rem}
-.bk-t{font-family:var(--serif);font-size:13px;font-weight:600;color:var(--navy);line-height:1.5;letter-spacing:-.015em}
+.bk-n{font-family:var(--font-head);font-size:10.5px;font-weight:600;color:#a7b8c9;letter-spacing:.03em;flex-shrink:0;padding-top:.12rem}
+.bk-t{font-family:var(--font-head);font-size:13px;font-weight:600;color:var(--navy);line-height:1.5;letter-spacing:-.015em}
 .bk-role{display:inline-block;font-size:9px;font-weight:700;margin-top:.22rem;padding:1px 6px;border-radius:4px;line-height:1.6;letter-spacing:.01em;white-space:nowrap}
 .bk-note{display:flex;align-items:center;padding:.3rem .2rem .3rem .7rem;border-left:2px solid #e1ebf7;font-size:10.2px;color:var(--text-muted);line-height:1.75}
 .r-write{background:var(--navy);color:#fff}
@@ -475,7 +501,7 @@ img{max-width:100%}
 .r-check{background:#f4ead7;color:var(--sand-ink)}
 .pp-grid{display:grid;gap:.4rem}
 .pp{padding:.6rem .8rem;border:1px solid #e6eef7;border-left:3px solid #b9d4f0;border-radius:4px 10px 10px 4px;background:#fbfdff;display:flex;gap:.6rem;align-items:flex-start}
-.pp-n{font-family:var(--serif);font-size:10.5px;font-weight:600;color:#a7b8c9;padding-top:.2rem;flex-shrink:0}
+.pp-n{font-family:var(--font-head);font-size:10.5px;font-weight:600;color:#a7b8c9;padding-top:.2rem;flex-shrink:0}
 .pp-t{font-size:12.3px;font-weight:500;color:var(--navy);line-height:1.6;letter-spacing:.002em;overflow-wrap:anywhere}
 .tr-grid{display:grid;grid-template-columns:1fr 1fr;gap:.4rem .55rem}
 .tr{display:flex;gap:.45rem;align-items:flex-start;padding:.5rem .6rem;border:1px solid #e6eef7;border-radius:10px;background:#fbfdff}
@@ -1035,21 +1061,72 @@ img{max-width:100%}
 </section>
 
 <section class="stories" id="stories">
-  <div class="wrap stories-grid">
-    <div>
-      <span class="kicker light">회복 이야기</span>
-      <h2>아이들의 회복 기록, 준비하고 있습니다</h2>
-      <p>심장 · 신장 · 만성질환으로 오래 다닌 아이들의 실제 진료 이야기를 보호자님 동의를 받은 뒤 사진과 함께 순서대로 올리겠습니다. 그전까지는 블로그와 플레이스에 남겨 주신 기록으로 먼저 만나보세요.</p>
-      <div class="stories-btns">
-        <a class="pill pill-primary" href="http://place.map.kakao.com/623638988" target="_blank" rel="noopener">플레이스 방문 리뷰</a>
-        <a class="pill pill-ghost" href="https://m.blog.naver.com/wecarevet" target="_blank" rel="noopener">블로그 진료 이야기</a>
+  <div class="wrap">
+    <div class="stories-head">
+      <div class="stories-txt">
+        <span class="kicker light">네이버 플레이스 · 방문자 리뷰</span>
+        <h2 class="stories-title">보호자님이 남겨 주신 진료 후기</h2>
+        <p class="stories-sub">네이버 플레이스에 남겨 주신 방문자 리뷰 가운데 최근 후기를 그대로 옮겼습니다. 작성자 표기는 개인정보 보호를 위해 일부만 남겼습니다.</p>
+      </div>
+      <div class="stories-side">
+        <div class="rv-total"><b>190</b><span>방문자 리뷰</span></div>
+        <a class="pill pill-primary" href="https://m.place.naver.com/hospital/1451154106/review/visitor" target="_blank" rel="noopener">네이버 플레이스 전체 리뷰 보기 →</a>
       </div>
     </div>
-    <ul class="slots">
-      <li class="slot"><b>심장</b><em>심초음파 · 약물 관리 기록</em><i>사진 준비 중</i></li>
-      <li class="slot"><b>신장</b><em>IRIS 단계별 관리 기록</em><i>사진 준비 중</i></li>
-      <li class="slot"><b>만성질환</b><em>장기 내원 아이들의 홈케어</em><i>사진 준비 중</i></li>
+    <ul class="rv-list">
+      <li class="rv">
+        <div class="rv-top">
+          <span class="rv-tag">충분히 설명하고 치료해요</span>
+          <span class="rv-visit">첫 방문</span>
+        </div>
+        <p class="rv-text">지금은 무지개 다리를 건넜지만 몇년전 제가 키우던 고양이 책임지고 끝까지 치료해주시던 수의사분 병원입니다. 현재 키우는 고양이가 방광염에 걸려서 타병원 진료받다 호전도 안되고 검사 결과도 처음듣는 병명이라 답답한 마음에 연락드리고 방문했는데 의외로 간단한 문제였고 고양이 상황에 맞게 진단내려주셨어요.. 절대 과잉진료 안하시고 항상 보호자+반려동물 입장에서 진료하시는건 변함없으시네요 ㅎㅎ 여기 원장님 진짜진짜 공부도 열심히하시고 진료도 엄청 잘보세요..!!</p>
+        <div class="rv-meta"><span class="rv-who">jy***</span><span class="rv-dot">·</span><span class="rv-date">2026.11.14</span></div>
+      </li>
+      <li class="rv">
+        <div class="rv-top">
+          <span class="rv-tag">반려동물을 잘 다뤄줘요</span>
+          <span class="rv-visit">첫 방문</span>
+        </div>
+        <p class="rv-text">노견 강아지 초음파 보려고 방문했어요. 저희 강아지는 덩치도 크고 겁이 많습니다. 초음파 같은 검사를 한 번도 받아본적이 없어서 검사를 할 수 있을지 걱정 많이 하고 왔는데 원장님이랑 다른 선생님들께서 너무 잘 도와주셔서 무사히 검사 마칠 수 있었습니다. 아무래도 소형견에 비해 컨트롤 하기 힘들다보니 병원 다닐때마다 눈치도 보이고 그랬는데 원장님 열정 넘치시고 테크니션 선생님들께서도 먼저 이것저것 봐주시려하셔서 너무 감사했어요. 원장님께 질문도 이것저것 많이 했는데 다 잘 들어주시고 이해하기 쉽게 설명해주십니다. 노견에 접어들고 건강에 이상이 생기면서 아이 끝까지 맡길 수 있는 병원을 찾던 찰나에 좋은 병원을 찾은 것 같습니다. 감사합니다.</p>
+        <div class="rv-meta"><span class="rv-who">bac****</span><span class="rv-dot">·</span><span class="rv-date">2026.11.14</span></div>
+      </li>
+      <li class="rv">
+        <div class="rv-top">
+          <span class="rv-visit">4번째 방문</span>
+        </div>
+        <p class="rv-text">과잉진료 전혀 없구요. 늘 최섬을 다해서 진료해주시는 원장님! 무조건 믿고 가는 위케오동물의료센터에요.</p>
+        <div class="rv-meta"><span class="rv-who">보***</span><span class="rv-dot">·</span><span class="rv-date">2026.11.09</span></div>
+      </li>
+      <li class="rv">
+        <div class="rv-top">
+          <span class="rv-tag">믿고 맡길 수 있어요</span>
+          <span class="rv-visit">첫 방문</span>
+        </div>
+        <p class="rv-text">이차병원에서 입원 후 아이의 상태가 걱정되어 이곳을 추천받아 왔습니다. 집 앞에 이렇게 좋은 병원이 있었는데 그동안 유목민처럼 떠돌아다녔네요…먼저 원장님이 정말 동물을 사랑하시고 전문적인 소양을 갖추셔서 보호자가 불안하지 않게 해주십니다. 플랜을 체계적으로 세워주시고 시뮬레이션 하신후 신중히 시행하시고 , 또한 다른 방법을 취해야 할때는 과감하게 해주시는 점이 정말 너무 감사했습니다. 자세한 설명과 객관적인 자료, 폭넓은 지식으로 진료방향을 충분히 납득시켜 주시는 것도 다른 병원에서 경험해볼 수 없는 일이었습니다. 진짜 진료가 힘든 아이인데 항상 파이팅 넘치게 힘 주시고 같이 해주시고 있어서 정말 감사드립니다. 완전히 다 나은후에 불사조 밤톨로 후기 올리려 했는데 지금도 너무 감사해서 ^^ 다 나은후에 또 올리도록 하겠습니다~!! 테크니션 분들도 항상 친절하고 밝게 맞아주시고 애들을 따뜻하게 대해주셔서 기분이 좋습니다. 시설도 깨끗하고 깔끔해서 어느것 하나 부족한게 없는 병원 입니다. 2차병원에서 하는 진료와 검사를 부족하지 않게 다 받아볼 수 있는 진정한 우리 아이 주치의 병원이라 정말 좋습니다. 그동안도 감사드리고 앞으로도 이렇게 쭉 좋은 병원으로 계속 남아주길 바랄게요~!!! 파이팅!!!</p>
+        <div class="rv-meta"><span class="rv-who">바**</span><span class="rv-dot">·</span><span class="rv-date">2026.10.27</span></div>
+      </li>
+      <li class="rv">
+        <div class="rv-top">
+          <span class="rv-tag">직원이 친절해요</span>
+          <span class="rv-visit">첫 방문</span>
+        </div>
+        <p class="rv-text">아기 강아지 분양받고 접종하려고 방문했는데 직원분들도 정말 친절하시고 원장선생님이 설명을 너무 잘해주세요! 귓병 있는 줄도 몰랐는데 하나하나 다 체크해 주시고 진료도 정말 꼼꼼하게 봐주셨습니다. 꼼꼼하고 친절한 진료 감사드려요!</p>
+        <div class="rv-meta"><span class="rv-who">베***</span><span class="rv-dot">·</span><span class="rv-date">2026.09.21</span></div>
+      </li>
+      <li class="rv">
+        <div class="rv-top">
+          <span class="rv-visit">2번째 방문</span>
+        </div>
+        <p class="rv-text">과잉 없이 필요한 진료만 해주시고 설명도 상세하게 잘 해주세요~ 보통 초음파 볼때 안에 따로 들어가서 찍고 나오는데 초음파실에 함께 들어가서 초음파를 직접 보여주시는 것도 좋았어요~^^</p>
+        <div class="rv-meta"><span class="rv-who">복***</span><span class="rv-dot">·</span><span class="rv-date">2026.07.20</span></div>
+      </li>
     </ul>
+    <div class="stories-foot">
+      <a href="http://place.map.kakao.com/623638988" target="_blank" rel="noopener">카카오맵 플레이스 리뷰</a>
+      <span class="sep">|</span>
+      <a href="https://m.blog.naver.com/wecarevet" target="_blank" rel="noopener">블로그 진료 이야기</a>
+    </div>
+    <p class="rv-note">리뷰 본문은 네이버 플레이스에 공개된 방문자 리뷰를 그대로 옮겼습니다. 전체 리뷰 920건 가운데 방문자 리뷰 190건입니다.</p>
   </div>
 </section>
 
