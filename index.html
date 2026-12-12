@@ -289,21 +289,25 @@ img{max-width:100%}
 .dcard-arrow{font-size:15px;color:var(--accent);flex-shrink:0;transition:transform .18s}
 .dcard:hover .dcard-arrow{transform:translateX(3px)}
 
-/* ── BLOG NOTES ───────────────────────── */
-.notes{margin-top:3.2rem;padding:3rem 0 3.1rem;background:var(--sand);border-top:1px solid var(--sand-line);border-bottom:1px solid var(--sand-line)}
-.notes-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1.2rem;flex-wrap:wrap;margin-bottom:1.3rem}
-.notes-head .kicker{color:var(--sand-ink)}
-.notes-all{font-size:11.5px;font-weight:600;color:var(--navy);text-decoration:none;border-bottom:1px solid rgba(16,51,94,.28);padding-bottom:2px;white-space:nowrap;line-height:1.5}
-.notes-all:hover{border-bottom-color:var(--navy)}
-.note-list{list-style:none;display:grid;gap:.55rem}
-.note a{display:grid;grid-template-columns:74px 1fr 16px;gap:.95rem;align-items:start;background:#fff;border:1px solid var(--sand-line);border-radius:13px;padding:.95rem 1.05rem;text-decoration:none;transition:transform .18s,box-shadow .18s,border-color .18s}
-.note a:hover{transform:translateY(-2px);border-color:#cdbfa4;box-shadow:0 14px 26px -20px rgba(90,70,30,.55)}
-.note-date{font-size:11px;font-weight:600;color:#9c907b;letter-spacing:.02em;font-variant-numeric:tabular-nums;padding-top:.15rem}
-.note-body{min-width:0}
-.note-cat{display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.08em;color:var(--sand-ink);background:#f4ead7;border-radius:4px;padding:2px 6px;margin-bottom:.35rem;line-height:1.5}
-.note-title{display:block;font-family:var(--serif);font-size:14px;font-weight:600;color:var(--navy);line-height:1.6;letter-spacing:-.01em}
-.note-sum{display:block;font-size:11.5px;color:#6d675b;line-height:1.8;margin-top:.3rem}
-.note-go{font-size:13px;color:#a2906e;padding-top:.2rem;transition:transform .18s}
+/* ── BLOG NOTES (3열 썸네일 카드) ─────── */
+.notes{margin-top:3.2rem;padding:3.2rem 0 3.4rem;background:#fff;border-top:1px solid #edf1f6;border-bottom:1px solid #edf1f6}
+.notes-head{display:flex;align-items:flex-end;justify-content:space-between;gap:1.2rem;flex-wrap:wrap;margin-bottom:1.75rem}
+.notes-head .kicker{color:var(--accent)}
+.notes-all{display:inline-flex;align-items:center;gap:.35rem;font-size:11.5px;font-weight:600;color:var(--navy);text-decoration:none;background:#fff;border:1px solid #e2e8f0;border-radius:999px;padding:.56rem 1.05rem;white-space:nowrap;line-height:1.4;transition:border-color .18s,background .18s,transform .18s}
+.notes-all:hover{border-color:#c3d1e2;background:var(--navy-xlight);transform:translateY(-1px)}
+.note-list{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.15rem;align-items:stretch}
+.note{display:flex;min-width:0}
+.note a{display:flex;flex-direction:column;width:100%;background:#fff;border:1px solid #eceff4;border-radius:15px;overflow:hidden;text-decoration:none;transition:transform .18s,box-shadow .18s,border-color .18s}
+.note a:hover{transform:translateY(-3px);border-color:#d9e2ee;box-shadow:0 20px 34px -26px rgba(16,51,94,.55)}
+.note-thumb{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#f1f4f9}
+.note-thumb-empty{background:linear-gradient(135deg,#eef3fa 0%,#dfe9f6 100%)}
+.note-body{display:flex;flex-direction:column;flex:1;padding:1rem 1.05rem 1.1rem}
+.note-meta{display:flex;align-items:center;gap:.5rem;margin-bottom:.7rem}
+.note-cat{display:inline-block;font-size:10px;font-weight:600;letter-spacing:.02em;color:#5c6a79;background:#f2f5f9;border-radius:999px;padding:3px 9px;line-height:1.6;white-space:nowrap}
+.note-date{font-size:10.5px;font-weight:500;color:#9aa6b3;letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.note-title{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-family:var(--serif);font-size:14.5px;font-weight:700;color:#16273a;line-height:1.6;letter-spacing:-.015em}
+.note-sum{display:-webkit-box;-webkit-line-clamp:5;line-clamp:5;-webkit-box-orient:vertical;overflow:hidden;font-size:12.2px;color:#6b7684;line-height:1.85;margin-top:.55rem}
+.note-go{margin-top:auto;padding-top:.95rem;font-size:11.5px;font-weight:700;color:var(--accent);letter-spacing:.01em;transition:transform .18s,color .18s}
 .note a:hover .note-go{transform:translateX(3px);color:var(--navy)}
 
 /* ── STORIES ──────────────────────────── */
@@ -364,6 +368,7 @@ img{max-width:100%}
   .core-card.feat .core-list{grid-template-columns:1fr}
   .core-card.wide{grid-template-columns:1fr;gap:.6rem}
   .notes-head{align-items:flex-start}
+  .note-list{grid-template-columns:repeat(2,minmax(0,1fr))}
   .doc-card{grid-template-columns:1fr}
   .doc-aside{gap:1rem;padding:1.5rem 1.35rem}
   .doc-body{padding:1.5rem 1.35rem}
@@ -379,9 +384,8 @@ img{max-width:100%}
   .sec-title{font-size:20px}
   .hero h1{font-size:23px}
   .topbar-btns .tbtn.call span{display:none}
-  .note a{display:block;position:relative;padding-right:1.7rem}
-  .note-date{display:block;margin-bottom:.25rem;padding-top:0}
-  .note-go{position:absolute;right:.9rem;top:.85rem;padding-top:0}
+  .note-list{grid-template-columns:1fr;gap:.9rem}
+  .note-sum{-webkit-line-clamp:4;line-clamp:4}
   .tool{padding:.8rem .85rem .75rem}
   .tool-name{font-size:12.5px}
   .tool-desc{font-size:10.5px}
@@ -977,7 +981,7 @@ img{max-width:100%}
       <div>
         <span class="kicker">네이버 블로그 · wecarevet</span>
         <h2 class="sec-title">박성수 원장의 블로그 노트</h2>
-        <p class="sec-sub">진료실에서 겪은 일과 보호자님께 드리고 싶은 이야기를 글로 남깁니다. 최근 글 중 네 편을 골랐습니다.</p>
+        <p class="sec-sub">진료실에서 겪은 일과 보호자님께 드리고 싶은 이야기를 글로 남깁니다. 최근 글 세 편을 골랐습니다.</p>
       </div>
       <a class="notes-all" href="https://m.blog.naver.com/wecarevet" target="_blank" rel="noopener">블로그 전체 보기 →</a>
     </div>
@@ -985,46 +989,44 @@ img{max-width:100%}
     <!-- BLOG_NOTES_START -->
       <li class="note">
         <a href="https://blog.naver.com/wecarevet/224502749007" target="_blank" rel="noopener">
-          <span class="note-date">2026. 12. 03</span>
+          <img class="note-thumb" src="assets/blog/224502749007-c2e94bef.png" alt="21세기에 심장사상충치료제를 잃게되다니, 통탄이 먼저나옵니다." loading="lazy" decoding="async" referrerpolicy="no-referrer">
           <span class="note-body">
-            <span class="note-cat">칼럼</span>
+            <span class="note-meta">
+              <span class="note-cat">칼럼</span>
+              <span class="note-date">2026.12.03</span>
+            </span>
             <span class="note-title">21세기에 심장사상충치료제를 잃게되다니, 통탄이 먼저나옵니다.</span>
             <span class="note-sum">반려견 심장사상충 주사 치료제, 원료난에 단종 예고 진료공백 우려 - 전자신문 최근 수의학계에 안타까운 소식이 전해졌습니다.</span>
+            <span class="note-go">칼럼 읽기 →</span>
           </span>
-          <span class="note-go" aria-hidden="true">→</span>
         </a>
       </li>
       <li class="note">
         <a href="https://blog.naver.com/wecarevet/224433314983" target="_blank" rel="noopener">
-          <span class="note-date">2026. 10. 06</span>
+          <img class="note-thumb" src="assets/blog/224433314983-7cdcfe6c.png" alt="결국에는 행복하&#x27;개&#x27; 사는게 제일 중요하거든요. (feat . 오타니 쇼헤이)" loading="lazy" decoding="async" referrerpolicy="no-referrer">
           <span class="note-body">
-            <span class="note-cat">칼럼</span>
-            <span class="note-title">결국에는 행복하'개' 사는게 제일 중요하거든요. (feat . 오타니 쇼헤이)</span>
+            <span class="note-meta">
+              <span class="note-cat">칼럼</span>
+              <span class="note-date">2026.10.06</span>
+            </span>
+            <span class="note-title">결국에는 행복하&#x27;개&#x27; 사는게 제일 중요하거든요. (feat . 오타니 쇼헤이)</span>
             <span class="note-sum">오타니 쇼헤이가 고등학교 1학년 때 만든 만다라트 목표표에서 시작해, 아이와 함께하는 시간을 어떤 기준으로 계획하고 남길지 풀어 쓴 글.</span>
+            <span class="note-go">칼럼 읽기 →</span>
           </span>
-          <span class="note-go" aria-hidden="true">→</span>
         </a>
       </li>
       <li class="note">
         <a href="https://blog.naver.com/wecarevet/224425378936" target="_blank" rel="noopener">
-          <span class="note-date">2026. 09. 29</span>
+          <img class="note-thumb" src="assets/blog/224425378936-d9573052.png" alt="두 개로 나뉜 우심실 / 심장 기형 Double-Chambered Right Ventricle (DCRV)" loading="lazy" decoding="async" referrerpolicy="no-referrer">
           <span class="note-body">
-            <span class="note-cat">칼럼</span>
+            <span class="note-meta">
+              <span class="note-cat">칼럼</span>
+              <span class="note-date">2026.09.29</span>
+            </span>
             <span class="note-title">두 개로 나뉜 우심실 / 심장 기형 Double-Chambered Right Ventricle (DCRV)</span>
             <span class="note-sum">1살 리트리버 동동이(가명)가 배가 빵빵해진 채 내원해, 복수와 희귀 심장 기형을 감별한 과정. 청진과 심초음파가 왜 필요한지를 보여주는 사례.</span>
+            <span class="note-go">칼럼 읽기 →</span>
           </span>
-          <span class="note-go" aria-hidden="true">→</span>
-        </a>
-      </li>
-      <li class="note">
-        <a href="https://blog.naver.com/wecarevet/224372193004" target="_blank" rel="noopener">
-          <span class="note-date">2026. 08. 08</span>
-          <span class="note-body">
-            <span class="note-cat">칼럼</span>
-            <span class="note-title">관리만 잘되면 할만한 (16살,심장병, 부신종양) (3살, 고양이 심장병 C단계) (10살, 면역매개질환) (14살, 심장병 C단계) 환자 스케일링 마취하기.</span>
-            <span class="note-sum">전신마취 사망률 이야기부터, 심장병·부신종양·면역매개질환을 가진 네 아이의 스케일링 마취를 어떤 순서로 준비했는지.</span>
-          </span>
-          <span class="note-go" aria-hidden="true">→</span>
         </a>
       </li>
     <!-- BLOG_NOTES_END -->
