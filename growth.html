@@ -56,6 +56,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);line-height:
 .hero-desc{font-size:12.5px;color:rgba(255,255,255,.58);line-height:1.8}
 /* SEL BAR */
 .sel-bar{background:var(--navy-dark);border-top:1px solid rgba(255,255,255,.1);padding:1rem 1.25rem .9rem;position:sticky;top:56px;z-index:150}
+@media(max-width:560px){.sel-bar{position:static}}
 .sel-inner{max-width:var(--max);margin:0 auto}
 .sel-row{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
 .sel-row + .sel-row{margin-top:.55rem}
@@ -110,6 +111,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--text-muted) 
 .legend i.dot{width:8px;height:8px;border:0;border-radius:50%;background:var(--red)}
 .tip{position:absolute;pointer-events:none;background:rgba(16,51,94,.95);color:#fff;font-size:10.5px;line-height:1.55;padding:7px 9px;border-radius:7px;transform:translate(-50%,-108%);white-space:nowrap;opacity:0;transition:opacity .1s;z-index:5}
 .tip.on{opacity:1}
+.tip.below{transform:translate(-50%,14%)}
 .tip b{font-weight:700;color:#9fc8f7}
 /* RESULT */
 .res{border-radius:12px;border:1.5px solid var(--border);background:var(--navy-xlight);padding:.95rem 1rem;margin-bottom:.8rem}
@@ -219,7 +221,7 @@ select{background-image:linear-gradient(45deg,transparent 50%,var(--text-muted) 
     </div>
 
     <div class="field" id="bandField">
-      <label for="band">예상 성견 체중대 <span class="opt">(보호자가 보기엔 어려우면 부모 견종으로)</span></label>
+      <label for="band">예상 성견 체중대 <span class="opt">(잘 모르면 부모 견종을 떠올려 보세요)</span></label>
       <select id="band" onchange="G.setBand(this.value)">
         <option value="toy">6.5kg 미만 · 말티즈 · 토이푸들 · 포메라니안 · 치와와</option>
         <option value="small">6.5–9kg · 푸들 · 시츄 · 비숑프리제 · 스피츠</option>
@@ -571,7 +573,11 @@ let chartGeom=null;
 function drawChart(){
   const d=chart(); if(!d) return;
   const svg=document.getElementById('chart');
-  const W=720,H=430,padL=46,padR=64,padT=16,padB=42;
+  const cb=document.querySelector('.chart-box');
+  const narrow=cb&&cb.clientWidth?cb.clientWidth<520:false;
+  const W=narrow?390:720, H=narrow?360:430;
+  const padL=narrow?32:46, padR=narrow?34:64, padT=narrow?12:16, padB=narrow?34:42;
+  const fs=narrow?11:10, fsAxis=narrow?11:10.5;
   const x0=Math.min(6,d.start-1), x1=d.end;
   const yMax=Math.ceil(d.ymax*1.08);
   const plotW=W-padL-padR, plotH=H-padT-padB;
@@ -584,15 +590,15 @@ function drawChart(){
   const yStep=yMax<=10?1:(yMax<=20?2:(yMax<=45?5:10));
   for(let v=0;v<=yMax+1e-6;v+=yStep){
     s+='<line x1="'+padL+'" y1="'+Y(v).toFixed(1)+'" x2="'+(padL+plotW)+'" y2="'+Y(v).toFixed(1)+'" stroke="'+(v===0?'#b9c9dc':'#e7eef7')+'" stroke-width="1"/>';
-    s+='<text x="'+(padL-8)+'" y="'+(Y(v)+3.5).toFixed(1)+'" text-anchor="end" font-size="10" fill="#8a9aaa">'+v+'</text>';
+    s+='<text x="'+(padL-6)+'" y="'+(Y(v)+3.5).toFixed(1)+'" text-anchor="end" font-size="'+fs+'" fill="#8a9aaa">'+v+'</text>';
   }
-  const wStep=(x1-x0)>60?10:((x1-x0)>36?5:5);
+  const wStep=narrow?10:((x1-x0)>60?10:5);
   for(let w=Math.ceil(x0/5)*5;w<=x1;w+=wStep){
     s+='<line x1="'+X(w).toFixed(1)+'" y1="'+padT+'" x2="'+X(w).toFixed(1)+'" y2="'+(padT+plotH)+'" stroke="#eef3fa" stroke-width="1"/>';
-    s+='<text x="'+X(w).toFixed(1)+'" y="'+(H-padB+16)+'" text-anchor="middle" font-size="10" fill="#8a9aaa">'+w+'</text>';
+    s+='<text x="'+X(w).toFixed(1)+'" y="'+(H-padB+fs+3)+'" text-anchor="middle" font-size="'+fs+'" fill="#8a9aaa">'+w+'</text>';
   }
-  s+='<text x="'+(padL+plotW/2)+'" y="'+(H-6)+'" text-anchor="middle" font-size="10.5" font-weight="600" fill="#4a5a6a">생후 주령</text>';
-  s+='<text x="12" y="'+(padT+plotH/2)+'" text-anchor="middle" font-size="10.5" font-weight="600" fill="#4a5a6a" transform="rotate(-90 12 '+(padT+plotH/2)+')">체중 (kg)</text>';
+  s+='<text x="'+(padL+plotW/2)+'" y="'+(H-4)+'" text-anchor="middle" font-size="'+fsAxis+'" font-weight="600" fill="#4a5a6a">생후 주령</text>';
+  s+='<text x="10" y="'+(padT+plotH/2)+'" text-anchor="middle" font-size="'+fsAxis+'" font-weight="600" fill="#4a5a6a" transform="rotate(-90 10 '+(padT+plotH/2)+')">체중 (kg)</text>';
 
   /* 띠 음영: 0.4–99.6, 2–98, 25–75 */
   const path=c=>{let p='';for(let w=d.start;w<=d.end;w+=0.5){const v=valAt(c,w);p+=(p?'L':'M')+X(w).toFixed(1)+' '+Y(v).toFixed(1);}return p;};
@@ -622,7 +628,7 @@ function drawChart(){
     const st=style[c];
     s+='<path d="'+path(c)+'" fill="none" stroke="'+st.c+'" stroke-width="'+st.w+'"'+(st.dash?' stroke-dasharray="'+st.dash+'"':'')+' stroke-linecap="round" stroke-linejoin="round"/>';
     const yEnd=Y(valAt(c,d.end));
-    s+='<text x="'+(padL+plotW+6)+'" y="'+(yEnd+3).toFixed(1)+'" font-size="9" fill="'+st.c+'" font-weight="'+(c==='50.0'?700:500)+'">'+c.replace(/\.0$/,'')+'</text>';
+    s+='<text x="'+(padL+plotW+4)+'" y="'+(yEnd+3).toFixed(1)+'" font-size="'+(narrow?10:9)+'" fill="'+st.c+'" font-weight="'+(c==='50.0'?700:500)+'">'+c.replace(/\.0$/,'')+'</text>';
   });
 
   /* 우리 아이 기록 */
@@ -669,8 +675,12 @@ function bindHover(svg){
       const v=valAt(c,w);
       return '<span style="display:inline-block;min-width:74px">'+c.replace(/\.0$/,'')+'%</span>'+v.toFixed(2)+'kg';
     }).join('<br>');
-    tip.innerHTML='<b>생후 '+Math.round(w)+'주</b><br>'+rows;
-    tip.style.left=p.left+'px'; tip.style.top=(p.top-8)+'px';
+    tip.innerHTML='<b>생후 '+Math.round(w)+'주</b> <span style="opacity:.65;font-size:9.5px">백분위 · 체중</span><br>'+rows;
+    const bw=svg.getBoundingClientRect().width;
+    const lx=Math.max(64,Math.min(bw-64,p.left));
+    tip.style.left=lx+'px'; tip.style.top=p.top+'px';
+    tip.classList.remove('below');
+    if(p.top-tip.offsetHeight-14<0) tip.classList.add('below');
     tip.classList.add('on');
   }
   function hide(){cross.setAttribute('opacity','0');tip.classList.remove('on');}
@@ -680,6 +690,9 @@ function bindHover(svg){
   hit.addEventListener('touchmove',e=>{move(e);},{passive:true});
   hit.addEventListener('touchend',hide);
 }
+
+let rzT=null;
+window.addEventListener('resize',function(){clearTimeout(rzT);rzT=setTimeout(function(){drawChart();},180);});
 
 /* ── 판정 ───────────────────────────────────────────────────── */
 function renderResult(){
