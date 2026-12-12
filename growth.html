@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#10335E">
+<meta name="description" content="위케어동물의료센터 강아지·고양이 성장도표. WALTHAM 자견·자묘 9개 백분위 곡선에 우리 아이 체중을 겹쳐 지금 어느 백분위인지, 라인을 유지하고 있는지 확인합니다.">
+<title>자견·자묘 성장도표 (WALTHAM 백분위) · 위케어동물의료센터</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="canonical" href="https://wecarevet.github.io/wecarevet/growth.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="위케어동물의료센터">
+<meta property="og:title" content="자견·자묘 성장도표 (WALTHAM 백분위) · 위케어동물의료센터">
+<meta property="og:description" content="강아지·고양이 9개 백분위 성장 곡선 위에 우리 아이 체중을 기록하고, 라인이 유지되는지 확인해 보세요.">
+<meta property="og:url" content="https://wecarevet.github.io/wecarevet/growth.html">
+<meta property="og:locale" content="ko_KR">
+<meta property="og:image" content="https://wecarevet.github.io/wecarevet/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://wecarevet.github.io/wecarevet/og-image.png">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+:root{
+  --navy:#10335E;--navy-dark:#0a2240;--navy-light:#e8eef6;--navy-xlight:#f2f6fb;
+  --accent:#2d6cc0;--accent-light:#dde9f8;
+  --text:#1a2a3a;--text-mid:#4a5a6a;--text-muted:#8a9aaa;
+  --border:#d0dae6;--bg:#f5f8fc;--white:#ffffff;
+  --red:#b3261e;--red-bg:#fdf0ef;--red-border:#f0c8c4;
+  --amber:#9a6207;--amber-bg:#fff8e6;--amber-border:#f0dcae;
+  --green:#166534;--green-bg:#eefaf3;--green-border:#c6e9d5;
+  --max:760px;
+  --font:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',system-ui,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:var(--font);background:var(--bg);color:var(--text);line-height:1.7;font-size:15px;min-height:100vh;word-break:keep-all;-webkit-font-smoothing:antialiased;letter-spacing:-.01em}
+/* TOPBAR */
+.topbar{background:var(--navy);padding:0 1.25rem;position:sticky;top:0;z-index:200}
+.topbar-inner{max-width:var(--max);margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:56px;gap:.6rem}
+.logo-group{display:flex;align-items:center;gap:.5rem;min-width:0;text-decoration:none}
+.logo-mark{width:28px;height:28px;border-radius:8px;background:#fff;object-fit:contain;flex-shrink:0;padding:2px;box-shadow:0 1px 3px rgba(0,0,0,.28)}
+.logo-text{color:#fff;font-size:12.5px;font-weight:500;line-height:1.3;white-space:nowrap}
+.logo-text small{display:block;font-size:9.5px;font-weight:300;opacity:.7;letter-spacing:.06em}
+.topbar-btns{display:flex;gap:.35rem;flex-shrink:0}
+.tbtn{display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:6px;font-size:11.5px;font-weight:500;text-decoration:none;cursor:pointer;transition:all .15s;white-space:nowrap;border:none;background:transparent;color:#fff;font-family:inherit}
+.tbtn.call{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.25)}
+.tbtn.kako{background:#FEE500;color:#1a1a1a;border:1px solid #FEE500}
+.tbtn.back{background:rgba(255,255,255,.08);color:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.15);font-size:10.5px}
+@media(max-width:420px){.logo-text{display:none}.logo-mark{width:24px;height:24px}}
+/* HERO */
+.hero{background:var(--navy);padding:1.75rem 1.25rem 1.9rem}
+.hero-inner{max-width:var(--max);margin:0 auto;text-align:center}
+.hero-eyebrow{font-size:10.5px;font-weight:500;letter-spacing:.16em;color:rgba(255,255,255,.45);text-transform:uppercase;margin-bottom:.7rem}
+.hero h1{font-size:21px;font-weight:700;color:#fff;line-height:1.45;margin-bottom:.6rem}
+.hero h1 span{color:#7eb8f7}
+.hero-desc{font-size:12.5px;color:rgba(255,255,255,.58);line-height:1.8}
+/* SEL BAR */
+.sel-bar{background:var(--navy-dark);border-top:1px solid rgba(255,255,255,.1);padding:1rem 1.25rem .9rem;position:sticky;top:56px;z-index:150}
+.sel-inner{max-width:var(--max);margin:0 auto}
+.sel-row{display:flex;align-items:center;gap:.75rem;flex-wrap:wrap}
+.sel-row + .sel-row{margin-top:.55rem}
+.sel-lbl{font-size:11px;font-weight:500;letter-spacing:.1em;color:rgba(255,255,255,.4);min-width:56px;flex-shrink:0}
+.pill-group{display:flex;gap:.4rem;flex-wrap:wrap}
+.pill{padding:7px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.2);font-size:12.5px;font-weight:500;cursor:pointer;background:transparent;color:rgba(255,255,255,.6);transition:all .15s;font-family:inherit;line-height:1.4}
+.pill.active{background:#fff;border-color:#fff;color:var(--navy);font-weight:700}
+.main{max-width:var(--max);margin:0 auto;padding:1.5rem 1.25rem 2.5rem}
+/* NOTE */
+.pnote{display:flex;gap:.5rem;align-items:flex-start;background:var(--navy-xlight);border:1px solid var(--border);border-radius:10px;padding:.8rem .9rem;font-size:11.5px;color:var(--text-mid);line-height:1.7;margin-bottom:1rem}
+.pnote strong{color:var(--navy);font-weight:600}
+/* SECTIONS */
+.sect{background:var(--white);border:1px solid var(--border);border-radius:14px;padding:1.05rem 1.1rem 1.2rem;margin-bottom:1rem}
+.sect-head{display:flex;align-items:flex-start;gap:.6rem;margin-bottom:1rem;padding-bottom:.7rem;border-bottom:1px solid var(--navy-xlight)}
+.sect-num{flex-shrink:0;width:22px;height:22px;border-radius:50%;background:var(--navy);color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.sect-title{font-size:14.5px;font-weight:700;color:var(--navy);line-height:1.5}
+.sect-sub{font-size:11.5px;color:var(--text-muted);line-height:1.6;margin-top:2px}
+.sect-tag{margin-left:auto;flex-shrink:0;font-size:9.5px;font-weight:700;letter-spacing:.08em;color:var(--accent);background:var(--accent-light);border-radius:5px;padding:2px 7px;text-transform:uppercase;line-height:1.8}
+/* FIELDS */
+.field{margin-bottom:.9rem}
+.field:last-child{margin-bottom:0}
+.field > label,.flabel{display:block;font-size:12px;font-weight:600;color:var(--text-mid);margin-bottom:5px}
+.flabel .opt{font-weight:400;color:var(--text-muted);font-size:10.5px;margin-left:4px}
+input[type=text],input[type=number],input[type=date],select{
+  width:100%;font-family:inherit;font-size:16px;color:var(--text);
+  background:var(--navy-xlight);border:1.5px solid var(--border);border-radius:9px;
+  padding:10px 12px;outline:none;transition:border-color .15s,background .15s;line-height:1.5;
+  -webkit-appearance:none;appearance:none;
+}
+input:focus,select:focus{border-color:var(--accent);background:#fff}
+input::placeholder{color:#a9b7c5;font-size:13.5px}
+select{background-image:linear-gradient(45deg,transparent 50%,var(--text-muted) 50%),linear-gradient(135deg,var(--text-muted) 50%,transparent 50%);background-position:calc(100% - 18px) 21px,calc(100% - 13px) 21px;background-size:5px 5px,5px 5px;background-repeat:no-repeat;padding-right:34px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+@media(max-width:520px){.row{grid-template-columns:1fr}}
+.unit-wrap{position:relative}
+.unit-wrap input{padding-right:36px}
+.unit{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:12.5px;color:var(--text-muted);pointer-events:none}
+.hint{font-size:11px;color:var(--text-muted);margin-top:5px;line-height:1.6}
+.hint b{color:var(--text-mid);font-weight:600}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:100%;padding:11px;border-radius:9px;border:1.5px solid var(--navy);background:var(--navy);color:#fff;font-family:inherit;font-size:13.5px;font-weight:600;cursor:pointer;transition:all .15s}
+.btn:active{background:var(--navy-dark)}
+.btn.ghost{background:#fff;color:var(--navy);border-color:var(--border)}
+.btn.sm{width:auto;padding:8px 13px;font-size:12px}
+/* CHART */
+.chart-box{position:relative;margin:0 -4px}
+#chart{display:block;width:100%;height:auto;touch-action:pan-y}
+.legend{display:flex;flex-wrap:wrap;gap:.35rem .9rem;margin-top:.7rem;font-size:10.5px;color:var(--text-muted)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{display:inline-block;width:14px;height:0;border-top:2px solid var(--accent);border-radius:2px}
+.legend i.d{border-top-style:dashed}
+.legend i.mid{border-top-color:var(--navy);border-top-width:3px}
+.legend i.dot{width:8px;height:8px;border:0;border-radius:50%;background:var(--red)}
+.tip{position:absolute;pointer-events:none;background:rgba(16,51,94,.95);color:#fff;font-size:10.5px;line-height:1.55;padding:7px 9px;border-radius:7px;transform:translate(-50%,-108%);white-space:nowrap;opacity:0;transition:opacity .1s;z-index:5}
+.tip.on{opacity:1}
+.tip b{font-weight:700;color:#9fc8f7}
+/* RESULT */
+.res{border-radius:12px;border:1.5px solid var(--border);background:var(--navy-xlight);padding:.95rem 1rem;margin-bottom:.8rem}
+.res.good{background:var(--green-bg);border-color:var(--green-border)}
+.res.warn{background:var(--amber-bg);border-color:var(--amber-border)}
+.res.bad{background:var(--red-bg);border-color:var(--red-border)}
+.res-top{display:flex;align-items:baseline;gap:.5rem;flex-wrap:wrap;margin-bottom:.35rem}
+.res-k{font-size:10.5px;font-weight:700;letter-spacing:.08em;color:var(--text-muted);text-transform:uppercase}
+.res-v{font-size:26px;font-weight:800;color:var(--navy);line-height:1.1;letter-spacing:-.02em}
+.res-v small{font-size:12px;font-weight:600;color:var(--text-mid);margin-left:2px}
+.res-t{font-size:12.5px;color:var(--text-mid);line-height:1.75}
+.res-t b{color:var(--navy);font-weight:700}
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:11px;font-weight:700;line-height:1.6}
+.badge.ok{background:var(--green-bg);color:var(--green);border:1px solid var(--green-border)}
+.badge.warn{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border)}
+.badge.bad{background:var(--red-bg);color:var(--red);border:1px solid var(--red-border)}
+.badge.mute{background:#eef2f7;color:var(--text-muted);border:1px solid var(--border)}
+/* TABLE */
+.tbl{width:100%;border-collapse:collapse;font-size:12px;margin-top:.6rem}
+.tbl th{font-size:10px;font-weight:700;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em;text-align:left;padding:0 6px 6px;border-bottom:1px solid var(--navy-xlight)}
+.tbl td{padding:8px 6px;border-bottom:1px solid #eef2f7;color:var(--text-mid)}
+.tbl td.n{font-weight:700;color:var(--navy);white-space:nowrap}
+.tbl td.r{text-align:right}
+.tbl button{border:0;background:transparent;color:var(--text-muted);font-size:15px;cursor:pointer;padding:2px 4px;line-height:1;font-family:inherit}
+.tbl button:hover{color:var(--red)}
+.empty{font-size:11.5px;color:var(--text-muted);text-align:center;padding:1rem 0;line-height:1.7}
+/* EXPLAIN */
+.acc{border-top:1px solid var(--navy-xlight);margin-top:.8rem;padding-top:.2rem}
+.acc details{border-bottom:1px solid var(--navy-xlight)}
+.acc summary{cursor:pointer;padding:.7rem 0;font-size:12.5px;font-weight:600;color:var(--navy);list-style:none;display:flex;justify-content:space-between;align-items:center;gap:.6rem}
+.acc summary::-webkit-details-marker{display:none}
+.acc summary::after{content:'+';color:var(--text-muted);font-weight:400;font-size:15px}
+.acc details[open] summary::after{content:'–'}
+.acc p{font-size:12px;color:var(--text-mid);line-height:1.85;padding:0 0 .8rem}
+.acc ul{margin:0 0 .8rem 1rem;font-size:12px;color:var(--text-mid);line-height:1.85}
+.src{font-size:10.5px;color:var(--text-muted);line-height:1.8;margin-top:.9rem;padding-top:.8rem;border-top:1px solid var(--navy-xlight)}
+.src b{color:var(--text-mid);font-weight:600}
+.rec-actions{display:flex;gap:.5rem;flex-wrap:wrap}
+#recActions{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.7rem}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(10px);background:var(--navy);color:#fff;font-size:12px;padding:9px 16px;border-radius:999px;opacity:0;transition:all .2s;z-index:900;pointer-events:none;box-shadow:0 6px 18px rgba(16,51,94,.28)}
+.toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+/* FOOT */
+.foot{background:var(--navy-dark);padding:1.6rem 1.25rem 2rem;margin-top:1rem}
+.foot-inner{max-width:var(--max);margin:0 auto}
+.foot-disc{font-size:11.5px;color:rgba(255,255,255,.45);line-height:1.85;margin-bottom:1rem}
+.foot-disc strong{color:rgba(255,255,255,.72);font-weight:500}
+.foot-btns{display:flex;gap:.5rem;flex-wrap:wrap}
+.foot-ref{margin-top:.9rem;font-size:10.5px;color:rgba(255,255,255,.2)}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <a class="logo-group" href="index.html" aria-label="위케어동물의료센터 홈"><img class="logo-mark" src="logo-mark.png" width="28" height="28" alt=""><div class="logo-text">위케어 동물의료센터<small>WECARE Animal Medical Center</small></div></a>
+    <div class="topbar-btns">
+      <a class="tbtn back" href="index.html">← 전체 안내</a>
+      <a class="tbtn call" href="tel:031-994-6346">📞 <span>031-994-6346</span></a>
+      <a class="tbtn kako" href="http://pf.kakao.com/_lxhxmxnG" target="_blank" rel="noopener">💬 카카오톡</a>
+    </div>
+  </div>
+</div>
+
+<div class="hero">
+  <div class="hero-inner">
+    <div class="hero-eyebrow">WECARE · 성장 · 백분위</div>
+    <h1>우리 아이는 <span>제 속도로</span><br>크고 있을까요?</h1>
+    <p class="hero-desc">WALTHAM 공식 성장도표의 9개 백분위 곡선 위에 체중을 기록해 보세요.<br>지금 어느 선에 있는지, 그 선을 따라가고 있는지 한눈에 보입니다.</p>
+  </div>
+</div>
+
+<div class="sel-bar">
+  <div class="sel-inner">
+    <div class="sel-row">
+      <span class="sel-lbl">아이 종류</span>
+      <div class="pill-group" role="group" aria-label="아이 종류">
+        <button type="button" class="pill active" data-sp="dog" onclick="G.setSpecies('dog')">🐶 강아지</button>
+        <button type="button" class="pill" data-sp="cat" onclick="G.setSpecies('cat')">🐱 고양이</button>
+      </div>
+    </div>
+    <div class="sel-row">
+      <span class="sel-lbl">성별</span>
+      <div class="pill-group" role="group" aria-label="성별">
+        <button type="button" class="pill active" data-sex="male" onclick="G.setSex('male')">남아</button>
+        <button type="button" class="pill" data-sex="female" onclick="G.setSex('female')">여아</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+
+  <div class="pnote">
+    <span style="font-size:15px;flex-shrink:0" aria-hidden="true">🔒</span>
+    <span><strong>입력한 체중과 생년월일은 이 기기(브라우저)에만 저장</strong>됩니다. 서버로 보내지 않고, 다음에 다시 열어도 이어서 기록할 수 있습니다. 필요 없으면 아래 <strong>기록 전체 삭제</strong>를 눌러 주세요.</span>
+  </div>
+
+  <!-- ① 아이 정보 -->
+  <div class="sect">
+    <div class="sect-head">
+      <div class="sect-num">1</div>
+      <div>
+        <div class="sect-title">아이 정보</div>
+        <div class="sect-sub">성견이 되면 몇 kg쯤 될 아이인지 고르면 그에 맞는 도표를 불러옵니다.</div>
+      </div>
+      <span class="sect-tag">Profile</span>
+    </div>
+
+    <div class="field" id="bandField">
+      <label for="band">예상 성견 체중대 <span class="opt">(보호자가 보기엔 어려우면 부모 견종으로)</span></label>
+      <select id="band" onchange="G.setBand(this.value)">
+        <option value="toy">6.5kg 미만 · 말티즈 · 토이푸들 · 포메라니안 · 치와와</option>
+        <option value="small">6.5–9kg · 푸들 · 시츄 · 비숑프리제 · 스피츠</option>
+        <option value="medsmall" selected>9–15kg · 웰시코기 · 비글 · 코카스파니엘</option>
+        <option value="medlarge">15–30kg · 진돗개 · 보더콜리 · 사모예드</option>
+        <option value="large">30–40kg · 골든리트리버 · 래브라도</option>
+        <option value="giant">40–47.5kg · 그레이트덴 · 버니즈마운틴독</option>
+        <option value="giantplus">47.5kg 초과 · 마스티프 · 세인트버나드</option>
+      </select>
+      <p class="hint" id="bandHint"></p>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="week">지금 나이 <span class="opt">주령</span></label>
+        <div class="unit-wrap"><input type="number" id="week" min="4" max="80" step="0.5" inputmode="decimal" placeholder="예: 14" oninput="G.setWeek(this.value)"><span class="unit">주</span></div>
+      </div>
+      <div class="field">
+        <label for="birth">또는 생년월일</label>
+        <input type="date" id="birth" onchange="G.setBirth(this.value)">
+      </div>
+    </div>
+    <p class="hint" id="ageHint">생년월일을 넣으면 오늘 기준 주령을 자동으로 계산해 드립니다.</p>
+  </div>
+
+  <!-- ② 체중 기록 -->
+  <div class="sect">
+    <div class="sect-head">
+      <div class="sect-num">2</div>
+      <div>
+        <div class="sect-title">체중 재고 기록하기</div>
+        <div class="sect-sub">같은 체중계로, 같은 시간대(가급적 아침 공복)에 재면 선이 훨씬 잘 보입니다.</div>
+      </div>
+      <span class="sect-tag">Record</span>
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="kg">오늘 체중</label>
+        <div class="unit-wrap"><input type="number" id="kg" min="0.1" max="120" step="0.01" inputmode="decimal" placeholder="예: 6.4"><span class="unit">kg</span></div>
+      </div>
+      <div class="field">
+        <label for="mdate">측정일</label>
+        <input type="date" id="mdate" onchange="G.setMeasureDate(this.value)">
+      </div>
+    </div>
+    <button class="btn" type="button" onclick="G.addRecord()">＋ 기록에 추가하기</button>
+    <p class="hint">과거에 쟀던 체중도 그 날짜로 넣어 두면 성장선을 거슬러 그려 드립니다.</p>
+
+    <div id="recWrap"></div>
+    <div id="recActions" style="margin-top:.7rem">
+      <button class="btn ghost sm" type="button" onclick="G.exportSummary()">요약 복사</button>
+      <button class="btn ghost sm" type="button" onclick="G.clearAll()">기록 전체 삭제</button>
+    </div>
+  </div>
+
+  <!-- ③ 성장 곡선 -->
+  <div class="sect">
+    <div class="sect-head">
+      <div class="sect-num">3</div>
+      <div>
+        <div class="sect-title">성장 곡선</div>
+        <div class="sect-sub" id="chartSub">WALTHAM 자견 성장도표 · 남아 · 9–15kg</div>
+      </div>
+      <span class="sect-tag">Chart</span>
+    </div>
+    <div class="chart-box">
+      <svg id="chart" viewBox="0 0 720 430" role="img" aria-label="WALTHAM 성장 백분위 곡선과 우리 아이 체중 기록"></svg>
+      <div class="tip" id="tip"></div>
+    </div>
+    <div class="legend">
+      <span><i class="mid"></i>50백분위</span>
+      <span><i></i>25·75백분위</span>
+      <span><i class="d"></i>2·9·91·98백분위</span>
+      <span><i class="d" style="border-top-color:#b9c9dc"></i>0.4·99.6백분위</span>
+      <span><i class="dot"></i>우리 아이</span>
+    </div>
+  </div>
+
+  <!-- ④ 지금 어디쯤 -->
+  <div class="sect">
+    <div class="sect-head">
+      <div class="sect-num">4</div>
+      <div>
+        <div class="sect-title">지금 어디쯤인가요</div>
+        <div class="sect-sub">최근 기록을 기준으로 백분위와 흐름을 판정합니다.</div>
+      </div>
+      <span class="sect-tag">Result</span>
+    </div>
+    <div id="result"></div>
+  </div>
+
+  <!-- ⑤ 읽는 법 -->
+  <div class="sect">
+    <div class="sect-head">
+      <div class="sect-num">5</div>
+      <div>
+        <div class="sect-title">성장도표, 이렇게 읽어 주세요</div>
+        <div class="sect-sub">WALTHAM이 공식 도표에 적어 둔 해석 원칙을 그대로 옮겼습니다.</div>
+      </div>
+      <span class="sect-tag">Guide</span>
+    </div>
+
+    <div class="acc">
+      <details open>
+        <summary>50백분위가 목표는 아닙니다</summary>
+        <p>같은 나이의 아이들 100마리 중 50마리가 그 아래, 50마리가 그 위에 있다는 뜻일 뿐입니다. 50백분위에 맞추려고 사료를 늘리거나 줄이면 오히려 해가 됩니다. <b>99.6백분위도, 0.4백분위도 목표가 아닙니다.</b> 중요한 것은 숫자 하나가 아니라 <b>자기 선을 따라가는지</b>입니다.</p>
+      </details>
+      <details>
+        <summary>‘채널’을 따라 꾸준히 크면 정상입니다</summary>
+        <p>두 백분위 선 사이의 띠를 채널이라고 합니다. 처음 잰 체중이 25~50백분위 사이라면, 몇 주 뒤에도 그 띠 안에 있으면 정상적인 성장입니다. 처음 위치가 어디였는지는 중요하지 않습니다.</p>
+      </details>
+      <details>
+        <summary>두 개 이상 선을 급하게 넘으면 확인이 필요합니다</summary>
+        <p>짧은 기간에 <b>두 칸 이상 위로</b> 올라가면 과체중·과급여 가능성, <b>두 칸 이상 아래로</b> 내려가면 성장 지연·영양 부족·질환 가능성을 생각합니다. 이 계산기는 그런 변화를 자동으로 표시해 드리지만, 판단은 진찰과 함께 해야 합니다.</p>
+      </details>
+      <details>
+        <summary>선이 평평해지면(성장 정체) 수의사와 상담하세요</summary>
+        <p>성견 체중에 가까워지면 곡선이 자연스럽게 평평해집니다. 하지만 아직 한창 클 나이인데 체중이 2~3주째 그대로라면, 사료량·기생충·소화기 문제를 확인해야 합니다.</p>
+      </details>
+      <details>
+        <summary>이 도표가 시작되는 나이가 있습니다</summary>
+        <p id="startNote">공식 곡선은 자견 11주령, 자묘 7주령부터 시작합니다. 그보다 어린 시기에는 공식 백분위가 없으므로 계산기가 백분위를 표시하지 않습니다 — 없는 값을 지어내지 않기 위해서입니다.</p>
+      </details>
+    </div>
+
+    <p class="src">
+      <b>출처</b> · WALTHAM™ Petcare Science Institute 공식 성장도표(Puppy / Kitten Growth Chart, 2026)의 9개 백분위(0.4th·2nd·9th·25th·50th·75th·91st·98th·99.6th) 곡선을 PDF 원본에서 그대로 추출해 사용했습니다. 곡선 값은 임의로 만들거나 보정하지 않았습니다.<br>
+      이 페이지는 보호자 교육용입니다. 개별 아이의 진단을 대신하지 않으며, 성장 이상이 의심되면 진찰과 검사가 필요합니다.
+    </p>
+  </div>
+
+</div>
+
+<footer class="foot">
+  <div class="foot-inner">
+    <p class="foot-disc">
+      <strong>위케어동물의료센터</strong> · WECARE Animal Medical Center<br>
+      문의사항이 있으시면 언제든지 연락 주세요.<br>
+      진료시간 · 월·화·목·토·일 10:00–20:00 / 금 10:00–16:00 / 수요일 정기휴무
+    </p>
+    <div class="foot-btns">
+      <a class="tbtn call" href="tel:031-994-6346">📞 031-994-6346</a>
+      <a class="tbtn kako" href="http://pf.kakao.com/_lxhxmxnG" target="_blank" rel="noopener">💬 카카오톡 문의</a>
+    </div>
+    <p class="foot-ref">WECARE Animal Medical Center · wecarevet.github.io/wecarevet</p>
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ── WALTHAM 공식 성장도표 (PDF 벡터에서 추출) ───────────────── */
+const DATA = {"dog":{"male":{"toy":{"start":11,"end":56,"c":{"0.4":[0.61,0.66,0.69,0.73,0.76,0.79,0.82,0.85,0.88,0.9,0.93,0.95,0.97,0.99,1.0,1.02,1.03,1.05,1.06,1.07,1.08,1.09,1.1,1.11,1.11,1.12,1.13,1.13,1.14,1.14,1.14,1.15,1.15,1.15,1.16,1.16,1.16,1.16,1.16,1.17,1.17,1.17,1.17,1.18,1.18,1.19],"2.0":[0.73,0.79,0.84,0.88,0.93,0.97,1.01,1.05,1.08,1.11,1.15,1.18,1.2,1.23,1.25,1.28,1.3,1.32,1.34,1.35,1.37,1.38,1.4,1.41,1.42,1.43,1.44,1.45,1.46,1.47,1.47,1.48,1.48,1.49,1.49,1.5,1.5,1.51,1.51,1.51,1.52,1.52,1.53,1.53,1.53,1.54],"9.0":[0.9,0.97,1.03,1.09,1.15,1.2,1.25,1.3,1.35,1.39,1.44,1.47,1.51,1.55,1.58,1.61,1.64,1.67,1.69,1.72,1.74,1.76,1.78,1.79,1.81,1.83,1.84,1.85,1.87,1.88,1.89,1.9,1.91,1.92,1.93,1.93,1.94,1.95,1.96,1.96,1.97,1.98,1.98,1.99,2.0,2.0],"25.0":[1.11,1.2,1.27,1.35,1.42,1.49,1.56,1.62,1.68,1.74,1.79,1.84,1.89,1.93,1.98,2.02,2.06,2.09,2.12,2.16,2.19,2.21,2.24,2.27,2.29,2.31,2.33,2.35,2.37,2.38,2.4,2.42,2.43,2.44,2.45,2.46,2.48,2.49,2.5,2.5,2.51,2.52,2.53,2.54,2.55,2.56],"50.0":[1.39,1.5,1.59,1.69,1.78,1.86,1.95,2.02,2.1,2.17,2.23,2.3,2.36,2.42,2.47,2.52,2.57,2.62,2.66,2.7,2.74,2.78,2.81,2.84,2.87,2.9,2.93,2.96,2.98,3.0,3.02,3.04,3.06,3.08,3.1,3.12,3.13,3.15,3.16,3.17,3.19,3.2,3.21,3.22,3.23,3.25],"75.0":[1.72,1.84,1.96,2.08,2.19,2.3,2.4,2.5,2.6,2.69,2.78,2.86,2.94,3.01,3.08,3.15,3.21,3.26,3.31,3.36,3.41,3.46,3.5,3.54,3.58,3.61,3.64,3.67,3.7,3.73,3.75,3.77,3.8,3.82,3.84,3.85,3.87,3.89,3.91,3.92,3.94,3.95,3.97,3.99,4.0,4.02],"91.0":[2.14,2.29,2.44,2.58,2.72,2.85,2.97,3.09,3.2,3.3,3.4,3.5,3.59,3.67,3.75,3.83,3.9,3.97,4.04,4.1,4.15,4.21,4.26,4.3,4.35,4.39,4.43,4.46,4.5,4.53,4.56,4.59,4.61,4.64,4.66,4.68,4.7,4.71,4.73,4.75,4.76,4.77,4.79,4.8,4.81,4.82],"98.0":[2.65,2.83,3.01,3.18,3.34,3.5,3.64,3.78,3.91,4.03,4.15,4.26,4.36,4.46,4.55,4.64,4.72,4.8,4.87,4.94,5.0,5.06,5.12,5.17,5.21,5.26,5.3,5.34,5.37,5.41,5.44,5.46,5.49,5.51,5.54,5.56,5.58,5.59,5.61,5.63,5.64,5.66,5.67,5.68,5.69,5.7],"99.6":[3.26,3.47,3.68,3.87,4.05,4.22,4.39,4.55,4.69,4.83,4.96,5.09,5.2,5.31,5.42,5.51,5.6,5.68,5.76,5.84,5.9,5.97,6.03,6.08,6.13,6.17,6.22,6.25,6.29,6.32,6.35,6.38,6.4,6.42,6.44,6.46,6.48,6.49,6.5,6.52,6.53,6.54,6.54,6.55,6.56,6.57]},"ymax":6.57},"small":{"start":11,"end":60,"c":{"0.4":[1.12,1.24,1.34,1.44,1.54,1.63,1.72,1.8,1.88,1.96,2.03,2.1,2.16,2.22,2.28,2.33,2.38,2.43,2.48,2.52,2.56,2.59,2.63,2.66,2.69,2.72,2.74,2.77,2.79,2.81,2.83,2.85,2.87,2.88,2.9,2.91,2.92,2.93,2.94,2.96,2.97,2.98,2.99,3.0,3.01,3.02,3.03,3.04,3.05,3.06],"2.0":[1.36,1.5,1.63,1.75,1.87,1.98,2.09,2.19,2.29,2.38,2.46,2.55,2.62,2.7,2.77,2.83,2.9,2.95,3.01,3.06,3.11,3.15,3.2,3.24,3.27,3.31,3.34,3.37,3.4,3.42,3.45,3.47,3.49,3.51,3.53,3.55,3.56,3.58,3.59,3.61,3.62,3.63,3.65,3.66,3.67,3.68,3.69,3.71,3.72,3.73],"9.0":[1.68,1.84,2.0,2.14,2.28,2.42,2.54,2.67,2.78,2.89,2.99,3.09,3.18,3.27,3.35,3.43,3.5,3.57,3.64,3.7,3.76,3.81,3.86,3.91,3.96,4.0,4.04,4.08,4.11,4.14,4.17,4.2,4.22,4.25,4.27,4.29,4.31,4.33,4.35,4.37,4.38,4.4,4.41,4.43,4.44,4.46,4.47,4.49,4.5,4.51],"25.0":[2.03,2.23,2.42,2.6,2.76,2.92,3.07,3.22,3.35,3.48,3.6,3.72,3.83,3.93,4.03,4.12,4.2,4.28,4.36,4.43,4.49,4.55,4.61,4.66,4.7,4.75,4.78,4.82,4.86,4.9,4.93,4.97,5.0,5.04,5.07,5.09,5.12,5.14,5.17,5.19,5.21,5.22,5.24,5.26,5.27,5.29,5.3,5.31,5.33,5.34],"50.0":[2.47,2.7,2.92,3.13,3.32,3.51,3.68,3.85,4.0,4.15,4.29,4.42,4.54,4.65,4.76,4.87,4.96,5.05,5.13,5.21,5.29,5.36,5.42,5.48,5.54,5.59,5.64,5.69,5.73,5.77,5.81,5.84,5.87,5.9,5.93,5.96,5.98,6.0,6.03,6.04,6.07,6.08,6.1,6.12,6.14,6.16,6.17,6.19,6.21,6.23],"75.0":[2.98,3.25,3.51,3.75,3.97,4.19,4.38,4.57,4.75,4.91,5.07,5.21,5.35,5.48,5.6,5.71,5.82,5.92,6.01,6.1,6.18,6.25,6.32,6.39,6.45,6.51,6.56,6.61,6.66,6.7,6.74,6.78,6.81,6.84,6.87,6.9,6.92,6.95,6.97,7.0,7.02,7.04,7.06,7.08,7.09,7.11,7.13,7.15,7.17,7.2],"91.0":[3.56,3.87,4.16,4.44,4.7,4.94,5.17,5.39,5.59,5.78,5.96,6.13,6.29,6.44,6.58,6.7,6.82,6.93,7.03,7.12,7.2,7.28,7.36,7.43,7.49,7.55,7.61,7.66,7.71,7.76,7.8,7.84,7.88,7.91,7.95,7.98,8.01,8.03,8.06,8.08,8.1,8.12,8.14,8.16,8.18,8.2,8.22,8.24,8.26,8.28],"98.0":[4.25,4.59,4.92,5.23,5.53,5.81,6.08,6.33,6.57,6.79,6.99,7.18,7.36,7.53,7.67,7.81,7.93,8.05,8.16,8.26,8.36,8.45,8.53,8.61,8.68,8.75,8.81,8.87,8.92,8.97,9.02,9.06,9.1,9.13,9.17,9.2,9.23,9.26,9.28,9.3,9.33,9.35,9.37,9.39,9.41,9.43,9.45,9.47,9.49,9.51],"99.6":[4.99,5.39,5.77,6.12,6.46,6.77,7.06,7.34,7.6,7.85,8.07,8.29,8.49,8.67,8.84,8.99,9.13,9.26,9.38,9.48,9.58,9.68,9.77,9.85,9.93,10.0,10.07,10.14,10.2,10.25,10.3,10.35,10.39,10.43,10.47,10.5,10.53,10.56,10.59,10.61,10.64,10.66,10.68,10.7,10.71,10.73,10.74,10.76,10.77,10.79]},"ymax":10.79},"medsmall":{"start":11,"end":65,"c":{"0.4":[1.21,1.33,1.44,1.55,1.66,1.76,1.85,1.95,2.04,2.13,2.21,2.29,2.36,2.44,2.5,2.57,2.63,2.69,2.75,2.8,2.84,2.89,2.93,2.97,3.0,3.03,3.06,3.08,3.1,3.12,3.15,3.18,3.21,3.23,3.26,3.28,3.3,3.32,3.34,3.36,3.38,3.4,3.41,3.42,3.44,3.45,3.46,3.47,3.48,3.49,3.5,3.51,3.52,3.53,3.53],"2.0":[1.72,1.89,2.06,2.22,2.38,2.54,2.68,2.83,2.96,3.1,3.23,3.35,3.47,3.58,3.69,3.8,3.9,3.99,4.08,4.16,4.24,4.32,4.39,4.44,4.5,4.55,4.6,4.65,4.7,4.74,4.78,4.83,4.87,4.9,4.94,4.97,5.01,5.04,5.07,5.1,5.13,5.16,5.19,5.21,5.24,5.26,5.28,5.3,5.32,5.34,5.36,5.38,5.4,5.42,5.43],"9.0":[2.29,2.53,2.77,3.0,3.22,3.44,3.64,3.84,4.03,4.21,4.38,4.55,4.71,4.86,5.01,5.14,5.28,5.4,5.52,5.63,5.73,5.83,5.92,5.99,6.07,6.14,6.2,6.27,6.33,6.39,6.45,6.5,6.55,6.6,6.65,6.7,6.74,6.78,6.82,6.86,6.9,6.93,6.97,7.0,7.03,7.06,7.09,7.12,7.14,7.17,7.19,7.22,7.24,7.26,7.29],"25.0":[2.95,3.25,3.54,3.82,4.09,4.36,4.62,4.86,5.1,5.33,5.55,5.76,5.96,6.15,6.33,6.5,6.66,6.8,6.94,7.06,7.18,7.3,7.41,7.51,7.61,7.7,7.79,7.87,7.95,8.02,8.09,8.15,8.21,8.27,8.32,8.38,8.42,8.47,8.51,8.55,8.59,8.62,8.66,8.69,8.72,8.76,8.79,8.82,8.85,8.87,8.9,8.93,8.96,8.99,9.03],"50.0":[3.62,3.98,4.34,4.68,5.0,5.32,5.63,5.92,6.2,6.47,6.73,6.97,7.21,7.43,7.64,7.84,8.03,8.21,8.38,8.54,8.68,8.81,8.92,9.04,9.14,9.24,9.34,9.43,9.51,9.6,9.67,9.74,9.81,9.88,9.94,10.0,10.05,10.11,10.15,10.2,10.24,10.29,10.32,10.36,10.4,10.43,10.46,10.49,10.52,10.55,10.58,10.6,10.63,10.65,10.68],"75.0":[4.34,4.77,5.18,5.58,5.97,6.34,6.69,7.04,7.36,7.67,7.97,8.25,8.52,8.77,9.01,9.23,9.44,9.64,9.82,9.98,10.14,10.28,10.41,10.54,10.66,10.77,10.88,10.98,11.08,11.17,11.25,11.33,11.4,11.47,11.54,11.6,11.66,11.71,11.76,11.81,11.85,11.89,11.93,11.96,12.0,12.03,12.06,12.09,12.12,12.14,12.17,12.2,12.22,12.24,12.27],"91.0":[5.18,5.69,6.17,6.63,7.07,7.49,7.88,8.26,8.62,8.95,9.27,9.57,9.86,10.13,10.38,10.62,10.85,11.06,11.25,11.44,11.61,11.78,11.93,12.07,12.2,12.32,12.44,12.54,12.64,12.73,12.82,12.89,12.97,13.03,13.1,13.15,13.21,13.26,13.3,13.34,13.38,13.42,13.45,13.49,13.52,13.55,13.58,13.61,13.63,13.66,13.69,13.71,13.74,13.77,13.8],"98.0":[6.11,6.67,7.21,7.72,8.21,8.67,9.11,9.53,9.93,10.31,10.67,11.0,11.32,11.62,11.89,12.15,12.39,12.62,12.82,13.01,13.18,13.33,13.48,13.62,13.75,13.87,13.98,14.08,14.18,14.26,14.35,14.42,14.49,14.55,14.61,14.67,14.72,14.76,14.81,14.84,14.88,14.91,14.94,14.97,15.0,15.02,15.05,15.07,15.09,15.11,15.14,15.16,15.18,15.21,15.23],"99.6":[7.14,7.75,8.33,8.89,9.41,9.91,10.39,10.84,11.27,11.67,12.05,12.4,12.74,13.05,13.34,13.61,13.85,14.08,14.29,14.48,14.65,14.8,14.95,15.09,15.21,15.33,15.44,15.54,15.63,15.72,15.79,15.87,15.93,15.99,16.05,16.1,16.14,16.18,16.22,16.25,16.28,16.31,16.33,16.35,16.37,16.39,16.4,16.42,16.43,16.45,16.46,16.47,16.49,16.5,16.52]},"ymax":16.52},"medlarge":{"start":11,"end":70,"c":{"0.4":[3.0,3.39,3.79,4.19,4.6,5.02,5.43,5.85,6.26,6.67,7.07,7.46,7.84,8.21,8.56,8.9,9.22,9.52,9.8,10.06,10.29,10.5,10.7,10.88,11.05,11.21,11.36,11.5,11.63,11.75,11.87,11.98,12.08,12.17,12.26,12.34,12.41,12.48,12.55,12.61,12.66,12.71,12.76,12.81,12.85,12.89,12.93,12.96,13.0,13.03,13.06,13.1,13.13,13.16,13.2,13.23,13.27,13.3,13.35,13.39],"2.0":[4.24,4.76,5.3,5.85,6.39,6.94,7.49,8.03,8.57,9.1,9.61,10.1,10.58,11.04,11.47,11.89,12.27,12.63,12.96,13.26,13.56,13.84,14.09,14.33,14.54,14.74,14.93,15.09,15.24,15.38,15.51,15.63,15.74,15.83,15.92,16.0,16.08,16.15,16.22,16.29,16.36,16.42,16.48,16.54,16.59,16.63,16.68,16.71,16.75,16.79,16.82,16.86,16.89,16.92,16.95,16.99,17.02,17.06,17.1,17.15],"9.0":[5.57,6.21,6.85,7.5,8.16,8.82,9.47,10.12,10.76,11.38,11.99,12.57,13.14,13.67,14.18,14.66,15.11,15.53,15.91,16.27,16.6,16.91,17.19,17.46,17.7,17.92,18.13,18.32,18.49,18.65,18.8,18.93,19.05,19.17,19.27,19.37,19.46,19.54,19.62,19.69,19.76,19.83,19.88,19.94,19.99,20.04,20.08,20.12,20.16,20.2,20.24,20.28,20.31,20.35,20.38,20.42,20.45,20.49,20.52,20.56],"25.0":[6.79,7.54,8.29,9.05,9.81,10.56,11.31,12.04,12.76,13.46,14.14,14.8,15.43,16.04,16.61,17.15,17.66,18.14,18.57,18.95,19.3,19.63,19.93,20.22,20.48,20.72,20.95,21.16,21.35,21.53,21.7,21.85,21.99,22.12,22.24,22.35,22.45,22.54,22.63,22.71,22.78,22.85,22.91,22.97,23.03,23.08,23.13,23.17,23.21,23.26,23.29,23.33,23.37,23.4,23.44,23.47,23.51,23.54,23.58,23.62],"50.0":[7.9,8.76,9.62,10.48,11.33,12.17,13.0,13.81,14.61,15.38,16.12,16.84,17.52,18.17,18.79,19.37,19.92,20.43,20.9,21.33,21.73,22.12,22.47,22.79,23.09,23.36,23.61,23.83,24.04,24.23,24.4,24.56,24.7,24.84,24.96,25.07,25.18,25.27,25.37,25.46,25.54,25.62,25.69,25.76,25.82,25.88,25.94,25.99,26.04,26.09,26.13,26.17,26.21,26.25,26.28,26.32,26.35,26.38,26.41,26.44],"75.0":[9.11,10.06,11.01,11.95,12.87,13.79,14.68,15.55,16.4,17.22,18.02,18.78,19.51,20.21,20.87,21.5,22.09,22.64,23.16,23.64,24.08,24.46,24.81,25.14,25.45,25.73,26.0,26.24,26.47,26.68,26.88,27.05,27.22,27.37,27.5,27.63,27.74,27.84,27.93,28.01,28.07,28.15,28.24,28.32,28.4,28.47,28.54,28.6,28.66,28.71,28.75,28.8,28.84,28.87,28.91,28.94,28.97,28.99,29.02,29.04],"91.0":[10.43,11.43,12.43,13.43,14.43,15.4,16.36,17.3,18.21,19.09,19.94,20.76,21.54,22.28,22.98,23.64,24.26,24.84,25.37,25.87,26.32,26.72,27.09,27.43,27.75,28.05,28.33,28.58,28.82,29.03,29.23,29.41,29.58,29.73,29.87,30.0,30.11,30.21,30.3,30.38,30.46,30.55,30.64,30.72,30.8,30.87,30.93,31.0,31.05,31.1,31.15,31.19,31.23,31.26,31.29,31.32,31.34,31.36,31.38,31.39],"98.0":[11.87,12.94,14.0,15.06,16.11,17.14,18.15,19.13,20.09,21.01,21.9,22.75,23.56,24.33,25.06,25.75,26.39,27.0,27.56,28.08,28.55,28.96,29.34,29.69,30.01,30.32,30.59,30.85,31.09,31.3,31.5,31.69,31.85,32.01,32.14,32.27,32.38,32.48,32.57,32.65,32.73,32.83,32.91,32.99,33.06,33.12,33.18,33.23,33.28,33.33,33.37,33.41,33.44,33.47,33.5,33.53,33.55,33.57,33.6,33.62],"99.6":[13.3,14.42,15.54,16.65,17.75,18.82,19.87,20.89,21.88,22.83,23.75,24.62,25.46,26.25,27.0,27.71,28.37,28.99,29.57,30.1,30.57,30.99,31.38,31.74,32.07,32.38,32.65,32.91,33.14,33.35,33.55,33.72,33.89,34.04,34.18,34.31,34.43,34.54,34.65,34.75,34.84,34.9,34.96,35.02,35.07,35.12,35.17,35.21,35.25,35.29,35.33,35.36,35.4,35.43,35.46,35.49,35.52,35.55,35.58,35.61]},"ymax":35.61},"large":{"start":11,"end":75,"c":{"0.4":[3.98,4.52,5.08,5.65,6.23,6.82,7.41,7.99,8.58,9.17,9.75,10.32,10.88,11.43,11.97,12.49,12.99,13.48,13.94,14.38,14.8,15.19,15.56,15.9,16.27,16.61,16.93,17.22,17.49,17.74,17.96,18.18,18.37,18.55,18.72,18.88,19.03,19.17,19.3,19.43,19.55,19.67,19.79,19.9,20.0,20.09,20.18,20.26,20.35,20.43,20.51,20.59,20.66,20.74,20.81,20.88,20.95,21.01,21.07,21.14,21.2,21.26,21.32,21.37,21.43],"2.0":[5.22,5.97,6.72,7.46,8.2,8.94,9.66,10.38,11.09,11.78,12.46,13.13,13.77,14.4,15.01,15.6,16.17,16.71,17.23,17.72,18.19,18.63,19.05,19.43,19.78,20.1,20.41,20.69,20.95,21.19,21.42,21.63,21.82,22.0,22.16,22.32,22.45,22.58,22.69,22.8,22.89,22.98,23.06,23.15,23.26,23.36,23.45,23.53,23.61,23.68,23.75,23.81,23.86,23.92,23.97,24.02,24.07,24.12,24.17,24.22,24.27,24.33,24.39,24.45,24.51],"9.0":[6.61,7.52,8.43,9.32,10.2,11.07,11.92,12.76,13.57,14.37,15.14,15.9,16.62,17.33,18.0,18.65,19.28,19.87,20.44,20.98,21.48,21.96,22.41,22.82,23.21,23.56,23.85,24.12,24.37,24.6,24.82,25.02,25.21,25.39,25.55,25.69,25.83,25.95,26.06,26.16,26.26,26.34,26.42,26.48,26.54,26.59,26.65,26.73,26.8,26.86,26.93,26.99,27.04,27.09,27.14,27.19,27.23,27.27,27.31,27.34,27.38,27.41,27.44,27.46,27.49],"25.0":[8.12,9.14,10.16,11.16,12.16,13.14,14.1,15.04,15.96,16.85,17.72,18.55,19.36,20.13,20.87,21.58,22.25,22.88,23.48,24.04,24.56,25.04,25.49,25.89,26.28,26.64,26.96,27.26,27.53,27.77,28.0,28.19,28.37,28.53,28.67,28.8,28.91,29.02,29.11,29.19,29.26,29.33,29.4,29.45,29.48,29.52,29.56,29.6,29.64,29.68,29.72,29.76,29.8,29.84,29.88,29.92,29.96,30.0,30.04,30.08,30.12,30.16,30.19,30.23,30.27],"50.0":[9.64,10.81,11.96,13.08,14.18,15.25,16.3,17.32,18.3,19.25,20.18,21.06,21.91,22.73,23.51,24.25,24.96,25.63,26.27,26.86,27.42,27.94,28.43,28.87,29.28,29.65,29.99,30.27,30.52,30.74,30.95,31.13,31.3,31.46,31.6,31.73,31.84,31.95,32.03,32.11,32.18,32.23,32.28,32.32,32.35,32.37,32.43,32.48,32.54,32.58,32.62,32.66,32.69,32.72,32.75,32.77,32.79,32.81,32.83,32.85,32.86,32.88,32.9,32.92,32.94],"75.0":[11.15,12.43,13.69,14.92,16.12,17.29,18.42,19.52,20.59,21.61,22.6,23.55,24.46,25.33,26.16,26.94,27.68,28.39,29.05,29.66,30.24,30.78,31.27,31.73,32.14,32.51,32.83,33.12,33.38,33.62,33.83,34.02,34.18,34.33,34.47,34.58,34.68,34.77,34.85,34.91,34.97,35.02,35.07,35.11,35.15,35.19,35.22,35.25,35.28,35.3,35.32,35.34,35.36,35.37,35.39,35.4,35.42,35.43,35.45,35.47,35.48,35.51,35.53,35.56,35.59],"91.0":[12.8,14.16,15.49,16.8,18.09,19.34,20.55,21.73,22.87,23.97,25.03,26.04,27.01,27.94,28.81,29.65,30.43,31.17,31.86,32.51,33.11,33.67,34.18,34.64,35.06,35.43,35.77,36.05,36.33,36.58,36.81,37.0,37.18,37.33,37.46,37.57,37.67,37.75,37.81,37.87,37.91,37.94,37.96,38.0,38.06,38.11,38.15,38.18,38.21,38.23,38.25,38.26,38.27,38.28,38.29,38.29,38.29,38.3,38.3,38.31,38.32,38.33,38.34,38.37,38.39],"98.0":[14.32,15.82,17.29,18.72,20.11,21.46,22.77,24.04,25.26,26.43,27.55,28.62,29.64,30.62,31.54,32.41,33.24,34.01,34.74,35.41,36.04,36.62,37.15,37.64,38.08,38.47,38.82,39.14,39.42,39.68,39.9,40.1,40.28,40.43,40.56,40.67,40.77,40.86,40.93,40.99,41.04,41.08,41.12,41.16,41.19,41.22,41.25,41.27,41.29,41.3,41.31,41.32,41.33,41.33,41.33,41.34,41.34,41.35,41.36,41.37,41.38,41.4,41.42,41.44,41.48],"99.6":[15.97,17.54,19.09,20.59,22.05,23.47,24.84,26.17,27.44,28.67,29.85,30.97,32.05,33.08,34.05,34.98,35.87,36.7,37.49,38.22,38.88,39.48,40.04,40.54,41.0,41.42,41.79,42.13,42.43,42.69,42.92,43.11,43.27,43.39,43.53,43.67,43.79,43.89,43.97,44.04,44.1,44.14,44.18,44.21,44.24,44.26,44.27,44.29,44.31,44.34,44.36,44.38,44.4,44.41,44.42,44.44,44.44,44.45,44.46,44.46,44.46,44.46,44.46,44.46,44.45]},"ymax":44.46},"giant":{"start":11,"end":80,"c":{"0.4":[3.95,4.56,5.17,5.79,6.4,7.02,7.63,8.23,8.83,9.42,10.0,10.57,11.13,11.68,12.21,12.72,13.22,13.7,14.15,14.59,15.01,15.4,15.77,16.12,16.44,16.73,17.0,17.24,17.47,17.68,17.88,18.07,18.24,18.4,18.55,18.68,18.81,18.94,19.05,19.16,19.26,19.36,19.45,19.54,19.63,19.72,19.8,19.86,19.91,19.96,20.01,20.06,20.11,20.15,20.19,20.23,20.27,20.3,20.33,20.35,20.38,20.4,20.41,20.43,20.43,20.44,20.44,20.44,20.43,20.43],"2.0":[5.5,6.32,7.13,7.95,8.77,9.58,10.39,11.18,11.96,12.73,13.48,14.22,14.93,15.62,16.28,16.92,17.53,18.11,18.67,19.18,19.67,20.12,20.54,20.93,21.28,21.64,21.97,22.28,22.57,22.83,23.07,23.29,23.5,23.68,23.86,24.02,24.16,24.29,24.41,24.52,24.63,24.73,24.82,24.9,24.98,25.06,25.14,25.21,25.28,25.35,25.41,25.47,25.52,25.57,25.62,25.66,25.7,25.73,25.77,25.8,25.82,25.85,25.87,25.89,25.9,25.92,25.93,25.94,25.95,25.95],"9.0":[7.51,8.65,9.75,10.82,11.86,12.86,13.84,14.78,15.69,16.57,17.42,18.23,19.02,19.79,20.52,21.22,21.9,22.54,23.16,23.76,24.32,24.86,25.38,25.87,26.33,26.77,27.18,27.58,27.94,28.29,28.61,28.9,29.18,29.43,29.66,29.87,30.06,30.23,30.38,30.5,30.61,30.7,30.77,30.82,30.86,30.89,30.93,30.97,31.01,31.05,31.08,31.12,31.16,31.2,31.24,31.28,31.32,31.36,31.4,31.44,31.48,31.52,31.56,31.6,31.65,31.69,31.74,31.78,31.83,31.88],"25.0":[9.23,10.42,11.61,12.8,13.97,15.12,16.26,17.38,18.48,19.54,20.58,21.58,22.55,23.49,24.39,25.25,26.07,26.85,27.59,28.29,28.95,29.56,30.14,30.67,31.13,31.53,31.92,32.27,32.61,32.92,33.22,33.49,33.74,33.97,34.19,34.39,34.58,34.75,34.9,35.05,35.18,35.3,35.41,35.51,35.6,35.69,35.78,35.88,35.95,36.01,36.07,36.12,36.17,36.22,36.26,36.31,36.35,36.39,36.43,36.47,36.51,36.54,36.58,36.62,36.65,36.69,36.72,36.75,36.78,36.81],"50.0":[10.97,12.3,13.63,14.95,16.26,17.55,18.82,20.06,21.28,22.46,23.61,24.73,25.8,26.83,27.81,28.75,29.65,30.5,31.3,32.05,32.76,33.42,34.03,34.59,35.11,35.58,36.0,36.38,36.75,37.08,37.39,37.68,37.95,38.19,38.42,38.63,38.82,38.99,39.16,39.3,39.44,39.56,39.68,39.78,39.88,39.97,40.06,40.14,40.22,40.29,40.36,40.42,40.48,40.54,40.59,40.64,40.69,40.73,40.77,40.81,40.84,40.87,40.91,40.93,40.96,40.99,41.01,41.03,41.05,41.08],"75.0":[12.92,14.35,15.79,17.21,18.62,20.01,21.37,22.71,24.02,25.3,26.54,27.73,28.89,30.01,31.08,32.1,33.08,34.01,34.89,35.71,36.49,37.21,37.88,38.5,39.06,39.58,40.04,40.44,40.82,41.17,41.5,41.81,42.1,42.37,42.62,42.86,43.07,43.27,43.46,43.63,43.78,43.92,44.05,44.17,44.27,44.36,44.44,44.51,44.58,44.64,44.7,44.76,44.81,44.87,44.92,44.97,45.01,45.06,45.1,45.15,45.19,45.23,45.27,45.31,45.35,45.39,45.43,45.46,45.5,45.54],"91.0":[14.88,16.48,18.07,19.63,21.17,22.68,24.17,25.63,27.05,28.43,29.77,31.07,32.32,33.52,34.67,35.77,36.81,37.79,38.72,39.59,40.4,41.16,41.87,42.52,43.13,43.69,44.2,44.67,45.11,45.51,45.88,46.21,46.52,46.8,47.06,47.3,47.52,47.72,47.91,48.08,48.24,48.38,48.52,48.64,48.76,48.87,48.97,49.06,49.15,49.23,49.29,49.36,49.42,49.48,49.54,49.6,49.65,49.71,49.76,49.82,49.87,49.92,49.97,50.02,50.07,50.11,50.15,50.19,50.22,50.25],"98.0":[17.04,18.77,20.5,22.22,23.93,25.6,27.25,28.86,30.42,31.94,33.4,34.81,36.17,37.46,38.7,39.88,41.0,42.05,43.05,43.99,44.88,45.7,46.47,47.19,47.85,48.46,48.99,49.46,49.9,50.3,50.68,51.03,51.37,51.67,51.96,52.22,52.47,52.7,52.92,53.12,53.31,53.49,53.65,53.81,53.96,54.1,54.23,54.36,54.47,54.58,54.68,54.78,54.88,54.97,55.06,55.14,55.22,55.29,55.36,55.43,55.49,55.54,55.59,55.63,55.67,55.71,55.74,55.76,55.78,55.79],"99.6":[19.03,21.0,22.93,24.82,26.66,28.45,30.2,31.89,33.53,35.11,36.64,38.1,39.51,40.85,42.13,43.35,44.5,45.6,46.63,47.6,48.52,49.37,50.17,50.92,51.62,52.27,52.88,53.44,53.96,54.45,54.89,55.31,55.69,56.05,56.38,56.68,56.96,57.23,57.47,57.7,57.91,58.1,58.29,58.46,58.62,58.77,58.91,59.05,59.18,59.3,59.42,59.53,59.64,59.75,59.85,59.95,60.05,60.14,60.22,60.27,60.3,60.34,60.39,60.45,60.5,60.56,60.63,60.7,60.77,60.85]},"ymax":60.85},"giantplus":{"start":11,"end":80,"c":{"0.4":[5.44,6.05,6.69,7.35,8.02,8.71,9.4,10.09,10.78,11.46,12.12,12.76,13.38,13.96,14.51,15.02,15.71,16.38,16.95,17.44,17.89,18.3,18.68,19.07,19.46,19.89,20.35,20.66,20.96,21.24,21.51,21.77,22.01,22.25,22.47,22.68,22.88,23.07,23.25,23.42,23.58,23.74,23.88,24.02,24.15,24.27,24.39,24.5,24.6,24.7,24.8,24.88,24.97,25.05,25.12,25.2,25.27,25.34,25.4,25.46,25.52,25.58,25.64,25.7,25.76,25.82,25.88,25.94,26.0,26.06],"2.0":[7.17,8.07,8.97,9.87,10.76,11.65,12.53,13.4,14.26,15.1,15.93,16.75,17.55,18.33,19.09,19.83,20.54,21.24,21.91,22.55,23.16,23.75,24.31,24.84,25.34,25.78,26.17,26.55,26.9,27.24,27.56,27.87,28.16,28.43,28.7,28.94,29.18,29.4,29.61,29.8,29.99,30.16,30.33,30.48,30.63,30.76,30.89,31.0,31.11,31.22,31.31,31.4,31.49,31.56,31.64,31.7,31.77,31.82,31.88,31.93,31.98,32.03,32.08,32.12,32.16,32.21,32.25,32.29,32.34,32.38],"9.0":[9.42,10.55,11.68,12.81,13.94,15.06,16.17,17.27,18.35,19.41,20.46,21.48,22.48,23.45,24.4,25.31,26.19,27.04,27.85,28.62,29.36,30.06,30.71,31.32,31.89,32.42,32.91,33.38,33.82,34.23,34.62,34.99,35.34,35.66,35.96,36.24,36.5,36.75,36.97,37.17,37.36,37.53,37.69,37.83,37.96,38.07,38.16,38.36,38.53,38.67,38.8,38.9,38.98,39.05,39.11,39.16,39.2,39.23,39.29,39.46,39.54,39.56,39.55,39.53,39.6,39.7,39.77,39.81,39.84,39.83],"25.0":[11.41,12.8,14.18,15.54,16.89,18.22,19.53,20.82,22.08,23.32,24.53,25.72,26.87,27.99,29.07,30.13,31.14,32.12,33.06,33.96,34.83,35.65,36.43,37.17,37.87,38.47,38.99,39.49,39.96,40.41,40.83,41.23,41.61,41.97,42.3,42.61,42.91,43.18,43.43,43.66,43.88,44.08,44.26,44.42,44.57,44.7,44.82,44.92,45.01,45.16,45.3,45.42,45.54,45.64,45.74,45.82,45.9,45.97,46.03,46.08,46.13,46.17,46.21,46.24,46.27,46.3,46.32,46.34,46.36,46.38],"50.0":[13.65,15.19,16.72,18.25,19.76,21.26,22.74,24.2,25.64,27.05,28.42,29.77,31.09,32.36,33.6,34.8,35.96,37.07,38.14,39.17,40.15,41.08,41.96,42.8,43.5,44.11,44.69,45.24,45.77,46.27,46.74,47.18,47.6,47.99,48.36,48.7,49.02,49.31,49.59,49.84,50.06,50.27,50.46,50.62,50.77,50.89,51.0,51.13,51.3,51.45,51.59,51.71,51.82,51.91,52.0,52.07,52.14,52.19,52.24,52.29,52.33,52.37,52.4,52.44,52.47,52.5,52.53,52.57,52.61,52.66],"75.0":[15.63,17.41,19.17,20.93,22.66,24.38,26.07,27.73,29.36,30.95,32.5,34.01,35.48,36.9,38.27,39.59,40.87,42.08,43.25,44.36,45.42,46.42,47.37,48.26,49.03,49.72,50.37,50.99,51.57,52.12,52.64,53.13,53.59,54.02,54.42,54.79,55.14,55.46,55.76,56.03,56.28,56.5,56.71,56.88,57.04,57.18,57.3,57.44,57.61,57.76,57.9,58.03,58.15,58.25,58.34,58.42,58.49,58.55,58.61,58.66,58.7,58.74,58.78,58.81,58.84,58.86,58.89,58.92,58.95,58.98],"91.0":[17.86,19.79,21.73,23.67,25.6,27.52,29.41,31.27,33.1,34.9,36.64,38.34,39.98,41.57,43.09,44.56,45.96,47.29,48.56,49.76,50.89,51.96,52.95,53.88,54.78,55.62,56.4,57.13,57.8,58.43,59.01,59.55,60.05,60.52,60.95,61.34,61.71,62.05,62.36,62.65,62.91,63.15,63.38,63.58,63.76,63.93,64.14,64.33,64.51,64.67,64.81,64.93,65.05,65.15,65.24,65.32,65.4,65.46,65.52,65.58,65.63,65.67,65.72,65.77,65.81,65.86,65.9,65.95,66.01,66.07],"98.0":[20.39,22.57,24.74,26.91,29.05,31.17,33.26,35.31,37.33,39.29,41.21,43.07,44.88,46.62,48.31,49.92,51.48,52.97,54.39,55.75,57.03,58.26,59.41,60.5,61.52,62.48,63.38,64.15,64.87,65.54,66.17,66.75,67.3,67.81,68.29,68.73,69.14,69.53,69.89,70.22,70.54,70.83,71.11,71.37,71.62,71.86,72.08,72.3,72.48,72.62,72.76,72.89,73.02,73.15,73.27,73.39,73.5,73.61,73.71,73.8,73.89,73.97,74.04,74.11,74.17,74.22,74.26,74.3,74.32,74.34],"99.6":[22.63,24.97,27.31,29.65,31.98,34.28,36.56,38.79,40.99,43.13,45.22,47.25,49.22,51.12,52.96,54.72,56.41,58.03,59.58,61.05,62.45,63.78,65.04,66.22,67.34,68.38,69.3,70.15,70.95,71.7,72.4,73.05,73.66,74.23,74.76,75.26,75.72,76.16,76.57,76.95,77.32,77.66,77.98,78.28,78.57,78.84,79.09,79.31,79.52,79.71,79.9,80.08,80.24,80.4,80.55,80.69,80.82,80.95,81.06,81.17,81.28,81.38,81.47,81.56,81.64,81.71,81.79,81.85,81.92,81.98]},"ymax":81.98}},"female":{"toy":{"start":11,"end":56,"c":{"0.4":[0.57,0.6,0.63,0.66,0.69,0.71,0.73,0.76,0.78,0.8,0.81,0.83,0.85,0.86,0.88,0.89,0.9,0.91,0.92,0.93,0.94,0.95,0.95,0.96,0.96,0.97,0.97,0.98,0.98,0.99,0.99,0.99,1.0,1.0,1.0,1.0,1.01,1.01,1.01,1.01,1.02,1.02,1.02,1.03,1.03,1.04],"2.0":[0.69,0.73,0.77,0.81,0.84,0.88,0.91,0.94,0.97,1.0,1.02,1.04,1.07,1.09,1.11,1.12,1.14,1.16,1.17,1.19,1.2,1.21,1.22,1.23,1.24,1.25,1.26,1.26,1.27,1.28,1.28,1.29,1.3,1.3,1.31,1.31,1.32,1.33,1.33,1.34,1.35,1.35,1.36,1.37,1.38,1.39],"9.0":[0.85,0.91,0.96,1.01,1.06,1.1,1.15,1.19,1.22,1.26,1.29,1.32,1.35,1.38,1.4,1.43,1.45,1.47,1.49,1.5,1.52,1.53,1.55,1.57,1.58,1.6,1.61,1.62,1.64,1.65,1.66,1.67,1.69,1.7,1.71,1.72,1.72,1.73,1.74,1.75,1.76,1.76,1.77,1.78,1.78,1.79],"25.0":[1.04,1.12,1.19,1.25,1.32,1.37,1.43,1.48,1.53,1.57,1.61,1.65,1.69,1.72,1.75,1.78,1.81,1.84,1.86,1.89,1.91,1.93,1.95,1.98,2.0,2.02,2.03,2.05,2.07,2.08,2.1,2.11,2.13,2.14,2.15,2.16,2.18,2.19,2.2,2.21,2.22,2.23,2.24,2.25,2.26,2.27],"50.0":[1.3,1.39,1.47,1.55,1.63,1.7,1.77,1.83,1.89,1.95,2.0,2.05,2.1,2.14,2.18,2.22,2.25,2.29,2.32,2.35,2.38,2.4,2.42,2.45,2.48,2.5,2.52,2.54,2.57,2.59,2.6,2.62,2.64,2.66,2.67,2.69,2.7,2.72,2.73,2.74,2.75,2.76,2.77,2.79,2.8,2.81],"75.0":[1.6,1.72,1.82,1.92,2.02,2.1,2.19,2.26,2.33,2.4,2.46,2.52,2.58,2.63,2.68,2.73,2.77,2.81,2.85,2.89,2.92,2.96,2.99,3.02,3.05,3.07,3.1,3.12,3.15,3.17,3.19,3.21,3.23,3.25,3.26,3.28,3.3,3.31,3.33,3.34,3.36,3.37,3.38,3.4,3.41,3.42],"91.0":[1.99,2.12,2.25,2.37,2.48,2.58,2.68,2.77,2.86,2.94,3.02,3.09,3.16,3.22,3.28,3.34,3.39,3.43,3.48,3.52,3.55,3.59,3.63,3.67,3.7,3.73,3.76,3.79,3.82,3.84,3.87,3.89,3.91,3.93,3.94,3.96,3.98,4.0,4.01,4.03,4.04,4.05,4.07,4.08,4.1,4.11],"98.0":[2.46,2.63,2.78,2.92,3.06,3.18,3.3,3.41,3.51,3.6,3.69,3.78,3.85,3.93,3.99,4.06,4.12,4.17,4.22,4.27,4.31,4.35,4.39,4.43,4.47,4.5,4.54,4.57,4.59,4.62,4.64,4.67,4.69,4.71,4.73,4.75,4.76,4.78,4.79,4.81,4.82,4.83,4.85,4.86,4.87,4.88],"99.6":[3.03,3.22,3.4,3.56,3.72,3.86,4.0,4.12,4.24,4.34,4.45,4.54,4.63,4.71,4.79,4.86,4.92,4.99,5.04,5.1,5.15,5.19,5.24,5.28,5.31,5.35,5.38,5.41,5.43,5.46,5.48,5.5,5.52,5.54,5.56,5.58,5.59,5.6,5.62,5.63,5.64,5.66,5.67,5.68,5.69,5.7]},"ymax":5.7},"small":{"start":11,"end":60,"c":{"0.4":[1.1,1.18,1.26,1.34,1.41,1.48,1.55,1.61,1.68,1.73,1.79,1.84,1.89,1.93,1.98,2.02,2.06,2.09,2.13,2.16,2.19,2.22,2.24,2.27,2.29,2.31,2.33,2.35,2.37,2.38,2.4,2.42,2.43,2.44,2.45,2.46,2.48,2.49,2.5,2.5,2.52,2.52,2.53,2.54,2.55,2.56,2.57,2.58,2.6,2.61],"2.0":[1.29,1.4,1.49,1.59,1.68,1.76,1.84,1.92,1.99,2.06,2.13,2.19,2.25,2.31,2.36,2.41,2.46,2.51,2.55,2.59,2.63,2.66,2.7,2.73,2.76,2.79,2.81,2.84,2.86,2.88,2.9,2.92,2.94,2.95,2.97,2.98,2.99,3.01,3.02,3.03,3.04,3.05,3.06,3.07,3.08,3.09,3.1,3.11,3.12,3.13],"9.0":[1.54,1.67,1.79,1.91,2.02,2.12,2.22,2.32,2.41,2.5,2.58,2.65,2.73,2.79,2.86,2.92,2.98,3.03,3.08,3.13,3.17,3.21,3.25,3.28,3.32,3.35,3.37,3.4,3.42,3.45,3.48,3.5,3.52,3.54,3.56,3.58,3.6,3.62,3.64,3.66,3.67,3.69,3.7,3.72,3.73,3.74,3.75,3.76,3.77,3.77],"25.0":[1.85,2.0,2.15,2.29,2.42,2.54,2.66,2.77,2.88,2.98,3.08,3.17,3.25,3.33,3.41,3.48,3.55,3.61,3.67,3.73,3.78,3.83,3.88,3.92,3.96,4.0,4.04,4.07,4.1,4.13,4.16,4.19,4.21,4.23,4.25,4.28,4.29,4.31,4.33,4.35,4.36,4.38,4.4,4.41,4.43,4.44,4.46,4.48,4.5,4.51],"50.0":[2.24,2.41,2.58,2.74,2.89,3.04,3.18,3.31,3.44,3.55,3.67,3.77,3.87,3.97,4.06,4.14,4.22,4.3,4.37,4.43,4.49,4.55,4.6,4.65,4.69,4.73,4.77,4.81,4.84,4.88,4.91,4.94,4.97,5.0,5.03,5.05,5.08,5.1,5.12,5.14,5.16,5.18,5.2,5.22,5.23,5.25,5.26,5.28,5.29,5.3],"75.0":[2.67,2.88,3.08,3.28,3.46,3.63,3.79,3.95,4.09,4.23,4.36,4.49,4.6,4.71,4.82,4.91,5.0,5.09,5.16,5.24,5.3,5.36,5.42,5.47,5.51,5.56,5.61,5.65,5.7,5.74,5.78,5.81,5.84,5.88,5.91,5.93,5.96,5.98,6.0,6.03,6.05,6.07,6.08,6.1,6.12,6.13,6.15,6.17,6.18,6.2],"91.0":[3.18,3.42,3.66,3.88,4.09,4.29,4.48,4.65,4.82,4.98,5.13,5.28,5.41,5.54,5.66,5.77,5.87,5.97,6.06,6.14,6.22,6.29,6.35,6.41,6.46,6.52,6.57,6.61,6.66,6.7,6.74,6.77,6.81,6.84,6.87,6.9,6.93,6.96,6.98,7.01,7.03,7.05,7.07,7.09,7.11,7.13,7.15,7.17,7.19,7.21],"98.0":[3.76,4.03,4.3,4.56,4.8,5.04,5.26,5.47,5.67,5.86,6.04,6.2,6.36,6.5,6.62,6.74,6.85,6.95,7.05,7.14,7.22,7.3,7.38,7.45,7.52,7.58,7.64,7.69,7.74,7.79,7.83,7.87,7.91,7.95,7.98,8.01,8.04,8.07,8.09,8.12,8.14,8.16,8.19,8.21,8.23,8.25,8.27,8.29,8.31,8.33],"99.6":[4.38,4.69,5.0,5.3,5.58,5.86,6.12,6.36,6.58,6.79,6.98,7.16,7.32,7.48,7.63,7.77,7.89,8.02,8.12,8.22,8.32,8.4,8.49,8.56,8.63,8.7,8.77,8.82,8.88,8.93,8.98,9.02,9.07,9.1,9.14,9.17,9.21,9.23,9.26,9.29,9.31,9.34,9.36,9.38,9.4,9.42,9.44,9.46,9.47,9.49]},"ymax":9.49},"medsmall":{"start":11,"end":65,"c":{"0.4":[1.21,1.33,1.44,1.55,1.65,1.75,1.84,1.92,2.0,2.08,2.15,2.22,2.29,2.35,2.41,2.46,2.52,2.57,2.61,2.66,2.7,2.74,2.77,2.81,2.84,2.88,2.91,2.94,2.96,2.99,3.02,3.04,3.07,3.1,3.12,3.14,3.16,3.19,3.21,3.23,3.25,3.26,3.28,3.3,3.31,3.33,3.34,3.36,3.37,3.38,3.39,3.4,3.41,3.42,3.43],"2.0":[1.6,1.76,1.91,2.05,2.18,2.31,2.43,2.55,2.66,2.77,2.87,2.97,3.06,3.15,3.23,3.31,3.39,3.46,3.53,3.59,3.65,3.71,3.77,3.82,3.87,3.92,3.96,4.0,4.04,4.08,4.12,4.16,4.2,4.24,4.28,4.31,4.34,4.38,4.41,4.44,4.47,4.49,4.52,4.54,4.57,4.59,4.61,4.63,4.65,4.67,4.69,4.71,4.72,4.74,4.75],"9.0":[2.1,2.29,2.48,2.65,2.83,2.99,3.15,3.29,3.44,3.58,3.71,3.83,3.95,4.07,4.18,4.28,4.38,4.47,4.57,4.65,4.74,4.81,4.89,4.96,5.03,5.09,5.15,5.21,5.26,5.32,5.37,5.42,5.46,5.5,5.54,5.58,5.62,5.66,5.69,5.72,5.76,5.79,5.82,5.85,5.88,5.91,5.93,5.96,5.99,6.02,6.05,6.08,6.1,6.13,6.16],"25.0":[2.65,2.89,3.12,3.34,3.55,3.75,3.94,4.13,4.31,4.47,4.64,4.79,4.94,5.08,5.21,5.34,5.46,5.58,5.69,5.79,5.89,5.98,6.07,6.15,6.22,6.29,6.36,6.42,6.48,6.54,6.61,6.67,6.73,6.79,6.84,6.89,6.94,6.99,7.03,7.08,7.12,7.16,7.2,7.23,7.27,7.3,7.33,7.36,7.39,7.42,7.45,7.47,7.5,7.53,7.55],"50.0":[3.27,3.56,3.84,4.11,4.36,4.6,4.83,5.05,5.26,5.46,5.65,5.83,6.0,6.17,6.32,6.47,6.61,6.75,6.88,7.0,7.11,7.22,7.32,7.42,7.51,7.6,7.69,7.77,7.84,7.91,7.98,8.04,8.11,8.16,8.22,8.27,8.32,8.37,8.42,8.46,8.5,8.54,8.58,8.62,8.66,8.7,8.73,8.77,8.8,8.84,8.87,8.91,8.95,8.98,9.02],"75.0":[3.93,4.29,4.62,4.94,5.24,5.52,5.79,6.04,6.29,6.51,6.73,6.93,7.13,7.31,7.49,7.65,7.81,7.96,8.1,8.23,8.36,8.48,8.6,8.71,8.81,8.9,9.0,9.08,9.16,9.24,9.31,9.38,9.45,9.52,9.58,9.64,9.7,9.75,9.8,9.85,9.9,9.95,9.99,10.03,10.07,10.11,10.15,10.19,10.22,10.26,10.29,10.32,10.35,10.38,10.41],"91.0":[4.65,5.05,5.43,5.79,6.13,6.45,6.75,7.03,7.3,7.56,7.8,8.02,8.24,8.44,8.64,8.82,8.99,9.16,9.31,9.46,9.6,9.73,9.85,9.97,10.08,10.18,10.28,10.37,10.46,10.53,10.61,10.68,10.75,10.81,10.88,10.94,11.0,11.05,11.11,11.16,11.21,11.26,11.3,11.35,11.39,11.43,11.47,11.51,11.54,11.58,11.61,11.64,11.68,11.71,11.73],"98.0":[5.37,5.83,6.25,6.66,7.04,7.39,7.72,8.04,8.33,8.61,8.88,9.12,9.36,9.58,9.79,9.98,10.17,10.34,10.51,10.66,10.81,10.95,11.08,11.2,11.32,11.43,11.53,11.63,11.72,11.8,11.88,11.96,12.03,12.1,12.16,12.22,12.28,12.33,12.38,12.43,12.48,12.52,12.56,12.6,12.64,12.68,12.71,12.75,12.79,12.82,12.86,12.89,12.93,12.96,13.0],"99.6":[6.12,6.6,7.06,7.49,7.89,8.28,8.64,8.98,9.31,9.61,9.9,10.17,10.43,10.67,10.89,11.1,11.3,11.48,11.65,11.81,11.95,12.08,12.21,12.33,12.44,12.55,12.65,12.75,12.84,12.93,13.02,13.1,13.17,13.24,13.31,13.38,13.44,13.49,13.55,13.6,13.65,13.69,13.73,13.78,13.81,13.85,13.89,13.92,13.95,13.98,14.01,14.04,14.07,14.1,14.12]},"ymax":14.12},"medlarge":{"start":11,"end":70,"c":{"0.4":[3.18,3.53,3.9,4.26,4.64,5.01,5.38,5.75,6.11,6.46,6.81,7.14,7.46,7.76,8.04,8.3,8.54,8.76,8.96,9.12,9.29,9.46,9.62,9.77,9.91,10.05,10.18,10.3,10.41,10.52,10.62,10.71,10.8,10.89,10.96,11.04,11.11,11.17,11.23,11.29,11.34,11.39,11.44,11.48,11.53,11.57,11.61,11.64,11.68,11.71,11.75,11.78,11.82,11.85,11.89,11.92,11.96,11.99,12.03,12.07],"2.0":[4.17,4.63,5.1,5.56,6.01,6.46,6.91,7.34,7.76,8.17,8.57,8.96,9.32,9.68,10.01,10.32,10.61,10.88,11.13,11.36,11.56,11.74,11.91,12.08,12.23,12.38,12.52,12.65,12.77,12.89,12.99,13.1,13.19,13.28,13.37,13.45,13.52,13.59,13.65,13.71,13.77,13.82,13.87,13.92,13.96,14.0,14.04,14.08,14.11,14.14,14.17,14.2,14.23,14.26,14.29,14.32,14.35,14.38,14.41,14.44],"9.0":[5.15,5.72,6.29,6.85,7.4,7.94,8.48,8.99,9.5,9.98,10.45,10.9,11.32,11.72,12.1,12.45,12.78,13.07,13.34,13.58,13.93,14.13,14.27,14.49,14.7,14.86,15.0,15.15,15.28,15.4,15.51,15.62,15.73,15.82,15.91,15.98,16.05,16.09,16.12,16.2,16.27,16.34,16.4,16.46,16.5,16.55,16.59,16.63,16.66,16.69,16.72,16.75,16.78,16.81,16.84,16.87,16.9,16.94,16.98,17.02],"25.0":[6.24,6.86,7.5,8.13,8.76,9.38,9.99,10.59,11.17,11.73,12.27,12.79,13.28,13.74,14.17,14.57,14.93,15.26,15.56,15.83,16.11,16.38,16.63,16.86,17.06,17.26,17.43,17.6,17.75,17.89,18.01,18.12,18.23,18.32,18.41,18.49,18.56,18.62,18.68,18.75,18.83,18.9,18.96,19.02,19.08,19.13,19.18,19.22,19.26,19.3,19.34,19.37,19.4,19.43,19.46,19.5,19.53,19.56,19.59,19.62],"50.0":[7.22,7.95,8.67,9.39,10.1,10.8,11.5,12.18,12.85,13.51,14.14,14.7,15.21,15.7,16.17,16.6,17.02,17.41,17.78,18.14,18.44,18.7,18.96,19.2,19.42,19.63,19.83,20.02,20.19,20.35,20.5,20.64,20.77,20.88,20.99,21.08,21.17,21.25,21.31,21.37,21.42,21.5,21.58,21.65,21.72,21.79,21.85,21.9,21.96,22.01,22.05,22.09,22.13,22.17,22.2,22.23,22.26,22.29,22.32,22.34],"75.0":[8.22,9.06,9.9,10.72,11.52,12.3,13.06,13.79,14.51,15.19,15.85,16.48,17.07,17.64,18.18,18.68,19.15,19.59,20.0,20.37,20.7,20.99,21.27,21.54,21.78,22.01,22.23,22.43,22.62,22.8,22.96,23.11,23.25,23.38,23.49,23.6,23.7,23.78,23.86,23.92,23.98,24.05,24.14,24.23,24.3,24.38,24.44,24.5,24.56,24.61,24.66,24.7,24.75,24.79,24.83,24.87,24.91,24.95,24.99,25.04],"91.0":[9.42,10.33,11.23,12.12,13.0,13.86,14.7,15.51,16.3,17.05,17.77,18.46,19.11,19.72,20.29,20.82,21.32,21.77,22.18,22.56,22.92,23.26,23.57,23.86,24.12,24.37,24.59,24.8,24.99,25.17,25.33,25.48,25.61,25.73,25.85,25.95,26.05,26.14,26.22,26.3,26.39,26.48,26.56,26.63,26.69,26.75,26.81,26.86,26.91,26.96,27.0,27.05,27.09,27.13,27.17,27.21,27.25,27.3,27.34,27.39],"98.0":[10.74,11.7,12.67,13.63,14.58,15.52,16.43,17.31,18.16,18.97,19.75,20.49,21.18,21.83,22.43,22.99,23.5,23.96,24.38,24.8,25.19,25.55,25.88,26.18,26.45,26.69,26.91,27.11,27.3,27.46,27.62,27.76,27.89,28.01,28.12,28.23,28.34,28.44,28.53,28.61,28.67,28.74,28.8,28.85,28.9,28.95,29.0,29.04,29.08,29.12,29.16,29.2,29.23,29.27,29.31,29.34,29.39,29.43,29.47,29.51],"99.6":[12.08,13.14,14.2,15.24,16.25,17.25,18.21,19.14,20.03,20.88,21.69,22.45,23.18,23.86,24.49,25.07,25.62,26.11,26.56,26.97,27.34,27.69,28.01,28.3,28.57,28.82,29.05,29.26,29.45,29.62,29.78,29.92,30.05,30.16,30.26,30.34,30.42,30.49,30.54,30.59,30.64,30.72,30.78,30.84,30.89,30.94,30.98,31.02,31.05,31.08,31.11,31.13,31.16,31.18,31.2,31.22,31.24,31.26,31.28,31.3]},"ymax":31.3},"large":{"start":11,"end":75,"c":{"0.4":[3.97,4.48,5.01,5.53,6.06,6.58,7.1,7.62,8.13,8.63,9.12,9.59,10.05,10.5,10.93,11.34,11.73,12.09,12.44,12.75,13.05,13.31,13.56,13.82,14.06,14.3,14.52,14.73,14.94,15.13,15.31,15.48,15.65,15.81,15.95,16.09,16.23,16.35,16.47,16.59,16.69,16.79,16.89,16.98,17.07,17.15,17.22,17.3,17.37,17.44,17.5,17.57,17.63,17.69,17.74,17.8,17.86,17.91,17.97,18.03,18.08,18.14,18.2,18.26,18.33],"2.0":[5.04,5.68,6.32,6.96,7.59,8.22,8.85,9.46,10.06,10.64,11.21,11.76,12.29,12.8,13.29,13.75,14.18,14.59,14.96,15.31,15.63,15.92,16.22,16.5,16.76,17.01,17.23,17.45,17.64,17.83,18.0,18.16,18.32,18.46,18.59,18.72,18.84,18.96,19.07,19.18,19.29,19.4,19.5,19.59,19.67,19.74,19.81,19.88,19.95,20.02,20.09,20.15,20.22,20.28,20.34,20.4,20.46,20.52,20.57,20.62,20.68,20.72,20.77,20.81,20.85],"9.0":[6.13,6.95,7.75,8.54,9.3,10.04,10.77,11.47,12.15,12.81,13.44,14.05,14.63,15.19,15.72,16.22,16.7,17.14,17.56,17.95,18.3,18.61,18.89,19.16,19.42,19.66,19.89,20.11,20.32,20.52,20.7,20.88,21.04,21.2,21.35,21.48,21.61,21.74,21.85,21.96,22.06,22.15,22.24,22.32,22.4,22.48,22.55,22.61,22.67,22.73,22.79,22.84,22.89,22.94,22.99,23.04,23.08,23.13,23.18,23.23,23.27,23.32,23.38,23.43,23.49],"25.0":[7.48,8.36,9.23,10.09,10.93,11.76,12.58,13.37,14.13,14.87,15.58,16.26,16.91,17.52,18.1,18.64,19.15,19.61,20.04,20.43,20.78,21.13,21.46,21.77,22.06,22.32,22.57,22.8,23.01,23.21,23.39,23.56,23.72,23.86,24.0,24.12,24.23,24.34,24.44,24.54,24.63,24.72,24.8,24.89,24.97,25.04,25.11,25.18,25.25,25.31,25.36,25.42,25.47,25.52,25.57,25.62,25.67,25.71,25.76,25.8,25.84,25.88,25.92,25.96,26.0],"50.0":[8.71,9.73,10.72,11.69,12.64,13.55,14.43,15.29,16.11,16.9,17.65,18.38,19.07,19.72,20.34,20.92,21.47,21.99,22.46,22.91,23.32,23.69,24.02,24.31,24.58,24.83,25.07,25.3,25.51,25.71,25.9,26.07,26.23,26.39,26.53,26.66,26.78,26.89,26.99,27.09,27.17,27.25,27.32,27.39,27.45,27.5,27.57,27.64,27.71,27.77,27.83,27.89,27.95,28.0,28.05,28.1,28.14,28.18,28.22,28.26,28.29,28.32,28.34,28.37,28.38],"75.0":[10.06,11.16,12.24,13.3,14.32,15.32,16.29,17.23,18.12,18.98,19.81,20.59,21.33,22.03,22.69,23.3,23.87,24.4,24.89,25.33,25.73,26.09,26.44,26.77,27.07,27.35,27.61,27.85,28.07,28.27,28.46,28.63,28.79,28.93,29.06,29.18,29.3,29.4,29.49,29.57,29.65,29.73,29.82,29.9,29.98,30.05,30.12,30.19,30.25,30.3,30.36,30.4,30.45,30.49,30.53,30.57,30.61,30.64,30.68,30.71,30.74,30.78,30.81,30.84,30.87],"91.0":[11.56,12.73,13.89,15.02,16.13,17.2,18.24,19.24,20.2,21.12,22.0,22.84,23.63,24.38,25.07,25.72,26.33,26.89,27.4,27.86,28.28,28.66,29.02,29.36,29.67,29.96,30.23,30.48,30.71,30.93,31.12,31.3,31.47,31.62,31.75,31.88,31.99,32.08,32.17,32.25,32.32,32.38,32.47,32.56,32.64,32.72,32.78,32.84,32.9,32.95,33.0,33.05,33.09,33.13,33.16,33.2,33.23,33.26,33.3,33.33,33.36,33.4,33.44,33.47,33.52],"98.0":[13.07,14.34,15.6,16.83,18.02,19.18,20.3,21.38,22.42,23.4,24.34,25.23,26.07,26.85,27.59,28.27,28.9,29.48,30.01,30.49,30.93,31.33,31.72,32.08,32.41,32.71,32.99,33.25,33.48,33.7,33.9,34.08,34.25,34.4,34.54,34.67,34.78,34.89,34.99,35.08,35.16,35.24,35.31,35.39,35.46,35.52,35.58,35.64,35.69,35.74,35.79,35.84,35.88,35.93,35.97,36.0,36.04,36.08,36.11,36.15,36.18,36.22,36.25,36.29,36.32],"99.6":[14.58,15.97,17.32,18.64,19.92,21.16,22.34,23.48,24.57,25.61,26.59,27.52,28.4,29.23,30.0,30.72,31.39,32.01,32.58,33.1,33.56,33.99,34.38,34.75,35.09,35.4,35.69,35.96,36.2,36.43,36.64,36.83,37.01,37.16,37.31,37.44,37.55,37.66,37.75,37.83,37.91,37.98,38.07,38.15,38.23,38.31,38.37,38.44,38.49,38.55,38.59,38.64,38.68,38.72,38.76,38.79,38.83,38.86,38.89,38.93,38.96,39.0,39.03,39.07,39.11]},"ymax":39.11},"giant":{"start":11,"end":80,"c":{"0.4":[3.52,4.09,4.67,5.25,5.83,6.4,6.97,7.53,8.09,8.63,9.16,9.68,10.18,10.66,11.13,11.57,12.0,12.4,12.78,13.13,13.46,13.75,14.02,14.26,14.53,14.78,15.01,15.22,15.43,15.61,15.79,15.95,16.09,16.23,16.36,16.47,16.58,16.67,16.76,16.84,16.91,16.97,17.03,17.08,17.12,17.16,17.2,17.25,17.3,17.35,17.39,17.43,17.47,17.5,17.53,17.55,17.57,17.59,17.61,17.62,17.63,17.64,17.64,17.64,17.65,17.65,17.65,17.65,17.65,17.64],"2.0":[4.85,5.62,6.37,7.11,7.83,8.54,9.23,9.91,10.56,11.2,11.81,12.41,12.99,13.54,14.07,14.58,15.06,15.53,15.96,16.38,16.76,17.12,17.46,17.77,18.05,18.3,18.57,18.81,19.04,19.26,19.45,19.64,19.81,19.97,20.11,20.25,20.37,20.48,20.59,20.68,20.77,20.85,20.92,20.99,21.05,21.1,21.15,21.2,21.24,21.29,21.32,21.36,21.39,21.43,21.46,21.49,21.52,21.55,21.58,21.6,21.62,21.64,21.66,21.68,21.69,21.7,21.7,21.7,21.7,21.7],"9.0":[6.61,7.55,8.47,9.36,10.23,11.07,11.89,12.69,13.45,14.2,14.91,15.61,16.27,16.91,17.52,18.1,18.66,19.19,19.69,20.17,20.61,21.04,21.43,21.79,22.13,22.42,22.69,22.95,23.2,23.43,23.65,23.85,24.04,24.22,24.39,24.55,24.69,24.83,24.95,25.07,25.18,25.28,25.37,25.45,25.52,25.59,25.66,25.71,25.77,25.81,25.85,25.89,25.93,25.96,25.98,26.01,26.03,26.06,26.08,26.1,26.12,26.14,26.16,26.18,26.2,26.23,26.26,26.29,26.32,26.36],"25.0":[8.34,9.37,10.39,11.39,12.36,13.31,14.23,15.13,16.0,16.85,17.66,18.45,19.2,19.93,20.62,21.28,21.91,22.51,23.07,23.6,24.1,24.57,25.0,25.39,25.75,26.08,26.38,26.67,26.94,27.19,27.43,27.65,27.86,28.05,28.23,28.4,28.55,28.7,28.83,28.95,29.06,29.17,29.26,29.35,29.43,29.5,29.57,29.63,29.69,29.74,29.79,29.84,29.88,29.92,29.95,29.99,30.02,30.06,30.09,30.12,30.15,30.18,30.21,30.24,30.27,30.3,30.33,30.36,30.39,30.41],"50.0":[9.88,11.08,12.25,13.38,14.48,15.54,16.57,17.56,18.52,19.45,20.34,21.19,22.01,22.8,23.55,24.27,24.96,25.61,26.22,26.81,27.36,27.87,28.36,28.81,29.22,29.6,29.9,30.19,30.46,30.72,30.97,31.2,31.42,31.63,31.82,32.0,32.17,32.34,32.48,32.62,32.75,32.86,32.97,33.07,33.15,33.23,33.3,33.36,33.41,33.47,33.52,33.58,33.63,33.68,33.72,33.77,33.81,33.85,33.89,33.92,33.95,33.98,34.0,34.02,34.04,34.05,34.06,34.06,34.07,34.06],"75.0":[11.41,12.78,14.1,15.38,16.61,17.8,18.95,20.05,21.11,22.13,23.11,24.04,24.94,25.8,26.61,27.39,28.12,28.82,29.48,30.1,30.68,31.22,31.73,32.19,32.62,33.01,33.37,33.7,34.01,34.3,34.57,34.83,35.07,35.3,35.5,35.7,35.88,36.04,36.19,36.33,36.46,36.57,36.67,36.76,36.84,36.91,36.97,37.03,37.09,37.15,37.2,37.26,37.32,37.38,37.43,37.49,37.54,37.59,37.63,37.67,37.69,37.72,37.76,37.8,37.84,37.87,37.9,37.92,37.92,37.91],"91.0":[13.36,14.84,16.26,17.64,18.98,20.27,21.51,22.7,23.85,24.96,26.02,27.03,28.01,28.93,29.82,30.66,31.46,32.22,32.93,33.61,34.24,34.84,35.39,35.91,36.39,36.82,37.2,37.52,37.83,38.13,38.41,38.68,38.93,39.17,39.4,39.61,39.81,39.99,40.16,40.32,40.46,40.59,40.7,40.8,40.89,40.97,41.02,41.1,41.21,41.34,41.44,41.51,41.58,41.63,41.67,41.71,41.74,41.75,41.75,41.74,41.77,41.8,41.84,41.87,41.91,41.93,41.95,41.97,41.97,41.96],"98.0":[15.34,17.02,18.63,20.18,21.68,23.11,24.49,25.81,27.07,28.29,29.45,30.55,31.61,32.62,33.58,34.49,35.36,36.18,36.95,37.68,38.37,39.01,39.6,40.16,40.67,41.14,41.57,41.96,42.31,42.65,42.97,43.26,43.52,43.77,44.0,44.21,44.4,44.58,44.74,44.89,45.03,45.16,45.28,45.39,45.5,45.6,45.7,45.79,45.88,45.98,46.03,46.08,46.13,46.17,46.22,46.27,46.32,46.37,46.41,46.45,46.49,46.53,46.56,46.59,46.61,46.63,46.64,46.65,46.65,46.64],"99.6":[17.28,19.07,20.81,22.48,24.09,25.65,27.15,28.58,29.96,31.28,32.55,33.75,34.9,35.99,37.03,38.01,38.94,39.81,40.63,41.39,42.1,42.77,43.38,43.94,44.45,44.92,45.36,45.79,46.2,46.57,46.91,47.23,47.52,47.79,48.03,48.26,48.46,48.65,48.83,48.99,49.14,49.28,49.41,49.53,49.65,49.76,49.87,49.98,50.06,50.12,50.17,50.22,50.28,50.33,50.38,50.44,50.49,50.54,50.59,50.63,50.68,50.72,50.76,50.79,50.82,50.85,50.87,50.88,50.89,50.9]},"ymax":50.9},"giantplus":{"start":11,"end":80,"c":{"0.4":[4.91,5.56,6.2,6.83,7.45,8.06,8.67,9.26,9.85,10.42,10.97,11.52,12.05,12.57,13.07,13.56,14.03,14.49,14.93,15.35,15.75,16.14,16.5,16.84,17.17,17.47,17.74,17.98,18.2,18.42,18.63,18.84,19.03,19.21,19.39,19.56,19.72,19.87,20.02,20.16,20.29,20.42,20.54,20.66,20.77,20.87,20.97,21.06,21.15,21.23,21.31,21.38,21.45,21.52,21.59,21.64,21.7,21.76,21.81,21.86,21.9,21.95,21.99,22.03,22.07,22.11,22.14,22.18,22.22,22.25],"2.0":[6.6,7.41,8.22,9.02,9.81,10.59,11.36,12.11,12.85,13.58,14.29,14.98,15.65,16.3,16.93,17.53,18.12,18.67,19.21,19.71,20.19,20.64,21.06,21.44,21.8,22.12,22.45,22.78,23.09,23.38,23.65,23.91,24.14,24.36,24.57,24.76,24.94,25.11,25.26,25.41,25.54,25.67,25.79,25.9,26.0,26.1,26.2,26.29,26.38,26.47,26.55,26.64,26.72,26.79,26.87,26.94,27.01,27.07,27.13,27.18,27.24,27.28,27.32,27.36,27.4,27.42,27.45,27.46,27.48,27.48],"9.0":[8.57,9.59,10.6,11.6,12.6,13.58,14.55,15.5,16.43,17.34,18.23,19.09,19.92,20.72,21.5,22.24,22.94,23.61,24.24,24.83,25.39,25.9,26.37,26.79,27.23,27.67,28.08,28.47,28.83,29.16,29.47,29.76,30.03,30.28,30.51,30.73,30.92,31.11,31.27,31.43,31.57,31.7,31.83,31.94,32.05,32.15,32.3,32.44,32.56,32.67,32.77,32.86,32.94,33.01,33.08,33.13,33.19,33.24,33.29,33.33,33.37,33.41,33.45,33.49,33.52,33.56,33.6,33.65,33.7,33.75],"25.0":[10.54,11.72,12.9,14.06,15.22,16.36,17.49,18.59,19.67,20.73,21.75,22.75,23.71,24.64,25.53,26.38,27.2,27.97,28.7,29.38,30.02,30.61,31.15,31.66,32.16,32.63,33.07,33.48,33.86,34.22,34.55,34.87,35.15,35.42,35.67,35.9,36.12,36.32,36.51,36.68,36.85,37.0,37.15,37.29,37.42,37.55,37.68,37.78,37.88,37.97,38.06,38.14,38.22,38.29,38.37,38.44,38.51,38.58,38.64,38.71,38.77,38.83,38.89,38.95,39.01,39.06,39.11,39.16,39.21,39.25],"50.0":[12.49,13.83,15.16,16.48,17.79,19.09,20.36,21.61,22.84,24.04,25.2,26.33,27.41,28.46,29.47,30.43,31.34,32.21,33.02,33.78,34.49,35.15,35.75,36.32,36.87,37.38,37.87,38.33,38.77,39.17,39.55,39.91,40.24,40.55,40.83,41.1,41.35,41.57,41.78,41.97,42.14,42.3,42.44,42.57,42.68,42.78,42.91,43.06,43.2,43.33,43.44,43.54,43.62,43.7,43.78,43.84,43.9,43.96,44.01,44.05,44.09,44.13,44.17,44.21,44.24,44.28,44.31,44.35,44.4,44.44],"75.0":[14.24,15.94,17.58,19.17,20.71,22.2,23.64,25.04,26.38,27.67,28.91,30.1,31.25,32.35,33.4,34.4,35.36,36.27,37.14,37.96,38.75,39.49,40.19,40.86,41.48,42.07,42.63,43.15,43.64,44.1,44.53,44.93,45.3,45.65,45.97,46.27,46.55,46.8,47.04,47.25,47.45,47.64,47.8,47.96,48.1,48.23,48.34,48.45,48.55,48.63,48.71,48.79,48.85,48.91,48.97,49.02,49.08,49.13,49.18,49.23,49.28,49.33,49.38,49.43,49.48,49.52,49.57,49.61,49.64,49.67],"91.0":[16.44,18.16,19.87,21.56,23.22,24.86,26.46,28.03,29.56,31.05,32.48,33.87,35.21,36.49,37.72,38.89,40.0,41.05,42.05,42.98,43.84,44.65,45.39,46.08,46.69,47.4,48.08,48.64,49.11,49.52,49.89,50.25,50.61,50.99,51.31,51.61,51.89,52.16,52.42,52.66,52.89,53.1,53.29,53.46,53.61,53.73,53.86,53.99,54.13,54.25,54.37,54.48,54.59,54.68,54.77,54.86,54.94,55.01,55.08,55.14,55.19,55.24,55.28,55.32,55.35,55.38,55.4,55.42,55.43,55.43],"98.0":[18.69,20.64,22.57,24.48,26.36,28.2,30.0,31.76,33.47,35.13,36.73,38.28,39.76,41.18,42.54,43.83,45.06,46.22,47.31,48.34,49.3,50.19,51.01,51.76,52.46,53.18,53.85,54.46,55.03,55.56,56.05,56.5,56.92,57.3,57.66,57.98,58.29,58.57,58.83,59.07,59.3,59.51,59.72,59.91,60.09,60.27,60.44,60.59,60.73,60.86,60.99,61.11,61.22,61.33,61.43,61.52,61.61,61.69,61.77,61.84,61.91,61.97,62.02,62.07,62.12,62.16,62.2,62.23,62.25,62.27],"99.6":[20.67,22.85,25.0,27.1,29.17,31.19,33.16,35.07,36.93,38.72,40.45,42.12,43.73,45.26,46.73,48.13,49.46,50.72,51.92,53.04,54.1,55.09,56.02,56.87,57.66,58.4,59.08,59.72,60.32,60.88,61.41,61.9,62.36,62.78,63.18,63.55,63.89,64.21,64.5,64.78,65.03,65.26,65.48,65.68,65.86,66.04,66.22,66.42,66.6,66.77,66.92,67.06,67.18,67.29,67.4,67.49,67.58,67.66,67.73,67.8,67.87,67.93,68.0,68.06,68.13,68.2,68.27,68.35,68.43,68.53]},"ymax":68.53}}},"cat":{"male":{"start":7,"end":56,"c":{"0.4":[0.42,0.51,0.59,0.67,0.76,0.85,0.93,1.02,1.11,1.19,1.27,1.35,1.42,1.49,1.56,1.62,1.68,1.73,1.77,1.82,1.87,1.91,1.95,1.99,2.02,2.06,2.09,2.11,2.14,2.16,2.19,2.21,2.23,2.24,2.26,2.27,2.29,2.3,2.31,2.32,2.33,2.34,2.35,2.36,2.37,2.38,2.38,2.39,2.4,2.41],"2.0":[0.52,0.62,0.72,0.82,0.92,1.02,1.12,1.23,1.32,1.42,1.51,1.6,1.69,1.76,1.84,1.9,1.96,2.03,2.08,2.14,2.19,2.24,2.29,2.33,2.37,2.41,2.45,2.48,2.51,2.54,2.57,2.59,2.62,2.64,2.66,2.68,2.69,2.71,2.73,2.74,2.75,2.77,2.78,2.79,2.8,2.81,2.82,2.83,2.84,2.85],"9.0":[0.68,0.79,0.9,1.01,1.13,1.25,1.37,1.49,1.6,1.71,1.82,1.92,2.02,2.1,2.18,2.26,2.34,2.41,2.48,2.54,2.6,2.66,2.71,2.76,2.81,2.85,2.89,2.93,2.97,3.0,3.03,3.06,3.09,3.12,3.14,3.16,3.18,3.2,3.22,3.24,3.26,3.27,3.29,3.31,3.32,3.34,3.35,3.37,3.38,3.4],"25.0":[0.82,0.95,1.08,1.21,1.35,1.48,1.61,1.74,1.87,1.99,2.11,2.23,2.33,2.44,2.53,2.62,2.7,2.77,2.85,2.92,2.99,3.05,3.11,3.17,3.22,3.27,3.32,3.36,3.4,3.44,3.48,3.51,3.55,3.58,3.6,3.63,3.66,3.68,3.7,3.72,3.74,3.76,3.78,3.79,3.81,3.82,3.84,3.85,3.87,3.88],"50.0":[0.99,1.13,1.28,1.43,1.58,1.73,1.88,2.02,2.16,2.29,2.42,2.55,2.67,2.78,2.88,2.98,3.07,3.16,3.24,3.32,3.4,3.46,3.53,3.59,3.65,3.71,3.76,3.8,3.85,3.89,3.93,3.97,4.01,4.04,4.07,4.1,4.13,4.16,4.18,4.2,4.23,4.25,4.27,4.29,4.31,4.33,4.35,4.37,4.38,4.4],"75.0":[1.18,1.33,1.5,1.67,1.84,2.0,2.17,2.32,2.48,2.62,2.76,2.89,3.02,3.14,3.26,3.38,3.47,3.56,3.65,3.73,3.81,3.88,3.95,4.02,4.08,4.14,4.2,4.25,4.3,4.35,4.4,4.44,4.48,4.52,4.56,4.59,4.62,4.65,4.68,4.71,4.73,4.76,4.78,4.8,4.82,4.84,4.86,4.88,4.89,4.91],"91.0":[1.41,1.58,1.76,1.94,2.12,2.3,2.47,2.64,2.81,2.97,3.13,3.27,3.41,3.54,3.66,3.77,3.88,3.98,4.08,4.17,4.25,4.34,4.41,4.49,4.55,4.62,4.68,4.73,4.79,4.84,4.88,4.93,4.97,5.01,5.05,5.08,5.12,5.15,5.18,5.21,5.23,5.26,5.28,5.31,5.33,5.35,5.37,5.39,5.41,5.43],"98.0":[1.7,1.89,2.08,2.27,2.47,2.66,2.85,3.04,3.22,3.39,3.56,3.71,3.86,3.99,4.12,4.24,4.36,4.46,4.57,4.66,4.75,4.84,4.92,5.0,5.07,5.13,5.2,5.26,5.31,5.37,5.42,5.46,5.51,5.55,5.59,5.63,5.66,5.7,5.73,5.76,5.79,5.82,5.84,5.87,5.89,5.91,5.93,5.96,5.98,6.0],"99.6":[1.98,2.18,2.39,2.59,2.8,3.0,3.2,3.4,3.58,3.77,3.94,4.11,4.26,4.41,4.54,4.67,4.79,4.9,5.01,5.11,5.2,5.29,5.37,5.45,5.53,5.59,5.66,5.72,5.78,5.83,5.88,5.93,5.98,6.02,6.06,6.1,6.14,6.17,6.2,6.23,6.26,6.29,6.32,6.34,6.37,6.39,6.42,6.44,6.46,6.48]},"ymax":6.48},"female":{"start":7,"end":56,"c":{"0.4":[0.53,0.61,0.68,0.75,0.82,0.89,0.95,1.01,1.06,1.11,1.16,1.21,1.26,1.3,1.34,1.38,1.42,1.45,1.48,1.51,1.54,1.57,1.59,1.61,1.64,1.66,1.68,1.7,1.71,1.73,1.74,1.75,1.77,1.78,1.79,1.8,1.81,1.82,1.83,1.84,1.84,1.85,1.86,1.86,1.87,1.88,1.89,1.89,1.9,1.91],"2.0":[0.62,0.71,0.8,0.88,0.95,1.02,1.09,1.15,1.22,1.27,1.33,1.38,1.43,1.48,1.52,1.56,1.6,1.64,1.67,1.71,1.74,1.77,1.79,1.82,1.84,1.86,1.89,1.91,1.92,1.94,1.96,1.97,1.98,2.0,2.01,2.02,2.03,2.04,2.05,2.06,2.07,2.08,2.09,2.1,2.11,2.12,2.13,2.14,2.15,2.16],"9.0":[0.74,0.84,0.94,1.03,1.12,1.2,1.27,1.35,1.42,1.48,1.54,1.6,1.66,1.71,1.76,1.81,1.85,1.89,1.93,1.96,2.0,2.02,2.05,2.08,2.1,2.12,2.15,2.17,2.19,2.21,2.23,2.25,2.27,2.29,2.31,2.32,2.34,2.35,2.36,2.38,2.39,2.4,2.41,2.42,2.43,2.44,2.45,2.46,2.46,2.47],"25.0":[0.88,0.99,1.09,1.19,1.29,1.38,1.46,1.54,1.62,1.69,1.76,1.82,1.88,1.94,1.99,2.04,2.09,2.14,2.18,2.22,2.26,2.3,2.33,2.36,2.39,2.42,2.44,2.47,2.49,2.51,2.53,2.55,2.57,2.59,2.61,2.63,2.65,2.67,2.68,2.7,2.71,2.73,2.74,2.76,2.77,2.78,2.8,2.81,2.82,2.83],"50.0":[1.0,1.13,1.25,1.36,1.46,1.56,1.66,1.75,1.84,1.92,1.99,2.06,2.13,2.2,2.26,2.31,2.37,2.42,2.47,2.51,2.55,2.59,2.63,2.66,2.69,2.72,2.75,2.79,2.82,2.85,2.87,2.9,2.92,2.95,2.97,2.99,3.01,3.03,3.05,3.07,3.09,3.1,3.12,3.14,3.15,3.17,3.18,3.2,3.21,3.23],"75.0":[1.16,1.3,1.43,1.55,1.67,1.78,1.88,1.98,2.08,2.17,2.25,2.33,2.41,2.48,2.55,2.61,2.67,2.73,2.78,2.83,2.88,2.92,2.96,3.0,3.04,3.08,3.12,3.15,3.19,3.22,3.25,3.28,3.31,3.33,3.36,3.39,3.41,3.44,3.46,3.48,3.5,3.52,3.54,3.56,3.59,3.61,3.63,3.65,3.67,3.69],"91.0":[1.32,1.48,1.62,1.76,1.89,2.02,2.13,2.24,2.35,2.45,2.54,2.63,2.71,2.79,2.87,2.94,3.01,3.07,3.13,3.19,3.24,3.29,3.34,3.39,3.43,3.48,3.52,3.56,3.59,3.63,3.67,3.7,3.73,3.77,3.8,3.83,3.86,3.89,3.91,3.94,3.97,4.0,4.02,4.05,4.07,4.1,4.12,4.14,4.17,4.19],"98.0":[1.53,1.71,1.87,2.02,2.17,2.31,2.44,2.56,2.68,2.79,2.89,2.99,3.08,3.17,3.26,3.34,3.41,3.48,3.55,3.62,3.68,3.74,3.79,3.85,3.9,3.95,3.99,4.04,4.08,4.12,4.16,4.2,4.24,4.28,4.32,4.35,4.39,4.42,4.46,4.49,4.53,4.56,4.59,4.62,4.65,4.68,4.71,4.74,4.77,4.8],"99.6":[1.74,1.93,2.11,2.28,2.44,2.58,2.73,2.86,2.99,3.11,3.22,3.33,3.43,3.53,3.62,3.71,3.79,3.87,3.95,4.02,4.09,4.15,4.21,4.28,4.33,4.39,4.44,4.49,4.54,4.59,4.64,4.68,4.73,4.77,4.81,4.85,4.89,4.93,4.97,5.01,5.05,5.09,5.12,5.16,5.19,5.23,5.26,5.3,5.33,5.37]},"ymax":5.37}}};
+
+const CENT = ['0.4','2.0','9.0','25.0','50.0','75.0','91.0','98.0','99.6'];
+const Z = {'0.4':-2.652,'2.0':-2.054,'9.0':-1.341,'25.0':-0.674,'50.0':0,'75.0':0.674,'91.0':1.341,'98.0':2.054,'99.6':2.652};
+const BAND_LABEL = {toy:'6.5kg 미만',small:'6.5–9kg',medsmall:'9–15kg',medlarge:'15–30kg',large:'30–40kg',giant:'40–47.5kg',giantplus:'47.5kg 초과'};
+const KEY='wecare_growth_v1';
+
+const state={sp:'dog',sex:'male',band:'medsmall',birth:'',week:null,records:[],measureDate:''};
+
+/* ── 저장 ───────────────────────────────────────────────────── */
+function save(){try{localStorage.setItem(KEY,JSON.stringify({sp:state.sp,sex:state.sex,band:state.band,birth:state.birth,records:state.records}))}catch(e){}}
+function load(){
+  try{
+    const raw=localStorage.getItem(KEY); if(!raw) return;
+    const s=JSON.parse(raw);
+    if(s.sp==='dog'||s.sp==='cat') state.sp=s.sp;
+    if(s.sex==='male'||s.sex==='female') state.sex=s.sex;
+    if(s.band&&BAND_LABEL[s.band]) state.band=s.band;
+    if(typeof s.birth==='string') state.birth=s.birth;
+    if(Array.isArray(s.records)) state.records=s.records.filter(r=>r&&isFinite(r.week)&&isFinite(r.kg));
+  }catch(e){}
+}
+
+/* ── 도우미 ─────────────────────────────────────────────────── */
+function chart(){return state.sp==='dog'?DATA.dog[state.sex][state.band]:DATA.cat[state.sex];}
+function todayStr(){const d=new Date();const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());}
+function weeksSince(dateStr){
+  if(!dateStr) return null;
+  const b=new Date(dateStr+'T00:00:00'); if(isNaN(b)) return null;
+  const now=new Date(); const t=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  const days=(t-b)/86400000; if(days<0) return null;
+  return Math.floor(days/7);
+}
+function valAt(c,w){
+  const d=chart(); if(!d) return null;
+  const a=Math.max(d.start,Math.min(d.end,w));
+  const i=Math.floor(a)-d.start, j=Math.min(i+1,d.end-d.start), t=a-Math.floor(a);
+  return d.c[c][i]+(d.c[c][j]-d.c[c][i])*t;
+}
+function erf(x){const s=x<0?-1:1;x=Math.abs(x);const a1=.254829592,a2=-.284496736,a3=1.421413741,a4=-1.453152027,a5=1.061405429,p=.3275911;
+  const t=1/(1+p*x); const y=1-((((a5*t+a4)*t+a3)*t+a2)*t+a1)*t*Math.exp(-x*x); return s*y;}
+function normCdf(z){return .5*(1+erf(z/Math.SQRT2));}
+
+/** 주령 w, 체중 kg → {z, pct, ch, lo, hi} */
+function locate(w,kg){
+  const d=chart(); if(!d||!isFinite(w)||!isFinite(kg)) return null;
+  if(w<d.start||w>d.end) return {outside:true,w:w};
+  const v=CENT.map(c=>valAt(c,w));
+  if(kg<v[0]) return {clamp:'low',pct:0.4*0+0.2,ch:0,w:w,z:Z['0.4']-1.2};
+  if(kg>v[8]) return {clamp:'high',pct:99.9,ch:8,w:w,z:Z['99.6']+1.2};
+  for(let i=0;i<8;i++){
+    if(kg>=v[i]&&kg<=v[i+1]){
+      const t=(kg-v[i])/((v[i+1]-v[i])||1e-9);
+      const z=Z[CENT[i]]+t*(Z[CENT[i+1]]-Z[CENT[i]]);
+      return {z:z,pct:normCdf(z)*100,ch:i,w:w,lo:v[i],hi:v[i+1],loC:CENT[i],hiC:CENT[i+1]};
+    }
+  }
+  return null;
+}
+function pctText(p){
+  if(p==null) return '–';
+  if(p<0.5) return '0.4 미만';
+  if(p>99.5) return '99.6 초과';
+  return p.toFixed(p<3||p>97?1:0);
+}
+function chText(ch){
+  const pairs=[[0,'0.4–2'],[1,'2–9'],[2,'9–25'],[3,'25–50'],[4,'50–75'],[5,'75–91'],[6,'91–98'],[7,'98–99.6']];
+  if(ch==null) return '–';
+  if(ch<=0) return '0.4백분위 미만';
+  if(ch>=8) return '99.6백분위 초과';
+  const p=pairs[ch]; return p?p[1]+'백분위 사이':'–';
+}
+
+/* ── 상태 변경 ──────────────────────────────────────────────── */
+const G={};
+G.setSpecies=function(sp){
+  state.sp=sp; if(sp==='cat'&&state.band) state.band='medsmall';
+  document.querySelectorAll('.pill[data-sp]').forEach(b=>b.classList.toggle('active',b.dataset.sp===sp));
+  document.getElementById('bandField').style.display=sp==='dog'?'':'none';
+  render(); save();
+};
+G.setSex=function(sex){
+  state.sex=sex;
+  document.querySelectorAll('.pill[data-sex]').forEach(b=>b.classList.toggle('active',b.dataset.sex===sex));
+  render(); save();
+};
+G.setBand=function(v){state.band=v;render();save();};
+G.setWeek=function(v){
+  const w=parseFloat(v);
+  state.week=isFinite(w)?w:null;
+  if(state.week!=null&&state.week>0){
+    const d=chart();
+    document.getElementById('ageHint').innerHTML='생후 <b>'+ (Math.round(state.week*10)/10) +'주</b>'+(d&&state.week<d.start?' · 이 나이는 공식 곡선이 시작되기 전입니다 (자견 '+(state.sp==='dog'?11:7)+'주부터)':'')+(d&&state.week>d.end?' · 도표는 '+d.end+'주까지입니다':'');
+  }
+  render(); save();
+};
+G.setBirth=function(v){
+  state.birth=v;
+  const w=weeksSince(v);
+  if(w!=null){
+    state.week=w;
+    document.getElementById('week').value=w;
+    G.setWeek(w);
+  }else{
+    document.getElementById('ageHint').textContent='생년월일을 넣으면 오늘 기준 주령을 자동으로 계산해 드립니다.';
+  }
+  save();
+};
+G.setMeasureDate=function(v){state.measureDate=v;};
+
+G.addRecord=function(){
+  const kgEl=document.getElementById('kg');
+  const kg=parseFloat(kgEl.value);
+  if(!isFinite(kg)||kg<=0||kg>150){toast('체중을 kg 단위로 넣어 주세요');kgEl.focus();return;}
+  let w=state.week;
+  if(w==null){
+    const ws=weeksSince(state.birth);
+    if(ws!=null){w=ws;state.week=ws;document.getElementById('week').value=ws;}
+  }
+  if(w==null){toast('먼저 나이(주령 또는 생년월일)를 넣어 주세요');document.getElementById('week').focus();return;}
+  const date=state.measureDate||document.getElementById('mdate').value||todayStr();
+  state.records.push({id:Date.now()+''+Math.floor(Math.random()*999),week:Math.round(w*10)/10,kg:Math.round(kg*100)/100,date:date});
+  state.records.sort((a,b)=>a.week-b.week);
+  kgEl.value='';
+  toast('기록에 추가했습니다');
+  render(); save();
+};
+G.removeRecord=function(id){
+  state.records=state.records.filter(r=>r.id!==id);
+  render(); save();
+};
+G.clearAll=function(){
+  if(!confirm('이 기기에 저장된 체중 기록을 모두 지웁니다. 계속할까요?')) return;
+  state.records=[]; render(); save(); toast('기록을 모두 지웠습니다');
+};
+G.exportSummary=function(){
+  const d=chart(); if(!d) return;
+  const head='['+(state.sp==='dog'?'강아지':'고양이')+' · '+(state.sex==='male'?'남아':'여아')+(state.sp==='dog'?' · '+BAND_LABEL[state.band]:'')+'] '+ 'WALTHAM 성장도표 기록';
+  const lines=state.records.map(r=>{
+    const l=locate(r.week,r.kg);
+    return r.date+' · 생후 '+r.week+'주 · '+r.kg+'kg'+(l&&!l.outside&&!l.clamp?' · 약 '+pctText(l.pct)+'백분위':(l&&l.clamp?' · '+chText(l.ch):''));
+  });
+  const txt=head+'\n'+lines.join('\n');
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(()=>toast('요약을 복사했습니다'),()=>fallbackCopy(txt));
+  }else fallbackCopy(txt);
+};
+function fallbackCopy(txt){
+  const ta=document.createElement('textarea');ta.value=txt;document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy');toast('요약을 복사했습니다');}catch(e){toast('복사가 되지 않으면 화면을 캡처해 주세요');}
+  document.body.removeChild(ta);
+}
+let toastT=null;
+function toast(m){
+  const t=document.getElementById('toast'); t.textContent=m; t.classList.add('on');
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('on'),1800);
+}
+
+/* ── 렌더 ───────────────────────────────────────────────────── */
+function render(){
+  const d=chart(); if(!d) return;
+  document.getElementById('chartSub').textContent=(state.sp==='dog'?'WALTHAM 자견 성장도표':'WALTHAM 자묘 성장도표')+' · '+(state.sex==='male'?'남아':'여아')+(state.sp==='dog'?' · '+BAND_LABEL[state.band]:'');
+  const bh=document.getElementById('bandHint');
+  bh.innerHTML=state.sp==='dog'
+    ? '부모 견종을 모르면 지금 체중보다 조금 크게 골라 주세요. 잘못 골라도 곡선 모양은 비슷합니다.'
+    : '고양이는 품종과 관계없이 같은 도표를 씁니다.';
+  renderRecords();
+  drawChart();
+  renderResult();
+}
+
+function renderRecords(){
+  const wrap=document.getElementById('recWrap');
+  const acts=document.getElementById('recActions');
+  if(!state.records.length){
+    wrap.innerHTML='<p class="empty">아직 기록이 없습니다.<br>오늘 체중부터 넣어 보세요 — 한 번만 넣어도 지금 위치를 알려 드립니다.</p>';
+    acts.style.display='none'; return;
+  }
+  acts.style.display='flex';
+  let h='<table class="tbl"><thead><tr><th>주령</th><th>체중</th><th>백분위</th><th class="r">지우기</th></tr></thead><tbody>';
+  state.records.slice().sort((a,b)=>b.week-a.week).forEach(r=>{
+    const l=locate(r.week,r.kg);
+    let pc='–';
+    if(l&&!l.outside&&!l.clamp) pc='약 '+pctText(l.pct);
+    else if(l&&l.outside) pc='도표 범위 밖';
+    else if(l&&l.clamp) pc=(l.clamp==='low'?'0.4 미만':'99.6 초과');
+    h+='<tr><td class="n">'+r.week+'주</td><td>'+r.kg+'kg<div style="font-size:10px;color:var(--text-muted)">'+r.date+'</div></td><td>'+pc+'</td><td class="r"><button type="button" aria-label="기록 삭제" onclick="G.removeRecord(\''+r.id+'\')">×</button></td></tr>';
+  });
+  wrap.innerHTML=h+'</tbody></table>';
+}
+
+/* ── 차트 ───────────────────────────────────────────────────── */
+const SVGNS='http://www.w3.org/2000/svg';
+let chartGeom=null;
+
+function drawChart(){
+  const d=chart(); if(!d) return;
+  const svg=document.getElementById('chart');
+  const W=720,H=430,padL=46,padR=64,padT=16,padB=42;
+  const x0=Math.min(6,d.start-1), x1=d.end;
+  const yMax=Math.ceil(d.ymax*1.08);
+  const plotW=W-padL-padR, plotH=H-padT-padB;
+  const X=w=>padL+(w-x0)/(x1-x0)*plotW;
+  const Y=v=>padT+plotH-(v/yMax)*plotH;
+  chartGeom={X,Y,x0,x1,yMax,padL,padR,padT,plotH,plotW,W,H};
+
+  let s='';
+  /* 그리드 */
+  const yStep=yMax<=10?1:(yMax<=20?2:(yMax<=45?5:10));
+  for(let v=0;v<=yMax+1e-6;v+=yStep){
+    s+='<line x1="'+padL+'" y1="'+Y(v).toFixed(1)+'" x2="'+(padL+plotW)+'" y2="'+Y(v).toFixed(1)+'" stroke="'+(v===0?'#b9c9dc':'#e7eef7')+'" stroke-width="1"/>';
+    s+='<text x="'+(padL-8)+'" y="'+(Y(v)+3.5).toFixed(1)+'" text-anchor="end" font-size="10" fill="#8a9aaa">'+v+'</text>';
+  }
+  const wStep=(x1-x0)>60?10:((x1-x0)>36?5:5);
+  for(let w=Math.ceil(x0/5)*5;w<=x1;w+=wStep){
+    s+='<line x1="'+X(w).toFixed(1)+'" y1="'+padT+'" x2="'+X(w).toFixed(1)+'" y2="'+(padT+plotH)+'" stroke="#eef3fa" stroke-width="1"/>';
+    s+='<text x="'+X(w).toFixed(1)+'" y="'+(H-padB+16)+'" text-anchor="middle" font-size="10" fill="#8a9aaa">'+w+'</text>';
+  }
+  s+='<text x="'+(padL+plotW/2)+'" y="'+(H-6)+'" text-anchor="middle" font-size="10.5" font-weight="600" fill="#4a5a6a">생후 주령</text>';
+  s+='<text x="12" y="'+(padT+plotH/2)+'" text-anchor="middle" font-size="10.5" font-weight="600" fill="#4a5a6a" transform="rotate(-90 12 '+(padT+plotH/2)+')">체중 (kg)</text>';
+
+  /* 띠 음영: 0.4–99.6, 2–98, 25–75 */
+  const path=c=>{let p='';for(let w=d.start;w<=d.end;w+=0.5){const v=valAt(c,w);p+=(p?'L':'M')+X(w).toFixed(1)+' '+Y(v).toFixed(1);}return p;};
+  function band(lo,hi,fill){
+    let p='';
+    for(let w=d.start;w<=d.end;w+=0.5){p+=(p?'L':'M')+X(w).toFixed(1)+' '+Y(valAt(hi,w)).toFixed(1);}
+    for(let w=d.end;w>=d.start;w-=0.5){p+='L'+X(w).toFixed(1)+' '+Y(valAt(lo,w)).toFixed(1);}
+    return '<path d="'+p+'Z" fill="'+fill+'" stroke="none"/>';
+  }
+  s+=band('0.4','99.6','#f4f8fd');
+  s+=band('2.0','98.0','#eaf2fb');
+  s+=band('25.0','75.0','#dbe8f7');
+
+  /* 곡선 */
+  const style={
+    '0.4':{c:'#b9c9dc',w:1.2,dash:'4 4'},
+    '2.0':{c:'#9db6d4',w:1.3,dash:''},
+    '9.0':{c:'#8aa8cc',w:1.3,dash:'4 4'},
+    '25.0':{c:'#6f93bd',w:1.5,dash:''},
+    '50.0':{c:'#10335E',w:2.6,dash:''},
+    '75.0':{c:'#6f93bd',w:1.5,dash:''},
+    '91.0':{c:'#8aa8cc',w:1.3,dash:'4 4'},
+    '98.0':{c:'#9db6d4',w:1.3,dash:''},
+    '99.6':{c:'#b9c9dc',w:1.2,dash:'4 4'}
+  };
+  CENT.forEach(c=>{
+    const st=style[c];
+    s+='<path d="'+path(c)+'" fill="none" stroke="'+st.c+'" stroke-width="'+st.w+'"'+(st.dash?' stroke-dasharray="'+st.dash+'"':'')+' stroke-linecap="round" stroke-linejoin="round"/>';
+    const yEnd=Y(valAt(c,d.end));
+    s+='<text x="'+(padL+plotW+6)+'" y="'+(yEnd+3).toFixed(1)+'" font-size="9" fill="'+st.c+'" font-weight="'+(c==='50.0'?700:500)+'">'+c.replace(/\.0$/,'')+'</text>';
+  });
+
+  /* 우리 아이 기록 */
+  if(state.records.length){
+    const pts=state.records.filter(r=>r.week>=x0-1&&r.week<=x1+0.01&&r.kg<=yMax);
+    if(pts.length>1){
+      let p='';
+      pts.forEach((r,i)=>{p+=(i?'L':'M')+X(r.week).toFixed(1)+' '+Y(r.kg).toFixed(1);});
+      s+='<path d="'+p+'" fill="none" stroke="#b3261e" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/>';
+    }
+    pts.forEach((r,i)=>{
+      const last=i===pts.length-1;
+      s+='<circle cx="'+X(r.week).toFixed(1)+'" cy="'+Y(r.kg).toFixed(1)+'" r="'+(last?5.2:3.8)+'" fill="#b3261e" stroke="#fff" stroke-width="1.8"/>';
+    });
+  }
+
+  /* 크로스헤어용 히트영역 */
+  s+='<rect id="hit" x="'+padL+'" y="'+padT+'" width="'+plotW+'" height="'+plotH+'" fill="transparent"/>';
+  s+='<line id="cross" x1="0" y1="'+padT+'" x2="0" y2="'+(padT+plotH)+'" stroke="#10335E" stroke-width="1" stroke-dasharray="3 3" opacity="0"/>';
+  svg.innerHTML=s;
+  bindHover(svg);
+}
+
+function bindHover(svg){
+  const hit=svg.querySelector('#hit'), cross=svg.querySelector('#cross'), tip=document.getElementById('tip');
+  if(!hit) return;
+  const d=chart();
+  function pos(e){
+    const r=svg.getBoundingClientRect();
+    const cx=(e.touches?e.touches[0].clientX:e.clientX);
+    const cy=(e.touches?e.touches[0].clientY:e.clientY);
+    const vx=(cx-r.left)/r.width*chartGeom.W;
+    const vy=(cy-r.top)/r.height*chartGeom.H;
+    return {vx,vy,left:cx-r.left,top:cy-r.top};
+  }
+  function move(e){
+    const p=pos(e);
+    if(p.vx<chartGeom.padL||p.vx>chartGeom.padL+chartGeom.plotW){hide();return;}
+    const w=chartGeom.x0+(p.vx-chartGeom.padL)/chartGeom.plotW*(chartGeom.x1-chartGeom.x0);
+    if(w<d.start||w>d.end){hide();return;}
+    const X=chartGeom.X(w);
+    cross.setAttribute('x1',X);cross.setAttribute('x2',X);cross.setAttribute('opacity','.45');
+    const rows=CENT.map(c=>{
+      const v=valAt(c,w);
+      return '<span style="display:inline-block;min-width:74px">'+c.replace(/\.0$/,'')+'%</span>'+v.toFixed(2)+'kg';
+    }).join('<br>');
+    tip.innerHTML='<b>생후 '+Math.round(w)+'주</b><br>'+rows;
+    tip.style.left=p.left+'px'; tip.style.top=(p.top-8)+'px';
+    tip.classList.add('on');
+  }
+  function hide(){cross.setAttribute('opacity','0');tip.classList.remove('on');}
+  hit.addEventListener('mousemove',move);
+  hit.addEventListener('mouseleave',hide);
+  hit.addEventListener('touchstart',e=>{move(e);},{passive:true});
+  hit.addEventListener('touchmove',e=>{move(e);},{passive:true});
+  hit.addEventListener('touchend',hide);
+}
+
+/* ── 판정 ───────────────────────────────────────────────────── */
+function renderResult(){
+  const box=document.getElementById('result');
+  const d=chart();
+  if(!state.records.length){
+    box.innerHTML='<div class="res"><div class="res-t">체중을 한 번 이상 기록하면 지금 위치와 흐름을 알려 드립니다. 기록이 두 번 이상이면 <b>선을 따라가고 있는지</b>까지 판정합니다.</div></div>';
+    return;
+  }
+  const rec=state.records.slice().sort((a,b)=>a.week-b.week);
+  const last=rec[rec.length-1];
+  const l=locate(last.week,last.kg);
+
+  if(!l||l.outside){
+    box.innerHTML='<div class="res"><div class="res-top"><span class="res-k">최근 기록</span><span class="res-v">'+last.kg+'<small>kg</small></span></div>'+
+      '<div class="res-t">생후 '+last.week+'주 기록은 공식 도표 범위('+d.start+'–'+d.end+'주) 밖이라 백분위를 계산하지 않았습니다. 이 시기의 성장은 진찰로 확인해 주세요.</div></div>';
+    return;
+  }
+
+  const pct=l.clamp==='low'?0:(l.clamp==='high'?100:l.pct);
+  const pctLabel=l.clamp==='low'?'0.4백분위 미만':(l.clamp==='high'?'99.6백분위 초과':'약 '+pctText(pct)+'백분위');
+  let tone='good', badge='<span class="badge ok">라인 유지</span>';
+  const lines=[];
+  lines.push('최근 기록은 <b>'+chText(l.ch)+'</b>'+(l.clamp?'':', 약 <b>'+pctText(l.pct)+'백분위</b>')+'입니다.');
+
+  /* 추세: 직전 기록 비교 */
+  let trendMsg='';
+  if(rec.length>=2){
+    const prev=rec[rec.length-2];
+    const pl=locate(prev.week,prev.kg);
+    if(pl&&!pl.outside&&!pl.clamp&&!l.clamp){
+      const dch=l.ch-pl.ch;
+      const dweek=Math.max(0.1,last.week-prev.week);
+      if(dch>=2){
+        tone='warn'; badge='<span class="badge warn">라인 급상승</span>';
+        trendMsg='직전('+prev.week+'주)보다 <b>백분위 선을 '+dch+'칸 위로</b> 넘었습니다. '+dweek.toFixed(0)+'주 사이의 변화라면 과급여·과체중 가능성을 확인해 보세요.';
+      }else if(dch<=-2){
+        tone='bad'; badge='<span class="badge bad">라인 아래로</span>';
+        trendMsg='직전('+prev.week+'주)보다 <b>백분위 선을 '+Math.abs(dch)+'칸 아래로</b> 내려왔습니다. 성장 지연·영양 부족·질환 가능성을 확인해야 합니다.';
+      }else{
+        trendMsg='직전('+prev.week+'주) 기록과 <b>같은 채널</b> 안에 있습니다 — 자기 선을 따라 크고 있습니다.';
+      }
+      if(pl.z!=null&&l.z!=null&&Math.abs(l.z-pl.z)>1.0&&Math.abs(dch)<2){
+        trendMsg+=' 다만 백분위 자체는 '+pctText(pl.pct)+' → '+pctText(l.pct)+'로 움직였으니 다음 측정을 한 번 더 확인해 주세요.';
+      }
+    }
+    /* 성장 정체: 도표 끝나기 전 2주 이상 평평 */
+  }
+  if(l.clamp==='low'){
+    tone='bad'; badge='<span class="badge bad">0.4백분위 미만</span>';
+    lines.push('같은 나이 아이들 대부분보다 체중이 적습니다. 성장 지연·영양 부족을 확인해야 합니다.');
+  }else if(l.clamp==='high'){
+    tone='warn'; badge='<span class="badge warn">99.6백분위 초과</span>';
+    lines.push('같은 나이 아이들 대부분보다 체중이 많습니다. 과체중·과급여인지 확인해 보세요.');
+  }
+  /* 성장 정체 체크 */
+  let flat='';
+  if(rec.length>=2&&last.week<=d.end-2){
+    const prev=rec[rec.length-2];
+    if(last.week-prev.week>=2.5&&(last.kg-prev.kg)<=(0.02*Math.max(1,last.kg))){
+      flat='<div class="res-t" style="margin-top:.4rem">한창 클 나이인데 <b>'+ (last.week-prev.week).toFixed(0) +'주 동안 체중이 거의 늘지 않았습니다.</b> 사료량·기생충·소화기 상태를 확인해 보시길 권합니다.</div>';
+      if(tone==='good'){tone='warn';badge='<span class="badge warn">성장 정체 의심</span>';}
+    }
+  }
+
+  const extra=[];
+  if(rec.length===1) extra.push('기록이 한 번뿐이라 아직 흐름은 알 수 없습니다. 2주 뒤 다시 재어 주세요.');
+  if(state.sp==='dog'&&last.week>=d.end-1) extra.push('도표의 마지막 주령에 가까워 곡선이 평평해지는 시기입니다.');
+
+  box.innerHTML='<div class="res '+tone+'">'+
+    '<div class="res-top"><span class="res-k">최근 기록 · '+last.week+'주</span>'+badge+'</div>'+
+    '<div class="res-v">'+last.kg+'<small>kg</small> <span style="font-size:13px;font-weight:600;color:var(--text-mid);margin-left:6px">'+pctLabel+'</span></div>'+
+    '<div class="res-t">'+lines.join(' ')+'</div>'+
+    (trendMsg?'<div class="res-t" style="margin-top:.4rem">'+trendMsg+'</div>':'')+
+    flat+
+    (extra.length?'<div class="res-t" style="margin-top:.4rem;color:var(--text-muted)">'+extra.join(' ')+'</div>':'')+
+    '</div>'+
+    '<p class="hint" style="margin-top:.2rem">백분위는 같은 나이 아이들과 비교한 위치입니다. 50백분위가 목표가 아니며, <b>자기 채널을 따라가는지</b>가 더 중요합니다.</p>';
+}
+
+/* ── 초기화 ─────────────────────────────────────────────────── */
+(function init(){
+  load();
+  document.getElementById('mdate').value=todayStr();
+  state.measureDate=todayStr();
+  document.querySelectorAll('.pill[data-sp]').forEach(b=>b.classList.toggle('active',b.dataset.sp===state.sp));
+  document.querySelectorAll('.pill[data-sex]').forEach(b=>b.classList.toggle('active',b.dataset.sex===state.sex));
+  document.getElementById('bandField').style.display=state.sp==='dog'?'':'none';
+  if(state.sp==='dog') document.getElementById('band').value=state.band;
+  if(state.birth) document.getElementById('birth').value=state.birth;
+  const w=weeksSince(state.birth);
+  const initW=state.week!=null?state.week:(w!=null?w:null);
+  if(initW!=null){state.week=initW;document.getElementById('week').value=initW;}
+  render();
+})();
+</script>
+</body>
+</html>
