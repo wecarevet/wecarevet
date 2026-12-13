@@ -1879,7 +1879,17 @@ function getFilteredPapers() {
     papers = papers.filter(p => p.journal === currentJournal);
   }
   if (currentMainTab === 'vet' && currentTab === 'category' && currentSpecialty !== 'all') {
-    papers = papers.filter(p => specialtyOf(p).includes(currentSpecialty));
+    // '기타' 칩은 '기타'만 단독으로 붙은 논문(다른 과목 태그가 없는 논문)만 보여 준다.
+    // 예전에는 '심장'+'기타'처럼 과목 태그가 함께 붙은 논문까지 나와 '기타'를 눌렀을 때
+    // 167편이 섞여 보였다. 그런 논문은 해당 과목 칩에서 이미 보인다.
+    if (currentSpecialty === '기타') {
+      papers = papers.filter(p => {
+        const tags = specialtyOf(p);
+        return tags.length === 1 && tags[0] === '기타';
+      });
+    } else {
+      papers = papers.filter(p => specialtyOf(p).includes(currentSpecialty));
+    }
   }
   const q = searchQuery.trim().toLowerCase();
   if (q) {
