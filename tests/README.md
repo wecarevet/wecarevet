@@ -4,7 +4,7 @@
     python3 tests/e2e_checkup_inline_buttons.py
     python3 tests/e2e_checkup_automation.py
     python3 tests/e2e_checkup_pdf.py
-    python3 tests/e2e_checkup_cloud.py       # ☁️ 클라우드 임시저장 동기화 (68항목 · Supabase 목킹)
+    python3 tests/e2e_checkup_cloud.py       # ☁️ 클라우드 임시저장 동기화 (71항목 · Supabase 목킹)
     node tests/checkup_logic_test.mjs        # 체중 파서 · 소견 자동작성 회귀
 
 Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더를 http 로 직접 띄운다.

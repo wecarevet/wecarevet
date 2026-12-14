@@ -4979,11 +4979,15 @@ else tempBootSoon();
      patient_id 는 비우고, data_url·thumb_url·storage_path 도 비워 EMR 사진함·자료 보관함
      필터(dataUrl||thumbUrl||storagePath)에 걸리지 않게 한다.
    · 행 id 는 '환자이름|검진일' 해시로 정해, 어느 기기에서 저장해도 같은 행을 덮어쓴다.
+   · 사진은 올릴 때만 긴 변 800px JPEG 로 줄여 담는다(이 기기 원본은 그대로). EMR 이 이 표를
+     통째로 localStorage 캐시에 담기 때문에 큰 사진을 그대로 올리면 EMR 오프라인 캐시가 넘친다.
    ====================================================================== */
 var CLOUD_LS = 'wecare-checkup-cloud-v1';
 var CLOUD_MIME = 'application/vnd.wecare.checkup-draft+json';
 var CLOUD_NAME = '건강검진 결과안내서 (작성기 임시저장)';
-var CLOUD_CAP = 6 * 1024 * 1024;        /* 한 행 본문 상한 — 넘으면 사진을 빼고 글만 올린다 */
+var CLOUD_CAP = 1536 * 1024;           /* 한 행 본문 상한(1.5MB) — 넘으면 사진을 빼고 글만 올린다 */
+var CLOUD_PHOTO_SIDE = 800;            /* 클라우드 사본 사진 긴 변(px) — EMR 캐시·회선을 아끼려고 줄여 올린다 */
+var CLOUD_PHOTO_Q = 0.55;
 var cloudCfg = cloudReadCfg();
 var cloudRows = [];                     /* 마지막으로 받아 둔 클라우드 목록 */
 var cloudSyncAt = 0, cloudSyncing = false, cloudSyncErr = '';
@@ -5103,7 +5107,7 @@ function cloudParseRow(row){
 }
 function cloudList(){
   var q = 'select=id,name,memo,updated_at,taken_at&mime=eq.' + encodeURIComponent(CLOUD_MIME) +
-          '&order=updated_at.desc&limit=500';
+          '&order=updated_at.desc&limit=200';
   return cloudCall('/rest/v1/attachments?' + q).then(function(rows){
     var list = Array.isArray(rows) ? rows : [];
     cloudRows = list.map(cloudParseRow).filter(function(r){ return !!r; });
@@ -5169,6 +5173,51 @@ function cloudSlimPayload(p){
   out.pd = ((p && p.pd) || []).map(function(b){ return { id:(b && b.id) || '', desc:(b && b.desc) || '', photos:[] }; });
   return out;
 }
+/* 클라우드 사본용 사진 — 이 기기의 원본은 그대로 두고, 올리는 것만 긴 변 800px JPEG 로 줄인다.
+   (WeCare EMR 은 attachments 표를 통째로 localStorage 캐시에 담으므로 큰 사진이 쌓이면
+    EMR 오프라인 캐시가 넘친다. 화면으로 보고 작게 인쇄하기에는 800px 이면 충분하다) */
+function cloudShrinkPhoto(src){
+  return new Promise(function(resolve){
+    if(!src || typeof src !== 'string' || !/^data:image\//.test(src)){ resolve(src); return; }
+    if(src.length < 90000){ resolve(src); return; }        /* 이미 작은 사진은 그대로 */
+    var img = new Image();
+    img.onload = function(){
+      try{
+        var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        var s = Math.min(1, CLOUD_PHOTO_SIDE / Math.max(w, h));
+        var c = doc.createElement('canvas');
+        c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+        var x = c.getContext('2d');
+        x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height);
+        x.drawImage(img, 0, 0, c.width, c.height);
+        var out = c.toDataURL('image/jpeg', CLOUD_PHOTO_Q);
+        resolve(out && out.length < src.length ? out : src);
+      }catch(e){ resolve(src); }
+    };
+    img.onerror = function(){ resolve(src); };
+    img.src = src;
+  });
+}
+function cloudPhotoPayload(p){
+  var out = {};
+  Object.keys(p || {}).forEach(function(k){ out[k] = p[k]; });
+  var jobs = [];
+  out.photos = ((p && p.photos) || []).map(function(ph){
+    var copy = { id:(ph && ph.id) || '', src:(ph && ph.src) || '', title:(ph && ph.title) || '', cap:(ph && ph.cap) || '' };
+    jobs.push(cloudShrinkPhoto(copy.src).then(function(src){ copy.src = src; }));
+    return copy;
+  });
+  out.pd = ((p && p.pd) || []).map(function(b){
+    var nb = { id:(b && b.id) || '', desc:(b && b.desc) || '', photos:[] };
+    nb.photos = ((b && b.photos) || []).map(function(ph){
+      var copy = { id:(ph && ph.id) || '', src:(ph && ph.src) || '' };
+      jobs.push(cloudShrinkPhoto(copy.src).then(function(src){ copy.src = src; }));
+      return copy;
+    });
+    return nb;
+  });
+  return Promise.all(jobs).then(function(){ return out; });
+}
 function cloudBytes(o){
   var s = '{}';
   try{ s = JSON.stringify(o); }catch(e){ return 0; }
@@ -5187,23 +5236,27 @@ function cloudPushRow(id, doc){
     body: JSON.stringify([cloudBody(id, doc)])
   });
 }
-/* 임시저장 한 건을 클라우드에 upsert — 사진이 너무 크면(상한 초과·413) 사진만 빼고 다시 */
+/* 임시저장 한 건을 클라우드에 upsert
+   · 사진은 긴 변 800px 로 줄여 올리고, 그래도 1.5MB 를 넘거나 서버가 413 을 주면 사진만 빼고 다시 */
 function cloudPush(rec){
   if(!cloudReady() || !rec || !rec.payload) return Promise.resolve(null);
   var id = rec.cloudId || cloudDraftId(rec);
-  function docFor(slim){
+  var slim = false;
+  function docFor(payload, dropPhotos){
     return { kind:'checkup-draft', v:1, app:'wecare-checkup-editor',
              name: rec.name || '', age: rec.age || '', dateKey: rec.dateKey || '',
-             at: rec.at || Date.now(), photosSkipped: !!slim,
-             payload: slim ? cloudSlimPayload(rec.payload) : rec.payload };
+             at: rec.at || Date.now(), photosSkipped: !!dropPhotos,
+             payload: dropPhotos ? cloudSlimPayload(payload) : payload };
   }
-  var doc = docFor(false), slim = false;
-  if(cloudBytes(doc) > CLOUD_CAP){ slim = true; doc = docFor(true); }
-  return cloudPushRow(id, doc).catch(function(err){
-    if(slim) throw err;
-    if(!(err && (err.status === 413 || err.status === 414 || /too large|payload|exceed|size/i.test(String(err.message || ''))))) throw err;
-    slim = true;
-    return cloudPushRow(id, docFor(true));
+  return cloudPhotoPayload(rec.payload).then(function(payload){
+    var doc = docFor(payload, false);
+    if(cloudBytes(doc) > CLOUD_CAP){ slim = true; doc = docFor(payload, true); }
+    return cloudPushRow(id, doc).catch(function(err){
+      if(slim) throw err;
+      if(!(err && (err.status === 413 || err.status === 414 || /too large|payload|exceed|size/i.test(String(err.message || ''))))) throw err;
+      slim = true;
+      return cloudPushRow(id, docFor(payload, true));
+    });
   }).then(function(){
     rec.cloudId = id;
     var key = identityOf(rec), hit = false;

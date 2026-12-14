@@ -359,6 +359,35 @@ def main():
                        len([a for a in AUTH_LOG if a["grant"] == "password"]) == 2, str(AUTH_LOG))
 
             # ══════════ 9. 사진이 커서 413 → 사진 빼고 재전송 ══════════
+            # 큰 사진은 클라우드 사본에서 긴 변 800px 로 줄어든다(원본은 이 기기에 그대로)
+            big = os.path.join(ROOT, "tests", ".tmp_img", "cloud_big.png")
+            os.makedirs(os.path.dirname(big), exist_ok=True)
+            from PIL import Image, ImageDraw
+            import random
+            random.seed(7)
+            bb = Image.new("RGB", (2400, 1800))
+            px = bb.load()
+            for y in range(0, 1800, 3):
+                for x in range(0, 2400, 3):
+                    px[x, y] = (random.randint(0, 255), random.randint(60, 200), random.randint(40, 160))
+            bb.save(big)
+            page2.set_input_files("#fileInput", big)
+            page2.wait_for_timeout(1600)
+            local_src = page2.evaluate("() => (window.document.querySelector('#photoPages .pcard-img img')||{}).src || ''")
+            n0 = len(post_calls())
+            page2.fill('[data-k="pt_name"]', "큰사진")
+            page2.fill('[data-k="pt_date"]', "2026. 12. 16.")
+            page2.click("#btnTempSave")
+            check_true("큰 사진 — POST", wait_for(page2, lambda: len(post_calls()) >= n0 + 1), str(len(post_calls())))
+            page2.wait_for_timeout(600)
+            bigrow = json.loads(post_calls()[-1]["body"])
+            bigrow = bigrow[0] if isinstance(bigrow, list) else bigrow
+            bigdoc = json.loads(bigrow["memo"])
+            cloud_src = (bigdoc["payload"]["photos"] or [{}])[0].get("src", "")
+            check_true("큰 사진 — 클라우드 사본은 줄여서", 0 < len(cloud_src) < len(local_src or "x"),
+                       "cloud=%d local=%d" % (len(cloud_src), len(local_src or "")))
+            check_true("큰 사진 — 클라우드 본문 1.5MB 이하", len(bigrow["memo"]) < 1536 * 1024, str(len(bigrow["memo"])))
+
             img = os.path.join(ROOT, "tests", ".tmp_img", "cloud_413.png")
             os.makedirs(os.path.dirname(img), exist_ok=True)
             from PIL import Image, ImageDraw
