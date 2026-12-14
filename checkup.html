@@ -1459,6 +1459,21 @@ function syncPid(){
   var name = $('[data-k="pt_name"]'), breed = $('[data-k="pt_breed"]'), date = $('[data-k="pt_date"]');
   var m = { name:name ? name.value : '', breed:breed ? breed.value : '', date:date ? date.value : '' };
   $$('[data-mirror]').forEach(function(el){ el.textContent = m[el.getAttribute('data-mirror')] || ''; });
+  fitPidInputs();
+}
+
+/* 환자정보 칸 글자가 길면(예: '개 / 포메라니안', '중성화 수컷(CM)') 칸 안에서 글씨를 줄여 잘리지 않게 한다 */
+function fitPidInputs(){
+  $$('.pcard input').forEach(function(el){
+    el.style.fontSize = '';
+    if(!el.value) return;
+    var size = 12.2, guard = 0;
+    while(el.scrollWidth > el.clientWidth + 1 && guard < 16 && size > 7.6){
+      size -= 0.5;
+      el.style.fontSize = size + 'pt';
+      guard++;
+    }
+  });
 }
 
 /* ---------------- page numbering ---------------- */
@@ -2684,6 +2699,7 @@ window.__wcOcr = { parse: parsePlusVet, fixBreed: fixBreed, image: ocrImageFile 
 /* ---------------- print ---------------- */
 function preparePrint(){
   layoutAll();
+  fitPidInputs();
   // ensure page numbering excludes the empty photo page
   numberPages();
 }
