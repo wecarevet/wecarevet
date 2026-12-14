@@ -686,6 +686,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   .page:last-child{page-break-after:auto;break-after:auto}
   .page.empty{display:none!important}
   .ruled .txt:empty::before{content:""!important}
+  .labnote-txt:empty::before{content:""!important}
   .pcap .t::placeholder,.pcap .c::placeholder,.pcard input::placeholder,.memo input::placeholder,
   .m-input::placeholder,.check .mini::placeholder{color:transparent!important}
   .pcap .t:focus,.pcap .c:focus,.ruled .txt:focus,.pcard input:focus,.m-v input:focus,.sc-date input:focus,
@@ -4960,6 +4961,7 @@ if($('#labNoteToggle')) $('#labNoteToggle').addEventListener('click', labNoteTog
 if($('#labDocPrompt')) $('#labDocPrompt').addEventListener('click', function(){ labCopyPrompt(); });
 if($('#labNoteTxt')) $('#labNoteTxt').addEventListener('input', function(){
   state.labNotes = String(this.innerText || '');
+  if(!String(this.innerText || '').trim()){ renderLabNote(); layoutFlow(); }   /* 다 지우면 칸을 숨긴다 */
   scheduleSave();
   if(needsRelayout()) scheduleLayout(500);
 });
