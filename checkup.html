@@ -2263,14 +2263,14 @@ function loadTesseract(){
   return tessPromise;
 }
 
-/* 캡처를 회색조 + 대비 보정 + 2~3배 확대 — 작은 UI 글자를 OCR 이 더 잘 읽는다 */
+/* 캡처를 회색조 + 대비 보정 + 3배 확대 + 이진화 — 작은 UI 글자를 OCR 이 더 잘 읽는다 */
 function ocrPreprocess(dataUrl){
   return new Promise(function(resolve, reject){
     var img = new Image();
     img.onload = function(){
       try{
         var w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height;
-        var scale = Math.max(2, Math.min(3, 1600 / Math.max(1, w0)));
+        var scale = Math.max(2, Math.min(4, 2200 / Math.max(1, w0)));
         var w = Math.round(w0 * scale), h = Math.round(h0 * scale);
         var c = doc.createElement('canvas'); c.width = w; c.height = h;
         var x = c.getContext('2d');
@@ -2283,10 +2283,21 @@ function ocrPreprocess(dataUrl){
           if(g < min) min = g;
           if(g > max) max = g;
         }
+        /* 1) 대비 스트레치 */
         var span = Math.max(1, max - min), k = 255 / span;
+        var hist = new Array(256);
+        for(i = 0; i < 256; i++) hist[i] = 0;
         for(i = 0; i < p.length; i += 4){
           g = (p[i] - min) * k;
           g = g < 0 ? 0 : (g > 255 ? 255 : g);
+          g = g | 0;
+          p[i] = p[i + 1] = p[i + 2] = g;
+          hist[g]++;
+        }
+        /* 2) Otsu 임계값으로 흑백 — UI 캡처의 회색 배경을 확실히 날린다 */
+        var thr = otsuThreshold(hist, (w * h));
+        for(i = 0; i < p.length; i += 4){
+          g = p[i] > thr ? 255 : 0;
           p[i] = p[i + 1] = p[i + 2] = g;
         }
         x.putImageData(data, 0, 0);
@@ -2296,6 +2307,23 @@ function ocrPreprocess(dataUrl){
     img.onerror = function(){ reject(new Error('이미지를 읽지 못했습니다')); };
     img.src = dataUrl;
   });
+}
+
+function otsuThreshold(hist, total){
+  var sum = 0, i;
+  for(i = 0; i < 256; i++) sum += i * hist[i];
+  var sumB = 0, wB = 0, best = 0, thr = 128;
+  for(i = 0; i < 256; i++){
+    wB += hist[i];
+    if(!wB) continue;
+    var wF = total - wB;
+    if(!wF) break;
+    sumB += i * hist[i];
+    var mB = sumB / wB, mF = (sum - sumB) / wF;
+    var between = wB * wF * (mB - mF) * (mB - mF);
+    if(between > best){ best = between; thr = i; }
+  }
+  return thr;
 }
 
 function fileToDataUrl(file){
@@ -2346,6 +2374,38 @@ function fixBreed(word){
   var limit = w.length <= 4 ? 1 : 2;
   return (bestD <= limit && best) ? best : '';
 }
+
+/* '3.2' / '32'(+괄호 속 체표면적) / '3,2' → '3.2'
+   OCR 이 소수점을 놓치면 체표면적으로 소수 자리를 되살린다 — 개 BSA = 0.101 × W^(2/3) */
+function normalizeWeight(raw, bsaText){
+  var w = String(raw || '').replace(',', '.').replace(/[^0-9.]/g, '');
+  if(!w) return '';
+  var val = parseFloat(w);
+  if(!isFinite(val) || val <= 0) return '';
+  if(w.indexOf('.') >= 0) return String(val);
+  var bsa = NaN;
+  if(bsaText){
+    var bt = String(bsaText).replace(',', '.');
+    bsa = parseFloat(bt);
+    if(!(bsa > 0.02 && bsa < 2)){
+      var digits = bt.replace(/\D/g, '').replace(/^0+/, '');
+      if(digits.length >= 2) bsa = parseFloat('0.' + digits);
+    }
+  }
+  if(isFinite(bsa) && bsa > 0.02 && bsa < 2){
+    var fromBsa = Math.pow(bsa / 0.101, 1.5);
+    var cands = [val / 100, val / 10, val].filter(function(c){ return c > 0.3 && c < 120; });
+    var best = null, bestD = 1e9;
+    cands.forEach(function(c){
+      var d = Math.abs(c - fromBsa) / fromBsa;
+      if(d < bestD){ bestD = d; best = c; }
+    });
+    if(best && bestD < 0.3) return trimNum(best);
+    if(fromBsa > 0.3 && fromBsa < 120) return trimNum(Math.round(fromBsa * 10) / 10);
+  }
+  return String(val);
+}
+function trimNum(n){ return String(Math.round(n * 100) / 100).replace(/\.0+$/, ''); }
 
 function ocrFlat(text){
   return String(text || '')
@@ -2402,8 +2462,9 @@ function parsePlusVet(text){
 
   /* 3) 성별 — '성별 CM' */
   m = flat.match(/성\s*별\s*[:：]?\s*([A-Za-z]{1,2})/);
+  if(!m) m = flat.match(/(?:^|[^A-Za-z])(CM|MN|MC|SF|FS|FN|NM|NF)(?:[^A-Za-z]|$)/);
   if(m){
-    var code = m[1].toUpperCase();
+    var code = String(m[1]).toUpperCase();
     if(SEX_MAP[code]) out.sex = SEX_MAP[code] + '(' + code + ')';
   }
 
@@ -2416,13 +2477,21 @@ function parsePlusVet(text){
     if(m) out.age = m[1] + '세' + (m[2] ? ' ' + m[2] + '개월' : '');
   }
 
-  /* 5) 체중 — '3.2kg(0.219)' → '3.2' */
-  m = flat.match(/(?:체\s*중|제\s*중\s*량?)[^0-9]{0,10}(\d{1,2}(?:\.\d{1,2})?)\s*(?:kg|kq|KB|kg\.)/i);
-  if(!m) m = flat.match(/(\d{1,2}\.\d)\s*(?:kg|kq)/i);
-  if(m) out.weight = m[1].replace(/[^0-9.]/g, '');
+  /* 5) 체중 — '3.2kg(0.219)' → '3.2'
+     · 소수점을 놓쳐 '32kg' 으로 읽히면 괄호 속 체표면적으로 소수 자리를 되살린다
+       (개 BSA = 0.101 × W^(2/3)) */
+  m = flat.match(/(?:체\s*중|제\s*중\s*량?)[^0-9]{0,10}(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:kg|kq|KB|kg\.)/i)
+      || flat.match(/(\d{1,3}[.,]\d)\s*(?:kg|kq)/i);
+  if(m){
+    /* 체표면적 괄호는 체중 바로 뒤에만 본다 — 앞쪽 차트번호 '9703' 을 잘못 집지 않도록 */
+    var tail = flat.slice(m.index + m[0].length, m.index + m[0].length + 18);
+    var bsaM = tail.match(/\(\s*(\d{2,4}|0[.,]\d{1,4})\s*\)/);
+    out.weight = normalizeWeight(m[1], bsaM ? bsaM[1] : '');
+  }
 
-  /* 6) 검진일 — '2026.12.14(월)' → '2026. 12. 14.' */
-  m = flat.match(/(20\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/);
+  /* 6) 검진일 — '2026.12.14(월)' → '2026. 12. 14.' (소수점·구분자가 날아간 '20261214' 도) */
+  m = flat.match(/(20\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/)
+      || flat.match(/(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/);
   if(m){
     var p2 = function(n){ return ('0' + n).slice(-2); };
     var mm = parseInt(m[2], 10), dd = parseInt(m[3], 10);
