@@ -43,8 +43,8 @@ function layoutAll() {}
 function save() {}
 function confirmFn() { return true; }
 
-const code = [sexPart, parsePart, asmPart].join('\n') + '\nreturn {parsePlusVet,buildAssessmentText,suggestCheckPoints};';
-const { parsePlusVet, buildAssessmentText, suggestCheckPoints } = new Function(
+const code = [sexPart, parsePart, asmPart].join('\n') + '\nreturn {parsePlusVet,buildAssessmentText};';
+const { parsePlusVet, buildAssessmentText } = new Function(
   '$', 'state', 'toast', 'syncPid', 'layoutAll', 'save', 'confirm', code,
 )($, state, toast, syncPid, layoutAll, save, confirmFn);
 
@@ -150,16 +150,6 @@ reset({ pt_date: '2026. 12. 14.', ck0: 1, op: '', next_y: '2027', next_m: '03', 
 const t5 = buildAssessmentText();
 check('내원일만 — 안내 문장', t5.includes('다음 내원일은 2027년 3월 12일입니다'), true);
 
-// 6) 체크사항 추천 — 수치·청진·기타 소견에 맞춰 항목을 고른다
-reset({
-  pt_date: '2026. 12. 14.', wt: '5.4', temp: '38.7', hr: '96', rr: '22', bp: '125', bcs: '6',
-  memo: '경미한 치석, 우측 외이도 홍조', ck0: 1, op: '',
-}, { bcs: '1', wt: '1' }, []);
-const s6 = suggestCheckPoints().split('\n');
-check('추천 — 기본 3항목', s6.slice(0, 3), ['식욕 및 음수량 변화', '구토·설사 및 배변 상태', '활력·기력 변화']);
-check('추천 — 과체중이면 체중', s6.includes('체중 변화(2주 간격, 같은 시간에 측정)'), true);
-check('추천 — 기타 소견(치석·외이도)', s6.includes('구강 냄새와 치아 상태') && s6.includes('피부·귀의 홍조와 긁는 행동'), true);
-check('추천 — 정상이면 호흡수 항목 없음', s6.includes('수면 중 호흡수(분당 30회 미만 유지 여부)'), false);
 
 // ================= 검사지 OCR 파서 · 판정 · 요약 · 날짜 · 카톡 =================
 const labPart = slice('var LAB_REFS', '/* ---- 검토 표 · 모달 ---- */');
@@ -352,6 +342,18 @@ check('머리말 — 없는 결과지는 모두 빈 값',
 check('머리말 — Patient ID 는 이름으로 쓰지 않음', LAB.labParsePatientMeta('Patient ID: 9703').patient, '');
 check('머리말 — 날짜 12/14/2026 (월/일)', LAB.labParsePatientMeta('Test Date 12/14/2026').dateKey, '2026-12-14');
 check('머리말 — 날짜 14/12/2026 (일/월)', LAB.labParsePatientMeta('Test Date 14/12/2026').dateKey, '2026-12-14');
+// 2026-12-14 #23367 — 검사일 라벨·표기 보강
+check('머리말 — 검사일시', LAB.labParsePatientMeta('검사일시 2026-12-14 14:22').dateKey, '2026-12-14');
+check('머리말 — 측정일', LAB.labParsePatientMeta('측정일자: 2026.12.14').dateKey, '2026-12-14');
+check('머리말 — 보고일', LAB.labParsePatientMeta('보고일 2026-12-14').dateKey, '2026-12-14');
+check('머리말 — 검체채취일', LAB.labParsePatientMeta('검체채취일: 2026년 12월 14일').dateKey, '2026-12-14');
+check('머리말 — Run Date', LAB.labParsePatientMeta('Run Date: 12/14/2026').dateKey, '2026-12-14');
+check('머리말 — Analysis Date', LAB.labParsePatientMeta('Analysis Date 2026-12-14').dateKey, '2026-12-14');
+check('머리말 — Date 슬래시', LAB.labParsePatientMeta('Date: 2026/12/14').dateKey, '2026-12-14');
+check('머리말 — Date/Time', LAB.labParsePatientMeta('Date/Time  2026-12-14 14:22').dateKey, '2026-12-14');
+check('머리말 — 두 자리 연도', LAB.labParsePatientMeta('검사일 26.12.14').dateKey, '2026-12-14');
+check('머리말 — 라벨 없이 헤더에만 찍힌 날짜', LAB.labParsePatientMeta('위케어동물의료센터\n2026-12-14 14:22\n곰순이  보호자 성향 최미옥\nALT 137 U/L').dateKey, '2026-12-14');
+check('머리말 — 생년월일은 검사일로 쓰지 않음', LAB.labParsePatientMeta('생년월일 2019.05.03\nBUN 20').dateKey, '');
 
 console.log('\nSUMMARY: ' + pass + ' pass / ' + fail + ' fail');
 process.exit(fail ? 1 : 0);

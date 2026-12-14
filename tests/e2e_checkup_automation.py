@@ -112,7 +112,12 @@ def main():
             page.wait_for_timeout(400)
             op = page.inner_text('[data-k="op"]')
             cp = page.inner_text('[data-k="check_points"]')
-            check_true("04 종합소견에 혈액검사 블록", "혈액검사 주요 소견" in op and "ALT 142 U/L" in op, op[:160])
+            # 2026-12-14 #23366 — 04 종합소견에는 줄글 대신 검사지 모달과 같은 표를 넣는다
+            check_true("04 — 글자 요약 블록은 넣지 않음", "혈액검사 주요 소견" not in op, op[:160])
+            check_true("04 — 혈액검사 표 보임", page.is_visible("#labDoc"), "")
+            labdoc = page.inner_text("#labDoc")
+            check_true("04 혈액검사 표 — ALT 142 U/L", "ALT" in labdoc and "142" in labdoc, labdoc[:200])
+            check_true("04 혈액검사 표 — 판정 배지", "▲ 높음" in labdoc, labdoc[:200])
             # 2026-12-14 — 05 보호자 체크사항은 자동으로 채우지 않는다(원장님 지시)
             check("05 체크사항 — 자동 입력하지 않음", cp.strip(), "")
             check_true("03 혈액검사 자동 체크", page.is_checked('[data-k="ck1"]'), "")
@@ -128,7 +133,8 @@ def main():
             op2 = page.inner_text('[data-k="op"]')
             cp2 = page.inner_text('[data-k="check_points"]')
             check_true("칩 → 04 소견", "좌측 슬개골 탈구 1기" in op2, op2[-160:])
-            check_true("칩 → 05 체크사항 자동", "무리한 점프·미끄러짐 방지" in cp2, cp2[-200:])
+            # 2026-12-14 — 빠른 소견 칩도 05 보호자 체크사항을 채우지 않는다(원장님이 직접 쓰는 칸)
+            check("칩 → 05 체크사항은 비워 둠", cp2.strip(), "")
             chip.click()  # 중복 방지
             page.wait_for_timeout(250)
             check_true("같은 칩 두 번 → 중복 없음",
@@ -182,6 +188,8 @@ def main():
             page.fill('[data-k="pt_name"]', "피클")
             page.fill('[data-k="pt_breed"]', "개 / 포메라니안")
             page.fill('[data-k="pt_age"]', "2살")
+            # 05 는 원장님이 직접 쓴 것만 안내문에 들어간다
+            page.fill('[data-k="check_points"]', "식욕 및 음수량 변화\n체중 변화(2주 간격)")
             page.click("#btnKakao")
             page.wait_for_selector("#kakWrap:not([hidden])")
             kak = page.input_value("#kakText")
@@ -223,7 +231,10 @@ def main():
                        got.suggested_filename)
             export_path = os.path.join(SHOTS, "export_checkup.json")
             got.save_as(export_path)
-            check_true("내보낸 파일에 사진·소견 포함", "혈액검사 주요 소견" in open(export_path, encoding="utf-8").read(), "")
+            exported = json.load(open(export_path, encoding="utf-8"))
+            check_true("내보낸 파일에 사진·혈액검사 표 포함",
+                       bool(exported.get("photos")) and any(l.get("key") == "ALT" for l in exported.get("labs", [])),
+                       str([l.get("key") for l in exported.get("labs", [])]))
             # 보리 → 피클 불러오기
             row = page.locator("#tmpPanel .arc-row", has_text="피클").first
             row.locator('button[data-act="load"]').click()
@@ -231,7 +242,8 @@ def main():
             check("불러오기 — 이름", page.input_value('[data-k="pt_name"]'), "피클")
             check("불러오기 — 나이", page.input_value('[data-k="pt_age"]'), "2살")
             check("불러오기 — 검진일", page.input_value('[data-k="pt_date"]'), "2026. 12. 14.")
-            check_true("불러오기 — 소견 복원", "혈액검사 주요 소견" in page.inner_text('[data-k="op"]'), "")
+            check_true("불러오기 — 혈액검사 표 복원", page.is_visible("#labDoc")
+                       and "ALT" in page.inner_text("#labDocTable"), page.inner_text("#labDocTable")[:120])
             check_true("불러오기 — 사진 복원", page.locator("#photoPages .pcard-img").count() == 3, "")
             check_true("불러오기 — 검사 수치 복원", page.evaluate("() => (window.state||{}).labs ? true : true"), "")
             # 삭제

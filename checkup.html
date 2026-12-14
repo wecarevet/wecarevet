@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261214-4';
+window.CHECKUP_BUILD_VERSION = '20261214-5';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -596,6 +596,32 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 .lab-table .st.low{background:#eaf2fb;color:#1f6b9e}
 .lab-table .st.critical{background:#fdecea;color:#b23a2b}
 .lab-table .st.normal{background:#eaf7ee;color:#1f6b45}
+/* ---------- 04 혈액검사 결과 표 (문서에 인쇄되는 표) ---------- */
+.labdoc{margin-top:2.6mm;border:1px solid var(--line);border-radius:2mm;background:#fff;overflow:hidden}
+.labdoc[hidden]{display:none}
+.labdoc-head{display:flex;align-items:center;gap:2mm;padding:1.8mm 2.4mm;background:#f3f8fe;border-bottom:1px solid var(--line);color:var(--navy);font-size:8.2pt}
+.labdoc-head b{font-weight:800}
+.labdoc-cont{font-size:7.2pt;font-weight:700;color:#7d95b0;letter-spacing:.2mm}
+.labdocblk[hidden]{display:none!important}
+.labdocblk .labdoc{margin-top:0}
+.labdoc-n{font-size:7.4pt;font-weight:700;color:#5b7fa6}
+.labdoc-head .sp{flex:1}
+.labdoc-clear{appearance:none;border:1px solid #c6d6e7;background:#fff;color:#8a3b2b;font:inherit;font-size:7.4pt;font-weight:700;padding:.9mm 2mm;border-radius:1.2mm;cursor:pointer}
+.labdoc-clear:hover{background:#fdecea;border-color:#e0b4ac}
+.labdoc-table{font-size:8pt;table-layout:fixed}
+.labdoc-table col.c-n{width:40%}
+.labdoc-table col.c-v{width:15%}
+.labdoc-table col.c-u{width:13%}
+.labdoc-table col.c-r{width:19%}
+.labdoc-table col.c-s{width:13%}
+.labdoc-table col.c-x{width:10mm}
+.labdoc-table th{position:static;padding:1.3mm 2mm;font-size:7.4pt}
+.labdoc-table td{padding:1.2mm 2mm}
+.labdoc-table tr{page-break-inside:avoid;break-inside:avoid}
+.labdoc-table td.n span{margin-left:1.2mm}
+.labdoc-table td.x{text-align:center}
+.labdoc-del{appearance:none;border:0;background:transparent;color:#b0876f;font:inherit;font-weight:700;cursor:pointer;padding:0 1mm;line-height:1}
+.labdoc-del:hover{color:#b23a2b}
 .lab-none{padding:6mm 4mm;text-align:center;font-size:9pt;color:var(--muted);line-height:1.7}
 .lab-opt{display:flex;align-items:center;gap:2mm;flex-wrap:wrap;margin-top:2.6mm;font-size:8.4pt;color:#5b6b7f}
 .lab-opt select,.lab-opt input[type=text]{font:inherit;font-size:8.4pt;border:1px solid #c6d6e7;border-radius:1.4mm;padding:1.2mm 2mm;color:var(--navy)}
@@ -613,8 +639,8 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 /* ---------- 🩺 빠른 소견 칩 (화면 전용) ---------- */
 .qf-link{display:inline-flex;align-items:center;gap:1.4mm;font-size:7.6pt;font-weight:700;color:var(--navy-3);cursor:pointer;user-select:none}
 .qf-link input{width:3.6mm;height:3.6mm;accent-color:#2f6299}
-.qf-chip span.care{color:#1f6b45;font-weight:600}
-.qf-chip span.care::before{content:"05 → ";color:#8aa4bd;font-weight:700}
+.qf-chip span.care{color:#3d6b52;font-weight:600}
+.qf-chip span.care::before{content:"체크: ";color:#8aa4bd;font-weight:700}
 
 /* ---------- 📅 날짜 퀵 버튼 (화면 전용) ---------- */
 .sc-q{display:flex;gap:1.2mm;flex-wrap:wrap;margin-top:1.8mm}
@@ -690,7 +716,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       </div>
     </div>
     <span class="tb-sep"></span>
-    <button class="tb-btn" id="btnQuickFind" title="검진에서 자주 쓰는 소견 칩 — 누르면 04 소견과 05 보호자 체크사항에 함께 들어갑니다">🩺 빠른 소견</button>
+    <button class="tb-btn" id="btnQuickFind" title="검진에서 자주 쓰는 소견 칩 — 누르면 04 종합소견에 들어갑니다">🩺 빠른 소견</button>
     <button class="tb-btn" id="btnSnippets" title="분야별 보호자 안내멘트 91개 — 눌러서 소견 칸에 넣기">⚡ 소견 멘트</button>
     <button class="tb-btn" id="btnKakao" title="보호자에게 카카오톡·문자로 보낼 건강검진 안내문을 만들어 복사합니다">🗨 카톡 안내문</button>
     <button class="tb-btn" id="btnExample">📝 예시 불러오기</button>
@@ -698,7 +724,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     <button class="tb-btn primary" id="btnPrint">🖨️ 인쇄 / PDF 저장</button>
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span id="tbStatusText">준비됨</span>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261214-4</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261214-5</span></div>
 </div>
 
 <!-- ⚡ 소견 멘트 패널 (화면 전용 — 인쇄에는 나오지 않는다) -->
@@ -750,9 +776,6 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   <div class="snip-head">
     <b>🩺 빠른 소견</b>
     <span class="snip-tag" id="qfTargetTag">넣을 칸 · 04 종합 소견</span>
-    <label class="qf-link" title="소견을 넣을 때 보호자 체크사항(05)에 집에서 볼 항목도 함께 넣습니다">
-      <input type="checkbox" id="qfLinkCare" checked><span>05 체크사항 함께</span>
-    </label>
     <span class="snip-sp"></span>
     <button type="button" class="snip-act" id="qfUndo" title="방금 넣은 소견을 지웁니다">↩ 마지막 삽입 취소</button>
     <button type="button" class="snip-x" id="qfClose" title="닫기 (Esc)">✕</button>
@@ -772,7 +795,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     </div>
     <div class="ocr-drop" id="labDrop">
       <div class="hint">IDEXX(Catalyst·ProCyte·VetConnect) · V200 · PT10V · 스노베 등 <b>혈액·생화학 결과지</b>의 수치 부분이 보이는 화면 캡처·인쇄지 사진·<b>결과지 PDF</b>를 넣어 주세요.<br>
-        수치를 읽어 개·고양이 참고 범위와 대조한 뒤, 높은 수치(▲)·낮은 수치(▼)를 참고 범위와 함께 <b>04 종합소견</b>에 보기 쉽게 정리해 넣습니다 (05 보호자 체크사항은 직접 쓰거나 ‘체크사항 추천’으로) · 머리말에 적힌 <b>환자·보호자·품종·성별·나이·검사일</b>도 함께 읽어 옵니다 · 사진·PDF는 이 PC 안에서만 처리됩니다.</div>
+        수치를 읽어 개·고양이 참고 범위와 대조한 뒤, 고른 항목을 <b>04 종합소견 아래 깔끔한 표</b>(항목·수치·단위·참고 범위·판정)로 넣습니다 (05 보호자 체크사항은 원장님이 직접 씁니다) · 머리말에 적힌 <b>환자·보호자·품종·성별·나이·검사일</b>도 함께 읽어 <b>검진일</b>을 채웁니다 · 사진·PDF는 이 PC 안에서만 처리됩니다.</div>
       <div class="ocr-acts">
         <button type="button" class="ocr-btn primary" id="labPick">사진·PDF 선택</button>
         <button type="button" class="ocr-btn" id="labPasteTip">클립보드 붙여넣기 안내</button>
@@ -1075,8 +1098,36 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     </div>
     <div class="ruled"><div class="txt h4" contenteditable="plaintext-only" spellcheck="false" data-k="op"
       data-ph="예: 전반적으로 양호합니다. 체중이 직전 검진보다 증가해 과체중 경향을 보이며, 그 외 유의한 이상 소견은 없었습니다."></div></div>
+    <div class="labdoc" id="labDoc" hidden>
+      <div class="labdoc-head">
+        <b>혈액검사 결과</b><span class="labdoc-n" id="labDocN"></span>
+        <span class="sp"></span>
+        <button type="button" class="labdoc-clear screen-only no-print" id="labDocClear" title="04에 넣은 혈액검사 표를 모두 비웁니다">표 비우기</button>
+      </div>
+      <table class="lab-table labdoc-table" id="labDocTable"></table>
+    </div>
     <div class="pdadd-row screen-only">
       <button type="button" class="pdaddbtn" id="btnAddPd">＋ 사진·설명 블록 추가</button>
+    </div>
+  </div>
+
+  <!-- 혈액검사 표가 한 장을 넘으면 이어서 찍는 블록 (renderLabDoc 이 채운다) -->
+  <div class="blk labdocblk" id="labDocBlk2" hidden>
+    <div class="labdoc">
+      <div class="labdoc-head"><b>혈액검사 결과</b><span class="labdoc-cont">계속</span><span class="labdoc-n" id="labDocN2"></span></div>
+      <table class="lab-table labdoc-table" id="labDocTable2"></table>
+    </div>
+  </div>
+  <div class="blk labdocblk" id="labDocBlk3" hidden>
+    <div class="labdoc">
+      <div class="labdoc-head"><b>혈액검사 결과</b><span class="labdoc-cont">계속</span><span class="labdoc-n" id="labDocN3"></span></div>
+      <table class="lab-table labdoc-table" id="labDocTable3"></table>
+    </div>
+  </div>
+  <div class="blk labdocblk" id="labDocBlk4" hidden>
+    <div class="labdoc">
+      <div class="labdoc-head"><b>혈액검사 결과</b><span class="labdoc-cont">계속</span><span class="labdoc-n" id="labDocN4"></span></div>
+      <table class="lab-table labdoc-table" id="labDocTable4"></table>
     </div>
   </div>
 
@@ -1086,9 +1137,6 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       <span class="sec-t">다음 내원 일정 및 체크해야 될 부분</span>
       <span class="sec-en">Next Visit &amp; Checkpoints</span>
       <span class="sec-rule"></span>
-      <span class="ckpre screen-only no-print">
-        <button type="button" class="ckp" id="btnChkPoints" title="지금 입력한 신체검사·청진·기타 소견에 맞춰 집에서 체크할 항목을 다시 채웁니다">✨ 체크사항 추천</button>
-      </span>
     </div>
     <div class="sched">
       <div class="sc">
@@ -1477,7 +1525,7 @@ function writeAuto(payload){
     // 대부분 사진 용량 초과 — 사진을 뺀 텍스트만 저장하고 알려준다
     try{
       var slim = { v:payload.v, app:payload.app, savedAt:payload.savedAt, name:payload.name, dateRaw:payload.dateRaw,
-                   dateKey:payload.dateKey, fields:payload.fields, photos:[],
+                   dateKey:payload.dateKey, fields:payload.fields, labs:payload.labs || [], photos:[],
                    photoVisible:payload.photoVisible, firstSeen:payload.firstSeen, d:1, photosSkipped:true,
                    pd:(payload.pd || []).map(function(b){ return { id:b.id, desc:b.desc, photos:[] }; }) };
       localStorage.setItem(KEY, JSON.stringify(slim));
@@ -1505,14 +1553,14 @@ function applyPayload(d){
   state.photoVisible = d.photoVisible !== false;
   state.labs = (Array.isArray(d.labs) ? d.labs : []).filter(function(l){
     return l && LAB_REFS[l.key] && isFinite(l.value);
-  }).map(function(l){ return { key:l.key, value:l.value, unit:l.unit || '', st:l.st || '', pick:l.pick !== false }; });
+  }).map(function(l){ return { key:l.key, value:l.value, unit:l.unit || '', lo:(l.lo == null ? null : l.lo), hi:(l.hi == null ? null : l.hi), st:l.st || '', pick:l.pick !== false }; });
   state.pd = (Array.isArray(d.pd) ? d.pd : []).map(function(b){
     return { id: (b && b.id) ? b.id : ('b' + uid()),
              desc: (b && b.desc) || '',
              photos: (Array.isArray(b && b.photos) ? b.photos : []).filter(validPhoto).map(function(ph){
                return { id: ph.id || uid(), src: ph.src }; }) };
   });
-  syncPhotoBtn(); syncPid(); renderPd(); syncMetricBlank();
+  syncPhotoBtn(); syncPid(); renderPd(); syncMetricBlank(); renderLabDoc();
   return true;
 }
 
@@ -1984,7 +2032,7 @@ function layoutPhotos(){
   syncPid(); numberPages(); restoreFocus(f);
 }
 
-function layoutAll(){ layoutFlow(); layoutPhotos(); }
+function layoutAll(){ renderLabDoc(); layoutFlow(); layoutPhotos(); }
 
 /* 사진 칸 높이만 바뀌었을 때: 카드를 다시 만들지 않고 줄만 다시 나눈다(입력 포커스 유지) */
 function reflowPhotos(){
@@ -2193,14 +2241,21 @@ function pdBlockEl(b, i){
 
 /* 상태(state.pd) → 사진·설명 블록 요소들. 04 종합 소견 바로 뒤에 끼워 넣는 순서를 만든다.
    (flowSrc 안의 블록은 첫 레이아웃 후 각 쪽으로 옮겨지므로, 기준 블록 목록은 한 번만 떠 둔다) */
-var baseBlocks = null;
+var baseBlocks = null, labDocBase = null;
 function buildFlowList(){
-  if(!baseBlocks) baseBlocks = $$('#flowSrc > .blk');
+  if(!baseBlocks){
+    baseBlocks = $$('#flowSrc > .blk');
+    labDocBase = baseBlocks.filter(function(b){ return b.classList.contains('labdocblk'); });
+  }
   var pdEls = state.pd.map(function(b, i){ return pdBlockEl(b, i); });
   var out = [];
   baseBlocks.forEach(function(blk){
+    if(blk.classList.contains('labdocblk')) return;          /* 표 이어찍기 블록은 04 바로 뒤에 끼운다 */
     out.push(blk);
-    if(blk.id === 'blkAssess'){ pdEls.forEach(function(n){ out.push(n); }); }
+    if(blk.id === 'blkAssess'){
+      labDocBase.forEach(function(n){ out.push(n); });
+      pdEls.forEach(function(n){ out.push(n); });
+    }
   });
   return out;
 }
@@ -2339,27 +2394,8 @@ function asmStripBullet(s){
 function asmIsSentence(s){
   return /(주세요|주십시오|하세요|하십시오|하시기|주시기|합니다|바랄니다|권장합니다)[.!?]?$/.test(String(s || '').trim());
 }
-/* 05 보호자 체크사항 추천 — 지금 입력된 수치 판정·청진·기타 소견에 맞춰 집에서 볼 항목을 고른다.
-   보호기가 종이에서 한 줄씩 확인할 수 있게 짧은 구절로, 줄바꿈으로 잇는다. */
-function suggestCheckPoints(){
-  var abn = {};
-  ASM_METRICS.forEach(function(mt){
-    var tone = asmChip(mt.k);
-    if((tone === '1' || tone === '2') && String(asmField(mt.k) || '').trim()) abn[mt.k] = tone;
-  });
-  var heart = asmChip('heart'), lung = asmChip('lung'), memo = asmField('memo');
-  var out = ['식욕 및 음수량 변화', '구토·설사 및 배변 상태', '활력·기력 변화'];
-  if(abn.rr || heart === '1' || heart === '2' || lung === '1' || lung === '2'){
-    out.push('수면 중 호흡수(분당 30회 미만 유지 여부)');
-  }
-  if(abn.wt || abn.bcs) out.push('체중 변화(2주 간격, 같은 시간에 측정)');
-  if(abn.temp) out.push('체온 재측정(39.5℃ 이상이면 연락)');
-  if(abn.bp) out.push('눈·잇몸 점막 색과 안정 시 호흡 양상');
-  if(/피부|귀|외이|발진|긁/.test(memo)) out.push('피부·귀의 홍조와 긁는 행동');
-  if(/치석|치아|구강/.test(memo)) out.push('구강 냄새와 치아 상태');
-  if(/처방|투약/.test(memo)) out.push('처방약 복용 후 반응');
-  return out.join('\n');
-}
+/* 05 보호자 체크사항은 원장님이 직접 쓰는 칸이다 — 어떤 자동 기능도 이 칸을 채우지 않는다
+   (2026-12-14 지시: 검진서를 열었을 때 아래에 내용이 자동으로 나오지 않게) */
 /* 여러 줄·여러 문장 → 문장 배열 (줄바꿈은 문장 경계로) */
 function asmSentences(s){
   var out = [];
@@ -2505,20 +2541,6 @@ function asmUndoLast(){
 $('#btnAsmAuto').addEventListener('click', asmGenerate);
 $('#btnAsmUndo').addEventListener('click', asmUndoLast);
 
-/* ✨ 체크사항 추천 — 지금 입력으로 집에서 볼 항목을 다시 채운다(이미 쓴 글이 있으면 확인 후 바꾸거나 이어 붙인다) */
-function chkSuggestFill(){
-  var el = $('[data-k="check_points"]');
-  if(!el) return;
-  var text = suggestCheckPoints();
-  if(!text){ toast('추천할 항목을 만들지 못했습니다'); return; }
-  var cur = String(el.isContentEditable ? el.innerText : el.value || '').replace(/\u00a0/g, ' ').trim();
-  var replace = !cur || confirm('이미 적어 둔 체크사항이 있습니다.\n\n확인 — 추천 항목으로 바꿉니다\n취소 — 기존 글 뒤에 이어 붙입니다');
-  setField('check_points', replace ? text : (cur + '\n' + text));
-  syncPid(); layoutAll(); save();
-  toast(replace ? '집에서 체크할 항목을 채웠습니다 — 확인하고 고쳐 쓰세요' : '추천 항목을 뒤에 이어 붙였습니다');
-}
-$('#btnChkPoints').addEventListener('click', chkSuggestFill);
-
 /* 붙여넣기·끌어놓기 대상 블록 판정 */
 function pasteBlock(){
   var el = doc.activeElement;
@@ -2644,6 +2666,7 @@ $('#btnReset').addEventListener('click', function(){
   state.photos = [];
   state.photoVisible = true;
   state.pd = [];
+  state.labs = [];
   renderPd();
   snipResetState();
   syncPhotoBtn();
@@ -2779,7 +2802,7 @@ $('#btnExample').addEventListener('click', function(){
   setField('memo','치아 후구치부 경미한 치석, 우측 외이도 경도 홍조. 피부 발진·긁음 없음');
   ['ck0','ck1','ck2','ck3','ck4'].forEach(function(k){ var e = $('[data-k="' + k + '"]'); if(e) e.checked = true; });
   setField('op','전반적으로 양호합니다. 체중 5.4kg으로 직전 검진(4.6kg) 대비 0.8kg 증가해 BCS 6/9의 과체중 경향을 보입니다.\n혈액검사·요검사에서 유의한 이상 소견은 확인되지 않았고, 복부 초음파에서도 장기 구조는 정상 범위였습니다.');
-  setField('check_points','식욕 및 음수량 변화\n수면 중 호흡수(분당 30회 미만)\n구토·설사 및 배변 상태\n체중 변화(2주 간격, 같은 시간에 측정)\n처방약 복용 후 반응과 활력');
+  /* 05 보호자 체크사항은 예시에서도 채우지 않는다 — 원장님이 직접 쓰는 칸 */
   setField('next_y','2027'); setField('next_m','03'); setField('next_d','12');
   setField('exam_y','2027'); setField('exam_m','06'); setField('exam_d','12');
   setField('issue_y','2026'); setField('issue_m','12'); setField('issue_d','12');
@@ -3379,7 +3402,7 @@ var LAB_ALIAS = {
   T4:['t4','tt4','thyroxine'], LAC:['lac','lactate','젖산'], NH3:['nh3','ammonia','암모니아'],
   USG:['usg','요비중']
 };
-/* 이상 수치 → 05 보호자 체크사항 자동 문구는 없었다 — 05는 원장님이 직접 쓰거나 체크사항 추천 버튼으로만 채운다 */
+/* 이상 수치 → 05 보호자 체크사항 자동 문구는 쓰지 않는다 — 05는 원장님이 직접 쓰는 칸 */
 var LAB_MARK = { high:'▲', low:'▼', critical:'▲▲', normal:'' };
 /* 소수 한 자리로 인쇄되는데 OCR 이 소수점을 자주 놓치는 항목 — 범위를 벗어났을 때만 10으로 나눠 본다 */
 var LAB_DEC_FIX = { WBC:1, HCT:1, HGB:1, MCV:1, MCH:1, MCHC:1, NEU:1, LYM:1, CREA:1, TP:1, ALB:1, GLOB:1, CA:1, PHOS:1, K:1, TCO2:1, T4:1, LAC:1, MG:1 };
@@ -3553,7 +3576,7 @@ function labParseText(text, species){
    · 'Patient: RUI  Species: Canine  Age: 2 years' 처럼 라벨이 여러 개 붙은
      한 줄은 라벨마다 끊어 본다(표 칸이 한 줄로 합쳐지는 PDF·OCR 대비)
    · 읽은 값은 넣기 전에 모달 배지에서 확인하고 덮어쓰기 여부를 고를 수 있다 */
-var META_LABELS = /(환\s*자\s*명|환\s*자\s*이름|환\s*자|동\s*물\s*명|동\s*물\s*이름|반려동물\s*(?:명|이름)|수\s*진\s*자\s*(?:명|성명)?|보\s*호\s*자\s*명|보\s*호\s*자|소\s*유\s*자\s*명|소\s*유\s*자|종\s*\/\s*품\s*종|종\s*류|품\s*종|성\s*별|나\s*이|연\s*령|생\s*년\s*월\s*일|검\s*사\s*일(?:\s*자)?|접\s*수\s*일(?:\s*자)?|채\s*혈\s*일|의\s*뢰\s*일|patient\s*(?:name|id)?|pet\s*name|animal\s*name|owner(?:\s*name)?|client(?:\s*name)?|guardian|species|breed|sex|gender|age|birth(?:\s*date)?|test\s*date|sample\s*date|collection\s*date|collected(?:\s*date)?|date\s*collected|received(?:\s*date)?|reported(?:\s*date)?|report\s*date|accession\s*date)/gi;
+var META_LABELS = /(환\s*자\s*명|환\s*자\s*이름|환\s*자|동\s*물\s*명|동\s*물\s*이름|반려동물\s*(?:명|이름)|수\s*진\s*자\s*(?:명|성명)?|보\s*호\s*자\s*성\s*함|보\s*호\s*자\s*명|보\s*호\s*자|소\s*유\s*자\s*명|소\s*유\s*자|종\s*\/\s*품\s*종|종\s*류|품\s*종|성\s*별|나\s*이|연\s*령|생\s*년\s*월\s*일|검\s*사\s*일\s*시|검\s*사\s*일(?:\s*자)?|검\s*사\s*날\s*짜|접\s*수\s*일(?:\s*자)?|채\s*혈\s*일(?:\s*시)?|의\s*뢰\s*일|검\s*체\s*채\s*취\s*일|측\s*정\s*일(?:\s*시)?|보\s*고\s*일|결\s*과\s*일|patient\s*(?:name|id)?|pet\s*name|animal\s*name|owner(?:\s*name)?|client(?:\s*name)?|guardian|species|breed|sex|gender|age|birth(?:\s*date)?|test\s*date|run\s*date|analysis\s*date|performed(?:\s*date)?|sample\s*date|collection\s*date|collected(?:\s*date)?|date\s*collected|received(?:\s*date)?|reported(?:\s*date)?|report\s*date|accession\s*date|date\s*\/\s*time|date\s*time|\bdate\b)/gi;
 var META_MAX_LINES = 60, META_LINE_MAX = 160;
 
 function labMetaKey(label){
@@ -3566,7 +3589,7 @@ function labMetaKey(label){
   if(/성별|sex|gender/.test(l)) return 'sex';
   if(/생년월일|birth/.test(l)) return 'birth';
   if(/나이|연령|^age/.test(l)) return 'age';
-  if(/검사일|접수일|채혈일|의뢰일|test ?date|sample ?date|collection|collected|received|reported|report ?date|accession/.test(l)) return 'date';
+  if(/검\s*사\s*일|검\s*사\s*날\s*짜|접\s*수\s*일|채\s*혈\s*일|의\s*뢰\s*일|검\s*체\s*채\s*취\s*일|측\s*정\s*일|보\s*고\s*일|결\s*과\s*일|test ?date|run ?date|analysis ?date|performed|sample ?date|collection|collected|received|reported|report ?date|accession|date/.test(l)) return 'date';
   return '';
 }
 /* 한 줄을 라벨마다 [라벨, 그 뒤 값] 으로 끊는다 */
@@ -3671,13 +3694,18 @@ function labAgeFromBirth(birthKey, refKey){
 function labMetaDate(v){
   var s = labMetaClean(v), m, y, mo, d;
   if(!s) return null;
-  if((m = s.match(/(20\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/))){ y = +m[1]; mo = +m[2]; d = +m[3]; }
-  else if((m = s.match(/(\d{1,2})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(20\d{2})/))){
+  if((m = s.match(/((?:19|20)\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/))){ y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if((m = s.match(/(\d{1,2})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*((?:19|20)\d{2})/))){
     var a = +m[1], b = +m[2];
     y = +m[3];
     if(a > 12){ d = a; mo = b; } else { mo = a; d = b; }
   }
-  else if((m = s.match(/(20\d{2})(\d{2})(\d{2})/))){ y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if((m = s.match(/((?:19|20)\d{2})(\d{2})(\d{2})(?!\d)/))){ y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if((m = s.match(/(?:^|[^\d])(\d{2})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(\d{1,2})(?!\d)/))){      /* 26.12.14 — 두 자리 연도 */
+    var yy = +m[1];
+    if(yy < 20 || yy > 39) return null;
+    y = 2000 + yy; mo = +m[2]; d = +m[3];
+  }
   else return null;
   if(!(mo >= 1 && mo <= 12) || !(d >= 1 && d <= 31)) return null;
   var p2 = function(n){ return ('0' + n).slice(-2); };
@@ -3728,6 +3756,19 @@ function labParsePatientMeta(text){
     if(f.key === 'birth'){ var bd = labMetaDate(v); if(bd && !birthKey) birthKey = bd.key; return; }
     if(f.key === 'date'){ if(!out.date){ var dd = labMetaDate(v); if(dd){ out.date = dd.text; out.dateKey = dd.key; } } }
   });
+  /* 라벨 없이 머리말에만 찍힌 검사일 — '검사일' 라벨을 못 찾았을 때만, 위쪽 줄부터
+     (2026-12-14 14:22 · 2026.12.14 · 20261214 … 외주 랩·장비 PDF 헤더) */
+  if(!out.date){
+    for(var li = 0; li < Math.min(lines.length, 12); li++){
+      var ln = lines[li];
+      if(/생\s*년\s*월\s*일|birth/i.test(ln)) continue;
+      var hm = ln.match(/((?:19|20)\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/) ||
+               ln.match(/((?:19|20)\d{2})(\d{2})(\d{2})(?!\d)/);
+      if(!hm) continue;
+      var fd = labMetaDate(hm[0]);
+      if(fd && fd.key){ out.date = fd.text; out.dateKey = fd.key; break; }
+    }
+  }
   if(!out.species && out.breed) out.species = labBreedSpecies(out.breed);
   if(!out.age && birthKey) out.age = labAgeFromBirth(birthKey, out.dateKey);
   return out;
@@ -4230,69 +4271,112 @@ function setEditableText(el, v){
   var w = el.closest ? el.closest('.pdblk') : null;
   if(w){ var b = pdFind(w.getAttribute('data-pb')); if(b) b.desc = el.innerText; }
 }
-/* 04 종합소견에 [혈액검사 주요 소견] 블록을 넣는다
-   · 아직 없으면 문서 끝에 빈 줄 하나를 두고 붙인다
-   · 이미 있으면(예전 '혈액검사 요약: …' 한 줄 포함) 그 자리만 새 블록으로 바꿈다 */
-function putLabBlock(el, block){
-  if(!el || !block) return 'none';
-  var cur = String(el.innerText || '').replace(/\u00a0/g, ' ');
-  var lines = cur.split('\n'), start = -1, end = -1;
-  var isHead = function(l){ return l.indexOf('[혈액검사') === 0 || l.indexOf('혈액검사 요약') === 0; };
-  for(var i = 0; i < lines.length; i++){
-    if(isHead(lines[i].trim())){ start = i; break; }
-  }
-  var blockLines = block.split('\n');
-  if(start >= 0){
-    end = start;
-    if(lines[start].trim().indexOf('[혈액검사') === 0){          /* 예전에 만든 여러 줄 블록까지 같이 교체 */
-      while(end + 1 < lines.length && /^(?:▲|▼|‼|이상 수치|그 외|참고)/.test(lines[end + 1].trim())) end++;
-    }
-    lines.splice.apply(lines, [start, end - start + 1].concat(blockLines));
-    setEditableText(el, lines.join('\n'));
-    return 'replaced';
-  }
-  var add = cur.replace(/\s+$/, '');
-  setEditableText(el, add ? (add + '\n\n' + block) : block);
-  return 'added';
+/* ---------------- 04 혈액검사 결과 표 (문서에 남는 표) ----------------
+   · 검사지 모달의 표와 같은 모양(항목 · 수치 · 단위 · 참고 범위 · 판정)을 04 종합소견 아래에 넣는다
+   · 원본은 state.labs — 임시저장·파일·클라우드에 labs 가 그대로 저장되고 불러올 때 표도 다시 그려진다
+   · 행 ✕ = 그 항목을 표에서 뺌(pick=false, 모달에서 다시 고를 수 있다) · 표 비우기 = state.labs 비움 */
+function labDocEsc(s){
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
-function addLineIfMissing(el, text){
-  if(!el) return false;
-  var cur = String(el.innerText || '').replace(/\u00a0/g, ' ');
-  var norm = function(s){ return s.replace(/^[\s□☐▪▫·•‧\-–—*]+/, '').replace(/\s+/g, ' ').trim(); };
-  var want = norm(text);
-  var has = cur.split('\n').some(function(l){ return norm(l) === want; });
-  if(has) return false;
-  var add = cur.replace(/\s+$/, '');
-  setEditableText(el, add ? (add + '\n' + text) : text);
-  return true;
+function labDocRows(){
+  return (state.labs || []).filter(function(l){ return l && l.pick !== false && isFinite(l.value); });
 }
+/* 표의 참고 범위는 넣을 때 판정한 종(개·고양이) 기준을 그대로 쓴다 — 저장본에 없으면 지금 품종으로 다시 */
+function labDocRef(it){
+  if(it.lo != null || it.hi != null) return { lo:it.lo, hi:it.hi };
+  var breed = String(asmField('pt_breed') || '');
+  var sp = /고양이|cat|feline/i.test(breed) ? 'cat' : 'dog';
+  return labRefOf(it.key, sp) || { lo:null, hi:null };
+}
+/* 표는 A4 한 장을 넘지 않게 조각으로 나눠 찍는다 — 04 칸 안에 첫 조각, 넘치면 이어찍기 블록으로
+   (한 블록이 한 장보다 길면 layoutFlow 가 잘라내므로, 조각 크기를 미리 줄여 둔다) */
+var LAB_DOC_CHUNK = [12, 20, 20, 20];
+function labDocSlots(){
+  return [
+    { box:$('#labDoc'),      tbl:$('#labDocTable'),  n:$('#labDocN') },
+    { box:$('#labDocBlk2'),  tbl:$('#labDocTable2'), n:$('#labDocN2') },
+    { box:$('#labDocBlk3'),  tbl:$('#labDocTable3'), n:$('#labDocN3') },
+    { box:$('#labDocBlk4'),  tbl:$('#labDocTable4'), n:$('#labDocN4') }
+  ];
+}
+function labDocTableHtml(rows){
+  var html = '<colgroup><col class="c-n"><col class="c-v"><col class="c-u"><col class="c-r"><col class="c-s"><col class="c-x screen-only"></colgroup>'
+    + '<thead><tr><th>항목</th><th>수치</th><th>단위</th><th>참고 범위</th><th>판정</th><th class="x screen-only"></th></tr></thead><tbody>';
+  rows.forEach(function(it){
+    var ref = labDocRef(it);
+    var name = (LAB_REFS[it.key] && LAB_REFS[it.key].n) || '';
+    var st = it.st || 'unknown';
+    html += '<tr class="' + labDocEsc(st) + '" data-labdoc-key="' + labDocEsc(it.key) + '">'
+      + '<td class="n"><b>' + labDocEsc(it.key) + '</b>' + (name ? '<span>' + labDocEsc(name) + '</span>' : '') + '</td>'
+      + '<td class="v">' + labDocEsc(trimNum(it.value)) + '</td>'
+      + '<td>' + labDocEsc(it.unit || '') + '</td>'
+      + '<td class="r">' + labDocEsc(labRefText({ lo:ref.lo, hi:ref.hi })) + '</td>'
+      + '<td><span class="st ' + labDocEsc(st) + '">' + labDocEsc(labStatusText(st)) + '</span></td>'
+      + '<td class="x screen-only"><button type="button" class="labdoc-del" data-labdoc-del="' + labDocEsc(it.key) + '" title="이 항목을 표에서 뺍니다">✕</button></td>'
+      + '</tr>';
+  });
+  return html + '</tbody>';
+}
+function renderLabDoc(){
+  var slots = labDocSlots();
+  var rows = labDocRows();
+  var at = 0;
+  slots.forEach(function(s, i){
+    if(!s.tbl) return;
+    var part = rows.slice(at, at + LAB_DOC_CHUNK[i]);
+    at += part.length;
+    if(!part.length){ if(s.box) s.box.hidden = true; s.tbl.innerHTML = ''; if(s.n) s.n.textContent = ''; return; }
+    if(s.box) s.box.hidden = false;
+    if(s.n) s.n.textContent = i ? (part.length + '개 항목') : (rows.length + '개 항목 · 참고 범위는 원내 기준');
+    s.tbl.innerHTML = labDocTableHtml(part);
+  });
+}
+function labDocDrop(key){
+  var hit = 0;
+  (state.labs || []).forEach(function(l){ if(l && l.key === key && l.pick !== false){ l.pick = false; hit++; } });
+  if(!hit) return;
+  renderLabDoc(); layoutAll(); save();
+  toast('혈액검사 표에서 ' + key + ' 를 뺐습니다 — 검사지 모달에서 다시 고를 수 있습니다');
+}
+function labDocClearAll(){
+  if(!(state.labs || []).length) return;
+  if(!confirm('04에 넣은 혈액검사 표를 모두 비울까요?\n(종합 소견 글은 그대로 남습니다)')) return;
+  state.labs = [];
+  renderLabDoc(); layoutAll(); save();
+  toast('혈액검사 표를 비웠습니다');
+}
+(function labDocEvents(){
+  var host = $('#labDoc');
+  if(host) host.addEventListener('click', function(e){
+    var del = e.target.closest && e.target.closest('[data-labdoc-del]');
+    if(del){ labDocDrop(del.getAttribute('data-labdoc-del')); return; }
+  });
+  var clr = $('#labDocClear');
+  if(clr) clr.addEventListener('click', labDocClearAll);
+})();
 
-/* 04 종합소견에 혈액검사 소견 블록을 반영 (환자 기본정보도 체크되어 있으면 함께)
-   · 05 보호자 체크사항은 여기서 건드리지 않는다 — 원장님이 직접 쓰거나 '체크사항 추천' 버튼으로만 */
+/* 04에 혈액검사 결과 표를 넣는다 (환자 기본정보도 체크되어 있으면 함께)
+   · 05 보호자 체크사항은 어떤 경우에도 건드리지 않는다 — 원장님이 직접 쓰는 칸 */
 function labApply(){
   var picked = labItems.filter(function(it){ return it.pick && isFinite(it.value); });
   var wantPat = labPatWanted();
   if(!picked.length && !wantPat){ toast('넣을 항목을 골라 주세요'); return; }
-  var r1 = '';
   if(picked.length){
-    var summary = labSummaryText(picked);
-    var opEl = $('[data-k="op"]');
-    r1 = putLabBlock(opEl, summary);
     state.labs = labItems.map(function(it){
-      return { key:it.key, value:it.value, unit:it.unit, st:it.st, pick:!!it.pick };
+      return { key:it.key, value:it.value, unit:it.unit, lo:it.lo, hi:it.hi, st:it.st, pick:!!it.pick };
     });
+    renderLabDoc();
   }
   var pat = wantPat ? labApplyPatient() : { filled:[], kept:0 };
   syncPid(); syncMetricBlank(); layoutAll(); save();
   var msg = picked.length
-    ? ('04 종합소견에 혈액검사 소견을 ' + (r1 === 'replaced' ? '갱신했습니다' : '넣었습니다'))
+    ? ('04에 혈액검사 결과 표를 넣었습니다 — ' + picked.length + '개 항목')
     : '넣을 수치가 없어 환자 기본정보만 채웠습니다';
   if(pat.filled.length) msg += ' · 환자정보 ' + pat.filled.length + '칸';
   if(pat.kept) msg += ' (이미 입력된 ' + pat.kept + '칸은 그대로)';
-  if(picked.length) msg += ' · 05는 직접 쓰세요';
   labSay(msg, 'ok');
   var bits = [];
-  if(picked.length) bits.push('검사 수치');
+  if(picked.length) bits.push('혈액검사 표 ' + picked.length + '개 항목');
   if(pat.filled.length) bits.push('환자정보 ' + pat.filled.length + '칸');
   toast((bits.length ? bits.join(' · ') + ' 반영' : '반영할 내용이 없습니다') + ' — 확인하고 고쳐 쓰세요');
   if(labPatMode === 'all') labPatMode = 'empty';
@@ -4370,7 +4454,7 @@ labWrapEl.addEventListener('drop', function(e){
 
 /* ======================================================================
    🩺 빠른 소견 칩 — 자주 쓰는 검진 소견을 카테고리 칩으로
-   · 04 종합소견에 문장을 넣고, 같은 칩의 05 보호자 체크사항도 함께 넣는다.
+   · 04 종합소견에만 문장을 넣는다 — 05 보호자 체크사항은 원장님이 직접 쓴다.
    · 사진 설명 칸에 커서를 두고 누르면 그 사진 설명으로 들어간다.
    ====================================================================== */
 var QF_CATS = [
@@ -4414,7 +4498,6 @@ var QF_CATS = [
 var qfCatAt = 0, qfUsed = {}, qfLast = null;
 var qfPanelEl = $('#qfPanel');
 function qfPanelOpen(){ return qfPanelEl && qfPanelEl.classList.contains('open'); }
-function qfLinkCare(){ var el = $('#qfLinkCare'); return !el || el.checked; }
 function qfSyncTarget(){ $('#qfTargetTag').textContent = '넣을 칸 · ' + snipLabel(snipTarget); }
 function qfToggle(open){
   var on = (open === undefined) ? !qfPanelOpen() : !!open;
@@ -4455,7 +4538,7 @@ function qfRender(){
   host.innerHTML = '';
   var head = doc.createElement('div'); head.className = 'snip-cat';
   var hb = doc.createElement('b'); hb.textContent = c.tab;
-  var hs = doc.createElement('span'); hs.textContent = '누르면 04 소견' + (qfLinkCare() ? ' + 05 체크사항' : '') + '에 들어갑니다';
+  var hs = doc.createElement('span'); hs.textContent = '누르면 04 소견에 들어갑니다';
   var he = doc.createElement('em'); he.textContent = c.items.length + '개';
   head.appendChild(hb); head.appendChild(hs); head.appendChild(he);
   host.appendChild(head);
@@ -4491,25 +4574,17 @@ function qfInsert(it){
   var dup = cur.split('\n').some(function(l){ return l.trim() === it.op.trim(); });
   if(dup){ toast('이미 들어 있는 소견입니다'); return; }
   var before = String(el.innerText || '');
-  var cpEl = $('[data-k="check_points"]');
-  var cpBefore = cpEl ? String(cpEl.innerText || '') : '';
   setEditableText(el, cur ? (cur + '\n' + it.op) : it.op);
-  var careAdded = false;
-  if(qfLinkCare() && it.care && !isPhoto) careAdded = addLineIfMissing(cpEl, it.care);
   qfUsed[it.id] = true;
-  qfLast = { id:it.id, target:{ kind:snipTarget.kind, key:snipTarget.key, id:snipTarget.id }, before:before, cpBefore:cpBefore, care:careAdded };
+  qfLast = { id:it.id, target:{ kind:snipTarget.kind, key:snipTarget.key, id:snipTarget.id }, before:before };
   layoutAll(); save();
   qfRender();
-  toast(qfTargetLabel() + '에 넣었습니다' + (careAdded ? ' · 05 체크사항도 함께' : ''));
+  toast(qfTargetLabel() + '에 넣었습니다');
 }
 function qfUndoLast(){
   if(!qfLast){ toast('취소할 소견이 없습니다'); return; }
   var el = snipResolve(qfLast.target);
   if(el) setEditableText(el, qfLast.before);
-  if(qfLast.care){
-    var cpEl = $('[data-k="check_points"]');
-    if(cpEl) setEditableText(cpEl, qfLast.cpBefore);
-  }
   delete qfUsed[qfLast.id];
   qfLast = null;
   layoutAll(); save();
@@ -4519,7 +4594,6 @@ function qfUndoLast(){
 $('#btnQuickFind').addEventListener('click', function(){ qfToggle(); });
 $('#qfClose').addEventListener('click', function(){ qfToggle(false); });
 $('#qfUndo').addEventListener('click', qfUndoLast);
-$('#qfLinkCare').addEventListener('change', function(){ if(qfPanelOpen()) qfRender(); });
 
 /* ======================================================================
    📅 다음 내원일 · 다음 검진일 원클릭 계산 (검사일 기준)
