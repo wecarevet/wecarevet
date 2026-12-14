@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""검진서 작성기(checkup.html) — 전체 혈액검사·보호자 설명·이상 안내문·ChatGPT 프롬프트·다음 검진일 E2E (20261214-8)
+"""검진서 작성기(checkup.html) — 전체 혈액검사·보호자 설명·이상 안내문·ChatGPT 프롬프트·다음 검진일 E2E (20261214-9)
 
 실행: python3 tests/e2e_checkup_lab_notes.py
 필요: playwright(python) + chromium, pymupdf
