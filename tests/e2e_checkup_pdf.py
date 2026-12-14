@@ -180,7 +180,9 @@ def run(playwright, mobile=False):
     check("글자 PDF — 04 혈액검사 표 보임", page.is_visible("#labDoc"), True)
     drows = doc_rows(page)
     check_true("글자 PDF — 표 머리말", "항목" in page.inner_text("#labDocTable") and "참고 범위" in page.inner_text("#labDocTable"), page.inner_text("#labDocTable")[:80])
-    check("글자 PDF — 표 행 수(이상 5항목)", len(drows), 5)
+    # 20261214-6 — 판정 기본값이 '전체 항목'이라 정상까지 15개가 모두 04 표에 들어간다
+    check("글자 PDF — 표 행 수(전체 15항목)", len(drows), 15)
+    check_true("글자 PDF — 정상 항목도 표에", any(r.get("st") == "정상" for r in drows), str(drows[:2]))
     check("글자 PDF — 표 ALT 142 · 참고 범위 · 판정",
           [by_key(drows, "ALT").get("value"), by_key(drows, "ALT").get("unit"),
            by_key(drows, "ALT").get("ref"), by_key(drows, "ALT").get("st")],

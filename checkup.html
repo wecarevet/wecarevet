@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261214-5';
+window.CHECKUP_BUILD_VERSION = '20261214-6';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -377,6 +377,8 @@ body{padding-bottom:20mm}
 .cloud-state{border:1px solid #cfe0f2;background:#f4f9ff;border-radius:2mm;padding:2mm 2.6mm;font-size:8.2pt;
   font-weight:700;color:var(--navy);margin-bottom:3mm;line-height:1.5}
 .cloud-form{display:grid;grid-template-columns:36mm 1fr;gap:1.6mm 2.4mm;align-items:center}
+.cloud-preset-row{grid-column:1 / -1;display:flex;align-items:center;gap:2.4mm;flex-wrap:wrap;margin-bottom:1mm}
+.cloud-preset-row .mini{font-size:7.2pt;color:#7b8ba0}
 .cloud-form label{font-size:7.8pt;font-weight:700;color:#5a6a80}
 .cloud-form input{width:100%;border:1px solid #c6d6e7;border-radius:1.6mm;background:#fff;color:var(--ink);
   font:inherit;font-size:8.6pt;padding:1.8mm 2.2mm;outline:none}
@@ -622,9 +624,26 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 .labdoc-table td.x{text-align:center}
 .labdoc-del{appearance:none;border:0;background:transparent;color:#b0876f;font:inherit;font-weight:700;cursor:pointer;padding:0 1mm;line-height:1}
 .labdoc-del:hover{color:#b23a2b}
+/* 항목명 아래 보호자용 한 줄 설명 — 표 안에서 행 높이가 일정하게 한 줄로 끝난다 */
+.labdoc-table td.n b{font-size:8.2pt}
+.lab-table td.n em.d{display:block;font-style:normal;font-weight:500;font-size:6.4pt;line-height:1.32;color:#6d8199;margin:.4mm 0 0;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.labdoc-table tr.high td.n em.d,.labdoc-table tr.low td.n em.d,.labdoc-table tr.critical td.n em.d{color:#7d8fa4}
+/* 04 혈액검사 표 아래 — 이상 수치만 추려 쓴 보호자 안내 (05 는 건드리지 않는다) */
+.labnote{margin-top:2.2mm;border:1px solid var(--line);border-radius:2mm;background:#fff;overflow:hidden}
+.labnote[hidden]{display:none}
+.labnote-head{display:flex;align-items:center;gap:2mm;padding:1.2mm 2.4mm;background:#fdf7ec;border-bottom:1px solid #f1e3c9;color:#7b5216;font-size:7.6pt}
+.labnote-head b{font-weight:800}
+.labnote-n{font-size:7.2pt;font-weight:700;color:#a07b3c}
+.labnote-head .sp{flex:1}
+.labnote-btn{appearance:none;border:1px solid #e2cfa8;background:#fff;color:#8a6524;font:inherit;font-size:7.4pt;font-weight:700;padding:.9mm 2mm;border-radius:1.2mm;cursor:pointer}
+.labnote-btn:hover{background:#fff8ea}
+.labnote-txt{padding:1.4mm 2.6mm 1.6mm;font-size:7.8pt;line-height:1.46;color:#3a4c60;outline:none;white-space:pre-wrap;overflow-wrap:anywhere;min-height:6mm}
+.labnote-txt:focus{background:#fbfdff}
+.labnote-txt:empty::before{content:attr(data-ph);color:#c3cfdd}
 .lab-none{padding:6mm 4mm;text-align:center;font-size:9pt;color:var(--muted);line-height:1.7}
 .lab-opt{display:flex;align-items:center;gap:2mm;flex-wrap:wrap;margin-top:2.6mm;font-size:8.4pt;color:#5b6b7f}
 .lab-opt select,.lab-opt input[type=text]{font:inherit;font-size:8.4pt;border:1px solid #c6d6e7;border-radius:1.4mm;padding:1.2mm 2mm;color:var(--navy)}
+.lab-opt .lab-desc-opt{display:inline-flex;align-items:center;gap:1.2mm;font-weight:700;cursor:pointer;user-select:none;color:#3f5673}
 /* 검사지 머리말에서 읽은 환자 기본정보 — 넣기 전에 확인·선택 (화면 전용) */
 .lab-pat{display:flex;align-items:center;gap:2mm;flex-wrap:wrap;margin-top:2.6mm;
   border:1px solid #bcd7ee;background:#f3f9ff;border-radius:1.8mm;padding:2mm 2.6mm;font-size:8.4pt;color:var(--navy)}
@@ -724,7 +743,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     <button class="tb-btn primary" id="btnPrint">🖨️ 인쇄 / PDF 저장</button>
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span id="tbStatusText">준비됨</span>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261214-5</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261214-6</span></div>
 </div>
 
 <!-- ⚡ 소견 멘트 패널 (화면 전용 — 인쇄에는 나오지 않는다) -->
@@ -805,7 +824,8 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     <div class="ocr-status" id="labStatus"></div>
     <div class="lab-opt">
       <label>종 <select id="labSpecies"><option value="dog">개</option><option value="cat">고양이</option></select></label>
-      <label>판정 <select id="labPickMode"><option value="abn">이상 수치만</option><option value="all">전체 수치</option></select></label>
+      <label>판정 <select id="labPickMode"><option value="all">전체 항목</option><option value="abn">이상 수치만</option></select></label>
+      <label class="lab-desc-opt"><input type="checkbox" id="labDescChk" checked> 설명 포함</label>
       <span id="labHintText">참고 범위는 위케어 원내 기준(개·고양이)입니다.</span>
     </div>
     <div class="lab-pat" id="labPat" hidden>
@@ -820,6 +840,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     <pre class="ocr-raw" id="labRaw" hidden></pre>
     <div class="ocr-foot">
       <button type="button" class="ocr-btn primary" id="labApply" disabled>04에 넣기</button>
+      <button type="button" class="ocr-btn" id="labPrompt" title="이 검사 결과를 ChatGPT 등에 붙여넣어 보호자 안내문을 다듬을 수 있게 프롬프트를 복사합니다">📋 ChatGPT 설명용 복사</button>
       <button type="button" class="ocr-btn" id="labAgain" hidden>다른 검사지로 다시</button>
       <span class="mini" id="labFootNote">인식 결과는 넣기 전에 표에서 직접 고칠 수 있습니다</span>
     </div>
@@ -854,6 +875,10 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     </div>
     <div class="cloud-state" id="cloudState">아직 연결하지 않았습니다</div>
     <div class="cloud-form">
+      <div class="cloud-preset-row">
+        <button type="button" class="ocr-btn" id="cloudPreset" title="위케어 EMR 과 같은 Supabase 주소·공개 키·이메일을 채웁니다 (비밀번호는 직접 입력)">🏥 위케어 EMR 기본값 채우기</button>
+        <span class="mini">누르면 주소·공개 키·이메일이 채워집니다 — 비밀번호만 입력하면 됩니다</span>
+      </div>
       <label for="cloudUrl">Supabase URL</label>
       <input id="cloudUrl" type="url" placeholder="https://프로젝트id.supabase.co" autocomplete="off" spellcheck="false">
       <label for="cloudKey">Anon key</label>
@@ -1102,6 +1127,8 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       <div class="labdoc-head">
         <b>혈액검사 결과</b><span class="labdoc-n" id="labDocN"></span>
         <span class="sp"></span>
+        <button type="button" class="labdoc-clear screen-only no-print" id="labNoteToggle" title="04에 붙는 보호자 안내문을 넣거나 뺏니다 (표는 그대로)">안내문 숨기기</button>
+        <button type="button" class="labdoc-clear screen-only no-print" id="labDocPrompt" title="이 검사 결과를 ChatGPT 등에 붙여넣어 보호자 안내문을 다듬을 수 있게 프롬프트를 복사합니다">📋 ChatGPT 복사</button>
         <button type="button" class="labdoc-clear screen-only no-print" id="labDocClear" title="04에 넣은 혈액검사 표를 모두 비웁니다">표 비우기</button>
       </div>
       <table class="lab-table labdoc-table" id="labDocTable"></table>
@@ -1128,6 +1155,18 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     <div class="labdoc">
       <div class="labdoc-head"><b>혈액검사 결과</b><span class="labdoc-cont">계속</span><span class="labdoc-n" id="labDocN4"></span></div>
       <table class="lab-table labdoc-table" id="labDocTable4"></table>
+    </div>
+  </div>
+
+  <!-- 혈액검사 표 아래 — 이상 수치만 골라 쓴 보호자 안내 (05 체크사항과 무관 · renderLabNote 가 채운다) -->
+  <div class="blk" id="labNoteBlk" hidden>
+    <div class="labnote" id="labNote">
+      <div class="labnote-head">
+        <b>혈액검사 이상 소견 · 보호자 안내</b><span class="labnote-n" id="labNoteN"></span>
+        <span class="sp"></span>
+        <button type="button" class="labnote-btn screen-only no-print" id="labNoteRebuild" title="지금 수치로 안내문을 다시 만듭니다 (직접 고친 글은 사라집니다)">↻ 다시 만들기</button>
+      </div>
+      <div class="labnote-txt" contenteditable="plaintext-only" spellcheck="false" id="labNoteTxt" data-ph="이상 수치가 있으면 보호자용 설명이 자동으로 들어갑니다."></div>
     </div>
   </div>
 
@@ -1166,7 +1205,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
           <button type="button" data-qd="6m">+6개월</button>
           <button type="button" data-qd="12m">+1년</button>
         </div>
-        <div class="sc-hint">7세 이상은 6개월, 7세 미만은 1년 간격을 권장합니다.</div>
+        <div class="sc-hint">10세 미만은 1년, 10세 이상은 6개월 간격을 권장합니다.</div>
       </div>
     </div>
     <div class="chk">
@@ -1305,7 +1344,11 @@ var doc = document;
 var $  = function(s,r){ return (r||doc).querySelector(s); };
 var $$ = function(s,r){ return Array.prototype.slice.call((r||doc).querySelectorAll(s)); };
 
-var state = { fields:{}, photos:[], photoVisible:true, pd:[], labs:[] };
+var state = { fields:{}, photos:[], photoVisible:true, pd:[], labs:[],
+              labsDesc:true,          /* 04 혈액검사 표에 보호자용 한 줄 설명을 함께 찍는다 */
+              labNotes:null,          /* 이상 수치 보호자 안내문 글 — 직접 고칠 수 있다 (null = 아직 안 만듦) */
+              labNotesAuto:null,      /* 마지막으로 자동 생성한 글 — 이와 같으면(=안 고쳤으면) 수치가 바뀔 때 다시 만든다 */
+              labNotesOn:true };      /* 안내문을 인쇄에 넣을지 */
 var blocks = null;
 var migrated = false;
 
@@ -1470,6 +1513,9 @@ function buildPayload(){
   return { v:2, app:'wecare-checkup-editor', savedAt:new Date().toISOString(),
            name:String(f.pt_name || '').trim(), dateRaw:raw, dateKey:dateKey(raw),
            fields:f, photoVisible:state.photoVisible, labs:(state.labs || []).slice(),
+           labsDesc:state.labsDesc !== false, labNotes:(state.labNotes == null ? null : String(state.labNotes)),
+           labNotesAuto:(state.labNotesAuto == null ? null : String(state.labNotesAuto)),
+           labNotesOn:state.labNotesOn !== false, examLocked:!!examDateLocked,
            photos:state.photos.map(function(p){ return { id:p.id, src:p.src, title:p.title || '', cap:p.cap || '' }; }),
            pd:blkSnapshot() };
 }
@@ -1551,6 +1597,12 @@ function applyPayload(d){
     return { id: p.id || ('p' + i + uid()), src: p.src, title: p.title || '', cap: p.cap || '' };
   });
   state.photoVisible = d.photoVisible !== false;
+  state.labsDesc = d.labsDesc !== false;
+  state.labNotes = (d.labNotes == null ? null : String(d.labNotes));
+  state.labNotesAuto = (d.labNotesAuto == null ? state.labNotes : String(d.labNotesAuto));
+  state.labNotesOn = d.labNotesOn !== false;
+  /* 이미 저장된 검진서(옛 판 포함)의 다음 검진 날짜는 그대로 둔다 — 자동 계산이 덮어쓰지 않게 */
+  examDateLocked = (d.examLocked === true) || (d.examLocked === undefined && !!asmDateText('exam_y', 'exam_m', 'exam_d'));
   state.labs = (Array.isArray(d.labs) ? d.labs : []).filter(function(l){
     return l && LAB_REFS[l.key] && isFinite(l.value);
   }).map(function(l){ return { key:l.key, value:l.value, unit:l.unit || '', lo:(l.lo == null ? null : l.lo), hi:(l.hi == null ? null : l.hi), st:l.st || '', pick:l.pick !== false }; });
@@ -1880,6 +1932,11 @@ function newFlowPage(){
   return p;
 }
 function layoutFlow(){
+  layoutFlowCore();
+  /* 표 조각이 페이지 높이를 넘으면, 잰 높이로 다시 나눈 뒤 한 번 더 깐다 (행 잘림 없음) */
+  try{ labFit(0); }catch(e){ if(window.console) console.warn('labFit', e); }
+}
+function layoutFlowCore(){
   var f = snapshotFocus();
   if(!blocks) blocks = buildFlowList();
   var pages = $$('.flowpage', flowHost);
@@ -2632,6 +2689,8 @@ doc.addEventListener('input', function(e){
     var fk = el.getAttribute('data-k');
     if(fk.indexOf('pt_') === 0) syncPid();
     if(METRIC_KEYS.indexOf(fk) >= 0) syncMetricBlank();
+    if(fk.indexOf('exam_') === 0 && !examAutoBusy) examDateLocked = true;   /* 직접 고친 날짜는 유지 */
+    if(fk === 'pt_age' || fk === 'pt_date'){ if(examAutoSync()) scheduleSave(); }
   }
 });
 doc.addEventListener('focusout', function(){ setTimeout(function(){ if(needsRelayout()) layoutFlow(); }, 60); });
@@ -2667,6 +2726,11 @@ $('#btnReset').addEventListener('click', function(){
   state.photoVisible = true;
   state.pd = [];
   state.labs = [];
+  state.labNotes = null;
+  state.labNotesAuto = null;
+  state.labNotesOn = true;
+  state.labsDesc = true;
+  examDateLocked = false;
   renderPd();
   snipResetState();
   syncPhotoBtn();
@@ -2805,6 +2869,7 @@ $('#btnExample').addEventListener('click', function(){
   /* 05 보호자 체크사항은 예시에서도 채우지 않는다 — 원장님이 직접 쓰는 칸 */
   setField('next_y','2027'); setField('next_m','03'); setField('next_d','12');
   setField('exam_y','2027'); setField('exam_m','06'); setField('exam_d','12');
+  examDateLocked = true;                 /* 예시의 검진 날짜는 고정 */
   setField('issue_y','2026'); setField('issue_m','12'); setField('issue_d','12');
 
   state.photos = [
@@ -3327,7 +3392,15 @@ window.__wcLab = {
   pdfText: function(file){ return pdfExtractText(file).then(function(r){ return r.text; }); },
   pdfLines: pdfPageLines, status: function(){ return labStatusEl ? labStatusEl.textContent : ''; },
   patient: labParsePatientMeta, meta: function(){ return labMeta; },
-  targets: labPatientTargets, applyPatient: labApplyPatient
+  targets: labPatientTargets, applyPatient: labApplyPatient,
+  /* 20261214-6 — 보호자 설명 · 이상 안내문 · ChatGPT 프롬프트 · 다음 검진일 같은 계산 */
+  refs: function(){ return LAB_REFS; }, desc: labDescOf, note: labNoteText, prompt: labPromptText,
+  noteText: function(){ return state.labNotes; }, noteOn: function(){ return state.labNotesOn !== false; },
+  chunks: function(){ return labChunks; },
+  setLabs: function(list){ state.labs = (list || []).slice(); labChunks = null; renderLabDoc(); layoutAll(); },
+  ageYears: ageYearsOf, examIso: examAutoIso, examSync: examAutoSync,
+  examLocked: function(){ return !!examDateLocked; },
+  rows: function(){ return labDocRows(); }
 };
 
 /* ======================================================================
@@ -3336,53 +3409,193 @@ window.__wcLab = {
    · 참고 범위는 위케어 원내 기준(개·고양이) — EMR analyzer.js 와 같은 값.
    · 이미지·글자는 브라우저 안에서만 처리되고 어디에도 보내지 않는다.
    ====================================================================== */
+/* 항목별 보호자용 한 줄 설명(d)과 높을 때(hi)·낮을 때(lo) 쉬운 설명 — 위케어 건강검진 안내서(강아지·고양이) 문장을 보호자 눈높이로 줄인 것.
+   04 혈액검사 표의 항목명 아래 한 줄, 그리고 이상 수치 보호자 안내문이 이 값을 쓴다. */
 var LAB_REFS = {
-  WBC:  { n:'백혈구', u:'10³/µL', dog:[6.0,17.0], cat:[5.5,19.5], crit:[2.0,45] },
-  RBC:  { n:'적혈구', u:'10⁶/µL', dog:[5.5,8.5], cat:[5.0,10.0], crit:[2.5,12] },
-  HGB:  { n:'혈색소', u:'g/dL', dog:[12.0,18.0], cat:[8.0,15.0], crit:[5,22] },
-  HCT:  { n:'헤마토크릿', u:'%', dog:[37,55], cat:[30,45], crit:[15,65] },
-  MCV:  { n:'평균적혈구용적', u:'fL', dog:[60,77], cat:[39,55] },
-  MCH:  { n:'평균적혈구혈색소량', u:'pg', dog:[19.5,24.5], cat:[12.5,17.5] },
-  MCHC: { n:'평균적혈구혈색소농도', u:'g/dL', dog:[32,36], cat:[30,36] },
-  RDW:  { n:'적혈구분포폭', u:'%', dog:[13,21], cat:[14,22] },
-  RETIC:{ n:'망상적혈구', u:'%', dog:[0,1.5], cat:[0,0.6] },
-  NEU:  { n:'호중구', u:'10³/µL', dog:[3.0,11.4], cat:[2.5,12.5] },
-  LYM:  { n:'림프구', u:'10³/µL', dog:[1.0,4.8], cat:[1.5,7.0] },
-  MON:  { n:'단구', u:'10³/µL', dog:[0.15,1.35], cat:[0.0,0.9] },
-  EOS:  { n:'호산구', u:'10³/µL', dog:[0.1,1.25], cat:[0.0,1.9] },
-  BASO: { n:'호염기구', u:'10³/µL', dog:[0.0,0.1], cat:[0.0,0.1] },
-  PLT:  { n:'혈소판', u:'10³/µL', dog:[200,500], cat:[300,800], crit:[50,1200] },
-  MPV:  { n:'평균혈소판용적', u:'fL', dog:[8.0,14.0], cat:[9.0,17.0] },
-  ALT:  { n:'알라닌아미노전이효소', u:'U/L', dog:[10,100], cat:[10,100], crit:[null,1000] },
-  AST:  { n:'아스파르테이트아미노전이효소', u:'U/L', dog:[0,50], cat:[0,50] },
-  ALP:  { n:'알칼리성인산분해효소', u:'U/L', dog:[23,212], cat:[0,62] },
-  GGT:  { n:'감마글루타밀전이효소', u:'U/L', dog:[0,7], cat:[0,3] },
-  TBIL: { n:'총빌리루빈', u:'mg/dL', dog:[0,0.9], cat:[0,0.5], crit:[null,10] },
-  BUN:  { n:'혈액요소질소', u:'mg/dL', dog:[7,27], cat:[15,34], crit:[null,120] },
-  CREA: { n:'크레아티닌', u:'mg/dL', dog:[0.5,1.8], cat:[0.8,2.4], crit:[null,5.0] },
-  SDMA: { n:'SDMA', u:'µg/dL', dog:[0,14], cat:[0,14] },
-  GLU:  { n:'혈당', u:'mg/dL', dog:[74,143], cat:[74,159], crit:[40,500] },
-  TP:   { n:'총단백', u:'g/dL', dog:[5.2,8.2], cat:[5.7,8.9] },
-  ALB:  { n:'알부민', u:'g/dL', dog:[2.3,4.0], cat:[2.3,3.9], crit:[1.5,null] },
-  GLOB: { n:'글로불린', u:'g/dL', dog:[2.5,4.5], cat:[2.6,5.1] },
-  CA:   { n:'칼슘', u:'mg/dL', dog:[7.9,12.0], cat:[7.8,11.8], crit:[6.5,14] },
-  PHOS: { n:'인', u:'mg/dL', dog:[2.5,6.8], cat:[2.4,8.2] },
-  NA:   { n:'나트륨', u:'mmol/L', dog:[144,160], cat:[145,158], crit:[130,170] },
-  K:    { n:'칼륨', u:'mmol/L', dog:[3.5,5.8], cat:[3.4,5.2], crit:[2.5,7.0] },
-  CL:   { n:'염소', u:'mmol/L', dog:[109,122], cat:[110,124] },
-  TCO2: { n:'중탄산염', u:'mmol/L', dog:[17,24], cat:[15,22] },
-  TCHO: { n:'총콜레스테롤', u:'mg/dL', dog:[110,320], cat:[65,225] },
-  TG:   { n:'중성지방', u:'mg/dL', dog:[20,150], cat:[20,150] },
-  CRP:  { n:'C-반응단백', u:'mg/L', dog:[0,10], cat:[0,10] },
-  CCRP: { n:'개 C-반응단백', u:'mg/L', dog:[0,10], cat:[null,null] },
-  FSAA: { n:'혈청 아밀로이드 A', u:'µg/mL', dog:[null,null], cat:[0,5] },
-  LIP:  { n:'리파제', u:'U/L', dog:[0,200], cat:[0,100] },
-  AMY:  { n:'아밀라제', u:'U/L', dog:[200,1200], cat:[300,1100] },
-  FRU:  { n:'프룩토사민', u:'µmol/L', dog:[190,365], cat:[190,365] },
-  T4:   { n:'총 T4', u:'µg/dL', dog:[1.0,4.0], cat:[1.0,4.0], crit:[0.3,null] },
-  LAC:  { n:'젖산', u:'mmol/L', dog:[0.5,2.5], cat:[0.5,2.5], crit:[null,8] },
-  NH3:  { n:'암모니아', u:'µmol/L', dog:[0,60], cat:[0,60] },
-  USG:  { n:'요비중', u:'', dog:[1.015,1.045], cat:[1.035,1.060] }
+  WBC:  { n:'백혈구', u:'10³/µL', dog:[6.0,17.0], cat:[5.5,19.5], crit:[2.0,45],
+          d:'감염·염증과 싸우는 면역세포',
+          hi:'세균 감염이나 염증, 스트레스로 면역세포가 늘어난 상태예요.',
+          lo:'바이러스 감염이나 골수 기능 저하로 면역세포가 줄었을 수 있어요.' },
+  RBC:  { n:'적혈구', u:'10⁶/µL', dog:[5.5,8.5], cat:[5.0,10.0], crit:[2.5,12],
+          d:'온몸에 산소를 나르는 세포',
+          hi:'탈수로 피가 진해져 상대적으로 많아 보일 수 있어요.',
+          lo:'적혈구가 부족한 빈혈이에요. 출혈·용혈·골수 문제를 살펴봐요.' },
+  HGB:  { n:'혈색소', u:'g/dL', dog:[12.0,18.0], cat:[8.0,15.0], crit:[5,22],
+          d:'산소를 싣는 적혈구 속 단백질',
+          hi:'탈수로 피가 농축되면 높게 나올 수 있어요.',
+          lo:'빈혈이에요. 출혈이나 적혈구 생성 저하를 확인해요.' },
+  HCT:  { n:'헤마토크릿', u:'%', dog:[37,55], cat:[30,45], crit:[15,65],
+          d:'피에서 적혈구가 차지하는 비율',
+          hi:'탈수로 피가 진해진 상태일 수 있어요.',
+          lo:'빈혈이거나 출혈·수액 과다 상태일 수 있어요.' },
+  MCV:  { n:'평균적혈구용적', u:'fL', dog:[60,77], cat:[39,55],
+          d:'적혈구 한 개의 평균 크기',
+          hi:'적혈구가 크게 만들어지는 상태를 살펴봐요.',
+          lo:'철 결핍 등으로 적혈구가 작아진 상태일 수 있어요.' },
+  MCH:  { n:'평균적혈구혈색소량', u:'pg', dog:[19.5,24.5], cat:[12.5,17.5],
+          d:'적혈구 한 개가 담은 혈색소 양',
+          hi:'혈색소를 많이 담은 큰 적혈구가 많다는 뜻이에요.',
+          lo:'적혈구가 혈색소를 충분히 담지 못한 상태예요.' },
+  MCHC: { n:'평균적혈구혈색소농도', u:'g/dL', dog:[32,36], cat:[30,36],
+          d:'적혈구 속 혈색소 농도',
+          hi:'탈수나 혈액 상태 변화로 높게 나올 수 있어요.',
+          lo:'혈색소가 묽어진 상태로 빈혈과 관련될 수 있어요.' },
+  RDW:  { n:'적혈구분포폭', u:'%', dog:[13,21], cat:[14,22],
+          d:'적혈구 크기가 얼마나 고른지',
+          hi:'크기가 제각각인 적혈구가 섞여 있다는 뜻이에요.',
+          lo:'크기가 고른 상태로, 대개 의미를 두지 않아요.' },
+  RETIC:{ n:'망상적혈구', u:'%', dog:[0,1.5], cat:[0,0.6],
+          d:'새로 만들어진 어린 적혈구',
+          hi:'빈혈을 회복하려고 적혈구를 열심히 만드는 중이에요.',
+          lo:'빈혈이 있어도 새 적혈구가 잘 안 만들어질 수 있어요.' },
+  NEU:  { n:'호중구', u:'10³/µL', dog:[3.0,11.4], cat:[2.5,12.5],
+          d:'세균을 잡는 대표 면역세포',
+          hi:'세균 감염이나 염증·스트레스로 늘어난 상태예요.',
+          lo:'바이러스 감염이나 골수 기능 저하로 줄었을 수 있어요.' },
+  LYM:  { n:'림프구', u:'10³/µL', dog:[1.0,4.8], cat:[1.5,7.0],
+          d:'바이러스와 면역을 담당하는 세포',
+          hi:'만성 염증이나 면역 반응이 진행 중일 수 있어요.',
+          lo:'스트레스·감염 초기·면역 저하 때 줄 수 있어요.' },
+  MON:  { n:'단구', u:'10³/µL', dog:[0.15,1.35], cat:[0.0,0.9],
+          d:'만성 염증을 정리하는 면역세포',
+          hi:'만성 염증이나 조직 손상 때 늘어날 수 있어요.',
+          lo:'대개 의미가 적지만 면역 상태를 함께 살펴봐요.' },
+  EOS:  { n:'호산구', u:'10³/µL', dog:[0.1,1.25], cat:[0.0,1.9],
+          d:'알레르기·기생충에 반응하는 세포',
+          hi:'알레르기 피부병이나 기생충 감염 때 늘 수 있어요.',
+          lo:'스트레스나 급성 염증 때 일시적으로 줄 수 있어요.' },
+  BASO: { n:'호염기구', u:'10³/µL', dog:[0.0,0.1], cat:[0.0,0.1],
+          d:'알레르기 반응에 관여하는 세포',
+          hi:'알레르기 반응이나 염증 때 증가할 수 있어요.',
+          lo:'수치가 낮은 것은 대개 의미가 없어요.' },
+  PLT:  { n:'혈소판', u:'10³/µL', dog:[200,500], cat:[300,800], crit:[50,1200],
+          d:'출혈을 멈추게 하는 혈액 세포',
+          hi:'염증·감염 반응이나 혈액 질환 때 늘 수 있어요.',
+          lo:'멍이나 출혈이 생길 수 있어 원인 확인이 필요해요.' },
+  MPV:  { n:'평균혈소판용적', u:'fL', dog:[8.0,14.0], cat:[9.0,17.0],
+          d:'혈소판 한 개의 평균 크기',
+          hi:'새로 만들어진 혈소판이 많다는 뜻일 수 있어요.',
+          lo:'낮은 것은 대개 걱정하지 않아도 돼요.' },
+  ALT:  { n:'알라닌아미노전이효소', u:'U/L', dog:[10,100], cat:[10,100], crit:[null,1000],
+          d:'간세포가 손상되면 새는 효소',
+          hi:'간세포가 자극받거나 손상된 상태예요. 원인을 살펴봐요.',
+          lo:'낮은 것은 대개 의미가 없어요.' },
+  AST:  { n:'아스파르테이트아미노전이효소', u:'U/L', dog:[0,50], cat:[0,50],
+          d:'간·근육이 손상되면 오르는 효소',
+          hi:'간이나 근육에 자극이 있다는 뜻이에요.',
+          lo:'낮은 것은 대개 의미가 없어요.' },
+  ALP:  { n:'알칼리성인산분해효소', u:'U/L', dog:[23,212], cat:[0,62],
+          d:'간·담도·뼈 상태를 보는 효소',
+          hi:'간·담도 문제, 성장기 뼈, 약물 영향으로 오를 수 있어요.',
+          lo:'낮은 것은 대개 의미가 없어요.' },
+  GGT:  { n:'감마글루타밀전이효소', u:'U/L', dog:[0,7], cat:[0,3],
+          d:'담도와 간 상태를 보는 효소',
+          hi:'담도 질환이나 스테로이드 영향으로 오를 수 있어요.',
+          lo:'낮은 것은 대개 의미가 없어요.' },
+  TBIL: { n:'총빌리루빈', u:'mg/dL', dog:[0,0.9], cat:[0,0.5], crit:[null,10],
+          d:'간·담도·용혈을 보는 노란 색소',
+          hi:'간·담도 문제나 적혈구 파괴로 노란 색소가 늘었어요.',
+          lo:'낮은 것은 대개 의미가 없어요.' },
+  BUN:  { n:'혈액요소질소', u:'mg/dL', dog:[7,27], cat:[15,34], crit:[null,120],
+          d:'신장·탈수를 보는 단백질 노폐물',
+          hi:'탈수·식이·신장 문제로 노폐물이 쌓인 상태일 수 있어요.',
+          lo:'간 기능 저하나 단백질 섭취 부족 때 낮을 수 있어요.' },
+  CREA: { n:'크레아티닌', u:'mg/dL', dog:[0.5,1.8], cat:[0.8,2.4], crit:[null,5.0],
+          d:'신장 기능을 보는 대표 수치',
+          hi:'신장이 노폐물을 잘 걸러내지 못하고 있을 수 있어요.',
+          lo:'근육량이 적거나 수분이 많으면 낮게 나올 수 있어요.' },
+  SDMA: { n:'SDMA', u:'µg/dL', dog:[0,14], cat:[0,14],
+          d:'신장 손상을 일찍 잡아내는 지표',
+          hi:'신장 기능이 초기에 저하되기 시작했을 수 있어요.',
+          lo:'낮은 것은 대개 의미가 없어요.' },
+  GLU:  { n:'혈당', u:'mg/dL', dog:[74,143], cat:[74,159], crit:[40,500],
+          d:'당뇨·저혈당을 보는 혈당',
+          hi:'당뇨나 스트레스·식사로 혈당이 높아진 상태예요.',
+          lo:'저혈당으로 힘이 없거나 떨림이 생길 수 있어요.' },
+  TP:   { n:'총단백', u:'g/dL', dog:[5.2,8.2], cat:[5.7,8.9],
+          d:'피 속 단백질의 총량',
+          hi:'탈수나 만성 염증으로 단백질이 진해 보여요.',
+          lo:'단백질 소실(장·신장)이나 영양 부족을 살펴봐요.' },
+  ALB:  { n:'알부민', u:'g/dL', dog:[2.3,4.0], cat:[2.3,3.9], crit:[1.5,null],
+          d:'혈관 속 수분을 잡아 주는 단백질',
+          hi:'탈수로 농축되어 높게 보일 수 있어요.',
+          lo:'간·신장·장 문제로 단백질이 빠져나간 상태일 수 있어요.' },
+  GLOB: { n:'글로불린', u:'g/dL', dog:[2.5,4.5], cat:[2.6,5.1],
+          d:'면역을 담당하는 단백질',
+          hi:'만성 염증이나 면역 반응이 진행 중일 수 있어요.',
+          lo:'면역 단백질이 부족한 상태로 추가 확인이 필요해요.' },
+  CA:   { n:'칼슘', u:'mg/dL', dog:[7.9,12.0], cat:[7.8,11.8], crit:[6.5,14],
+          d:'뼈·신경·근육에 필요한 미네랄',
+          hi:'부갑상선·종양·신장 문제로 높을 수 있어요.',
+          lo:'신장·장 흡수 문제나 수유로 낮을 수 있어요.' },
+  PHOS: { n:'인', u:'mg/dL', dog:[2.5,6.8], cat:[2.4,8.2],
+          d:'신장·뼈 대사와 관련된 미네랄',
+          hi:'신장 기능 저하나 성장기·식이로 높을 수 있어요.',
+          lo:'식이 부족이나 흡수 장애로 낮을 수 있어요.' },
+  NA:   { n:'나트륨', u:'mmol/L', dog:[144,160], cat:[145,158], crit:[130,170],
+          d:'체액 균형을 맞추는 전해질',
+          hi:'수분이 부족한 탈수 상태일 수 있어요.',
+          lo:'구토·설사·신장 문제로 나트륨이 빠졌을 수 있어요.' },
+  K:    { n:'칼륨', u:'mmol/L', dog:[3.5,5.8], cat:[3.4,5.2], crit:[2.5,7.0],
+          d:'심장과 근육에 중요한 전해질',
+          hi:'신장 기능 저하나 조직 손상 때 높아 위험할 수 있어요.',
+          lo:'구토·설사·식이 부족으로 낮아져 힘이 빠질 수 있어요.' },
+  CL:   { n:'염소', u:'mmol/L', dog:[109,122], cat:[110,124],
+          d:'체액과 산도를 맞추는 전해질',
+          hi:'탈수나 산성화 상태에서 높을 수 있어요.',
+          lo:'구토 등으로 염소가 빠진 상태일 수 있어요.' },
+  TCO2: { n:'중탄산염', u:'mmol/L', dog:[17,24], cat:[15,22],
+          d:'혈액의 산도를 보여 주는 수치',
+          hi:'몸이 알칼리 쪽으로 기운 상태일 수 있어요.',
+          lo:'산성화 상태로 호흡·신장 문제와 관련될 수 있어요.' },
+  TCHO: { n:'총콜레스테롤', u:'mg/dL', dog:[110,320], cat:[65,225],
+          d:'지방 대사 상태를 보는 수치',
+          hi:'고지혈증이나 갑상선·간 문제로 높을 수 있어요.',
+          lo:'간 기능 저하나 영양 부족 때 낮을 수 있어요.' },
+  TG:   { n:'중성지방', u:'mg/dL', dog:[20,150], cat:[20,150],
+          d:'지방 대사·췌장을 보는 수치',
+          hi:'고지혈증·당뇨·갑상선 문제 때 높아질 수 있어요.',
+          lo:'낮은 것은 대개 의미가 없어요.' },
+  CRP:  { n:'C-반응단백', u:'mg/L', dog:[0,10], cat:[0,10],
+          d:'급성 염증의 정도를 보는 단백질',
+          hi:'몸 어딘가에 급성 염증이 있다는 뜻이에요.',
+          lo:'낮을수록 염증이 적다는 좋은 뜻이에요.' },
+  CCRP: { n:'개 C-반응단백', u:'mg/L', dog:[0,10], cat:[null,null],
+          d:'개의 급성 염증 지표',
+          hi:'급성 염증이나 조직 손상이 있다는 뜻이에요.',
+          lo:'염증이 적은 상태라는 뜻이에요.' },
+  FSAA: { n:'혈청 아밀로이드 A', u:'µg/mL', dog:[null,null], cat:[0,5],
+          d:'고양이의 급성 염증 지표',
+          hi:'급성 염증(췌장염·감염 등)이 있다는 뜻이에요.',
+          lo:'염증이 적은 상태라는 뜻이에요.' },
+  LIP:  { n:'리파제', u:'U/L', dog:[0,200], cat:[0,100],
+          d:'췌장 염증 때 오르는 효소',
+          hi:'췌장에 염증이 있을 가능성을 보여 줘요.',
+          lo:'낮은 것은 대개 의미가 없어요.' },
+  AMY:  { n:'아밀라제', u:'U/L', dog:[200,1200], cat:[300,1100],
+          d:'췌장·신장 상태를 보는 효소',
+          hi:'췌장·신장 문제나 약물 영향으로 오를 수 있어요.',
+          lo:'낮은 것은 대개 의미가 없어요.' },
+  FRU:  { n:'프룩토사민', u:'µmol/L', dog:[190,365], cat:[190,365],
+          d:'최근 2~3주 평균 혈당',
+          hi:'최근 몇 주간 혈당이 높았다는 뜻이에요.',
+          lo:'최근 혈당이 낮게 유지되었거나 단백질 부족일 수 있어요.' },
+  T4:   { n:'총 T4', u:'µg/dL', dog:[1.0,4.0], cat:[1.0,4.0], crit:[0.3,null],
+          d:'갑상선 기능을 보는 호르몬',
+          hi:'갑상선 기능 항진을 확인해 볼 필요가 있어요.',
+          lo:'갑상선 기능 저하일 수 있어요.' },
+  LAC:  { n:'젖산', u:'mmol/L', dog:[0.5,2.5], cat:[0.5,2.5], crit:[null,8],
+          d:'산소 부족·쇼크 때 오르는 수치',
+          hi:'순환이나 산소 공급이 부족한 상태일 수 있어요.',
+          lo:'낮은 것은 대개 의미가 없어요.' },
+  NH3:  { n:'암모니아', u:'µmol/L', dog:[0,60], cat:[0,60],
+          d:'간 기능 저하 때 오르는 물질',
+          hi:'간이 암모니아를 잘 처리하지 못하고 있어요.',
+          lo:'낮은 것은 대개 의미가 없어요.' },
+  USG:  { n:'요비중', u:'', dog:[1.015,1.045], cat:[1.035,1.060],
+          d:'소변 농축 능력을 보는 수치',
+          hi:'물을 적게 마셔 소변이 진해진 상태일 수 있어요.',
+          lo:'소변이 묽은 상태로 신장·수분 문제를 함께 봐요.' }
 };
 /* 장비·인쇄지가 쓰는 여러 표기를 한 코드로 — OCR 이 한 글자 틀린 것도 포함 */
 var LAB_ALIAS = {
@@ -3671,7 +3884,7 @@ function labAgeText(v){
     var mm = s.match(/(\d{1,2})\s*(?:M|MO|MOS|MONTH|MONTHS|개월)/i);
     return m[1] + '세' + (mm ? ' ' + mm[1] + '개월' : '');
   }
-  m = s.match(/(\d{1,3})\s*(?:M|MO|MOS|MONTH|MONTHS|개월)\b/i);
+  m = s.match(/(\d{1,3})\s*(?:M|MO|MOS|MONTH|MONTHS)\b/i) || s.match(/(\d{1,3})\s*개월/);
   if(m){
     var tot = parseInt(m[1], 10), y = Math.floor(tot / 12), mo = tot % 12;
     return y + '세' + (mo ? ' ' + mo + '개월' : '');
@@ -3969,6 +4182,8 @@ function labRenderTable(){
     var bn = doc.createElement('b'); bn.textContent = it.key;
     var sn = doc.createElement('span'); sn.textContent = it.name;
     td1.appendChild(bn); td1.appendChild(sn);
+    var dsc = labDescOf(it.key);
+    if(dsc && labDescOn()){ var de = doc.createElement('em'); de.className = 'd'; de.textContent = dsc; td1.appendChild(de); }
     if(it.fixed){
       var fixi = doc.createElement('em');
       fixi.style.cssText = 'font-style:normal;font-size:6.8pt;font-weight:700;color:#1f6b9e;margin-left:1.2mm';
@@ -4033,10 +4248,10 @@ function labParseAndRender(text){
     if(labSpeciesSel.value !== wantSp) labSpeciesSel.value = wantSp;
   }
   labItems = labParseText(labTextCache, labSpecies());
-  /* 기본은 이상 수치만 넣게 — 이상이 없으면 전체를 넣을 수 있게 */
-  var anyAbn = labItems.some(labIsAbn);
-  labItems.forEach(function(it){ it.pick = anyAbn ? labIsAbn(it) : true; });
-  if(labModeSel) labModeSel.value = anyAbn ? 'abn' : 'all';
+  /* 20261214-6 — 검사지에 찍힌 항목은 기본으로 ‘전체 항목’을 04 에 넣는다(정상 수치 포함).
+     이상만 보려면 모달의 판정을 ‘이상 수치만’으로 바꾸면 된다. */
+  labItems.forEach(function(it){ it.pick = true; });
+  if(labModeSel) labModeSel.value = 'all';
   if(labRawEl){ labRawEl.textContent = labTextCache; labRawEl.hidden = true; }
   labRenderPatient();
   if(!labItems.length){
@@ -4045,7 +4260,7 @@ function labParseAndRender(text){
     return;
   }
   var c = labCounts();
-  labSay('읽었습니다 — ' + c.n + '개 항목' + (c.abn ? ' · 이상 ' + c.abn + '개' : ' · 이상 없음') + '. 표에서 값을 확인하고 고칠 수 있습니다.', c.abn ? '' : 'ok');
+  labSay('읽었습니다 — ' + c.n + '개 항목' + (c.abn ? ' · 이상 ' + c.abn + '개' : ' · 이상 없음') + '. 전체 항목을 04에 넣습니다 — 표에서 값을 확인하고 고칠 수 있습니다.', c.abn ? '' : 'ok');
   labRenderTable();
 }
 /* ================= 📄 검사 결과지 PDF (pdf.js) =================
@@ -4288,16 +4503,46 @@ function labDocRef(it){
   var sp = /고양이|cat|feline/i.test(breed) ? 'cat' : 'dog';
   return labRefOf(it.key, sp) || { lo:null, hi:null };
 }
-/* 표는 A4 한 장을 넘지 않게 조각으로 나눠 찍는다 — 04 칸 안에 첫 조각, 넘치면 이어찍기 블록으로
-   (한 블록이 한 장보다 길면 layoutFlow 가 잘라내므로, 조각 크기를 미리 줄여 둔다) */
-var LAB_DOC_CHUNK = [12, 20, 20, 20];
+/* 표는 A4 한 장을 넘지 않게 조각으로 나눠 찍는다 — 04 칸 안에 첫 조각, 넘치면 이어찍기 블록으로.
+   조각 크기는 화면에서 실제로 잰 행 높이로 정한다(labFit) — 설명이 들어가 행이 높아져도 잘리지 않는다.
+   조각마다 표 머리행(항목·수치·단위·참고 범위·판정)이 다시 찍힌다. */
+var labChunks = null;              /* [행수, 행수, …] — labFit 이 정한다 */
+var labCapAdj = { first:0, rest:0 };  /* 넘쳐서 줄여야 했던 줄 수 */
+var labSig = '';                       /* 표 내용 지문 — 바뀌면 조정을 초기화 */
+function labDocSig(){
+  return labDocRows().map(function(l){ return l.key + ':' + l.value + ':' + l.st + ':' + (l.pick === false ? 0 : 1); }).join(',') + '|' + (labDescOn() ? '1' : '0');
+}
+var labFitBusy = false;
+var labPx2mm = 25.4 / 96;
+function labMm2px(mm){ return mm * 96 / 25.4; }
 function labDocSlots(){
-  return [
-    { box:$('#labDoc'),      tbl:$('#labDocTable'),  n:$('#labDocN') },
-    { box:$('#labDocBlk2'),  tbl:$('#labDocTable2'), n:$('#labDocN2') },
-    { box:$('#labDocBlk3'),  tbl:$('#labDocTable3'), n:$('#labDocN3') },
-    { box:$('#labDocBlk4'),  tbl:$('#labDocTable4'), n:$('#labDocN4') }
-  ];
+  var out = [{ box:$('#labDoc'), tbl:$('#labDocTable'), n:$('#labDocN'), blk:$('#blkAssess'), cont:false }];
+  for(var i = 2; i <= 10; i++){
+    var blk = $('#labDocBlk' + i);
+    if(!blk) break;
+    out.push({ box:blk.querySelector('.labdoc'), tbl:$('#labDocTable' + i), n:$('#labDocN' + i), blk:blk, cont:true });
+  }
+  return out;
+}
+/* 표가 여러 장이면 이어찍기 블록을 그때그때 만든다 (안내문·05 앞에 끼운다) */
+function labDocNewSlot(){
+  var i = labDocSlots().length + 1;
+  var blk = doc.createElement('div');
+  blk.className = 'blk labdocblk';
+  blk.id = 'labDocBlk' + i;
+  blk.hidden = true;
+  var box = doc.createElement('div'); box.className = 'labdoc';
+  var head = doc.createElement('div'); head.className = 'labdoc-head';
+  head.innerHTML = '<b>혈액검사 결과</b><span class="labdoc-cont">계속</span><span class="labdoc-n" id="labDocN' + i + '"></span>';
+  var tb = doc.createElement('table'); tb.className = 'lab-table labdoc-table'; tb.id = 'labDocTable' + i;
+  box.appendChild(head); box.appendChild(tb); blk.appendChild(box);
+  var last = labDocBase && labDocBase.length ? labDocBase[labDocBase.length - 1] : null;
+  if(last && last.parentNode) last.parentNode.insertBefore(blk, last.nextSibling);
+  else $('#flowSrc').appendChild(blk);
+  if(baseBlocks) baseBlocks.push(blk);
+  if(labDocBase) labDocBase.push(blk);
+  blocks = null;                   /* 다음 layoutFlow 가 새 블록까지 넣어 순서를 다시 만든다 */
+  return blk;
 }
 function labDocTableHtml(rows){
   var html = '<colgroup><col class="c-n"><col class="c-v"><col class="c-u"><col class="c-r"><col class="c-s"><col class="c-x screen-only"></colgroup>'
@@ -4305,9 +4550,11 @@ function labDocTableHtml(rows){
   rows.forEach(function(it){
     var ref = labDocRef(it);
     var name = (LAB_REFS[it.key] && LAB_REFS[it.key].n) || '';
+    var dsc = labDescOn() ? labDescOf(it.key) : '';
     var st = it.st || 'unknown';
     html += '<tr class="' + labDocEsc(st) + '" data-labdoc-key="' + labDocEsc(it.key) + '">'
-      + '<td class="n"><b>' + labDocEsc(it.key) + '</b>' + (name ? '<span>' + labDocEsc(name) + '</span>' : '') + '</td>'
+      + '<td class="n"><b>' + labDocEsc(it.key) + '</b>' + (name ? '<span>' + labDocEsc(name) + '</span>' : '')
+      + (dsc ? '<em class="d">' + labDocEsc(dsc) + '</em>' : '') + '</td>'
       + '<td class="v">' + labDocEsc(trimNum(it.value)) + '</td>'
       + '<td>' + labDocEsc(it.unit || '') + '</td>'
       + '<td class="r">' + labDocEsc(labRefText({ lo:ref.lo, hi:ref.hi })) + '</td>'
@@ -4317,19 +4564,259 @@ function labDocTableHtml(rows){
   });
   return html + '</tbody>';
 }
+/* 조각 크기(기본값) — labFit 이 화면에서 잰 높이로 곷바로 고친다 */
+function labDefaultChunks(n){
+  var out = [], left = n, first = 12;
+  while(left > 0){ var take = Math.min(left, out.length ? 18 : first); out.push(take); left -= take; }
+  return out;
+}
+function labSplitRows(rows, counts){
+  var parts = [], at = 0;
+  (counts || []).forEach(function(n){
+    if(at >= rows.length) return;
+    var p = rows.slice(at, at + Math.max(1, n));
+    at += p.length; parts.push(p);
+  });
+  if(at < rows.length) parts.push(rows.slice(at));
+  return parts;
+}
 function renderLabDoc(){
-  var slots = labDocSlots();
   var rows = labDocRows();
-  var at = 0;
+  var slots = labDocSlots();
+  if(!rows.length){
+    slots.forEach(function(s){
+      if(s.box) s.box.hidden = true;
+      if(s.tbl) s.tbl.innerHTML = '';
+      if(s.n) s.n.textContent = '';
+      if(s.cont && s.blk) s.blk.hidden = true;
+    });
+    labChunks = null;
+    renderLabNote();
+    return;
+  }
+  var sig = labDocSig();
+  if(sig !== labSig){ labSig = sig; labCapAdj = { first:0, rest:0 }; labChunks = null; }
+  var parts = labSplitRows(rows, labChunks || labDefaultChunks(rows.length));
+  while(slots.length < parts.length){ labDocNewSlot(); slots = labDocSlots(); }
   slots.forEach(function(s, i){
     if(!s.tbl) return;
-    var part = rows.slice(at, at + LAB_DOC_CHUNK[i]);
-    at += part.length;
-    if(!part.length){ if(s.box) s.box.hidden = true; s.tbl.innerHTML = ''; if(s.n) s.n.textContent = ''; return; }
+    var part = parts[i] || [];
+    if(!part.length){ if(s.box) s.box.hidden = true; if(s.cont && s.blk) s.blk.hidden = true; s.tbl.innerHTML = ''; if(s.n) s.n.textContent = ''; return; }
     if(s.box) s.box.hidden = false;
+    if(s.cont && s.blk) s.blk.hidden = false;
     if(s.n) s.n.textContent = i ? (part.length + '개 항목') : (rows.length + '개 항목 · 참고 범위는 원내 기준');
+    s.tbl.setAttribute('data-labdoc-ci', String(i));
     s.tbl.innerHTML = labDocTableHtml(part);
   });
+  renderLabNote();
+}
+/* ---- 화면에서 잰 높이로 04 표 조각 나누기 (행 잘림 없음) ----
+   · 항목 설명이 한 줄을 넘어 행 높이가 달라도 가장 높은 행 기준으로 나눈다
+   · 첫 조각은 04 종합소견 아래 남은 자리에 맞춰, 나머지는 한 장 높이에 맞춘다 */
+function labMeasureRows(rows){
+  if(!rows || !rows.length) return null;
+  var host = doc.createElement('div');
+  host.style.cssText = 'position:absolute;left:-9999px;top:0;width:182mm;visibility:hidden;pointer-events:none';
+  var tb = doc.createElement('table');
+  tb.className = 'lab-table labdoc-table';
+  tb.innerHTML = labDocTableHtml(rows);
+  host.appendChild(tb); doc.body.appendChild(host);
+  var headPx = 0, rowPx = [];
+  var th = tb.querySelector('thead'); if(th) headPx = th.getBoundingClientRect().height;
+  var trs = tb.querySelectorAll('tbody tr');
+  for(var i = 0; i < trs.length; i++) rowPx.push(trs[i].getBoundingClientRect().height || 0);
+  doc.body.removeChild(host);
+  return { head:headPx, rows:rowPx };
+}
+function labPageGeom(){
+  var body = $('#flowPages .flowpage .vbody');
+  var bodyPx = (body && body.clientHeight) ? body.clientHeight : labMm2px(255.8);
+  var firstPx = bodyPx * 0.62;                     /* 잴 수 없을 때의 보수적인 기본값 */
+  var assess = $('#blkAssess'), box = $('#labDoc');
+  if(assess && box && assess.offsetParent && assess.getBoundingClientRect){
+    var pg = assess.closest ? assess.closest('.page') : null;
+    var b = pg ? pg.querySelector('.vbody') : null;
+    if(b){
+      var bb = b.getBoundingClientRect();
+      var prev = box.previousElementSibling;
+      var contentBottom = prev ? prev.getBoundingClientRect().bottom : box.getBoundingClientRect().top;
+      firstPx = Math.max(0, bb.bottom - contentBottom);
+    }
+  }
+  return { bodyPx:bodyPx, firstPx:firstPx };
+}
+function labFitPlan(){
+  var rows = labDocRows();
+  if(!rows.length) return [];
+  var m = labMeasureRows(rows), g = labPageGeom();
+  if(!m || !m.rows.length) return labDefaultChunks(rows.length);
+  var maxRow = Math.max.apply(null, m.rows) || labMm2px(9);
+  var safe = labMm2px(5);                            /* 줄 틈·테두리·올림 여유 */
+  var capRest = Math.max(1, Math.floor((g.bodyPx - m.head - labMm2px(3.8) - safe) / maxRow)) - labCapAdj.rest;
+  var capFirst = Math.floor((g.firstPx - m.head - labMm2px(2.6) - safe) / maxRow) - labCapAdj.first;
+  capRest = Math.max(1, capRest);
+  if(capFirst < 1) capFirst = 0;
+  if(capFirst > rows.length) capFirst = rows.length;
+  var out = [], left = rows.length - capFirst;
+  if(capFirst) out.push(capFirst);
+  while(left > 0){ var take = Math.min(left, capRest); out.push(take); left -= take; }
+  return out;
+}
+function labChunksEqual(a, b){
+  if(!a || !b || a.length !== b.length) return false;
+  for(var i = 0; i < a.length; i++){ if(a[i] !== b[i]) return false; }
+  return true;
+}
+function labOverflowChunks(){
+  var bad = [];
+  $$('.flowpage .vbody').forEach(function(b){
+    if(b.scrollHeight <= b.clientHeight + 2) return;
+    var t = b.querySelector('.labdoc-table');
+    bad.push(t ? (Number(t.getAttribute('data-labdoc-ci')) || 0) : 0);
+  });
+  return bad;
+}
+/* layoutFlow 뒤에 불린다 — 잰 높이로 조각을 나누고, 넘친 페이지가 있으면 그 조각을 한 줄 줄여 다시 나눈다 */
+function labFit(depth){
+  if(labFitBusy) return;
+  if(depth == null) depth = 0;
+  if(depth > 4) return;
+  var rows = labDocRows();
+  if(!rows.length) return;
+  var plan = labFitPlan();
+  var over = labOverflowChunks();
+  if(over.length){
+    over.forEach(function(ci){ if(ci <= 0) labCapAdj.first += 1; else labCapAdj.rest += 1; });
+    plan = labFitPlan();
+  }
+  if(labChunksEqual(plan, labChunks)) return;
+  labChunks = plan;
+  labFitBusy = true;
+  try{ renderLabDoc(); layoutFlowCore(); }
+  finally{ labFitBusy = false; }
+  labFit(depth + 1);
+}
+
+/* ================= 📝 04 혈액검사 이상 소견 · 보호자 안내 =================
+   · 표에서 참고 범위를 벗어난 항목만 추려 보호자 눈높이로 설명한다
+   · 05 보호자 체크사항에는 절대 넣지 않는다 — 04 영역 안(표 아래)에만 들어간다
+   · 자동으로 만든 글은 직접 고칠 수 있고, ‘다시 만들기’·‘숨기기’가 있다 */
+function labDescOf(key){ var r = LAB_REFS[key]; return (r && r.d) ? r.d : ''; }
+function labDescOn(){ return state.labsDesc !== false; }
+function labAbnRows(){
+  return labDocRows().filter(function(l){ return l.st === 'high' || l.st === 'low' || l.st === 'critical'; });
+}
+/* 그 행이 높은 쪽인가 낮은 쪽인가 — 위험(▲▲)도 참고 범위와 견줘 정한다 */
+function labRowUp(it){
+  var ref = labDocRef(it);
+  if(ref.hi != null && it.value > ref.hi) return true;
+  if(ref.lo != null && it.value < ref.lo) return false;
+  return it.st !== 'low';
+}
+function labRowExplain(it){
+  var r = LAB_REFS[it.key];
+  if(!r) return '';
+  return labRowUp(it) ? (r.hi || '') : (r.lo || '');
+}
+function labNoteText(){
+  var rows = labDocRows();
+  var abn = labAbnRows();
+  if(!rows.length) return '';
+  if(!abn.length){
+    return '이번 혈액검사에서는 참고 범위를 벗어난 항목이 없었습니다.\n'
+      + '지금처럼 정기 검진으로 변화를 함께 살펴봐 주세요.';
+  }
+  var lines = ['참고 범위를 벗어난 항목입니다. 곧 질병을 뜻하지는 않으니 아이 상태와 함께 살펴봐 주세요.'];
+  [['critical','▲▲ 위험'], ['high','▲ 높음'], ['low','▼ 낮음']].forEach(function(g){
+    var st = g[0], label = g[1];
+    var list = abn.filter(function(l){ return (l.st || '') === st; });
+    if(!list.length) return;
+    lines.push(label);
+    list.forEach(function(it){
+      var ref = labDocRef(it);
+      var name = (LAB_REFS[it.key] && LAB_REFS[it.key].n) || '';
+      lines.push('· ' + it.key + (name ? ' (' + name + ')' : '') + ' ' + trimNum(it.value) + (it.unit ? ' ' + it.unit : '')
+        + ' · 참고 ' + labRefText({ lo:ref.lo, hi:ref.hi })
+        + ' — ' + labRowExplain(it));
+    });
+  });
+  lines.push('정확한 원인과 다음 단계는 진찰 소견과 함께 담당 수의사가 안내드립니다.');
+  return lines.join('\n');
+}
+function labNoteVisible(){ return labDocRows().length > 0 && state.labNotesOn !== false && String(state.labNotes || '').trim() !== ''; }
+function renderLabNote(){
+  var blk = $('#labNoteBlk'), txt = $('#labNoteTxt'), n = $('#labNoteN'), tg = $('#labNoteToggle');
+  if(tg) tg.textContent = state.labNotesOn === false ? '안내문 보이기' : '안내문 숨기기';
+  if(!blk || !txt) return;
+  /* 아직 안 만들었거나, 자동으로 만든 글 그대로면(직접 고친 적이 없으면) 지금 수치로 다시 만든다 */
+  if(labDocRows().length && (state.labNotes == null || state.labNotes === state.labNotesAuto)){
+    var auto = labNoteText();
+    state.labNotesAuto = auto;
+    state.labNotes = auto;
+  }
+  var rows = labDocRows();
+  if(!rows.length){ blk.hidden = true; txt.textContent = ''; if(n) n.textContent = ''; return; }
+  var abn = labAbnRows().length;
+  if(n) n.textContent = abn ? ('이상 ' + abn + '개') : '이상 없음';
+  txt.textContent = String(state.labNotes || '');
+  blk.hidden = !labNoteVisible();
+}
+function labNoteRebuild(){
+  state.labNotes = labNoteText();
+  state.labNotesAuto = state.labNotes;
+  state.labNotesOn = true;
+  renderLabDoc(); layoutAll(); save();
+  toast('혈액검사 이상 소견 안내문을 다시 만들었습니다 — 직접 고쳐 쓸 수 있습니다');
+}
+function labNoteToggle(){
+  state.labNotesOn = state.labNotesOn === false;
+  renderLabDoc(); layoutAll(); save();
+  toast(state.labNotesOn ? '04에 보호자 안내문을 넣었습니다' : '보호자 안내문을 인쇄에서 뺐습니다 (표는 그대로)');
+}
+/* ---------------- 📋 ChatGPT 붙여넣기용 프롬프트 (API 0원 · 복사만) ---------------- */
+function labPromptText(){
+  var f = function(k){ return String(asmField(k) || '').trim(); };
+  var breed = f('pt_breed'), name = f('pt_name'), sex = f('pt_sex'), age = f('pt_age'), date = f('pt_date');
+  var isCat = /고양이|cat|feline|묘/i.test(breed);
+  var sp = isCat ? '고양이' : '강아지';
+  var rows = labDocRows();
+  var abn = labAbnRows();
+  var who = [];
+  if(name) who.push(name);
+  var kind = [breed, sex, age].filter(Boolean).join(' · ');
+  if(kind) who.push(kind);
+  if(date) who.push('검진일 ' + date);
+  var lines = ['우리 아이 건강검진 혈액검사 결과를 보호자에게 쉬운 말로 설명해 주세요.', ''];
+  lines.push('[환자] ' + (who.length ? who.join(' · ') : '(이름·품종·나이를 적어 주세요)'));
+  lines.push('');
+  if(abn.length){
+    lines.push('[참고 범위를 벗어난 항목]');
+    abn.forEach(function(it){
+      var ref = labDocRef(it);
+      var name2 = (LAB_REFS[it.key] && LAB_REFS[it.key].n) || '';
+      lines.push('- ' + it.key + (name2 ? ' (' + name2 + ')' : '') + ' ' + trimNum(it.value) + (it.unit ? ' ' + it.unit : '')
+        + ' · 참고 ' + labRefText({ lo:ref.lo, hi:ref.hi }) + ' · ' + labStatusText(it.st));
+    });
+    var normal = rows.filter(function(l){ return abn.indexOf(l) < 0; });
+    if(normal.length) lines.push('- 그 외 ' + normal.length + '개 항목(' + normal.slice(0, 8).map(function(l){ return l.key; }).join(', ') + (normal.length > 8 ? ' 등' : '') + ')은 참고 범위 안입니다.');
+  }else if(rows.length){
+    lines.push('[검사 결과] 모든 항목이 참고 범위 안입니다 (' + rows.length + '개 항목).');
+  }else{
+    lines.push('[검사 결과] 아직 혈액검사 표가 없습니다. 검사 결과지에서 수치를 먼저 넣어 주세요.');
+  }
+  lines.push('');
+  lines.push('위 ' + sp + ' 보호자에게 친절하고 이해하기 쉬운 말로, 이상 수치마다 (1) 어떤 검사를 보는 항목인지 '
+    + '(2) 높거나 낮게 나온 이유로 생각해 볼 수 있는 것 (3) 집에서 함께 살펴볼 점을 차분하게 설명하는 안내문을 작성해 주세요. '
+    + '진단을 단정하지 말고, 정확한 판단은 수의사 진찰과 상담이 필요하다는 점을 함께 적어 주세요.');
+  return lines.join('\n');
+}
+function labCopyPrompt(){
+  var txt = labPromptText();
+  function done(){ toast('ChatGPT에 붙여넣을 설명용 프롬프트를 복사했습니다'); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done, function(){ snipCopyFallback(txt, done); });
+  } else snipCopyFallback(txt, done);
+  return txt;
 }
 function labDocDrop(key){
   var hit = 0;
@@ -4367,9 +4854,12 @@ function labApply(){
     state.labs = labItems.map(function(it){
       return { key:it.key, value:it.value, unit:it.unit, lo:it.lo, hi:it.hi, st:it.st, pick:!!it.pick };
     });
+    state.labNotes = labNoteText();      /* 이상 수치만 골라 보호자 안내문을 새로 만든다 (04 안에서만) */
+    state.labNotesAuto = state.labNotes;
     renderLabDoc();
   }
   var pat = wantPat ? labApplyPatient() : { filled:[], kept:0 };
+  examAutoSync();                        /* 나이·검진일이 채워졌으면 다음 검진 날짜 계산 */
   syncPid(); syncMetricBlank(); layoutAll(); save();
   var msg = picked.length
     ? ('04에 혈액검사 결과 표를 넣었습니다 — ' + picked.length + '개 항목')
@@ -4453,6 +4943,26 @@ labWrapEl.addEventListener('drop', function(e){
   var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
   if(f) labInputFile(f);
 }, true);
+
+/* 설명 포함 토글 · ChatGPT 프롬프트 복사 (모달) */
+if($('#labDescChk')) $('#labDescChk').checked = state.labsDesc !== false;
+if($('#labDescChk')) $('#labDescChk').addEventListener('change', function(){
+  state.labsDesc = !!this.checked;
+  labRenderTable(); renderLabDoc(); layoutAll(); save();
+});
+if($('#labPrompt')) $('#labPrompt').addEventListener('click', function(){
+  labCopyPrompt();
+  if(labStatusEl){ labStatusEl.textContent = 'ChatGPT에 붙여넣을 프롬프트를 복사했습니다'; labStatusEl.className = 'ocr-status ok'; }
+});
+/* 표 아래 보호자 안내문 — 다시 만들기 · 숨기기 · 직접 고치기 */
+if($('#labNoteRebuild')) $('#labNoteRebuild').addEventListener('click', labNoteRebuild);
+if($('#labNoteToggle')) $('#labNoteToggle').addEventListener('click', labNoteToggle);
+if($('#labDocPrompt')) $('#labDocPrompt').addEventListener('click', function(){ labCopyPrompt(); });
+if($('#labNoteTxt')) $('#labNoteTxt').addEventListener('input', function(){
+  state.labNotes = String(this.innerText || '');
+  scheduleSave();
+  if(needsRelayout()) scheduleLayout(500);
+});
 
 /* ======================================================================
    🩺 빠른 소견 칩 — 자주 쓰는 검진 소견을 카테고리 칩으로
@@ -4621,10 +5131,46 @@ function setDateParts(pre, iso){
   var p = isoParts(iso);
   setField(pre + '_y', p[0]); setField(pre + '_m', p[1]); setField(pre + '_d', p[2]);
 }
+/* ======================================================================
+   🗓 다음 건강검진 날짜 자동 계산 (20261214-6)
+   · 나이 10세 미만은 검진일 +1년, 10세 이상은 +6개월 — 원장님 권장 간격
+   · 나이는 ‘7세 3개월’·‘84개월’·‘7Y 3M’ 같은 표기를 모두 받는다 (labAgeText)
+   · 검진일이 비어 있으면 오늘을 기준으로 한다
+   · 직접 날짜를 고치거나 +6개월/+1년 버튼을 누르면 그 값으로 고정한다(examDateLocked)
+   ====================================================================== */
+var EXAM_RULE_YEARS = 10;
+var examDateLocked = false, examAutoBusy = false;
+function labTodayIso(){
+  var d = new Date();
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+function ageYearsOf(text){
+  var s = labAgeText(text);
+  if(!s) return null;
+  var m = s.match(/(\d{1,2})\s*세/);
+  return m ? parseInt(m[1], 10) : null;
+}
+function examAutoIso(){
+  var base = dateKey(currentDateRaw()) || labTodayIso();
+  var y = ageYearsOf(asmField('pt_age'));
+  return (y != null && y >= EXAM_RULE_YEARS) ? isoAddMonths(base, 6) : isoAddMonths(base, 12);
+}
+/* 자동 갱신 — 직접 고친 뒤(잠금)에는 건드리지 않는다. 채웠으면 true */
+function examAutoSync(){
+  if(examDateLocked || examAutoBusy) return false;
+  /* 나이도 검진일도 아직 없으면(빈 검진서) 채우지 않는다 */
+  if(!String(asmField('pt_age') || '').trim() && !String(currentDateRaw() || '').trim()) return false;
+  var iso = examAutoIso();
+  if(!iso) return false;
+  examAutoBusy = true;
+  try{ setDateParts('exam', iso); } finally { examAutoBusy = false; }
+  return true;
+}
 function quickDateApply(group, spec){
   var base = dateKey(currentDateRaw());
   var iso = spec.charAt(spec.length - 1) === 'd' ? isoAddDays(base, parseInt(spec, 10)) : isoAddMonths(base, parseInt(spec, 10));
   setDateParts(group === 'exam' ? 'exam' : 'next', iso);
+  if(group === 'exam') examDateLocked = true;    /* 버튼으로 고른 날짜는 그대로 둔다 */
   var label = group === 'exam' ? '다음 건강검진' : '다음 내원일';
   var p = isoParts(iso);
   var dow = ['일','월','화','수','목','금','토'][new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay()];
@@ -5473,6 +6019,23 @@ function cloudApplyJson(){
   }
 }
 
+/* 🏥 위케어 EMR 기본값 — Supabase 주소·공개(publishable) 키·EMR 로그인 이메일을 한 번에 채운다.
+   · 공개 키는 브라우저에서 쓰도록 만든 키(anon/publishable)이고, 비밀번호는 저장하지 않는다 */
+var CLOUD_PRESET = {
+  url: 'https://jalkyairkabcnkovpgrb.supabase.co',
+  key: 'sb_publishable_00zqXFG2mlFW2sJJBhDxuA_s0l_BQLN',
+  email: 'doctor@wecare.vet'
+};
+function cloudFillPreset(){
+  var u = $('#cloudUrl'), k = $('#cloudKey'), e = $('#cloudEmail');
+  if(!u || !k || !e) return;
+  u.value = CLOUD_PRESET.url;
+  k.value = CLOUD_PRESET.key;
+  e.value = CLOUD_PRESET.email;
+  var p = $('#cloudPw'); if(p){ p.value = ''; p.focus(); }
+  cloudNote('위케어 EMR 기본값을 넣었습니다 — 비밀번호만 입력하고 ☁️ 연결하기를 누르세요');
+}
+
 function cloudTestConn(){
   var url = String($('#cloudUrl').value || '').trim().replace(/\/+$/, '');
   var key = String($('#cloudKey').value || '').trim();
@@ -5520,6 +6083,7 @@ $('#cloudClose').addEventListener('click', function(){ cloudOpen(false); });
 $('#cloudWrap').addEventListener('click', function(e){ if(e.target === $('#cloudWrap')) cloudOpen(false); });
 $('#cloudGo').addEventListener('click', cloudConnect);
 $('#cloudTest').addEventListener('click', cloudTestConn);
+if($('#cloudPreset')) $('#cloudPreset').addEventListener('click', cloudFillPreset);
 $('#cloudOff').addEventListener('click', cloudDisconnect);
 $('#cloudJsonApply').addEventListener('click', cloudApplyJson);
 $('#cloudPw').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); cloudConnect(); } });
@@ -6245,6 +6809,7 @@ function boot(){
   var restored = load();
   blocks = buildFlowList();        // 04 뒤에 사진·설명 블록을 끼운 순서로 페이지 나눔
   if(!restored){ applyChipDefaults(false); applyFieldDefaults(); applyCkDefaults(); }
+  examAutoSync();                  /* 나이·검진일이 있으면 다음 검진 날짜를 권장 간격으로 */
   syncMetricBlank();
   if(!$('[data-k="issue_y"]').value) $('[data-k="issue_y"]').value = String(new Date().getFullYear());
   syncPhotoBtn();

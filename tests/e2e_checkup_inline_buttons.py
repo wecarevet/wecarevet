@@ -189,9 +189,25 @@ def main():
             pdf_path = os.path.join(SHOTS, "checkup_inline_print.pdf")
             page.pdf(path=pdf_path, format="A4", print_background=True)
             doc = fitz.open(pdf_path)
-            check("인쇄 쪽수 (A4 2쪽)", doc.page_count, 2)
+            # 20261214-6 — 04 표 아래 '이상 소견 · 보호자 안내'가 붙어 한 쪽 늘어난다
+            check("인쇄 쪽수 (A4 3쪽 — 보호자 안내문 포함)", doc.page_count, 3)
             doc.close()
+            # 안내문을 숨기면 예전처럼 2쪽으로 돌아온다
             page.emulate_media(media="screen")
+            page.wait_for_timeout(300)
+            page.click("#labNoteToggle")
+            page.wait_for_timeout(600)
+            page.emulate_media(media="print")
+            page.wait_for_timeout(300)
+            pdf2 = os.path.join(SHOTS, "checkup_inline_print_note_off.pdf")
+            page.pdf(path=pdf2, format="A4", print_background=True)
+            doc2 = fitz.open(pdf2)
+            check("안내문 숨기면 A4 2쪽", doc2.page_count, 2)
+            doc2.close()
+            page.emulate_media(media="screen")
+            page.wait_for_timeout(300)
+            page.click("#labNoteToggle")
+            page.wait_for_timeout(400)
 
             real_errors = [e for e in errors if "Failed to load resource" not in e]
             check("콘솔 에러 0건", real_errors, [])

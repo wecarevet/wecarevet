@@ -5,7 +5,9 @@
     python3 tests/e2e_checkup_automation.py
     python3 tests/e2e_checkup_pdf.py
     python3 tests/e2e_checkup_cloud.py       # ☁️ 클라우드 임시저장 동기화 (71항목 · Supabase 목킹)
+    python3 tests/e2e_checkup_lab_notes.py   # 🩸 전체 혈액검사 46종·보호자 설명·이상 안내문·ChatGPT 복사·다음 검진일 (43항목)
     node tests/checkup_logic_test.mjs        # 체중 파서 · 소견 자동작성 회귀
+    node tests/checkup_lab_test.mjs          # 혈액검사 사전(설명·높음/낮음)·안내문·프롬프트·다음 검진일 규칙 (39항목)
 
 Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더를 http 로 직접 띄운다.
 이 환경에서 chromium 이 라이브러리를 못 찾을 때는 `LD_LIBRARY_PATH=/workspace/debs/root/usr/lib/x86_64-linux-gnu:/workspace/debs/root/lib/x86_64-linux-gnu` 를 붙인다.
@@ -28,6 +30,21 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 - 이미 입력·클릭을 시작한 화면은 말없이 새로고침하지 않고 툴바 배지를 `v<현재> → v<새것>`(노란색)으로 바꾼다. 누르면 새로 고침.
 - 한 세션에서 같은 버전으로는 한 번만 새로고침한다(sessionStorage `checkup_reloaded_v`) — 무한 리로드 방지.
 - `checkup-version.json` 이 없거나 오류면 조용히 넘어간다.
+
+## 🩸 혈액검사 표 (2026-12-14 · v20261214-6)
+
+- 검사지에서 읽은 항목은 **기본이 '전체 항목'** 으로 04 표에 들어간다(정상 포함). 이상만 보려면 모달의 판정을 바꾼다.
+- 표의 항목명 아래에 `LAB_REFS[].d` 한 줄 설명이 붙고, 모달의 **설명 포함** 체크로 끌 수 있다.
+- 표는 A4 한 장을 넘지 않게 **화면에서 잰 행 높이로 조각을 나눈다** (`labFit`/`labFitPlan`). 조각마다 머리행이 다시 찍히고,
+  넘칠 때는 한 줄씩 줄여 다시 나눈다 — 46개 항목(설명 포함)도 행이 잘리지 않는다. `tests/e2e_checkup_lab_notes.py` 가 PDF 로 확인한다.
+- 표 아래 **이상 소견 · 보호자 안내** 는 참고 범위를 벗어난 항목만 `LAB_REFS[].hi/lo` 로 설명한다. 직접 고칠 수 있고
+  **안내문 숨기기** 로 인쇄에서 뺀다. 05 보호자 체크사항에는 절대 넣지 않는다.
+- **📋 ChatGPT 설명용 복사** (모달·표 옆) — 환자 정보 + 이상 수치 + 요청 문장을 클립보드로. API 비용 0원(복사만).
+
+## 🗓 다음 건강검진 날짜 자동 (2026-12-14)
+
+- 나이 10세 미만 → 검진일 +1년, 10세 이상 → +6개월. 검진일이 없으면 오늘 기준.
+- `pt_age`·`pt_date` 가 바뀌면 다시 계산하고, `exam_y/m/d` 를 직접 고치거나 +6개월/+1년 버튼을 누르면 그 값으로 고정한다(`examDateLocked`, 저장본에 함께 남는다).
 
 ## ☁️ 클라우드 임시저장 (2026-12-14)
 

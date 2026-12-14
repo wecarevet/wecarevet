@@ -427,7 +427,13 @@ def main():
 
     # ══════════ 11. 소스 감사 · 버전 ══════════
     src = open(os.path.join(ROOT, "checkup.html"), encoding="utf-8").read()
-    check_true("소스 — 실제 Supabase 주소 없음", re.search(r"https://[a-z0-9]{18,}\.supabase\.co", src) is None, "")
+    # 20261214-6 — 원장님 요청으로 ☁️ 연결 모달의 '🏥 위케어 EMR 기본값 채우기'에
+    #   위케어 EMR 의 Supabase 주소·공개(publishable) 키·EMR 로그인 이메일을 넣어 둔다.
+    #   공개 키는 브라우저에서 쓰도록 만든 키이고 비밀번호는 넣지 않는다 — 대신 아래에서
+    #   진짜 비밀(anon JWT·service_role·비밀번호)이 새지 않았는지 계속 검사한다.
+    urls = re.findall(r"https://([a-z0-9]{18,})\.supabase\.co", src)
+    check("소스 — Supabase 주소는 위케어 EMR 하나뿐", sorted(set(urls)), ["jalkyairkabcnkovpgrb"])
+    check_true("소스 — 공개(publishable) 키만 넣음", "sb_publishable_" in src and "s0l_BQLN" in src, "")
     check_true("소스 — anon key(JWT) 리터럴 없음", "eyJhbGciOiJIUzI1NiIs" not in src, "")
     check_true("소스 — 테스트 이메일 없음", EMAIL not in src, "")
     check_true("소스 — service_role 키 없음", "service_role" not in src, "")
@@ -436,7 +442,7 @@ def main():
     build = re.search(r"CHECKUP_BUILD_VERSION = '([^']+)'", src).group(1)
     ver = json.load(open(os.path.join(ROOT, "checkup-version.json"), encoding="utf-8"))["version"]
     check("버전 — checkup.html == checkup-version.json", build, ver)
-    check("버전 — 20261214-5", ver, "20261214-5")
+    check("버전 — 20261214-6", ver, "20261214-6")
     dl = os.path.join(os.path.dirname(ROOT), "..", "downloads", "위케어_건강검진결과서_편집기.html")
     if os.path.exists(dl):
         same = open(dl, encoding="utf-8").read() == src
