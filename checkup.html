@@ -2044,8 +2044,16 @@ function buildAssessmentText(){
   else if(lung === '2') parts.push('폐음 이상 소견이 확인되었습니다.');
   if(allOk && (heart || lung)) parts.push('심음과 폐음에서도 특이 소견은 확인되지 않았습니다.');
   if(memo){
-    var memoTxt = asmNoPeriod(memo);
-    parts.push(/없|정상|특이\s*사항/.test(memoTxt) ? ('기타 소견은 ' + memoTxt + '입니다.') : ('기타 소견으로 ' + memoTxt + ' 등이 확인되었습니다.'));
+    /* 기타 소견 — 발견된 것과 '없음' 문장을 나눠 각각 한 문장으로 */
+    var memoSents = asmSentences(memo).map(asmNoPeriod).filter(Boolean);
+    var found = memoSents.filter(function(s){ return !/없|정상|특이\s*사항/.test(s); });
+    var clear = memoSents.filter(function(s){ return /없|정상|특이\s*사항/.test(s); });
+    if(found.length) parts.push('기타 소견으로 ' + found.join(', ') + ' 등이 확인되었습니다.');
+    if(clear.length){
+      parts.push(found.length
+        ? '그 외 ' + clear.join(', ').replace(/없음$/, '없었습니다') + '.'
+        : '기타 소견에서는 유의한 이상이 확인되지 않았습니다.');
+    }
   }
 
   /* 사진·설명 블록 — 원장님이 직접 쓴 설명을 화면 순서대로, 같은 문장은 한 번만 */
@@ -2061,7 +2069,10 @@ function buildAssessmentText(){
 
   /* 05 주요 문제점 · 추천되는 추가 검사·관리 → 마무리 */
   var prob = asmSentences(asmField('prob')).map(asmNoPeriod).filter(Boolean).join(', ');
-  var planTxt = asmSentences(asmField('plan')).join(' ');
+  var planTxt = asmSentences(asmField('plan')).reduce(function(acc, line){
+    if(!acc) return line;
+    return acc + (/[.!?]$/.test(acc) ? ' ' : ', ') + line;
+  }, '');
   var planRec = /(권장|안내|예정|계획|드립니다|하겠습니다)/.test(planTxt);
   var needRetest = abn.length > 0 || heart === '1' || heart === '2' || lung === '1' || lung === '2' || !!memo;
   var planBody = planTxt ? (planRec ? planTxt : planTxt + asmParticle(planTxt, '을', '를') + ' 권장드립니다.') : '';
