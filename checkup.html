@@ -303,29 +303,60 @@ html,body{margin:0;padding:0;background:#e9edf3;color:var(--ink);
 
 /* ================= editor chrome ================= */
 body{padding-bottom:20mm}
-.toolbar{position:sticky;top:0;z-index:60;background:#0e2e52;color:#fff;display:flex;align-items:center;gap:3.4mm;
-  padding:2.4mm 5mm;box-shadow:0 2px 14px rgba(16,51,94,.3);flex-wrap:wrap}
-.tb-brand{display:flex;align-items:center;gap:2.4mm;margin-right:2mm}
-.tb-brand .logo{width:8mm;height:8mm;filter:brightness(0) invert(1);opacity:.92}
-.tb-brand b{display:block;font-size:9.6pt;font-weight:700;letter-spacing:.01em}
-.tb-brand span{display:block;font-size:6.6pt;font-weight:500;color:#9dbde0;letter-spacing:.14em}
-.tb-actions{display:flex;align-items:center;gap:1.8mm;flex-wrap:wrap}
+.toolbar{position:sticky;top:0;z-index:60;background:#0e2e52;color:#fff;display:flex;align-items:center;gap:2.4mm;
+  padding:0 4.2mm;min-height:53px;box-shadow:0 2px 14px rgba(16,51,94,.3);flex-wrap:nowrap}
+.tb-brand{display:flex;align-items:center;gap:2.2mm;margin-right:1mm;flex:0 0 auto;min-width:0}
+.tb-brand .logo{width:7.2mm;height:7.2mm;filter:brightness(0) invert(1);opacity:.92}
+.tb-brand b{display:block;font-size:8.8pt;font-weight:700;letter-spacing:.01em;white-space:nowrap}
+.tb-brand span{display:block;font-size:6.1pt;font-weight:500;color:#9dbde0;letter-spacing:.12em;white-space:nowrap}
+.tb-actions{display:flex;align-items:center;gap:1.3mm;flex-wrap:nowrap;flex:0 1 auto;min-width:0}
 .tb-btn{appearance:none;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:#eaf3ff;
-  font:inherit;font-size:8.4pt;font-weight:600;padding:1.7mm 3mm;border-radius:1.8mm;cursor:pointer;white-space:nowrap;
+  font:inherit;font-size:8.2pt;font-weight:600;padding:1.5mm 2.5mm;border-radius:1.7mm;cursor:pointer;white-space:nowrap;
   transition:background .12s,border-color .12s}
 .tb-btn:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.34)}
 .tb-btn.primary{background:#fff;color:var(--navy);border-color:#fff;font-weight:700}
 .tb-btn.primary:hover{background:#eaf2fb}
 .tb-btn.on{background:#2f74c0;border-color:#5b96dc;color:#fff}
 .tb-btn.ghost{background:transparent}
-.tb-status{margin-left:auto;display:flex;align-items:center;gap:1.6mm;font-size:7.4pt;color:#9dbde0;white-space:nowrap}
-.tb-status .dot{width:1.9mm;height:1.9mm;border-radius:50%;background:#5ad39a;box-shadow:0 0 0 1.2mm rgba(90,211,154,.16)}
+.tb-btn.ghost[aria-expanded="true"]{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.4)}
+/* ▾ 도구 드롭다운 — 보조 기능은 여기에 모아 툴바는 한 줄로 */
+.tb-more{position:relative}
+.tb-menu{position:absolute;top:calc(100% + 2.2mm);right:0;z-index:130;min-width:63mm;display:none;
+  flex-direction:column;gap:.3mm;background:#fff;color:var(--ink);border:1px solid var(--line);
+  border-radius:2.6mm;box-shadow:0 14px 38px rgba(8,28,52,.34);padding:1.8mm}
+.tb-menu.open{display:flex}
+.tb-mih{font-size:6.8pt;font-weight:800;letter-spacing:.08em;color:#8b9bb0;padding:1.8mm 2.4mm .5mm}
+.tb-menu .tb-mih:first-child{padding-top:.6mm}
+.tb-mi{appearance:none;border:0;background:transparent;color:var(--ink);font:inherit;font-size:8.6pt;font-weight:600;
+  text-align:left;padding:1.8mm 2.4mm;border-radius:1.6mm;cursor:pointer;white-space:nowrap}
+.tb-mi:hover{background:#eef6ff;color:var(--navy)}
+.tb-mi.on{background:#e9f3fe;color:var(--navy)}
+.tb-menfoot{margin-top:1.2mm;border-top:1px solid var(--line);padding:2mm 2.4mm .6mm;font-size:7.1pt;color:#6b7b90;line-height:1.55;white-space:normal}
+.tb-menfoot a{color:var(--navy-3);font-weight:700;text-decoration:none;border-bottom:1px solid rgba(47,98,153,.35)}
+.tb-menfoot a:hover{color:var(--navy)}
+.tb-status{margin-left:auto;display:flex;align-items:center;gap:1.5mm;font-size:7.4pt;color:#9dbde0;white-space:nowrap;flex:0 0 auto;min-width:0}
+.tb-status .tb-status-txt{overflow:hidden;text-overflow:ellipsis;max-width:40mm;display:inline-block;vertical-align:bottom}
+.tb-status .dot{width:1.9mm;height:1.9mm;border-radius:50%;background:#5ad39a;box-shadow:0 0 0 1.2mm rgba(90,211,154,.16);flex:0 0 auto}
 .tb-status.warn .dot{background:#f0b64b;box-shadow:0 0 0 1.2mm rgba(240,182,75,.16)}
+/* ☁️ 클라우드 상태 배지 — 예전 툴바 아래 긴 배너를 대신한다 */
+.tb-cloud{appearance:none;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:#dbe8f7;
+  font:inherit;font-size:7.4pt;font-weight:600;padding:1mm 2.2mm;border-radius:1.4mm;cursor:pointer;white-space:nowrap}
+.tb-cloud:hover{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.36)}
+.tb-cloud.on{background:#1d5f9f;border-color:#5b96dc;color:#fff}
 .tb-ver{font-size:6.8pt;font-weight:600;color:#9dbde0;border:1px solid rgba(255,255,255,.2);
   border-radius:1.4mm;padding:.5mm 1.7mm;letter-spacing:.02em;cursor:default}
 .tb-ver.new{color:#0e2e52;background:#f0c766;border-color:#f0c766;cursor:pointer;font-weight:700}
 .tb-sep{width:1px;height:5.4mm;background:rgba(255,255,255,.18);margin:0 .6mm}
 .tb-group{position:relative;display:flex;align-items:center}
+/* 좁은 화면 — 버튼 이름을 줄이고, 폰 폭에서는 핵심만 남기고 나머지는 ▾ 도구 메뉴가 부른다 */
+.narrow-only{display:none}
+@media (max-width:1180px){ .tb-brand span{display:none} .tb-brand b{font-size:8.2pt} .tb-status .tb-status-txt{max-width:26mm} }
+@media (max-width:980px){ .tb-btn{font-size:7.9pt;padding:1.4mm 2.1mm} .tb-cloud{font-size:7pt;padding:.9mm 1.8mm} }
+@media (max-width:900px){ .tb-brand{display:none} .tb-status .dot,.tb-status .tb-status-txt,#tempCount{display:none}
+  .tb-status .tb-cloud{max-width:28mm;overflow:hidden;text-overflow:ellipsis} }
+@media (max-width:780px){ .tb-ver{display:none} .tb-actions{gap:1mm} .tb-btn{font-size:7.4pt;padding:1.2mm 1.6mm} }
+@media (max-width:620px){ .narrow-only{display:flex} #btnAddPhoto,#btnTempSave,#btnTempList{display:none}
+  .tb-status{display:none} .tb-sub{display:none} .tb-btn{font-size:7.3pt;padding:1.2mm 1.7mm} .toolbar{gap:1.4mm;padding:0 2.6mm} }
 
 /* ---------- 보관함(브라우저 내 최근 작성) ---------- */
 .arc-panel{position:absolute;top:calc(100% + 2.4mm);left:0;z-index:120;width:min(104mm, calc(100vw - 8mm));
@@ -370,10 +401,6 @@ body{padding-bottom:20mm}
 .arc-cloud.on{background:#eafaf1;border-color:#bfe6cf;color:#1d7a4b}
 .arc-cloudtag{font-size:7pt;margin-right:.8mm}
 .arc-row.cloud{background:#f7fcff;border-color:#d6e8f8}
-.synctip .go{border:1px solid #b9d3ee;background:#fff;color:var(--navy);font:inherit;font-size:7.2pt;font-weight:700;
-  padding:1mm 2mm;border-radius:1.4mm;cursor:pointer}
-.synctip .go:hover{background:#eef6ff;border-color:var(--navy-3)}
-.synctip.on{border-color:#bfe6cf;background:linear-gradient(180deg,#f6fffa,#eafaf1)}
 .cloud-state{border:1px solid #cfe0f2;background:#f4f9ff;border-radius:2mm;padding:2mm 2.6mm;font-size:8.2pt;
   font-weight:700;color:var(--navy);margin-bottom:3mm;line-height:1.5}
 .cloud-form{display:grid;grid-template-columns:36mm 1fr;gap:1.6mm 2.4mm;align-items:center}
@@ -563,16 +590,6 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 .ocr-foot{margin-top:3mm;display:flex;align-items:center;gap:2mm;flex-wrap:wrap}
 .ocr-foot .mini{font-size:7.6pt;color:var(--muted);margin-left:auto}
 
-/* ---------- 기기 간 동기화 안내 ---------- */
-.synctip{max-width:210mm;margin:2.6mm auto 0;padding:1.8mm 3mm;display:flex;align-items:center;gap:2.4mm;flex-wrap:wrap;
-  border:1px solid #cfe0f2;background:linear-gradient(180deg,#f6fbff,#eef6ff);border-radius:2.2mm;
-  font-size:7.8pt;color:#4a5a6e;line-height:1.5}
-.synctip b{color:var(--navy)}
-.synctip a{color:var(--navy-3);font-weight:700;text-decoration:none;border-bottom:1px solid rgba(47,98,153,.35)}
-.synctip a:hover{color:var(--navy)}
-.synctip .x{margin-left:auto;border:0;background:transparent;color:#8b9bb0;font:inherit;font-size:10pt;cursor:pointer;line-height:1;padding:0 1mm}
-.synctip.off{display:none}
-
 /* ---------- 🧪 검사 결과지 OCR (화면 전용) ---------- */
 .lab-sum{display:flex;align-items:center;gap:2mm;flex-wrap:wrap;margin-top:2.4mm;font-size:8.6pt;color:var(--muted);font-weight:600}
 .lab-sum b{color:var(--navy)}
@@ -705,16 +722,12 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     <div><b>건강검진 결과안내서 작성기</b><span>WECARE ANIMAL MEDICAL CENTER</span></div>
   </div>
   <div class="tb-actions">
-    <button class="tb-btn" id="btnAddPhoto">＋ 사진 추가</button>
-    <button class="tb-btn on" id="btnPhoto">📸 사진 섹션</button>
-    <span class="tb-sep"></span>
-    <button class="tb-btn" id="btnSaveFile" title="입력 내용과 사진을 JSON 파일로 내려받기">💾 파일 저장</button>
-    <button class="tb-btn" id="btnLoadFile" title="저장한 JSON 파일 불러오기">📂 파일 불러오기</button>
     <button class="tb-btn" id="btnOcr" title="플러스벳 상단 캡처에서 환자정보를 읽어 채웁니다 (무료 OCR · 사진은 PC 밖으로 나가지 않습니다)">📷 플러스벳 캡처</button>
-    <button class="tb-btn" id="btnLabOcr" title="혈액·생화학 검사 결과지(장비 화면·인쇄지 사진·결과지 PDF)에서 수치를 읽어 정상 범위와 대조합니다 (사진·PDF는 PC 안에서만 처리)">🧪 검사지(사진·PDF)</button>
+    <button class="tb-btn" id="btnLabOcr" title="혈액·생화학 검사 결과지(장비 화면·인쇄지 사진·결과지 PDF)에서 수치를 읽어 정상 범위와 대조합니다 (사진·PDF는 PC 안에서만 처리)">🧪 검사지<span class="tb-sub">(사진·PDF)</span></button>
+    <button class="tb-btn" id="btnAddPhoto" title="사진을 골라 지금 블록에 넣습니다">＋ 사진 추가</button>
     <div class="tb-group">
       <button class="tb-btn" id="btnTempSave" title="지금 작성 중인 검진서를 환자 이름으로 임시저장합니다 (사진 포함 · 이 브라우저에만 저장)">💾 임시저장</button>
-      <button class="tb-btn" id="btnTempList" title="임시저장한 검진서 목록 — 여러 환자를 동시에 보관하고 골라 불러옵니다">📂 임시저장 목록 <b id="tempCount">(0건)</b></button>
+      <button class="tb-btn" id="btnTempList" title="임시저장한 검진서 목록 — 여러 환자를 동시에 보관하고 골라 불러옵니다">📂 목록 <b id="tempCount">(0건)</b></button>
       <div class="arc-panel" id="tmpPanel">
         <div class="arc-head"><b>📂 임시저장 목록</b><button type="button" class="arc-cloud" id="tmpCloud" title="Supabase 클라우드에 연결하면 다른 PC·폰에서도 같은 임시저장 목록을 엽니다">☁️ 클라우드 연결</button><button type="button" class="arc-x" id="tmpClose" title="닫기">✕</button></div>
         <div class="arc-cur" id="tmpCur"></div>
@@ -727,23 +740,36 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
         </div>
       </div>
     </div>
-    <div class="tb-group">
-      <button class="tb-btn" id="btnArchive" title="브라우저에 보관된 최근 작성 목록">📁 보관함</button>
+    <button class="tb-btn primary" id="btnPrint">🖨 인쇄<span class="tb-sub"> / PDF 저장</span></button>
+    <div class="tb-group tb-more">
+      <button class="tb-btn ghost" id="btnMore" aria-haspopup="true" aria-expanded="false" title="그 밖의 도구 — 사진 섹션·소견·파일·보관함·새로 작성">▾ 도구</button>
+      <div class="tb-menu" id="morePanel">
+        <button class="tb-mi on" id="btnPhoto">📸 사진 섹션 ON</button>
+        <button class="tb-mi narrow-only" data-cmd="btnAddPhoto">＋ 사진 추가</button>
+        <button class="tb-mi narrow-only" data-cmd="btnTempSave">💾 임시저장</button>
+        <button class="tb-mi narrow-only" data-cmd="btnTempList">📂 임시저장 목록</button>
+        <div class="tb-mih">소견</div>
+        <button class="tb-mi" id="btnQuickFind" title="검진에서 자주 쓰는 소견 칩 — 누르면 04 종합소견에 들어갑니다">🩺 빠른 소견</button>
+        <button class="tb-mi" id="btnSnippets" title="분야별 보호자 안내멘트 91개 — 눌러서 소견 칸에 넣기">⚡ 소견 멘트</button>
+        <button class="tb-mi" id="btnKakao" title="보호자에게 카카오톡·문자로 보낼 건강검진 안내문을 만들어 복사합니다">🗨 카톡 안내문</button>
+        <div class="tb-mih">파일</div>
+        <button class="tb-mi" id="btnSaveFile" title="입력 내용과 사진을 JSON 파일로 내려받기">💾 파일로 저장 (.json)</button>
+        <button class="tb-mi" id="btnLoadFile" title="저장한 JSON 파일 불러오기">📂 파일 불러오기</button>
+        <button class="tb-mi" id="btnArchive" title="브라우저에 보관된 최근 작성 목록">📁 보관함</button>
+        <div class="tb-mih">문서</div>
+        <button class="tb-mi" id="btnExample">📝 예시 불러오기</button>
+        <button class="tb-mi" id="btnReset">🔄 새로 작성</button>
+        <div class="tb-menfoot" id="syncTip">☁️ 클라우드에 연결하면 진료실 PC·데스크 PC·폴드에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) · <a href="https://wecare-emr-app.vercel.app" target="_blank" rel="noopener">WeCare EMR 열기 ↗</a></div>
+      </div>
       <div class="arc-panel" id="arcPanel">
         <div class="arc-head"><b>보관함 · 최근 작성</b><button type="button" class="arc-x" id="arcClose" title="닫기">✕</button></div>
         <div class="arc-cur" id="arcCur"></div>
         <div class="arc-list" id="arcList"></div>
       </div>
     </div>
-    <span class="tb-sep"></span>
-    <button class="tb-btn" id="btnQuickFind" title="검진에서 자주 쓰는 소견 칩 — 누르면 04 종합소견에 들어갑니다">🩺 빠른 소견</button>
-    <button class="tb-btn" id="btnSnippets" title="분야별 보호자 안내멘트 91개 — 눌러서 소견 칸에 넣기">⚡ 소견 멘트</button>
-    <button class="tb-btn" id="btnKakao" title="보호자에게 카카오톡·문자로 보낼 건강검진 안내문을 만들어 복사합니다">🗨 카톡 안내문</button>
-    <button class="tb-btn" id="btnExample">📝 예시 불러오기</button>
-    <button class="tb-btn ghost" id="btnReset">🔄 새로 작성</button>
-    <button class="tb-btn primary" id="btnPrint">🖨️ 인쇄 / PDF 저장</button>
   </div>
-  <div class="tb-status" id="tbStatus"><span class="dot"></span><span id="tbStatusText">준비됨</span>
+  <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText">준비됨</span>
+    <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><span id="cloudBarText">☁️ 클라우드 미연결</span></button>
     <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261214-7</span></div>
 </div>
 
@@ -906,12 +932,6 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
 </div>
 
-<div class="synctip screen-only no-print" id="syncTip">
-  <span id="cloudBarText">☁️ <b>클라우드 미연결</b> — 연결하면 진료실 PC·데스크 PC·폴드에서 <b>같은 임시저장 목록</b>을 엽니다 (WeCare EMR 과 같은 계정)</span>
-  <button type="button" class="go" id="syncCloudBtn">☁️ 클라우드 연결</button>
-  <a href="https://wecare-emr-app.vercel.app" target="_blank" rel="noopener">WeCare EMR 열기 ↗</a>
-  <button type="button" class="x" id="syncTipClose" title="안내 닫기">✕</button>
-</div>
 
 <div class="hintbar screen-only">
   <span><i>입력</i> 칸을 클릭해 바로 타이핑 · 정상/주의/이상 칩은 클릭으로 선택 (기본 ‘정상’)</span>  <span><i>사진</i> 끌어다 놓기 · 파일 선택 · Ctrl+V — 사진 칸에 넣으면 그 블록으로</span>
@@ -1414,8 +1434,9 @@ function toast(msg){
   toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 2600);
 }
 function status(msg, warn){
-  var s = $('#tbStatus');
-  $('#tbStatusText').textContent = msg;
+  var s = $('#tbStatus'), t = $('#tbStatusText');
+  t.textContent = msg;
+  t.title = msg;                    /* 칸이 좁아 줄어도 마우스를 올리면 전체 문장 */
   s.classList.toggle('warn', !!warn);
 }
 function nowLabel(){
@@ -2777,6 +2798,59 @@ $('#btnPhoto').addEventListener('click', function(){
   toast(state.photoVisible ? '사진 섹션을 표시합니다' : '사진 섹션을 숨겼습니다 (사진은 보관됨)');
 });
 
+/* ▾ 도구 메뉴 (2026-12-14) — 상단 툴바는 핵심 버튼만 두고, 보조 기능은 한 메뉴에 모은다.
+   버튼 id 는 그대로 두어 기존 핸들러·검사가 그대로 돈다. */
+var morePanel = $('#morePanel'), btnMore = $('#btnMore');
+function moreIsOpen(){ return !!(morePanel && morePanel.classList.contains('open')); }
+function morePlace(){
+  if(!moreIsOpen()) return;
+  morePanel.style.transform = '';
+  var r = morePanel.getBoundingClientRect();
+  var vw = doc.documentElement.clientWidth, pad = 8, dx = 0;
+  if(r.right > vw - pad) dx = (vw - pad) - r.right;
+  if(r.left + dx < pad) dx = pad - r.left;
+  if(dx) morePanel.style.transform = 'translateX(' + Math.round(dx) + 'px)';
+}
+function moreOpen(open){
+  if(!morePanel) return;
+  var on = (typeof open === 'boolean') ? open : !moreIsOpen();
+  morePanel.classList.toggle('open', on);
+  if(btnMore){
+    btnMore.setAttribute('aria-expanded', on ? 'true' : 'false');
+    btnMore.classList.toggle('on', on);
+  }
+  if(on){
+    if(arcPanel && arcPanel.classList.contains('open')) toggleArchive(false);
+    tempToggle(false);
+    morePlace();
+  } else morePanel.style.transform = '';
+}
+if(btnMore) btnMore.addEventListener('click', function(e){ e.stopPropagation(); moreOpen(); });
+if(morePanel){
+  morePanel.addEventListener('click', function(e){
+    if(!e.target.closest) return;
+    /* 폰 폭에서 툴바에서 빠지는 버튼(data-cmd)은 원래 버튼을 눌러 준다 — 동작은 한 곳에만 */
+    var cmd = e.target.closest('[data-cmd]');
+    if(cmd){
+      var t = $('#' + cmd.getAttribute('data-cmd'));
+      e.stopPropagation();       /* 이 클릭이 문서까지 올라가 방금 연 창을 닫지 않게 */
+      moreOpen(false);
+      if(t) t.click();
+      return;
+    }
+    if(!e.target.closest('.tb-mi')) return;
+    moreOpen(false);            /* 항목을 골랐으면 메뉴는 닫는다(각 버튼 핸들러는 그대로 동작) */
+  });
+}
+doc.addEventListener('keydown', function(e){
+  if(e.key === 'Escape' && moreIsOpen()) moreOpen(false);
+});
+doc.addEventListener('click', function(e){
+  if(!moreIsOpen() || !e.target.closest) return;
+  if(e.target.closest('#morePanel') || e.target.closest('#btnMore')) return;
+  moreOpen(false);
+});
+window.addEventListener('resize', function(){ if(moreIsOpen()) morePlace(); });
 $('#btnReset').addEventListener('click', function(){
   if(!confirm('작성 중인 내용을 보관함에 담고 새로 시작할까요?\n(보관함에서 다시 불러올 수 있습니다)')) return;
   parkCurrent();
@@ -5647,20 +5721,8 @@ $('#tmpClose').addEventListener('click', function(){ tempToggle(false); });
 $('#tmpExport').addEventListener('click', function(){ tempExport(null); });
 $('#tmpImport').addEventListener('click', function(){ $('#jsonInput').click(); });
 
-/* 기기 간 동기화 안내 — 한 번 닫으면 다시 보이지 않는다 */
-$('#syncTipClose').addEventListener('click', function(){
-  var el = $('#syncTip');
-  if(el) el.classList.add('off');
-  try{ localStorage.setItem('wecare-checkup-synctip', 'off'); }catch(e){}
-});
-(function(){
-  try{
-    if(localStorage.getItem('wecare-checkup-synctip') === 'off'){
-      var el = $('#syncTip');
-      if(el) el.classList.add('off');
-    }
-  }catch(e){}
-})();
+/* 기기 간 동기화 안내 — 예전 툴바 아래 긴 배너는 없앴다.
+   ☁️ 상태는 툴바 오른쪽 `☁️ 클라우드` 배지가 보여 주고, 안내 글은 ▾ 도구 메뉴 아래에 남긴다 */
 if(tempPanel){
   tempPanel.addEventListener('click', function(e){
     var btn = e.target.closest ? e.target.closest('button[data-act]') : null;
@@ -5864,16 +5926,15 @@ function cloudPaint(){
   var b = $('#tmpCloud');
   if(b){ b.textContent = '☁️ ' + (on ? '클라우드 연결됨' : '클라우드 연결'); b.classList.toggle('on', on); }
   var s = $('#cloudState'); if(s) s.textContent = state;
+  /* 툴바 오른쪽 ☁️ 배지 — 예전의 긴 배너 대신 상태만 짧게 */
   var bar = $('#cloudBarText');
-  if(bar){
-    bar.textContent = on
-      ? ('☁️ 클라우드 연결됨 · ' + (cloudEmail() || '계정') + ' — 💾 임시저장하면 어느 기기에서든 📂 임시저장 목록에 뜹니다')
-      : '☁️ 클라우드 미연결 — 연결하면 진료실 PC·데스크 PC·폴드에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정)';
+  if(bar) bar.textContent = on ? '☁️ 클라우드 연결됨' : '☁️ 클라우드 미연결';
+  var badge = $('#syncCloudBtn');
+  if(badge){
+    badge.classList.toggle('on', on);
+    badge.title = '☁️ ' + state + ' — 누르면 클라우드 연결 설정 (연결하면 진료실 PC·폴드에서 같은 임시저장 목록) · ' + (cloudEmail() || 'WeCare EMR 과 같은 계정');
+    badge.setAttribute('aria-label', '클라우드 ' + (on ? '연결됨' : '미연결'));
   }
-  var go = $('#syncCloudBtn');
-  if(go) go.textContent = on ? '☁️ 설정' : '☁️ 클라우드 연결';
-  var tip = $('#syncTip');
-  if(tip) tip.classList.toggle('on', on);
 }
 
 /* '이름|검진일' 이 같으면 같은 행 — 어느 기기에서 저장해도 덮어쓴다 */

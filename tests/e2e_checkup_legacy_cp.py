@@ -167,7 +167,9 @@ def run(p):
     page.evaluate("([k, v]) => localStorage.setItem(k, v)", [ARCHIVE_KEY, json.dumps([rec], ensure_ascii=False)])
     page.evaluate("() => localStorage.removeItem('%s')" % KEY)
     page.reload(wait_until="load")
-    page.wait_for_selector("#btnArchive", timeout=20000)
+    page.wait_for_selector("#btnPrint", timeout=20000)
+    page.click("#btnMore")                 # 보관함은 ▾ 도구 메뉴 안에 있다
+    page.wait_for_timeout(200)
     page.click("#btnArchive")
     page.wait_for_selector("#arcList .arc-row", timeout=5000)
     page.click("#arcList .arc-row [data-act='load']")

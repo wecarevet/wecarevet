@@ -87,7 +87,7 @@ def main():
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
             page.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
             page.goto("http://127.0.0.1:%d/checkup.html" % PORT, wait_until="load")
-            page.wait_for_selector("#btnQuickFind", timeout=15000)
+            page.wait_for_selector("#btnPrint", timeout=15000)
             page.wait_for_timeout(600)
 
             check_true("PC — 카드 안 불러오기 버튼 보임", page.is_visible("#pcardOcr"))
@@ -223,7 +223,7 @@ def main():
             merrors = []
             mpage.on("pageerror", lambda e: merrors.append(str(e)))
             mpage.goto("http://127.0.0.1:%d/checkup.html" % PORT, wait_until="load")
-            mpage.wait_for_selector("#btnQuickFind", timeout=15000)
+            mpage.wait_for_selector("#btnPrint", timeout=15000)
             mpage.wait_for_timeout(600)
             check_true("360 — 카드 버튼 존재·보임", mpage.is_visible("#pcardOcr"))
             check_true("360 — 03 버튼 존재·보임", mpage.is_visible("#ckLabLoad"))
@@ -255,7 +255,7 @@ def main():
             ferrors = []
             fpage.on("pageerror", lambda e: ferrors.append(str(e)))
             fpage.goto("http://127.0.0.1:%d/checkup.html" % PORT, wait_until="load")
-            fpage.wait_for_selector("#btnQuickFind", timeout=15000)
+            fpage.wait_for_selector("#btnPrint", timeout=15000)
             fpage.wait_for_timeout(600)
             ok1, hit1 = tap_center(fpage, "#pcardOcr")
             fpage.wait_for_timeout(500)

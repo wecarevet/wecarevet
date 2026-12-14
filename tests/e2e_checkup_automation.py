@@ -36,6 +36,14 @@ def check_true(label, cond, detail=""):
     return check(label + ((" [" + detail + "]") if detail and not cond else ""), bool(cond), True)
 
 
+def tb_click(page, sel):
+    """▾ 도구 메뉴 안에 있는 버튼이면 메뉴를 열고 누른다 (2026-12-14 툴바 정리)"""
+    if not page.is_visible(sel):
+        page.click("#btnMore")
+        page.wait_for_timeout(180)
+    page.click(sel)
+
+
 def start_server():
     handler = partial(SimpleHTTPRequestHandler, directory=ROOT)
     httpd = ThreadingHTTPServer(("127.0.0.1", PORT), handler)
@@ -89,7 +97,7 @@ def main():
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
             page.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
             page.goto("http://127.0.0.1:%d/checkup.html" % PORT, wait_until="load")
-            page.wait_for_selector("#btnQuickFind", timeout=15000)
+            page.wait_for_selector("#btnPrint", timeout=15000)
             page.wait_for_timeout(500)
 
             # ---------- 1) 검사지 파서 · 판정 ----------
@@ -123,7 +131,7 @@ def main():
             check_true("03 혈액검사 자동 체크", page.is_checked('[data-k="ck1"]'), "")
 
             # ---------- 2) 빠른 소견 칩 ----------
-            page.click("#btnQuickFind")
+            tb_click(page, "#btnQuickFind")
             page.wait_for_selector("#qfPanel.open", timeout=5000)
             page.locator("#qfTabs .snip-tab", has_text="근골격·관절").first.click()
             page.wait_for_timeout(250)
@@ -144,7 +152,7 @@ def main():
             page.click("#btnAddPd")
             page.wait_for_timeout(300)
             page.click('.pdblk [data-field="desc"]')
-            page.click("#btnQuickFind")
+            tb_click(page, "#btnQuickFind")
             page.wait_for_selector("#qfPanel.open")
             page.locator("#qfTabs .snip-tab", has_text="구강·치과").first.click()
             page.locator("#qfBody .qf-chip", has_text="치석 1단계").first.click()
@@ -190,7 +198,7 @@ def main():
             page.fill('[data-k="pt_age"]', "2살")
             # 05 는 원장님이 직접 쓴 것만 안내문에 들어간다
             page.fill('[data-k="check_points"]', "식욕 및 음수량 변화\n체중 변화(2주 간격)")
-            page.click("#btnKakao")
+            tb_click(page, "#btnKakao")
             page.wait_for_selector("#kakWrap:not([hidden])")
             kak = page.input_value("#kakText")
             check_true("카톡 — 병원 헤더", kak.startswith("[위케어동물의료센터 건강검진 결과 안내]"), kak[:60])
@@ -223,7 +231,13 @@ def main():
             check_true("목록에 보리", any(l.startswith("보리 · 3살") for l in labels), str(labels))
             page.screenshot(path=os.path.join(SHOTS, "checkup_temp_list.png"))
             # 클라우드 안내 + 파일 내보내기/불러오기
+            # 도구 메뉴 아래에 남긴 기기 간 안내 문구 (예전 툴바 아래 긴 배너 자리)
+            page.click("#btnMore")
+            page.wait_for_timeout(200)
             check_true("기기 간 안내 문구", "WeCare EMR" in page.inner_text("#syncTip"), "")
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(200)
+            page.click("#btnTempList")          # 다시 연다
             with page.expect_download() as dl:
                 page.click("#tmpExport")
             got = dl.value

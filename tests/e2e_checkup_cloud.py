@@ -191,7 +191,7 @@ def main():
             page.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
             wire(page)
             page.goto("http://127.0.0.1:%d/checkup.html" % PORT, wait_until="load")
-            page.wait_for_selector("#btnQuickFind", timeout=15000)
+            page.wait_for_selector("#btnPrint", timeout=15000)
             page.wait_for_timeout(400)
 
             check("미연결 — 목록 머리 배지", page.inner_text("#tmpCloud"), "☁️ 클라우드 연결")
@@ -293,7 +293,7 @@ def main():
             page2.on("pageerror", lambda e: err2.append("pageerror: " + str(e)))
             wire(page2)
             page2.goto("http://127.0.0.1:%d/checkup.html" % PORT, wait_until="load")
-            page2.wait_for_selector("#btnQuickFind", timeout=15000)
+            page2.wait_for_selector("#btnPrint", timeout=15000)
             page2.wait_for_timeout(300)
             check("다른 기기 — 처음엔 미연결", page2.evaluate("() => window.__wcCloud.ready()"), False)
             open_cloud(page2)
@@ -346,7 +346,7 @@ def main():
                 localStorage.setItem(k, JSON.stringify(c));
             }""")
             page2.reload(wait_until="load")
-            page2.wait_for_selector("#btnQuickFind", timeout=15000)
+            page2.wait_for_selector("#btnPrint", timeout=15000)
             check_true("만료 — refresh_token 으로 갱신", wait_for(
                 page2, lambda: len([a for a in AUTH_LOG if a["grant"] == "refresh_token"]) > before), str(AUTH_LOG))
             page2.wait_for_timeout(600)
