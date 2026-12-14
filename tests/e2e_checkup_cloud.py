@@ -332,10 +332,7 @@ def main():
             page2.wait_for_selector("#tmpPanel .arc-row", timeout=8000)
             page2.once("dialog", lambda d: d.accept())
             page2.locator("#tmpPanel .arc-row", has_text="피클").first.locator('button[data-act="delete"]').click()
-            got_del = wait_for(page2, lambda: len(delete_calls()) >= 1)
-            print("   [debug] DELETE log:", delete_calls(), "STORE:", list(STORE.keys()),
-                  "REST:", [(r["method"], r["query"][:60]) for r in REST_LOG][-4:])
-            check_true("삭제 — DELETE 호출", got_del, str(delete_calls()))
+            check_true("삭제 — DELETE 호출", wait_for(page2, lambda: len(delete_calls()) >= 1), str(delete_calls()))
             page2.wait_for_timeout(700)
             check("삭제 — 서버 행 삭제", len([r for r in STORE.values() if r["mime"].endswith("checkup-draft+json")]), 0)
             check_true("삭제 — 안내", "지웠습니다" in page2.inner_text("#toast"), page2.inner_text("#toast"))
