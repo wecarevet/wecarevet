@@ -5,11 +5,11 @@
     python3 tests/e2e_checkup_automation.py
     python3 tests/e2e_checkup_pdf.py
     python3 tests/e2e_checkup_cloud.py       # ☁️ 클라우드 임시저장 동기화 (71항목 · Supabase 목킹)
-    python3 tests/e2e_checkup_lab_notes.py   # 🩸 전체 혈액검사 46종·보호자 설명·이상 안내문·ChatGPT 복사·다음 검진일 (43항목)
+    python3 tests/e2e_checkup_lab_notes.py   # 🩸 전체 혈액검사 47종·보호자 설명·이상 안내문·ChatGPT 복사·다음 검진일·RETIC(%) (51항목)
     python3 tests/e2e_checkup_legacy_cp.py    # 🧹 05 옛 자동 5줄 자동 정리 · 플러스벳 검사지 날짜 반영 (33항목)
     python3 tests/e2e_checkup_toolbar.py      # 상단 툴바 한 줄·▾ 도구 메뉴·☁️ 배지회 (1440/1280/673/360px · 43항목)
     node tests/checkup_logic_test.mjs        # 체중 파서 · 소견 자동작성 회귀
-    node tests/checkup_lab_test.mjs          # 혈액검사 사전(설명·높음/낮음)·안내문·프롬프트·다음 검진일 규칙 (39항목)
+    node tests/checkup_lab_test.mjs          # 혈액검사 사전(설명·높음/낮음)·망상적혈구/감별 % 읽기·안내문·프롬프트·다음 검진일 규칙 (60항목)
     node tests/checkup_meta_test.mjs         # 05 옛 5줄 정리 규칙 · 검사지 머리말 날짜(플러스벳 회색 띠) 해석 (31항목)
 
 Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더를 http 로 직접 띄운다.
@@ -26,6 +26,20 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 4. `downloads/위케어_건강검진결과서_편집기.html` 사본도 같이 복사한다.
 
 버전을 올리지 않으면 브라우저·CDN 캐시(최대 10분)에 남은 옛 화면을 원장님이 계속 보게 된다.
+
+## 🩸 망상적혈구(RETIC) · 백혈구 감별 % (2026-12-14 · v20261214-8)
+
+- IDEXX ProCyte One 등은 같은 항목을 **절대 수치**와 **비율**로 두 번 찍는다:
+  `RETIC 90.8 K/µL (개 10~110 · 고양이 3~50)` / `RETIC% 1.2 % (개 0~1.5 · 고양이 0~0.6)`,
+  `NEU 8.2 K/µL` / `NEU% 62.5 %`.
+- 사전(`LAB_REFS`)은 `RETIC`(K/µL) · `RETICPCT`(표시명 `RETIC%`) · `NEUPCT`·`LYMPCT`·`MONPCT`·`EOSPCT`·`BASOPCT` 로 나뉘어 있다.
+  표·안내문에는 `s`(짧은 표기, 예 `RETIC%`)가 찍히고 저장 코드는 `RETICPCT` 다.
+- 파서(`labPctPick`)는 **줄의 단위가 `%`** 이거나 **인쇄된 참고범위가 비율 쪽에 더 가깝거나**(`0-1.5` vs `10-110`),
+  단위·범위가 전혀 없을 때 망상적혈구가 2.5 이하이면 비율로 읽는다. `RETIC%`·`%RETIC`·`RETIC-PCT`·`망상적혈구%` 같은
+  표기는 별칭으로 바로 `RETICPCT` 가 된다.
+- **옛 검진서(자동저장·보관함·파일)의 RETIC 줄은 불러올 때 자동 교정**된다(`labMigrateRow`) — 예전 저장본은 RETIC 단위가 `%`라서
+  수치가 2.5 초과면 `RETIC K/µL`, 이하면 `RETIC%` 로 옮겨 다시 판정한다(90.8 → 정상, 0.8 → 정상).
+- `tests/checkup_lab_test.mjs`(단위) 와 `tests/e2e_checkup_lab_notes.py`(E2E 9번 절) 가 이 경우들을 본다.
 
 ## 🧹 05 보호자 체크사항 옛 자동 5줄 정리 (2026-12-14 · v20261214-7)
 

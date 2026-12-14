@@ -11,6 +11,7 @@ function slice(startMark, endMark) {
 }
 
 const dictPart = slice('var LAB_REFS = {', '/* 장비·인쇄지가 쓰는 여러 표기');
+const aliasPart = slice('/* 장비·인쇄지가 쓰는 여러 표기', 'function labStatusText');
 const judgePart = slice('function labStatusText', '/* ================= 👤 검사 결과지 머리말');
 const refPart = slice('function labRefText(it){', 'function labValText(it){');
 const agePart = slice('function labMetaClean(v){', 'var META_NOISE') + slice('function labAgeText(v){', 'function labAgeFromBirth(');
@@ -45,8 +46,9 @@ function labDocRef(it) {
   const sp = /고양이|cat|feline/i.test(breed) ? 'cat' : 'dog';
   return labRefOf(it.key, sp) || { lo: null, hi: null };
 }
-const code = [dictPart, judgePart, refPart, agePart, notePart, examPart].join('\n')
+const code = [dictPart, aliasPart, judgePart, refPart, agePart, notePart, examPart].join('\n')
   + '\nreturn {LAB_REFS, labNoteText, labPromptText, labDescOf, labStatusText, labRefText, labJudge,'
+  + ' labParseText, labKeyLabel,'
   + ' ageYearsOf, examAutoIso, examAutoSync, isoAddMonths, isoAddDays, setLock:(v)=>{examDateLocked=v;},'
   + ' locked:()=>examDateLocked};';
 const api = new Function('state', 'asmField', 'currentDateRaw', 'dateKey', 'setField', 'toast', 'save',
@@ -63,9 +65,9 @@ function checkTrue(label, cond, detail) {
   check(label + (detail && !cond ? ' [' + detail + ']' : ''), !!cond, true);
 }
 
-// ---------- 1) 사전: 46종 모두 설명·높음·낮음이 있다 ----------
+// ---------- 1) 사전: 52종 모두 설명·높음·낮음이 있다 ----------
 const keys = Object.keys(api.LAB_REFS);
-check('사전 항목 수', keys.length, 46);
+check('사전 항목 수', keys.length, 52);
 const missing = keys.filter((k) => {
   const r = api.LAB_REFS[k];
   return !r.n || !r.d || !r.hi || !r.lo;
@@ -75,6 +77,47 @@ const longD = keys.filter((k) => api.LAB_REFS[k].d.length > 26);
 check('한 줄 설명은 26자 이하(표에서 한 줄)', longD, []);
 const dupD = keys.filter((k, i) => keys.findIndex((j) => api.LAB_REFS[j].d === api.LAB_REFS[k].d) !== i);
 check('설명이 겹치는 항목 없음', dupD, []);
+
+// ---------- 1-1) 망상적혈구: 절대 수치(K/µL)와 비율(%)을 갈라 읽는다 ----------
+// ProCyte One 은 RETIC 90.8 K/µL(정상)를 찍는데, 예전에는 RETIC 한 항목(0~1.5 %)으로만 판정해 '높음'이 됐다
+const r1 = api.labParseText('RETIC 90.8 K/uL 10 - 110', 'dog')[0];
+check('RETIC 90.8 K/µL — 항목', r1.key, 'RETIC');
+check('RETIC 90.8 K/µL — 단위·참고범위', [r1.unit, r1.lo, r1.hi], ['K/µL', 10, 110]);
+check('RETIC 90.8 K/µL — 정상', r1.st, 'normal');
+const r2 = api.labParseText('RETIC% 1.2 % 0 - 1.5', 'dog')[0];
+check('RETIC% 1.2 % — 항목', r2.key, 'RETICPCT');
+check('RETIC% 1.2 % — 단위·참고범위', [r2.unit, r2.lo, r2.hi], ['%', 0, 1.5]);
+check('RETIC% 1.2 % — 정상', r2.st, 'normal');
+check('RETIC% 표시명', api.labKeyLabel('RETICPCT'), 'RETIC%');
+const r3 = api.labParseText('RETIC 0.8 % 0.0 - 1.5', 'dog')[0];
+check('RETIC 0.8 %(단위가 %) — 비율로 읽음', [r3.key, r3.st], ['RETICPCT', 'normal']);
+const r4 = api.labParseText('RETIC 90.8 10 - 110', 'dog')[0];
+check('RETIC 단위 없이 10-110 — 절대 수치', [r4.key, r4.st], ['RETIC', 'normal']);
+const r5 = api.labParseText('%RETIC 2.4', 'dog')[0];
+check('%RETIC 2.4 — 비율 높음', [r5.key, r5.st], ['RETICPCT', 'high']);
+const r6 = api.labParseText('RETIC 60 K/uL 3 - 50', 'cat')[0];
+check('고양이 RETIC 60 — 높음', [r6.key, r6.st], ['RETIC', 'high']);
+const r7 = api.labParseText('RETIC 20 K/uL 3 - 50', 'cat')[0];
+check('고양이 RETIC 20 — 정상', r7.st, 'normal');
+const r8 = api.labParseText('RETIC 0.4 % 0 - 0.6', 'cat')[0];
+check('고양이 RETIC 0.4 % — 비율 정상', [r8.key, r8.st], ['RETICPCT', 'normal']);
+// 감별 비율도 절대 수치와 섮이지 않는다 (NEU 62.5 % 를 8.2 K/µL 기준으로 판정하던 것)
+const r9 = api.labParseText('NEU 8.2 K/uL 2.92 - 13.8', 'dog')[0];
+check('NEU 8.2 K/µL — 정상', [r9.key, r9.st], ['NEU', 'normal']);
+const r10 = api.labParseText('NEU% 62.5 % 52 - 81', 'dog')[0];
+check('NEU% 62.5 — 비율 정상', [r10.key, r10.st, r10.unit], ['NEUPCT', 'normal', '%']);
+const r11 = api.labParseText('LYM% 45 % 12 - 33', 'dog')[0];
+check('LYM% 45 — 비율 높음', [r11.key, r11.st], ['LYMPCT', 'high']);
+const r12 = api.labParseText('MONO% 3 % 2 - 10', 'dog')[0];
+check('MONO% 3 — 비율 정상', [r12.key, r12.st], ['MONPCT', 'normal']);
+const r13 = api.labParseText('EOS% 12 % 0 - 8', 'dog')[0];
+check('EOS% 12 — 비율 높음', [r13.key, r13.st], ['EOSPCT', 'high']);
+const r14 = api.labParseText('BASO% 0.5 % 0 - 1', 'dog')[0];
+check('BASO% 0.5 — 비율 정상', [r14.key, r14.st], ['BASOPCT', 'normal']);
+// 한 줄에 절대 수치와 비율이 함께 있어도 각각 집는다
+const both = api.labParseText('RETIC 90.8 K/uL 10 - 110\nRETIC% 1.2 % 0 - 1.5', 'dog');
+check('RETIC + RETIC% 두 줄 — 둘 다', both.map((x) => x.key), ['RETIC', 'RETICPCT']);
+check('RETIC + RETIC% — 판정', both.map((x) => x.st), ['normal', 'normal']);
 
 // ---------- 2) 판정 문구 ----------
 check('판정 — 높음', api.labStatusText('high'), '▲ 높음');

@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261214-7';
+window.CHECKUP_BUILD_VERSION = '20261214-8';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -1691,7 +1691,8 @@ function applyPayload(d){
   examDateLocked = (d.examLocked === true) || (d.examLocked === undefined && !!asmDateText('exam_y', 'exam_m', 'exam_d'));
   state.labs = (Array.isArray(d.labs) ? d.labs : []).filter(function(l){
     return l && LAB_REFS[l.key] && isFinite(l.value);
-  }).map(function(l){ return { key:l.key, value:l.value, unit:l.unit || '', lo:(l.lo == null ? null : l.lo), hi:(l.hi == null ? null : l.hi), st:l.st || '', pick:l.pick !== false }; });
+  }).map(function(l){ return { key:l.key, value:l.value, unit:l.unit || '', lo:(l.lo == null ? null : l.lo), hi:(l.hi == null ? null : l.hi), st:l.st || '', pick:l.pick !== false }; })
+    .map(function(l){ return labMigrateRow(l); });
   state.pd = (Array.isArray(d.pd) ? d.pd : []).map(function(b){
     return { id: (b && b.id) ? b.id : ('b' + uid()),
              desc: (b && b.desc) || '',
@@ -3544,6 +3545,8 @@ window.__wcLab = {
   setLabs: function(list){ state.labs = (list || []).slice(); labChunks = null; renderLabDoc(); layoutAll(); },
   ageYears: ageYearsOf, examIso: examAutoIso, examSync: examAutoSync,
   examLocked: function(){ return !!examDateLocked; },
+  /* 저장본 되살리기(옛 RETIC 줄 자동 교정 포함)를 검증에서 부를 수 있게 */
+  applyDoc: function(d){ return applyPayload(d); },
   rows: function(){ return labDocRows(); }
 };
 
@@ -3588,10 +3591,16 @@ var LAB_REFS = {
           d:'적혈구 크기가 얼마나 고른지',
           hi:'크기가 제각각인 적혈구가 섞여 있다는 뜻이에요.',
           lo:'크기가 고른 상태로, 대개 의미를 두지 않아요.' },
-  RETIC:{ n:'망상적혈구', u:'%', dog:[0,1.5], cat:[0,0.6],
+  /* IDEXX ProCyte One 은 RETIC 을 절대 수치 K/µL(개 10~110, 고양이 3~50),
+     비율은 RETIC% 로 따로 찍는다 — 둘을 한 항목으로 두면 정상 90.8 K/µL 가 '높음'이 된다 */
+  RETIC:{ n:'망상적혈구', u:'K/µL', dog:[10,110], cat:[3,50],
           d:'새로 만들어진 어린 적혈구',
-          hi:'빈혈을 회복하려고 적혈구를 열심히 만드는 중이에요.',
-          lo:'빈혈이 있어도 새 적혈구가 잘 안 만들어질 수 있어요.' },
+          hi:'빈혈을 회복하려고 골수가 적혈구를 열심히 만들고 있어요.',
+          lo:'빈혈이 있어도 새 적혈구가 잘 안 만들어지고 있을 수 있어요.' },
+  RETICPCT:{ n:'망상적혈구 비율', s:'RETIC%', u:'%', dog:[0,1.5], cat:[0,0.6],
+          d:'새 적혈구가 차지하는 비율',
+          hi:'새로 만든 적혈구 비율이 높아 골수가 열심히 일하고 있어요.',
+          lo:'비율만 낮은 것은 대개 의미가 적어요. 적혈구 수와 함께 봐요.' },
   NEU:  { n:'호중구', u:'10³/µL', dog:[3.0,11.4], cat:[2.5,12.5],
           d:'세균을 잡는 대표 면역세포',
           hi:'세균 감염이나 염증·스트레스로 늘어난 상태예요.',
@@ -3612,6 +3621,27 @@ var LAB_REFS = {
           d:'알레르기 반응에 관여하는 세포',
           hi:'알레르기 반응이나 염증 때 증가할 수 있어요.',
           lo:'수치가 낮은 것은 대개 의미가 없어요.' },
+  /* 백혈구 감별 비율(%) — 감별계 장비는 절대 수치와 %를 같은 이름으로 찍고 뒤에 %만 붙인다 */
+  NEUPCT:{ n:'호중구 비율', s:'NEU%', u:'%', dog:[52,81], cat:[35,75],
+          d:'백혈구 중 호중구가 차지하는 비율',
+          hi:'세균 감염·염증·스트레스로 호중구 비율이 높아졌어요.',
+          lo:'바이러스 감염이나 골수 기능 저하로 비율이 낮을 수 있어요.' },
+  LYMPCT:{ n:'림프구 비율', s:'LYM%', u:'%', dog:[12,33], cat:[20,55],
+          d:'백혈구 중 림프구가 차지하는 비율',
+          hi:'만성 염증이나 면역 반응으로 림프구 비율이 높아졌어요.',
+          lo:'스트레스·감염 초기·면역 저하 때 비율이 줄 수 있어요.' },
+  MONPCT:{ n:'단구 비율', s:'MON%', u:'%', dog:[2,10], cat:[1,6],
+          d:'백혈구 중 단구가 차지하는 비율',
+          hi:'만성 염증이나 조직 손상 때 단구 비율이 늘 수 있어요.',
+          lo:'대개 의미가 적지만 면역 상태를 함께 살펴봐요.' },
+  EOSPCT:{ n:'호산구 비율', s:'EOS%', u:'%', dog:[0,8], cat:[0,10],
+          d:'백혈구 중 호산구가 차지하는 비율',
+          hi:'알레르기 피부병이나 기생충 감염 때 비율이 늘 수 있어요.',
+          lo:'스트레스나 급성 염증 때 일시적으로 줄 수 있어요.' },
+  BASOPCT:{ n:'호염기구 비율', s:'BASO%', u:'%', dog:[0,1], cat:[0,1],
+          d:'백혈구 중 호염기구가 차지하는 비율',
+          hi:'알레르기 반응이나 염증 때 비율이 증가할 수 있어요.',
+          lo:'비율이 낮은 것은 대개 의미가 없어요.' },
   PLT:  { n:'혈소판', u:'10³/µL', dog:[200,500], cat:[300,800], crit:[50,1200],
           d:'출혈을 멈추게 하는 혈액 세포',
           hi:'염증·감염 반응이나 혈액 질환 때 늘 수 있어요.',
@@ -3744,9 +3774,16 @@ var LAB_REFS = {
 /* 장비·인쇄지가 쓰는 여러 표기를 한 코드로 — OCR 이 한 글자 틀린 것도 포함 */
 var LAB_ALIAS = {
   WBC:['wbc','wbc*','백혈구'], RBC:['rbc','적혈구'], HGB:['hgb','hb','혈색소'], HCT:['hct','pcv','헤마토크릿'],
-  MCV:['mcv'], MCH:['mch'], MCHC:['mchc'], RDW:['rdw'], RETIC:['retic','망상적혈구'],
+  MCV:['mcv'], MCH:['mch'], MCHC:['mchc'], RDW:['rdw'], RETIC:['retic','reticulocyte','망상적혈구'],
+  /* %가 붙은 표기는 절대 수치 별칭보다 길어서 먼저 잡힌다 (labFindAll — 같은 자리면 긴 것) */
+  RETICPCT:['retic%','retic %','reticpct','retic pct','retic-pct','reticulocyte%','%retic','망상적혈구%','망상적혈구 %','망상적혈구비율','망상적혈구 비율'],
   NEU:['neu','neut','neutrophil','호중구'], LYM:['lym','lymph','lymphocyte','림프구'], MON:['mon','mono','단구'],
   EOS:['eos','eosinophil','호산구'], BASO:['baso','호염기구'], PLT:['plt','platelet','혈소판'], MPV:['mpv'],
+  NEUPCT:['neu%','neu %','neut%','neut %','neutrophil%','%neu','호중구%','호중구 %','호중구비율','호중구 비율'],
+  LYMPCT:['lym%','lym %','lymph%','lymph %','lymphocyte%','%lym','%lymph','림프구%','림프구 %','림프구비율','림프구 비율'],
+  MONPCT:['mon%','mon %','mono%','mono %','monocyte%','%mon','%mono','단구%','단구 %','단구비율','단구 비율'],
+  EOSPCT:['eos%','eos %','eosinophil%','%eos','호산구%','호산구 %','호산구비율','호산구 비율'],
+  BASOPCT:['baso%','baso %','basophil%','%baso','호염기구%','호염기구 %','호염기구비율','호염기구 비율'],
   ALT:['alt','sgpt','gpt','알라닌'], AST:['ast','sgot','got'], ALP:['alp','alkp','alk. phos','alkaline phosphatase','알칼리'],
   GGT:['ggt','ggtp'], TBIL:['tbil','bili','bilirubin','빌리루빈'], BUN:['bun','urea','요소질소'],
   CREA:['crea','creatinine','creat','크레아티닌'], SDMA:['sdma'], GLU:['glu','glucose','혈당','bg'],
@@ -3766,10 +3803,16 @@ var LAB_DEC_FIX = { WBC:1, HCT:1, HGB:1, MCV:1, MCH:1, MCHC:1, NEU:1, LYM:1, CRE
 function labStatusText(st){
   return st === 'high' ? '▲ 높음' : st === 'low' ? '▼ 낮음' : st === 'critical' ? '▲▲ 위험' : st === 'normal' ? '정상' : '판정불가';
 }
+/* 표·안내문에 쓰는 항목 코드 — RETICPCT 처럼 긴 코드는 검사지 표기(RETIC%)로 보여 준다 */
+function labKeyLabel(key){
+  var r = LAB_REFS[key];
+  return (r && r.s) || key;
+}
 function labReEsc(s){ return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 function labNorm(t){
   return String(t == null ? '' : t)
     .replace(/\u00a0/g, ' ')
+    .replace(/[％﹪]/g, '%').replace(/／/g, '/')
     .replace(/[↑▲]/g, ' H ').replace(/[↓▼]/g, ' L ')
     .replace(/[（]/g, '(').replace(/[）]/g, ')')
     .replace(/[｜|]/g, ' ').replace(/[，]/g, ',')
@@ -3796,6 +3839,39 @@ function labRefOf(key, species){
   if(!ref) return null;
   var r = (species === 'cat' ? ref.cat : ref.dog) || ref.dog || [null, null];
   return { lo:r[0], hi:r[1], crit:ref.crit || [null, null] };
+}
+/* ---- 절대 수치 / 비율(%) 구분 ----
+   CBC 감별계는 같은 항목을 절대 수치(예 NEU 8.2 K/µL)와 비율(NEU% 62.5 %)로 두 번 찍는다.
+   줄의 단위·참고범위를 보고 어느 쪽인지 고르지 않으면 62.5 %를 8.2 K/µL 기준으로 판정해
+   정상인 비율이 '▲ 높음'으로 나간다. */
+var LAB_PCT_OF = { RETIC:'RETICPCT', NEU:'NEUPCT', LYM:'LYMPCT', MON:'MONPCT', EOS:'EOSPCT', BASO:'BASOPCT' };
+/* 글에서 첫 번째 'a - b' 모양의 참고범위를 집는다 (10-110 · 0 ~ 1.5 · 2.92 – 13.8) */
+function labRangePair(text){
+  var m = String(text == null ? '' : text).match(/(-?\d+(?:[.,]\d+)?)\s*[-–~]\s*(-?\d+(?:[.,]\d+)?)/);
+  if(!m) return null;
+  var lo = parseFloat(String(m[1]).replace(',', '.')), hi = parseFloat(String(m[2]).replace(',', '.'));
+  if(!isFinite(lo) || !isFinite(hi) || hi < lo) return null;
+  return [lo, hi];
+}
+function labRangeScore(pair, ref){
+  if(!pair || !ref || ref[0] == null || ref[1] == null) return null;
+  return Math.abs(pair[0] - ref[0]) + Math.abs(pair[1] - ref[1]);
+}
+function labPctPick(key, unit, evidence, value, species){
+  var pct = LAB_PCT_OF[key];
+  if(!pct || !LAB_REFS[pct]) return key;
+  if(/%/.test(String(unit || ''))) return pct;                 /* 단위가 %로 찍혀 있으면 비율 */
+  var pair = labRangePair(evidence);
+  if(pair){
+    var sp = species === 'cat' ? 'cat' : 'dog';
+    var a = LAB_REFS[key], b = LAB_REFS[pct];
+    var sa = labRangeScore(pair, a[sp] || a.dog), sb = labRangeScore(pair, b[sp] || b.dog);
+    if(sb != null && (sa == null || sb < sa)) return pct;      /* 인쇄된 참고범위가 비율 쪽에 더 가깝다 */
+    return key;
+  }
+  /* 단위·범위가 없을 때 — 망상적혈구는 2.5 이하 수치면 비율(0~1.5 %)로 본다 */
+  if(key === 'RETIC' && isFinite(value) && value <= 2.5) return pct;
+  return key;
 }
 function labJudge(key, value, species, flag){
   var ref = labRefOf(key, species);
@@ -3882,7 +3958,9 @@ function labParseText(text, species){
       if(bm && !/^-?\d+(?:[.,]\d+)?\s*[-–~]\s*-?\d/.test(t)){
         var bu = (bm[3] || '').replace(/[.,;:*]+$/, '');
         if(/^[\d\-]/.test(bu)) bu = '';
-        var made0 = labMakeItem(pending.key, bm[2], bu, bm[1] || '', species);
+        var ev0 = t + ' ' + (pending.ev || '');
+        var k0 = labPctPick(pending.key, bu, ev0, parseFloat(String(bm[2]).replace(',', '.')), species);
+        var made0 = labMakeItem(k0, bm[2], bu, bm[1] || '', species);
         if(made0 && !seen[made0.key]){ seen[made0.key] = 1; out.push(made0); }
         pending = null;
         t = t.slice(bm[0].length).trim();
@@ -3911,7 +3989,8 @@ function labParseText(text, species){
       var unit = um ? um[1].replace(/[.,;:*]+$/, '') : '';
       if(!unit || /^[\d\-]/.test(unit)) unit = '';
       if(!flag && i === hits.length - 1) flag = lineFlag;
-      var made = labMakeItem(hit.key, vm[1], unit, flag, species);
+      var key1 = labPctPick(hit.key, unit, rest, parseFloat(String(vm[1]).replace(',', '.')), species);
+      var made = labMakeItem(key1, vm[1], unit, flag, species);
       if(!made || seen[made.key]) return;
       seen[made.key] = 1; got++; out.push(made);
     });
@@ -3920,7 +3999,7 @@ function labParseText(text, species){
       var keys = {};
       hits.forEach(function(h){ keys[h.key] = 1; });
       var uKeys = Object.keys(keys);
-      if(uKeys.length === 1 && !seen[uKeys[0]]) pending = { key:uKeys[0], life:2 };
+      if(uKeys.length === 1 && !seen[uKeys[0]]) pending = { key:uKeys[0], life:2, ev:t };
       else pending = null;
     } else pending = null;
   });
@@ -4149,6 +4228,21 @@ function labRejudge(item, species, flag){
   item.st = labJudge(item.key, item.value, species, flag || '');
   return item;
 }
+/* 옛 판(20261214-7 이전)은 RETIC 하나만 '%'(0~1.5) 기준으로 두었다 — 그때 저장한 검진서의
+   RETIC 은 단위가 '%'로 남아 있다. 수치 크기로 갈라 RETIC(K/µL) · RETIC%(%) 로 옮겨 다시 판정한다
+   (90.8 → K/µL 정상, 0.8 → 망상적혈구 비율 정상). 다른 항목은 그대로 둔다. */
+function labRowSpecies(){
+  var breed = String(asmField('pt_breed') || '');
+  return /고양이|cat|feline/i.test(breed) ? 'cat' : 'dog';
+}
+function labMigrateRow(l){
+  if(!l || l.key !== 'RETIC' || String(l.unit || '') !== '%') return l;
+  var key = (isFinite(l.value) && l.value <= 2.5) ? 'RETICPCT' : 'RETIC';
+  var sp = labRowSpecies();
+  var ref = labRefOf(key, sp) || { lo:null, hi:null };
+  return { key:key, value:l.value, unit:(LAB_REFS[key] && LAB_REFS[key].u) || '%',
+           lo:ref.lo, hi:ref.hi, st:labJudge(key, l.value, sp), pick:l.pick !== false };
+}
 function labIsAbn(it){ return it.st === 'high' || it.st === 'low' || it.st === 'critical'; }
 function labRefText(it){
   if(it.lo == null && it.hi == null) return '—';
@@ -4181,7 +4275,7 @@ function labSummaryText(items){
     if(it.hi == null) return ' (참고 ≥' + it.lo + ')';
     return ' (참고 ' + it.lo + '~' + it.hi + ')';
   };
-  var fmt = function(it){ return it.key + ' ' + labValText(it) + ref(it); };
+  var fmt = function(it){ return labKeyLabel(it.key) + ' ' + labValText(it) + ref(it); };
   var lines = ['[혈액검사 주요 소견]'];
   if(crit.length) lines.push('▲▲ 위험: ' + crit.map(fmt).join(' · '));
   if(hi.length) lines.push('▲ 상승: ' + hi.map(fmt).join(' · '));
@@ -4350,7 +4444,7 @@ function labRenderTable(){
     var cb = doc.createElement('input'); cb.type = 'checkbox'; cb.checked = !!it.pick; cb.setAttribute('data-lab-pick', String(i));
     td0.appendChild(cb);
     var td1 = doc.createElement('td'); td1.className = 'n';
-    var bn = doc.createElement('b'); bn.textContent = it.key;
+    var bn = doc.createElement('b'); bn.textContent = labKeyLabel(it.key);
     var sn = doc.createElement('span'); sn.textContent = it.name;
     td1.appendChild(bn); td1.appendChild(sn);
     var dsc = labDescOf(it.key);
@@ -4724,7 +4818,7 @@ function labDocTableHtml(rows){
     var dsc = labDescOn() ? labDescOf(it.key) : '';
     var st = it.st || 'unknown';
     html += '<tr class="' + labDocEsc(st) + '" data-labdoc-key="' + labDocEsc(it.key) + '">'
-      + '<td class="n"><b>' + labDocEsc(it.key) + '</b>' + (name ? '<span>' + labDocEsc(name) + '</span>' : '')
+      + '<td class="n"><b>' + labDocEsc(labKeyLabel(it.key)) + '</b>' + (name ? '<span>' + labDocEsc(name) + '</span>' : '')
       + (dsc ? '<em class="d">' + labDocEsc(dsc) + '</em>' : '') + '</td>'
       + '<td class="v">' + labDocEsc(trimNum(it.value)) + '</td>'
       + '<td>' + labDocEsc(it.unit || '') + '</td>'
@@ -4906,7 +5000,7 @@ function labNoteText(){
     list.forEach(function(it){
       var ref = labDocRef(it);
       var name = (LAB_REFS[it.key] && LAB_REFS[it.key].n) || '';
-      lines.push('· ' + it.key + (name ? ' (' + name + ')' : '') + ' ' + trimNum(it.value) + (it.unit ? ' ' + it.unit : '')
+      lines.push('· ' + labKeyLabel(it.key) + (name ? ' (' + name + ')' : '') + ' ' + trimNum(it.value) + (it.unit ? ' ' + it.unit : '')
         + ' · 참고 ' + labRefText({ lo:ref.lo, hi:ref.hi })
         + ' — ' + labRowExplain(it));
     });
@@ -4965,11 +5059,11 @@ function labPromptText(){
     abn.forEach(function(it){
       var ref = labDocRef(it);
       var name2 = (LAB_REFS[it.key] && LAB_REFS[it.key].n) || '';
-      lines.push('- ' + it.key + (name2 ? ' (' + name2 + ')' : '') + ' ' + trimNum(it.value) + (it.unit ? ' ' + it.unit : '')
+      lines.push('- ' + labKeyLabel(it.key) + (name2 ? ' (' + name2 + ')' : '') + ' ' + trimNum(it.value) + (it.unit ? ' ' + it.unit : '')
         + ' · 참고 ' + labRefText({ lo:ref.lo, hi:ref.hi }) + ' · ' + labStatusText(it.st));
     });
     var normal = rows.filter(function(l){ return abn.indexOf(l) < 0; });
-    if(normal.length) lines.push('- 그 외 ' + normal.length + '개 항목(' + normal.slice(0, 8).map(function(l){ return l.key; }).join(', ') + (normal.length > 8 ? ' 등' : '') + ')은 참고 범위 안입니다.');
+    if(normal.length) lines.push('- 그 외 ' + normal.length + '개 항목(' + normal.slice(0, 8).map(function(l){ return labKeyLabel(l.key); }).join(', ') + (normal.length > 8 ? ' 등' : '') + ')은 참고 범위 안입니다.');
   }else if(rows.length){
     lines.push('[검사 결과] 모든 항목이 참고 범위 안입니다 (' + rows.length + '개 항목).');
   }else{

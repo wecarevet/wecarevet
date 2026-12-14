@@ -442,7 +442,7 @@ def main():
     build = re.search(r"CHECKUP_BUILD_VERSION = '([^']+)'", src).group(1)
     ver = json.load(open(os.path.join(ROOT, "checkup-version.json"), encoding="utf-8"))["version"]
     check("버전 — checkup.html == checkup-version.json", build, ver)
-    check("버전 — 20261214-7", ver, "20261214-7")
+    check("버전 — 20261214-8", ver, "20261214-8")
     dl = os.path.join(os.path.dirname(ROOT), "..", "downloads", "위케어_건강검진결과서_편집기.html")
     if os.path.exists(dl):
         same = open(dl, encoding="utf-8").read() == src
