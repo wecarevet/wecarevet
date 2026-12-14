@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261214-1';
+window.CHECKUP_BUILD_VERSION = '20261214-2';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -570,6 +570,16 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 .lab-none{padding:6mm 4mm;text-align:center;font-size:9pt;color:var(--muted);line-height:1.7}
 .lab-opt{display:flex;align-items:center;gap:2mm;flex-wrap:wrap;margin-top:2.6mm;font-size:8.4pt;color:#5b6b7f}
 .lab-opt select,.lab-opt input[type=text]{font:inherit;font-size:8.4pt;border:1px solid #c6d6e7;border-radius:1.4mm;padding:1.2mm 2mm;color:var(--navy)}
+/* 검사지 머리말에서 읽은 환자 기본정보 — 넣기 전에 확인·선택 (화면 전용) */
+.lab-pat{display:flex;align-items:center;gap:2mm;flex-wrap:wrap;margin-top:2.6mm;
+  border:1px solid #bcd7ee;background:#f3f9ff;border-radius:1.8mm;padding:2mm 2.6mm;font-size:8.4pt;color:var(--navy)}
+.lab-pat-main{display:inline-flex;align-items:center;gap:1.4mm;font-weight:700;cursor:pointer;user-select:none}
+.lab-pat-main input{width:3.8mm;height:3.8mm;accent-color:#2f6299;margin:0}
+.lab-pat-vals{font-weight:600;color:#1c4a80}
+.lab-pat-note{font-size:7.6pt;font-weight:600;color:#8a6a1f}
+.lab-pat-mode{appearance:none;border:1px solid #c6d6e7;background:#fff;color:var(--navy);font:inherit;
+  font-size:7.4pt;font-weight:700;padding:.8mm 2mm;border-radius:1.2mm;cursor:pointer}
+.lab-pat-mode:hover{background:#eef5fd;border-color:#9cbad9}
 
 /* ---------- 🩺 빠른 소견 칩 (화면 전용) ---------- */
 .qf-link{display:inline-flex;align-items:center;gap:1.4mm;font-size:7.6pt;font-weight:700;color:var(--navy-3);cursor:pointer;user-select:none}
@@ -658,7 +668,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     <button class="tb-btn primary" id="btnPrint">🖨️ 인쇄 / PDF 저장</button>
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span id="tbStatusText">준비됨</span>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261214-1</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261214-2</span></div>
 </div>
 
 <!-- ⚡ 소견 멘트 패널 (화면 전용 — 인쇄에는 나오지 않는다) -->
@@ -732,7 +742,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     </div>
     <div class="ocr-drop" id="labDrop">
       <div class="hint">IDEXX(Catalyst·ProCyte·VetConnect) · V200 · PT10V · 스노베 등 <b>혈액·생화학 결과지</b>의 수치 부분이 보이는 화면 캡처·인쇄지 사진·<b>결과지 PDF</b>를 넣어 주세요.<br>
-        수치를 읽어 개·고양이 참고 범위와 대조한 뒤, 이상 수치만 골라 <b>04 종합소견</b>·<b>05 체크사항</b>에 넣습니다 · 사진·PDF는 이 PC 안에서만 처리됩니다.</div>
+        수치를 읽어 개·고양이 참고 범위와 대조한 뒤, 이상 수치만 골라 <b>04 종합소견</b>·<b>05 체크사항</b>에 넣습니다 · 머리말에 적힌 <b>환자·보호자·품종·성별·나이·검사일</b>도 함께 읽어 옵니다 · 사진·PDF는 이 PC 안에서만 처리됩니다.</div>
       <div class="ocr-acts">
         <button type="button" class="ocr-btn primary" id="labPick">사진·PDF 선택</button>
         <button type="button" class="ocr-btn" id="labPasteTip">클립보드 붙여넣기 안내</button>
@@ -744,6 +754,13 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       <label>종 <select id="labSpecies"><option value="dog">개</option><option value="cat">고양이</option></select></label>
       <label>판정 <select id="labPickMode"><option value="abn">이상 수치만</option><option value="all">전체 수치</option></select></label>
       <span id="labHintText">참고 범위는 위케어 원내 기준(개·고양이)입니다.</span>
+    </div>
+    <div class="lab-pat" id="labPat" hidden>
+      <label class="lab-pat-main"><input type="checkbox" id="labPatChk" checked>
+        <span>환자 기본정보도 같이 채우기</span></label>
+      <span class="lab-pat-vals" id="labPatTxt"></span>
+      <span class="lab-pat-note" id="labPatNote"></span>
+      <button type="button" class="lab-pat-mode" id="labPatMode" hidden>덮어쓰기</button>
     </div>
     <div class="lab-sum" id="labSum"></div>
     <div class="lab-wrap" id="labWrapList" hidden></div>
@@ -3218,7 +3235,9 @@ window.__wcLab = {
   render: labParseAndRender, apply: labApply, items: function(){ return labItems; },
   addDays: isoAddDays, addMonths: isoAddMonths, kakao: buildKakaoText,
   pdfText: function(file){ return pdfExtractText(file).then(function(r){ return r.text; }); },
-  pdfLines: pdfPageLines, status: function(){ return labStatusEl ? labStatusEl.textContent : ''; }
+  pdfLines: pdfPageLines, status: function(){ return labStatusEl ? labStatusEl.textContent : ''; },
+  patient: labParsePatientMeta, meta: function(){ return labMeta; },
+  targets: labPatientTargets, applyPatient: labApplyPatient
 };
 
 /* ======================================================================
@@ -3485,6 +3504,192 @@ function labParseText(text, species){
   });
   return out;
 }
+/* ================= 👤 검사 결과지 머리말 → 환자 기본정보 =================
+   IDEXX(Catalyst·ProCyte·VetConnect PLUS) · V200 · PT10V · 외주 랩 결과지의
+   머리말에서 환자명·보호자명·종·품종·성별·연령·검사일을 읽는다.
+   · 라벨과 값이 같은 줄에 있어도, 라벨 줄 밑에 값이 와도 읽는다
+   · 'Patient: RUI  Species: Canine  Age: 2 years' 처럼 라벨이 여러 개 붙은
+     한 줄은 라벨마다 끊어 본다(표 칸이 한 줄로 합쳐지는 PDF·OCR 대비)
+   · 읽은 값은 넣기 전에 모달 배지에서 확인하고 덮어쓰기 여부를 고를 수 있다 */
+var META_LABELS = /(환\s*자\s*명|환\s*자\s*이름|환\s*자|동\s*물\s*명|동\s*물\s*이름|반려동물\s*(?:명|이름)|수\s*진\s*자\s*(?:명|성명)?|보\s*호\s*자\s*명|보\s*호\s*자|소\s*유\s*자\s*명|소\s*유\s*자|종\s*\/\s*품\s*종|종\s*류|품\s*종|성\s*별|나\s*이|연\s*령|생\s*년\s*월\s*일|검\s*사\s*일(?:\s*자)?|접\s*수\s*일(?:\s*자)?|채\s*혈\s*일|의\s*뢰\s*일|patient\s*(?:name|id)?|pet\s*name|animal\s*name|owner(?:\s*name)?|client(?:\s*name)?|guardian|species|breed|sex|gender|age|birth(?:\s*date)?|test\s*date|sample\s*date|collection\s*date|collected(?:\s*date)?|date\s*collected|received(?:\s*date)?|reported(?:\s*date)?|report\s*date|accession\s*date)/gi;
+var META_MAX_LINES = 60, META_LINE_MAX = 160;
+
+function labMetaKey(label){
+  var l = String(label == null ? '' : label).replace(/\s+/g, ' ').replace(/\s*\/\s*/, '/').trim().toLowerCase();
+  if(!l) return '';
+  if(/보호자|소유자|owner|client|guardian/.test(l)) return 'guardian';
+  if(/환자|수진자|동물 ?(명|이름)|pet ?name|animal ?name|^patient/.test(l)) return 'patient';
+  if(/종\/품종|종류|species/.test(l)) return 'species';
+  if(/품종|breed|race/.test(l)) return 'breed';
+  if(/성별|sex|gender/.test(l)) return 'sex';
+  if(/생년월일|birth/.test(l)) return 'birth';
+  if(/나이|연령|^age/.test(l)) return 'age';
+  if(/검사일|접수일|채혈일|의뢰일|test ?date|sample ?date|collection|collected|received|reported|report ?date|accession/.test(l)) return 'date';
+  return '';
+}
+/* 한 줄을 라벨마다 [라벨, 그 뒤 값] 으로 끊는다 */
+function labMetaSegments(line){
+  var out = [], marks = [], m;
+  META_LABELS.lastIndex = 0;
+  while((m = META_LABELS.exec(line))){
+    if(!m[0].length){ META_LABELS.lastIndex++; continue; }
+    marks.push({ at:m.index, end:m.index + m[0].length, raw:m[0] });
+  }
+  for(var i = 0; i < marks.length; i++){
+    var stop = (i + 1 < marks.length) ? marks[i + 1].at : line.length;
+    var val = line.slice(marks[i].end, stop)
+      .replace(/^[\s:：=\-–—\/|·]+/, '').replace(/[\s:：=\-–—\/|·]+$/, '').trim();
+    out.push({ key:labMetaKey(marks[i].raw), value:val });
+  }
+  return out;
+}
+function labMetaClean(v){
+  return String(v == null ? '' : v).replace(/\u00a0/g, ' ').replace(/[|｜]/g, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+var META_NOISE = /^(species|breed|sex|gender|age|date|patient|owner|client|canine|feline|dog|cat|개|고양이|견|묘|환자|보호자)$/i;
+function labMetaName(v){
+  var s = labMetaClean(v);
+  if(!s) return '';
+  s = s.replace(/^[0-9]+\s*[:.)]?\s*/, '');                       /* 앞에 붙은 차트번호 */
+  s = s.replace(/\s*[\(\[]\s*[0-9]{2,8}\s*[\)\]]\s*$/, '');    /* 이름(9703) */
+  s = s.replace(/\s*(?:ID|No\.?|번호)\s*$/i, '');
+  s = s.split(' ').filter(Boolean).slice(0, 3).join(' ').trim();
+  if(!s || META_NOISE.test(s)) return '';
+  if(!/[가-힣]{2,}|[A-Za-z]{2,}/.test(s)) return '';
+  return s;
+}
+function labMetaSpecies(v){
+  var s = labMetaClean(v);
+  if(!s) return '';
+  if(/canine|dog\b|개|견|강아지/i.test(s)) return '개';
+  if(/feline|cat\b|고양이|묘/i.test(s)) return '고양이';
+  return '';
+}
+function labMetaBreed(v){
+  var s = labMetaClean(v);
+  if(!s) return '';
+  if(META_NOISE.test(s)) return '';
+  var parts = s.split(/\s*\/\s*/).filter(Boolean);
+  if(parts.length > 1 && /^(개|고양이|견|묘|canine|feline|dog|cat)$/i.test(parts[0])) s = parts[parts.length - 1];
+  s = s.split(' ').filter(Boolean).slice(0, 3).join(' ');
+  if(!s || META_NOISE.test(s)) return '';
+  var fixed = fixBreed(s);
+  if(fixed) return fixed;
+  if(/^[A-Z0-9\s\-'\.]+$/.test(s)) s = s.toLowerCase().replace(/(^|[\s\-'])([a-z])/g, function(_, a, b){ return a + b.toUpperCase(); });
+  return s;
+}
+/* M / CM / SF / Male Neutered … → 문서 성별 칸의 한글 표기 */
+function labSexText(v){
+  var s = labMetaClean(v).toUpperCase().replace(/[.\s]/g, '');
+  if(!s) return '';
+  if(/^(CM|MC|MN|NM|M\/N|C\/M|NEUTEREDMALE|MALENEUTERED|중성화수컷|수컷중성화)$/.test(s)) return '중성화 수컷';
+  if(/^(SF|FS|FN|NF|S\/F|SPAYEDFEMALE|FEMALESPAYED|중성화암컷|암컷중성화)$/.test(s)) return '중성화 암컷';
+  if(/^(M|MALE|수컷|남|남아)$/.test(s)) return '수컷';
+  if(/^(F|FEMALE|암컷|여|여아)$/.test(s)) return '암컷';
+  return '';
+}
+function labSexMeta(v){
+  var text = labSexText(v);
+  if(!text) return null;
+  var code = text === '중성화 수컷' ? 'CM' : (text === '중성화 암컷' ? 'SF' : (text === '수컷' ? 'M' : 'F'));
+  var raw = labMetaClean(v).toUpperCase().replace(/[.\s]/g, '');
+  if(/^(CM|MC|MN|NM|SF|FS|FN|NF|M|F)$/.test(raw)) code = raw;
+  return { text:text, code:code };
+}
+/* 7Y 3M / 7 years 3 months / 7세 3개월 / 84 mo → '7세 3개월' */
+function labAgeText(v){
+  var s = labMetaClean(v);
+  if(!s) return '';
+  var m = s.match(/(\d{1,2})\s*(?:Y|YR|YRS|YEAR|YEARS|년|세|살|SAL)/i);
+  if(m){
+    var mm = s.match(/(\d{1,2})\s*(?:M|MO|MOS|MONTH|MONTHS|개월)/i);
+    return m[1] + '세' + (mm ? ' ' + mm[1] + '개월' : '');
+  }
+  m = s.match(/(\d{1,3})\s*(?:M|MO|MOS|MONTH|MONTHS|개월)\b/i);
+  if(m){
+    var tot = parseInt(m[1], 10), y = Math.floor(tot / 12), mo = tot % 12;
+    return y + '세' + (mo ? ' ' + mo + '개월' : '');
+  }
+  return '';
+}
+function labAgeFromBirth(birthKey, refKey){
+  if(!birthKey) return '';
+  var b = String(birthKey).split('-').map(Number);
+  var r = String(refKey || '').split('-').map(Number);
+  if(!r[0]){ var t = new Date(); r = [t.getFullYear(), t.getMonth() + 1, t.getDate()]; }
+  if(!b[0] || b[0] < 1990 || b[0] > r[0]) return '';
+  var y = r[0] - b[0], mo = r[1] - b[1], d = r[2] - b[2];
+  if(d < 0) mo -= 1;
+  if(mo < 0){ y -= 1; mo += 12; }
+  if(y < 0) return '';
+  return y + '세' + (mo ? ' ' + mo + '개월' : '');
+}
+/* 2026-12-14 · 2026.12.14 · 12/14/2026 · 20261214 → '2026. 12. 14.' */
+function labMetaDate(v){
+  var s = labMetaClean(v), m, y, mo, d;
+  if(!s) return null;
+  if((m = s.match(/(20\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/))){ y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if((m = s.match(/(\d{1,2})\s*[.\-\/]\s*(\d{1,2})\s*[.\-\/]\s*(20\d{2})/))){
+    var a = +m[1], b = +m[2];
+    y = +m[3];
+    if(a > 12){ d = a; mo = b; } else { mo = a; d = b; }
+  }
+  else if((m = s.match(/(20\d{2})(\d{2})(\d{2})/))){ y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else return null;
+  if(!(mo >= 1 && mo <= 12) || !(d >= 1 && d <= 31)) return null;
+  var p2 = function(n){ return ('0' + n).slice(-2); };
+  return { text:y + '. ' + mo + '. ' + d + '.', key:y + '-' + p2(mo) + '-' + p2(d) };
+}
+var CAT_BREEDS = /코리안숏헤어|러시안블루|페르시안|스코티시폴드|샴|벵갈|먼치킨|노르웨이숲|메인쿤|브리티시숏헤어|랙돌|아비시니안|터키시|cat|feline|persian|siamese|bengal|ragdoll|maine|russian|scottish|british/i;
+function labBreedSpecies(breed){
+  if(!breed) return '';
+  return CAT_BREEDS.test(breed) ? '고양이' : '개';
+}
+/* 텍스트 → { patient, guardian, species, breed, sex, sexCode, age, date, dateKey } */
+function labParsePatientMeta(text){
+  var out = { patient:'', guardian:'', species:'', breed:'', sex:'', sexCode:'', age:'', date:'', dateKey:'', raw:'' };
+  var lines = String(text == null ? '' : text).replace(/\r/g, '\n').split('\n')
+    .map(function(l){ return l.replace(/[\u200b\ufeff]/g, '').replace(/[|｜]/g, ' ').replace(/\s+/g, ' ').trim(); })
+    .filter(Boolean).slice(0, META_MAX_LINES);
+  if(!lines.length) return out;
+  out.raw = lines.slice(0, 5).join(' · ');
+  var fields = [], birthKey = '';
+  lines.forEach(function(line, idx){
+    if(line.length > META_LINE_MAX) return;                       /* 수치 표 줄은 건너뜀 */
+    labMetaSegments(line).forEach(function(seg){
+      if(!seg.key) return;
+      var v = seg.value;
+      if(!v){                                                     /* 라벨만 있는 줄 — 바로 아랫줄 값을 쓴다 */
+        var nxt = lines[idx + 1];
+        if(!nxt || nxt.length > 60 || labMetaSegments(nxt).length) return;
+        v = nxt;
+      }
+      fields.push({ key:seg.key, value:v });
+    });
+  });
+  fields.forEach(function(f){
+    var v = f.value, n;
+    if(f.key === 'patient'){ n = labMetaName(v); if(n && !out.patient){ out.patient = n; } return; }
+    if(f.key === 'guardian'){ n = labMetaName(v); if(n && !out.guardian && n !== out.patient){ out.guardian = n; } return; }
+    if(f.key === 'species'){
+      if(!out.species){ var sp = labMetaSpecies(v); if(sp) out.species = sp; }
+      if(!out.breed){ var b0 = labMetaBreed(v); if(b0) out.breed = b0; }
+      return;
+    }
+    if(f.key === 'breed'){ if(!out.breed) out.breed = labMetaBreed(v); return; }
+    if(f.key === 'sex'){
+      if(!out.sex){ var sx = labSexMeta(v); if(sx){ out.sex = sx.text; out.sexCode = sx.code; } }
+      return;
+    }
+    if(f.key === 'age'){ if(!out.age) out.age = labAgeText(v); return; }
+    if(f.key === 'birth'){ var bd = labMetaDate(v); if(bd && !birthKey) birthKey = bd.key; return; }
+    if(f.key === 'date'){ if(!out.date){ var dd = labMetaDate(v); if(dd){ out.date = dd.text; out.dateKey = dd.key; } } }
+  });
+  if(!out.species && out.breed) out.species = labBreedSpecies(out.breed);
+  if(!out.age && birthKey) out.age = labAgeFromBirth(birthKey, out.dateKey);
+  return out;
+}
 /* 검토 표에서 사람이 고친 값으로 판정을 다시 */
 function labRejudge(item, species, flag){
   item.st = labJudge(item.key, item.value, species, flag || '');
@@ -3536,9 +3741,17 @@ var labAgainBtn = $('#labAgain');
 var labSpeciesSel = $('#labSpecies');
 var labModeSel = $('#labPickMode');
 var labDrop = $('#labDrop');
+var labPatEl = $('#labPat');
+var labPatChkEl = $('#labPatChk');
+var labPatTxtEl = $('#labPatTxt');
+var labPatNoteEl = $('#labPatNote');
+var labPatModeBtn = $('#labPatMode');
 var labItems = [];
 var labBusy = false;
 var labTextCache = '';
+/* 검사지 머리말에서 읽은 환자 기본정보 · 넣기 방식('empty'=빈 칸만 / 'all'=덮어쓰기) */
+var labMeta = null;
+var labPatMode = 'empty';
 
 function labSay(msg, tone){
   if(!labStatusEl) return;
@@ -3567,6 +3780,66 @@ function labCounts(){
   var n = labItems.length, a = labItems.filter(labIsAbn).length;
   return { n:n, abn:a };
 }
+/* ---------- 환자 기본정보 배지 · 반영 ---------- */
+function labMetaText(m){
+  if(!m) return '';
+  var bits = [];
+  if(m.patient) bits.push(m.patient);
+  if(m.guardian) bits.push('보호자 ' + m.guardian);
+  var kind = [m.species, m.breed].filter(Boolean).join('/');
+  if(kind) bits.push(kind);
+  if(m.sexCode || m.sex) bits.push(m.sexCode || m.sex);
+  if(m.age) bits.push(m.age);
+  if(m.date) bits.push(m.date);
+  return bits.join(' · ');
+}
+function labPatientTargets(){
+  var m = labMeta; if(!m) return [];
+  var t = [];
+  if(m.patient) t.push({ k:'pt_name', v:m.patient });
+  if(m.breed) t.push({ k:'pt_breed', v:(m.species ? m.species + ' / ' + m.breed : m.breed) });
+  if(m.sex) t.push({ k:'pt_sex', v:m.sex });
+  if(m.age) t.push({ k:'pt_age', v:m.age });
+  if(m.date) t.push({ k:'pt_date', v:m.date });
+  return t;
+}
+function labPatientConflicts(){
+  return labPatientTargets().filter(function(t){
+    var el = $('[data-k="' + t.k + '"]');
+    var cur = el ? String(el.value || '').trim() : '';
+    return !!cur && cur !== t.v;
+  });
+}
+function labPatWanted(){ return !!(labPatChkEl && labPatChkEl.checked && labPatientTargets().length); }
+function labRenderPatient(){
+  if(!labPatEl) return;
+  var txt = labMetaText(labMeta);
+  if(!txt){ labPatEl.hidden = true; return; }
+  labPatEl.hidden = false;
+  if(labPatTxtEl) labPatTxtEl.textContent = txt;
+  var conf = labPatientConflicts();
+  if(labPatModeBtn){
+    labPatModeBtn.hidden = !conf.length;
+    labPatModeBtn.textContent = labPatMode === 'all' ? '빈 칸만' : '덮어쓰기';
+  }
+  if(labPatNoteEl){
+    labPatNoteEl.textContent = !conf.length ? ''
+      : (labPatMode === 'all' ? '이미 입력된 ' + conf.length + '칸도 검사지 값으로 바꿉니다'
+                              : '이미 입력된 ' + conf.length + '칸은 그대로 둡니다');
+  }
+}
+/* 검사지에서 읽은 값으로 환자 카드 채우기 — 기본은 빈 칸만 */
+function labApplyPatient(){
+  var filled = [], kept = 0;
+  labPatientTargets().forEach(function(t){
+    var el = $('[data-k="' + t.k + '"]'); if(!el) return;
+    var cur = String(el.value || '').trim();
+    if(cur === t.v) return;
+    if(cur && labPatMode !== 'all'){ kept++; return; }
+    setField(t.k, t.v); filled.push(t.k);
+  });
+  return { filled:filled, kept:kept };
+}
 function labRenderSum(){
   if(!labSumEl) return;
   labSumEl.textContent = '';
@@ -3582,7 +3855,7 @@ function labRenderSum(){
   var s2 = doc.createElement('span'); s2.className = 'badge';
   s2.textContent = '넣을 항목 ' + picked + '개';
   labSumEl.appendChild(s2);
-  if(labApplyBtn) labApplyBtn.disabled = !picked;
+  if(labApplyBtn) labApplyBtn.disabled = !picked && !labPatWanted();
 }
 function labRenderTable(){
   if(!labListEl) return;
@@ -3666,12 +3939,19 @@ function labHandleVal(e){
 }
 function labParseAndRender(text){
   labTextCache = String(text || '');
+  /* 머리말의 환자 기본정보를 먼저 읽어 종(개·고양이)을 맞춘 뒤 수치를 판정한다 */
+  labMeta = labParsePatientMeta(labTextCache);
+  if(labMeta.species && labSpeciesSel){
+    var wantSp = labMeta.species === '고양이' ? 'cat' : 'dog';
+    if(labSpeciesSel.value !== wantSp) labSpeciesSel.value = wantSp;
+  }
   labItems = labParseText(labTextCache, labSpecies());
   /* 기본은 이상 수치만 넣게 — 이상이 없으면 전체를 넣을 수 있게 */
   var anyAbn = labItems.some(labIsAbn);
   labItems.forEach(function(it){ it.pick = anyAbn ? labIsAbn(it) : true; });
   if(labModeSel) labModeSel.value = anyAbn ? 'abn' : 'all';
   if(labRawEl){ labRawEl.textContent = labTextCache; labRawEl.hidden = true; }
+  labRenderPatient();
   if(!labItems.length){
     labSay('수치를 찾지 못했습니다 — 수치가 크게 보이는 부분만 잘라 다시 넣어 보세요', 'warn');
     labRenderTable();
@@ -3927,24 +4207,38 @@ function addLineIfMissing(el, text){
   return true;
 }
 
-/* 04 종합소견 + 05 체크사항에 반영 */
+/* 04 종합소견 + 05 체크사항에 반영 (환자 기본정보도 체크되어 있으면 함께) */
 function labApply(){
   var picked = labItems.filter(function(it){ return it.pick && isFinite(it.value); });
-  if(!picked.length){ toast('넣을 항목을 골라 주세요'); return; }
-  var summary = labSummaryText(picked);
-  var opEl = $('[data-k="op"]'), cpEl = $('[data-k="check_points"]');
-  var r1 = putLine(opEl, summary, '혈액검사 요약');
-  var cares = labCareLines(picked), added = 0;
-  cares.forEach(function(t){ if(addLineIfMissing(cpEl, t)) added++; });
-  var ck1 = $('[data-k="ck1"]');
-  if(ck1) ck1.checked = true;
-  state.labs = labItems.map(function(it){
-    return { key:it.key, value:it.value, unit:it.unit, st:it.st, pick:!!it.pick };
-  });
-  syncPid(); layoutAll(); save();
-  labSay('04 종합소견에 ' + (r1 === 'replaced' ? '요약을 갱신했습니다' : '요약을 넣었습니다') +
-    (added ? ' · 05 체크사항에 ' + added + '줄을 추가했습니다' : ' · 05에 넣을 새 항목이 없었습니다'), 'ok');
-  toast('검사 수치를 04·05에 반영했습니다 — 확인하고 고쳐 쓰세요');
+  var wantPat = labPatWanted();
+  if(!picked.length && !wantPat){ toast('넣을 항목을 골라 주세요'); return; }
+  var r1 = '', added = 0;
+  if(picked.length){
+    var summary = labSummaryText(picked);
+    var opEl = $('[data-k="op"]'), cpEl = $('[data-k="check_points"]');
+    r1 = putLine(opEl, summary, '혈액검사 요약');
+    var cares = labCareLines(picked);
+    cares.forEach(function(t){ if(addLineIfMissing(cpEl, t)) added++; });
+    var ck1 = $('[data-k="ck1"]');
+    if(ck1) ck1.checked = true;
+    state.labs = labItems.map(function(it){
+      return { key:it.key, value:it.value, unit:it.unit, st:it.st, pick:!!it.pick };
+    });
+  }
+  var pat = wantPat ? labApplyPatient() : { filled:[], kept:0 };
+  syncPid(); syncMetricBlank(); layoutAll(); save();
+  var msg = picked.length
+    ? ('04 종합소견에 ' + (r1 === 'replaced' ? '요약을 갱신했습니다' : '요약을 넣었습니다') +
+       (added ? ' · 05 체크사항에 ' + added + '줄을 추가했습니다' : ' · 05에 넣을 새 항목이 없었습니다'))
+    : '넣을 수치가 없어 환자 기본정보만 채웠습니다';
+  if(pat.filled.length) msg += ' · 환자정보 ' + pat.filled.length + '칸';
+  if(pat.kept) msg += ' (이미 입력된 ' + pat.kept + '칸은 그대로)';
+  labSay(msg, 'ok');
+  var bits = [];
+  if(picked.length) bits.push('검사 수치');
+  if(pat.filled.length) bits.push('환자정보 ' + pat.filled.length + '칸');
+  toast((bits.length ? bits.join(' · ') + ' 반영' : '반영할 내용이 없습니다') + ' — 확인하고 고쳐 쓰세요');
+  if(labPatMode === 'all') labPatMode = 'empty';
   setTimeout(function(){ labOpen(false); }, 700);
 }
 
@@ -3963,11 +4257,19 @@ $('#labPasteTip').addEventListener('click', function(){
   labSay('이 창이 열린 상태에서 Ctrl+V 를 누르면 클립보드의 캡처를 바로 읽습니다.');
 });
 labAgainBtn.addEventListener('click', function(){
-  labAgainBtn.hidden = true; labItems = []; labTextCache = '';
+  labAgainBtn.hidden = true; labItems = []; labTextCache = ''; labMeta = null;
   if(labRawEl) labRawEl.hidden = true;
-  labSay('', ''); labRenderTable();
+  labSay('', ''); labRenderPatient(); labRenderTable();
 });
 labApplyBtn.addEventListener('click', labApply);
+if(labPatChkEl) labPatChkEl.addEventListener('change', function(){
+  if(labApplyBtn) labApplyBtn.disabled = !labItems.filter(function(it){ return it.pick; }).length && !labPatWanted();
+  labRenderPatient();
+});
+if(labPatModeBtn) labPatModeBtn.addEventListener('click', function(){
+  labPatMode = labPatMode === 'all' ? 'empty' : 'all';
+  labRenderPatient();
+});
 labSpeciesSel.addEventListener('change', function(){
   labItems.forEach(function(it){ labRejudge(it, labSpecies()); });
   labRenderTable();

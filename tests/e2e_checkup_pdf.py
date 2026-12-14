@@ -5,10 +5,11 @@
 필요: playwright(python) + chromium, pymupdf, tests/assets/lab_text.pdf·lab_scan.pdf
      (없으면 tests/assets/make_lab_pdfs.py 로 만든다)
 검사 항목
- 1) 글자 PDF 업로드 → pdf.js 글자 추출 → 15개 항목 판정 → 04·05 반영
+ 1) 글자 PDF 업로드 → pdf.js 글자 추출 → 15개 항목 판정 → 환자 기본정보(이름·품종·성별·나이·검사일)까지 함께 채움 → 04·05 반영
  2) 스캔 PDF 업로드 → 캔버스 렌더 + Tesseract OCR → 항목 판정 → 04·05 반영
  3) 인쇄물(PDF)에 '면허' 표시가 남지 않음
  4) 내려받은 편집기(로컬 파일, file://)에서도 PDF 인식이 도는지
+ 5) 이미 입력된 칸이 있으면 검사지 값 대신 빈 칸만 채우고, '덮어쓰기'를 고르면 바뀐다
 """
 import json
 import os
@@ -82,6 +83,23 @@ def by_key(rows, k):
     return {}
 
 
+def patient_fields(page):
+    return page.evaluate("""() => {
+        const out = {};
+        ['pt_name','pt_breed','pt_sex','pt_age','pt_date'].forEach(k => {
+            const el = document.querySelector('[data-k="' + k + '"]');
+            out[k] = el ? el.value : null;
+        });
+        return out;
+    }""")
+
+
+LAB_TEXT = ("IDEXX VetConnect PLUS\n"
+            "Patient: RUI        Owner: LEE SEHEE        Species: Canine\n"
+            "Breed: POMERANIAN    Sex: CM    Age: 7 years    Collected: 2026-12-14\n"
+            "ALT (GPT) 142 U/L 10 - 125\nBUN 38 mg/dL 7 - 27")
+
+
 def upload_and_wait(page, path, min_rows=3, timeout=60000):
     page.click("#btnLabOcr")
     page.wait_for_selector("#labWrap", state="visible", timeout=5000)
@@ -125,6 +143,15 @@ def run(playwright, mobile=False):
     check("글자 PDF — CREA 1.2 정상", by_key(rows, "CREA").get("st"), "정상")
     check("글자 PDF — PLT 310 정상", [by_key(rows, "PLT").get("value"), by_key(rows, "PLT").get("st")], ["310", "정상"])
     check_true("글자 PDF — 상태 문구", "개 항목" in status, status)
+
+    # ---------- 환자 기본정보 함께 읽기 ----------
+    check("환자정보 — 배지 보임", page.is_visible("#labPat"), True)
+    check("환자정보 — 배지 내용(이름·보호자·종/품종·성별·나이·검사일)", page.inner_text("#labPatTxt"),
+          "RUI · 보호자 LEE SEHEE · 개/Pomeranian · CM · 7세 · 2026. 12. 14.")
+    check("환자정보 — 종 선택이 검사지 기준(개)으로", page.eval_on_selector("#labSpecies", "e => e.value"), "dog")
+    check("환자정보 — 체크되어 있음", page.is_checked("#labPatChk"), True)
+    check("환자정보 — 겹치는 칸 없음", page.inner_text("#labPatNote"), "")
+    check("환자정보 — 넣기 전에는 비어 있음", patient_fields(page)["pt_name"], "")
     page.screenshot(path=os.path.join(SHOTS, "checkup_lab_pdf_text.png"))
 
     # 04·05 반영
@@ -136,7 +163,36 @@ def run(playwright, mobile=False):
     check_true("글자 PDF — 05 간 항목", "간 수치 상승 항목" in cp, cp[:80])
     check_true("글자 PDF — 05 신장 항목", "음수량과 배뇨 횟수" in cp, cp[:120])
     check_true("글자 PDF — 05 췌장(리파제) 항목", "구토·복통" in cp, cp[:160])
+    check("글자 PDF — 환자 기본정보 한 번에 반영", patient_fields(page), {
+        "pt_name": "RUI", "pt_breed": "개 / Pomeranian", "pt_sex": "중성화 수컷",
+        "pt_age": "7세", "pt_date": "2026. 12. 14."})
     page.screenshot(path=os.path.join(SHOTS, "checkup_lab_pdf_applied.png"))
+
+    # ---------- 5) 이미 입력된 값이 있을 때 ----------
+    page.fill("[data-k=\"pt_name\"]", "몽치")
+    page.click("#btnLabOcr")
+    page.wait_for_selector("#labWrap", state="visible", timeout=5000)
+    page.evaluate("t => window.__wcLab.render(t)", LAB_TEXT)
+    page.wait_for_timeout(400)
+    check("겹치는 칸 — 안내 문구", page.inner_text("#labPatNote"), "이미 입력된 1칸은 그대로 둡니다")
+    check("겹치는 칸 — 덮어쓰기 버튼 보임", page.is_visible("#labPatMode"), True)
+    page.click("#labApply")
+    page.wait_for_timeout(700)
+    check("겹치는 칸 — 기본은 빈 칸만(이름 유지)", patient_fields(page)["pt_name"], "몽치")
+    check_true("겹치는 칸 — 안내에 유지 표시", "그대로" in page.evaluate(
+        "() => (document.querySelector('#labStatus') || {}).textContent || ''"),
+        page.inner_text("#labStatus"))
+
+    page.click("#btnLabOcr")
+    page.wait_for_selector("#labWrap", state="visible", timeout=5000)
+    page.evaluate("t => window.__wcLab.render(t)", LAB_TEXT)
+    page.wait_for_timeout(300)
+    page.click("#labPatMode")
+    page.wait_for_timeout(150)
+    check("덮어쓰기 — 안내 문구 바뀜", page.inner_text("#labPatNote"), "이미 입력된 1칸도 검사지 값으로 바꿉니다")
+    page.click("#labApply")
+    page.wait_for_timeout(700)
+    check("덮어쓰기 — 이름이 검사지 값으로", patient_fields(page)["pt_name"], "RUI")
 
     # ---------- 3) 인쇄물 — 면허번호 없음 ----------
     page.emulate_media(media="print")

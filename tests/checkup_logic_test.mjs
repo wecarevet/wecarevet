@@ -166,8 +166,8 @@ const labPart = slice('var LAB_REFS', '/* ---- 검토 표 · 모달 ---- */');
 const datePart = slice('function isoParts', 'function quickDateApply');
 const kakaoPart = slice('function buildKakaoText', 'function kakaoOpen');
 const helper = 'function trimNum(n){ return String(Math.round(n * 100) / 100).replace(/\\.0+$/, ""); }\n';
-const labCode = helper + labPart + datePart + kakaoPart +
-  '\nreturn { labParseText, labSummaryText, labCareLines, labJudge, isoAddDays, isoAddMonths, buildKakaoText };';
+const labCode = helper + parsePart + labPart + datePart + kakaoPart +
+  '\nreturn { labParseText, labSummaryText, labCareLines, labJudge, isoAddDays, isoAddMonths, buildKakaoText, labParsePatientMeta };';
 const LAB = new Function('$', 'state', 'toast', 'syncPid', 'layoutAll', 'save', 'asmSentences',
   labCode)($, state, toast, syncPid, layoutAll, save, (s) => {
     const out = [];
@@ -306,6 +306,38 @@ check('카톡 — 일정', kak.includes('· 다음 내원일: 2027년 3월 12일
 check('카톡 — 연락처', kak.includes('031-994-6346'), true);
 const kakEmpty = LAB.buildKakaoText({});
 check('카톡 — 빈 문서', kakEmpty.includes('· 검진 결과는 함께 보내드린 결과안내서'), true);
+
+// ================= 검사지 머리말 → 환자 기본정보 =================
+const metaA = LAB.labParsePatientMeta(
+  'IDEXX VetConnect PLUS\n' +
+  'Patient: RUI    Species: Canine    Age: 2 years    Collected: 2026-12-14\n' +
+  'ALT (GPT) 142 U/L 10 - 125');
+check('머리말 — 한 줄에 라벨 여러 개', [metaA.patient, metaA.species, metaA.age, metaA.date],
+  ['RUI', '개', '2세', '2026. 12. 14.']);
+const metaB = LAB.labParsePatientMeta([
+  'IDEXX Catalyst One', 'Patient Name  LUIGI', 'Client Name   LEE SEHEE', 'Species       Canine',
+  'Breed         POMERANIAN', 'Sex           CM', 'Age           7Y', 'Test Date     12/14/2026',
+  'ALT 142 U/L']
+  .join('\n'));
+check('머리말 — 라벨/값 다음 줄 배치', [metaB.patient, metaB.guardian, metaB.species, metaB.breed, metaB.sex, metaB.age, metaB.date],
+  ['LUIGI', 'LEE SEHEE', '개', 'Pomeranian', '중성화 수컷', '7세', '2026. 12. 14.']);
+const metaC = LAB.labParsePatientMeta('이원의료재단\n수진자명: 루이\n보호자명: 이세희\n종/품종: 개 / 포메라니안\n성별: CM\n나이: 7세 3개월\n검사일: 2026.12.14');
+check('머리말 — 한글 외주 랩', [metaC.patient, metaC.guardian, metaC.species, metaC.breed, metaC.sex, metaC.age, metaC.date],
+  ['루이', '이세희', '개', '포메라니안', '중성화 수컷', '7세 3개월', '2026. 12. 14.']);
+const metaD = LAB.labParsePatientMeta('Patient\nLUIGI\nOwner\nLEE SEHEE\nSpecies\nFeline\nBreed\nRUSSIAN BLUE\nSex\nSF\nAge\n84 mo\nCollected Date\n2026-12-14\nBUN 20');
+check('머리말 — 고양이 · 개월 나이', [metaD.patient, metaD.species, metaD.breed, metaD.sex, metaD.age],
+  ['LUIGI', '고양이', 'Russian Blue', '중성화 암컷', '7세']);
+check('머리말 — 성별 코드 표시용', [metaB.sexCode, metaD.sexCode], ['CM', 'SF']);
+const metaE = LAB.labParsePatientMeta('Breed: 코리안숏헤어\nSex: MF');
+check('머리말 — 품종으로 종 추정(고양이)', metaE.species, '고양이');
+check('머리말 — 연령 없음 성별 미인식', [LAB.labParsePatientMeta('Age: 3Y').age, LAB.labParsePatientMeta('Sex: MF').sex],
+  ['3세', '']);
+const metaF = LAB.labParsePatientMeta('CHEMISTRY\nALT 142 U/L 10 - 125\nBUN 38 mg/dL');
+check('머리말 — 없는 결과지는 모두 빈 값',
+  [metaF.patient, metaF.guardian, metaF.species, metaF.breed, metaF.sex, metaF.age, metaF.date], ['', '', '', '', '', '', '']);
+check('머리말 — Patient ID 는 이름으로 쓰지 않음', LAB.labParsePatientMeta('Patient ID: 9703').patient, '');
+check('머리말 — 날짜 12/14/2026 (월/일)', LAB.labParsePatientMeta('Test Date 12/14/2026').dateKey, '2026-12-14');
+check('머리말 — 날짜 14/12/2026 (일/월)', LAB.labParsePatientMeta('Test Date 14/12/2026').dateKey, '2026-12-14');
 
 console.log('\nSUMMARY: ' + pass + ' pass / ' + fail + ' fail');
 process.exit(fail ? 1 : 0);

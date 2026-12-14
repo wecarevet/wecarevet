@@ -35,7 +35,10 @@ REF = [("T4", "2.1", "ug/dL", "1.0 - 4.0"), ("LIP", "320", "U/L", "0 - 200"), ("
 def build_text_page(doc):
     page = doc.new_page()  # A4 595 x 842
     page.insert_text((40, 56), "IDEXX VetConnect PLUS", fontsize=15, fontname="hebo")
-    page.insert_text((40, 76), "Patient: RUI    Species: Canine    Age: 2 years    Collected: 2026-12-14",
+    # 머리말 — 환자·보호자·종·품종·성별·나이·검사일 (검사지에서 환자정보를 함께 읽는지 검증용)
+    page.insert_text((40, 76), "Patient: RUI        Owner: LEE SEHEE        Species: Canine",
+                     fontsize=8, fontname="helv")
+    page.insert_text((40, 90), "Breed: POMERANIAN    Sex: CM    Age: 7 years    Collected: 2026-12-14",
                      fontsize=8, fontname="helv")
     page.insert_text((40, 100), "CHEMISTRY", fontsize=9, fontname="hebo")
     page.insert_text((200, 100), "Result", fontsize=8, fontname="helv")
