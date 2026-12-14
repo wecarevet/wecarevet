@@ -4346,10 +4346,12 @@ function labDocClearAll(){
   toast('혈액검사 표를 비웠습니다');
 }
 (function labDocEvents(){
-  var host = $('#labDoc');
-  if(host) host.addEventListener('click', function(e){
+  /* 행 ✕ 는 04 칸과 이어찍기 블록 어디에 있어도지도록 문서 전체에서 받는다 */
+  doc.addEventListener('click', function(e){
     var del = e.target.closest && e.target.closest('[data-labdoc-del]');
-    if(del){ labDocDrop(del.getAttribute('data-labdoc-del')); return; }
+    if(!del) return;
+    e.preventDefault();
+    labDocDrop(del.getAttribute('data-labdoc-del'));
   });
   var clr = $('#labDocClear');
   if(clr) clr.addEventListener('click', labDocClearAll);
