@@ -2271,7 +2271,7 @@ function loadTesseract(){
       var s = doc.createElement('script');
       s.src = TESS_CDN; s.async = true;
       s.onload = function(){ window.Tesseract ? resolve(window.Tesseract) : reject(new Error('OCR 엔진을 시작하지 못했습니다')); };
-      s.onerror = function(){ tessPromise = null; reject(new Error('OCR 라이브러리를 불러오지 못했습니다 — 인터넷 연결을 확인해 주세요')); };
+      s.onerror = function(){ tessPromise = null; reject(new Error('OCR 엔진을 불러오지 못했습니다 — 인터넷 연결을 확인하거나, 온라인 페이지(wecarevet.github.io/wecarevet/checkup.html)에서 써 주세요')); };
       doc.head.appendChild(s);
     });
   }
