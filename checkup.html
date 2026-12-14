@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261214-3';
+window.CHECKUP_BUILD_VERSION = '20261214-4';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -363,6 +363,35 @@ body{padding-bottom:20mm}
 .tmp-io button:hover{background:#eef6ff;border-color:var(--navy-3)}
 .tmp-note{flex:1 1 100%;font-size:6.8pt;color:#7d8da2;line-height:1.5;margin-top:.6mm}
 
+/* ---------- ☁️ 클라우드 임시저장 (Supabase 동기화) ---------- */
+.arc-cloud{border:1px solid #cfe0f2;background:#f2f8ff;color:var(--navy);font:inherit;font-size:7pt;font-weight:700;
+  padding:1mm 1.8mm;border-radius:1.4mm;cursor:pointer;margin-left:auto;margin-right:1.6mm;white-space:nowrap}
+.arc-cloud:hover{background:#e4f0ff;border-color:var(--navy-3)}
+.arc-cloud.on{background:#eafaf1;border-color:#bfe6cf;color:#1d7a4b}
+.arc-cloudtag{font-size:7pt;margin-right:.8mm}
+.arc-row.cloud{background:#f7fcff;border-color:#d6e8f8}
+.synctip .go{border:1px solid #b9d3ee;background:#fff;color:var(--navy);font:inherit;font-size:7.2pt;font-weight:700;
+  padding:1mm 2mm;border-radius:1.4mm;cursor:pointer}
+.synctip .go:hover{background:#eef6ff;border-color:var(--navy-3)}
+.synctip.on{border-color:#bfe6cf;background:linear-gradient(180deg,#f6fffa,#eafaf1)}
+.cloud-state{border:1px solid #cfe0f2;background:#f4f9ff;border-radius:2mm;padding:2mm 2.6mm;font-size:8.2pt;
+  font-weight:700;color:var(--navy);margin-bottom:3mm;line-height:1.5}
+.cloud-form{display:grid;grid-template-columns:36mm 1fr;gap:1.6mm 2.4mm;align-items:center}
+.cloud-form label{font-size:7.8pt;font-weight:700;color:#5a6a80}
+.cloud-form input{width:100%;border:1px solid #c6d6e7;border-radius:1.6mm;background:#fff;color:var(--ink);
+  font:inherit;font-size:8.6pt;padding:1.8mm 2.2mm;outline:none}
+.cloud-form input:focus{border-color:var(--navy-3);box-shadow:0 0 0 2px rgba(47,116,192,.14)}
+.cloud-note{margin-top:2.8mm;font-size:7.4pt;color:#6b7b90;line-height:1.6;border-left:2px solid #cfe0f2;padding-left:2.4mm}
+.cloud-paste{margin-top:2.8mm;font-size:7.8pt;color:#5a6a80}
+.cloud-paste summary{cursor:pointer;font-weight:700;color:var(--navy-3)}
+.cloud-paste textarea{width:100%;height:16mm;margin-top:1.6mm;border:1px solid #c6d6e7;border-radius:1.6mm;
+  font:inherit;font-size:7.6pt;padding:1.8mm 2.2mm;resize:vertical;outline:none}
+.cloud-paste button{margin-top:1.4mm;border:1px solid var(--sky-2);background:#fff;color:var(--navy);font:inherit;
+  font-size:7.4pt;font-weight:700;padding:1.2mm 2mm;border-radius:1.4mm;cursor:pointer}
+.cloud-paste button:hover{background:#eef6ff;border-color:var(--navy-3)}
+@media (max-width:520px){ .cloud-form{grid-template-columns:1fr} }
+#cloudWrap{z-index:220}
+
 /* ---------- ⚡ 소견 멘트 (분야별 보호자 안내멘트) ---------- */
 .snip-panel{position:fixed;left:50%;transform:translateX(-50%);top:16mm;z-index:140;
   width:min(202mm,calc(100vw - 8mm));max-height:calc(100vh - 26mm);
@@ -641,13 +670,14 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       <button class="tb-btn" id="btnTempSave" title="지금 작성 중인 검진서를 환자 이름으로 임시저장합니다 (사진 포함 · 이 브라우저에만 저장)">💾 임시저장</button>
       <button class="tb-btn" id="btnTempList" title="임시저장한 검진서 목록 — 여러 환자를 동시에 보관하고 골라 불러옵니다">📂 임시저장 목록 <b id="tempCount">(0건)</b></button>
       <div class="arc-panel" id="tmpPanel">
-        <div class="arc-head"><b>📂 임시저장 목록</b><button type="button" class="arc-x" id="tmpClose" title="닫기">✕</button></div>
+        <div class="arc-head"><b>📂 임시저장 목록</b><button type="button" class="arc-cloud" id="tmpCloud" title="Supabase 클라우드에 연결하면 다른 PC·폰에서도 같은 임시저장 목록을 엽니다">☁️ 클라우드 연결</button><button type="button" class="arc-x" id="tmpClose" title="닫기">✕</button></div>
         <div class="arc-cur" id="tmpCur"></div>
         <div class="arc-list" id="tmpList"></div>
         <div class="tmp-io">
           <button type="button" id="tmpExport">⤓ 이 기기 파일로 내보내기(.json)</button>
           <button type="button" id="tmpImport">⤒ 파일에서 불러오기</button>
-          <div class="tmp-note">파일을 카톡·USB·메일로 옮기면 다른 PC에서도 그대로 열립니다 · 기기 간 자동 동기화는 WeCare EMR에서</div>
+          <button type="button" id="tmpCloudSync" title="클라우드에 저장된 임시저장 목록을 지금 다시 받아 옵니다">☁️ 지금 동기화</button>
+          <div class="tmp-note">☁️ 클라우드에 연결하면 진료실 PC·폴드 어디서 열어도 같은 목록이 뜹니다 · 파일(.json)은 카톡·USB·메일로 옮길 때</div>
         </div>
       </div>
     </div>
@@ -668,7 +698,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     <button class="tb-btn primary" id="btnPrint">🖨️ 인쇄 / PDF 저장</button>
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span id="tbStatusText">준비됨</span>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261214-3</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261214-4</span></div>
 </div>
 
 <!-- ⚡ 소견 멘트 패널 (화면 전용 — 인쇄에는 나오지 않는다) -->
@@ -791,8 +821,45 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
 </div>
 
+<!-- ☁️ 클라우드 임시저장 설정 (화면 전용 · 인쇄에는 나오지 않는다) -->
+<div class="ocrw screen-only no-print" id="cloudWrap" hidden>
+  <div class="ocrbox" role="dialog" aria-label="☁️ 클라우드 임시저장 연결">
+    <div class="ocr-head">
+      <b>☁️ 클라우드 임시저장 연결</b>
+      <span class="mini">WeCare EMR 과 같은 Supabase · 넣은 값은 이 브라우저에만 저장됩니다</span>
+      <button type="button" class="ocr-x" id="cloudClose" title="닫기 (Esc)">✕</button>
+    </div>
+    <div class="cloud-state" id="cloudState">아직 연결하지 않았습니다</div>
+    <div class="cloud-form">
+      <label for="cloudUrl">Supabase URL</label>
+      <input id="cloudUrl" type="url" placeholder="https://프로젝트id.supabase.co" autocomplete="off" spellcheck="false">
+      <label for="cloudKey">Anon key</label>
+      <input id="cloudKey" type="password" placeholder="eyJhbGciOi… (공개 anon 키)" autocomplete="off" spellcheck="false">
+      <label for="cloudEmail">이메일</label>
+      <input id="cloudEmail" type="email" placeholder="EMR 로그인 이메일" autocomplete="username" spellcheck="false">
+      <label for="cloudPw">비밀번호</label>
+      <input id="cloudPw" type="password" placeholder="EMR 로그인 비밀번호 (저장하지 않습니다)" autocomplete="current-password">
+    </div>
+    <div class="cloud-note">EMR 설정 화면에 넣은 <b>Supabase URL·anon key</b>와 같은 값을 쓰면 됩니다.
+      로그인 토큰만 이 브라우저에 보관하고 비밀번호는 저장하지 않습니다 · 만료되면 자동으로 갱신합니다.<br>
+      저장 위치는 <b>WeCare EMR 과 같은 attachments 표</b>이고, 작성기 초안은 <b>☁️ 표시</b>로 구분되어 EMR의 진료 사진·결과서 목록에는 섞이지 않습니다.</div>
+    <details class="cloud-paste" id="cloudPasteBox">
+      <summary>EMR 설정 JSON 붙여넣기 (URL·키를 손으로 안 쳐도 됩니다)</summary>
+      <textarea id="cloudJson" spellcheck="false" placeholder='{"mode":"supabase","supabaseUrl":"https://…supabase.co","supabaseKey":"eyJ…"}'></textarea>
+      <button type="button" id="cloudJsonApply">JSON 읽어 채우기</button>
+    </details>
+    <div class="ocr-foot">
+      <button type="button" class="ocr-btn primary" id="cloudGo">☁️ 연결하기</button>
+      <button type="button" class="ocr-btn" id="cloudTest">연결 확인</button>
+      <button type="button" class="ocr-btn" id="cloudOff">연결 해제</button>
+      <span class="mini" id="cloudMsg"></span>
+    </div>
+  </div>
+</div>
+
 <div class="synctip screen-only no-print" id="syncTip">
-  <span>💡 이 작성기는 <b>이 기기(브라우저)에만 임시저장</b>됩니다. 진료실 PC·데스크 PC·폴드에서 <b>같은 목록을 자동으로</b> 쓰려면 <b>WeCare EMR</b>의 건강검진서에서 저장하세요 — 클라우드에 저장되어 어느 기기에서든 그대로 열립니다.</span>
+  <span id="cloudBarText">☁️ <b>클라우드 미연결</b> — 연결하면 진료실 PC·데스크 PC·폴드에서 <b>같은 임시저장 목록</b>을 엽니다 (WeCare EMR 과 같은 계정)</span>
+  <button type="button" class="go" id="syncCloudBtn">☁️ 클라우드 연결</button>
   <a href="https://wecare-emr-app.vercel.app" target="_blank" rel="noopener">WeCare EMR 열기 ↗</a>
   <button type="button" class="x" id="syncTipClose" title="안내 닫기">✕</button>
 </div>
@@ -4706,11 +4773,20 @@ function tempExport(rec){
 }
 function tempRemove(rec){
   if(!rec) return;
-  if(!confirm('임시저장 「' + tempLabel(rec) + '」을 지울까요?\n(지운 뒤에는 되돌릴 수 없습니다)')) return;
+  var cloudOn = cloudReady();
+  if(!confirm('임시저장 「' + tempLabel(rec) + '」을 지울까요?\n' + (cloudOn ? '(☁️ 클라우드에 저장된 같은 검진서도 함께 지워집니다 · ' : '(') + '되돌릴 수 없습니다)')) return;
   tempDel(rec.id).then(function(){
     tempRefreshCount();
     tempRender();
-    toast('임시저장에서 지웠습니다');
+    toast(cloudOn ? '임시저장에서 지웠습니다 — ☁️ 클라우드도 지우는 중…' : '임시저장에서 지웠습니다');
+    if(!cloudOn) return;
+    cloudRemoveRow(rec).then(function(){
+      toast('☁️ 클라우드에서도 지웠습니다');
+      tempRefreshCount(); tempRender();
+    }, function(err){
+      toast('☁️ 클라우드 삭제 실패 — ' + String((err && err.message) || err));
+      status('☁️ 클라우드 삭제 실패 (이 기기에서는 지움)', true);
+    });
   });
 }
 function tempSave(){
@@ -4723,7 +4799,10 @@ function tempSave(){
     /* 같은 환자 · 같은 검진일이면 새로 쌓지 않고 그 항목을 갱신 */
     var cur = identityOf(rec);
     var dups = (list || []).filter(function(r){ return identityOf(r) === cur; });
-    if(dups.length) rec.id = dups[0].id;
+    if(dups.length){
+      rec.id = dups[0].id;
+      if(dups[0].cloudId) rec.cloudId = dups[0].cloudId;   /* 클라우드에서는 같은 행을 덮어쓴다 */
+    }
     return tempPut(rec).then(function(mode){
       if(!mode){ toast('임시저장하지 못했습니다 — 저장 공간을 확인해 주세요'); return; }
       if(dups.length > 1){
@@ -4731,8 +4810,27 @@ function tempSave(){
       }
       tempRefreshCount();
       if(tempPanel && tempPanel.classList.contains('open')) tempRender();
-      toast('💾 「' + tempLabel(rec) + '」 임시저장했습니다');
-      status('임시저장됨 · ' + tempLabel(rec), false);
+      if(cloudReady()){
+        /* 이 기기 저장은 끝났고, 클라우드에도 곧바로 올린다(결과는 따로 알린다) */
+        status('☁️ 클라우드에 저장 중…', false);
+        cloudPush(rec).then(function(r){
+          if(!r) return;
+          toast(r.slim
+            ? '☁️ 클라우드에 저장 — 사진은 용량이 커서 이 기기에만 보관'
+            : '☁️ 「' + tempLabel(rec) + '」 클라우드에 저장했습니다');
+          status('☁️ 클라우드 저장됨 · ' + nowLabel(), false);
+          cloudPaint();
+          if(tempPanel && tempPanel.classList.contains('open')) tempRender();
+        }, function(err){
+          var msg = String((err && err.message) || err || '');
+          toast('☁️ 클라우드 저장 실패 — 이 기기에는 저장됨' + (msg ? ' · ' + msg : ''));
+          status('☁️ 클라우드 저장 실패 (이 기기에는 저장됨)', true);
+          cloudPaint();
+        });
+      }else{
+        toast('💾 「' + tempLabel(rec) + '」 임시저장했습니다');
+        status('임시저장됨 · ' + tempLabel(rec), false);
+      }
     });
   });
 }
@@ -4750,24 +4848,33 @@ function tempRender(){
   box.textContent = '';
   tempAll().then(function(list){
     box.textContent = '';
+    var rows = tempMerged(list);
     var el = $('#tempCount');
-    if(el) el.textContent = '(' + (list || []).length + '건)';
-    if(!list || !list.length){
+    if(el) el.textContent = '(' + rows.length + '건)';
+    if(!rows.length){
       var e = doc.createElement('div');
       e.className = 'arc-empty';
-      e.textContent = '아직 임시저장한 검진서가 없습니다. 환자 정보를 입력한 뒤 위의 💾 임시저장을 누르면 이름·나이·저장시각으로 목록에 남습니다.';
+      e.textContent = '아직 임시저장한 검진서가 없습니다. 환자 정보를 입력한 뒤 위의 💾 임시저장을 누르면 이름·나이·저장시각으로 목록에 남습니다' +
+        (cloudReady() ? ' (☁️ 클라우드에 연결되어 있으면 다른 기기에서 저장한 것도 함께 뜹니다)' : '');
       box.appendChild(e);
       return;
     }
-    list.slice().sort(function(a, b){ return (b.at || 0) - (a.at || 0); }).forEach(function(rec){
+    rows.forEach(function(it){
+      var rec = it.rec;
       var row = doc.createElement('div');
-      row.className = 'arc-row'; row.setAttribute('data-tmp', rec.id);
+      row.className = 'arc-row' + (it.cloud ? ' cloud' : ''); row.setAttribute('data-tmp', rec.id);
       var m = doc.createElement('div'); m.className = 'm';
-      var nn = doc.createElement('div'); nn.className = 'n'; nn.textContent = tempLabel(rec);
+      var nn = doc.createElement('div'); nn.className = 'n';
+      if(it.cloud){
+        var tag = doc.createElement('span'); tag.className = 'arc-cloudtag'; tag.textContent = '☁️';
+        nn.appendChild(tag);
+      }
+      nn.appendChild(doc.createTextNode(tempLabel(rec)));
       var ss = doc.createElement('div'); ss.className = 's';
       var ph = ((rec.payload && rec.payload.photos) || []).length;
       ss.textContent = '검진일 ' + (rec.dateKey || '-') + ' · 사진 ' + ph + '장' +
-        ((rec.payload && rec.payload.photosSkipped) ? ' (사진 미포함)' : '');
+        ((rec.payload && rec.payload.photosSkipped) ? ' (사진 미포함)' : '') +
+        (it.cloud ? (it.newer ? ' · ☁️ 다른 기기에서 최근 저장' : ' · ☁️ 클라우드') : '');
       m.appendChild(nn); m.appendChild(ss);
       var b1 = doc.createElement('button'); b1.type = 'button'; b1.setAttribute('data-act', 'load'); b1.textContent = '불러오기';
       var b3 = doc.createElement('button'); b3.type = 'button'; b3.setAttribute('data-act', 'export'); b3.title = '이 항목을 .json 파일로 내보내기 (다른 기기로 옮길 때)'; b3.textContent = '⤓ 파일';
@@ -4785,6 +4892,7 @@ function tempToggle(force){
   if(open){
     if(arcPanel && arcPanel.classList.contains('open')) toggleArchive(false);
     tempRender();
+    cloudSync(false);            /* 목록을 열 때마다 클라우드와 맞추어 본다 */
     tempPanel.style.left = '';
     var r = tempPanel.getBoundingClientRect();
     var vw = doc.documentElement.clientWidth, pad = 8, shift = 0;
@@ -4841,7 +4949,8 @@ if(tempPanel){
     var id = row ? row.getAttribute('data-tmp') : '';
     var rec = null;
     tempAll().then(function(list){
-      (list || []).forEach(function(r){ if(r.id === id) rec = r; });
+      var rec = null;
+      tempMerged(list).forEach(function(it){ if(it.rec.id === id) rec = it.rec; });
       if(!rec) return;
       if(btn.getAttribute('data-act') === 'load') tempLoad(rec);
       else if(btn.getAttribute('data-act') === 'export') tempExport(rec);
@@ -4854,13 +4963,451 @@ doc.addEventListener('click', function(e){
   if(e.target.closest('#tmpPanel') || e.target.closest('#btnTempList')) return;
   tempToggle(false);
 });
-function tempBootSoon(){ setTimeout(tempRefreshCount, 60); }
+function tempBootSoon(){ setTimeout(tempRefreshCount, 60); cloudBootSoon(); }
 if(doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', tempBootSoon);
 else tempBootSoon();
+
+/* ======================================================================
+   ☁️ 클라우드 임시저장 — Supabase attachments 표에 함께 저장
+   · 원장님이 설정 창에서 넣은 Supabase URL·anon key·로그인 토큰만 이 브라우저의
+     localStorage('wecare-checkup-cloud-v1')에 둔다. 공개 페이지(checkup.html) 소스에는
+     URL·키·이메일·환자 정보를 절대 넣지 않는다 — wecarevet/wecarevet 는 공개 저장소다.
+   · WeCare EMR 과 같은 표·같은 계정을 쓰되 mime 을
+     'application/vnd.wecare.checkup-draft+json' 으로 달리해 EMR 결과서·진료 사진과
+     섞이지 않게 한다(EMR 목록은 mime 이 checkup+json 인 행만 읽는다).
+   · 행 본문은 memo(JSON) 하나. 작성기 초안은 patients 표의 환자와 연결되지 않으므로
+     patient_id 는 비우고, data_url·thumb_url·storage_path 도 비워 EMR 사진함·자료 보관함
+     필터(dataUrl||thumbUrl||storagePath)에 걸리지 않게 한다.
+   · 행 id 는 '환자이름|검진일' 해시로 정해, 어느 기기에서 저장해도 같은 행을 덮어쓴다.
+   ====================================================================== */
+var CLOUD_LS = 'wecare-checkup-cloud-v1';
+var CLOUD_MIME = 'application/vnd.wecare.checkup-draft+json';
+var CLOUD_NAME = '건강검진 결과안내서 (작성기 임시저장)';
+var CLOUD_CAP = 6 * 1024 * 1024;        /* 한 행 본문 상한 — 넘으면 사진을 빼고 글만 올린다 */
+var cloudCfg = cloudReadCfg();
+var cloudRows = [];                     /* 마지막으로 받아 둔 클라우드 목록 */
+var cloudSyncAt = 0, cloudSyncing = false, cloudSyncErr = '';
+
+function cloudReadCfg(){
+  try{
+    var o = JSON.parse(localStorage.getItem(CLOUD_LS) || 'null');
+    if(!o || typeof o !== 'object') return { url:'', anonKey:'', session:null };
+    var s = (o.session && o.session.access_token) ? o.session : null;
+    return { url:String(o.url || ''), anonKey:String(o.anonKey || ''), session:s };
+  }catch(e){ return { url:'', anonKey:'', session:null }; }
+}
+function cloudWriteCfg(){
+  try{ localStorage.setItem(CLOUD_LS, JSON.stringify(cloudCfg)); }catch(e){}
+}
+function cloudEmail(){ return String(((cloudCfg.session || {}).user || {}).email || ''); }
+function cloudReady(){ return !!(cloudCfg && cloudCfg.url && cloudCfg.anonKey && cloudCfg.session && cloudCfg.session.access_token); }
+function cloudBase(){ return String((cloudCfg && cloudCfg.url) || '').replace(/\/+$/, ''); }
+function cloudExpired(){
+  var s = cloudCfg.session || {};
+  var at = Number(s.expires_at || 0) * 1000;
+  return !at || Date.now() > at - 60000;
+}
+
+/* 응답 본문(JSON)과 오류문을 한 번에 — 네트워크 오류는 그대로 reject 된다 */
+function cloudRead(res){
+  return res.text().then(function(t){
+    var b = null;
+    try{ b = t ? JSON.parse(t) : null; }catch(e){ b = null; }
+    return { res:res, body:b, text:t };
+  });
+}
+function cloudFail(o){
+  var b = o.body, msg = '';
+  if(b && typeof b === 'object'){
+    var cand = b.error_description || b.msg || b.message || b.hint || b.error || '';
+    if(typeof cand === 'string') msg = cand;
+    else if(cand) msg = JSON.stringify(cand);
+  }else if(typeof o.text === 'string' && o.text.length < 300) msg = o.text;
+  if(!msg && o.res.status === 401) msg = '로그인이 만료되었습니다 — 다시 연결해 주세요';
+  if(!msg && o.res.status === 404) msg = '주소에 해당하는 표를 찾지 못했습니다 — Supabase URL 을 확인해 주세요';
+  if(!msg) msg = 'HTTP ' + o.res.status;
+  var e = new Error(String(msg));
+  e.status = o.res.status; e.body = b; e.text = o.text;
+  return e;
+}
+
+/* 만료된 토큰은 refresh_token 으로 자동 갱신 — 성공하면 cloudCfg.session 을 새 값으로 */
+function cloudRefresh(){
+  var s = cloudCfg.session || {};
+  if(!s.refresh_token) return Promise.reject(new Error('다시 연결해 주세요'));
+  return fetch(cloudBase() + '/auth/v1/token?grant_type=refresh_token', {
+    method:'POST',
+    headers:{ 'Content-Type':'application/json', apikey: cloudCfg.anonKey },
+    body: JSON.stringify({ refresh_token: s.refresh_token })
+  }).then(cloudRead).then(function(o){
+    if(!o.res.ok) throw cloudFail(o);
+    var next = o.body || {};
+    if(!next.access_token) throw new Error('토큰을 받지 못했습니다');
+    if(!next.refresh_token) next.refresh_token = s.refresh_token;
+    if(next.expires_at == null && next.expires_in) next.expires_at = Math.floor(Date.now() / 1000) + Number(next.expires_in);
+    cloudCfg.session = next; cloudWriteCfg();
+    return next;
+  });
+}
+
+function cloudCall(path, opts, retried){
+  opts = opts || {};
+  function run(){
+    var h = { apikey: cloudCfg.anonKey, Authorization: 'Bearer ' + String((cloudCfg.session || {}).access_token || '') };
+    if(opts.body) h['Content-Type'] = 'application/json';
+    if(opts.headers){ Object.keys(opts.headers).forEach(function(k){ h[k] = opts.headers[k]; }); }
+    return fetch(cloudBase() + path, { method: opts.method || 'GET', headers: h, body: opts.body });
+  }
+  var pre = (cloudExpired() && (cloudCfg.session || {}).refresh_token) ? cloudRefresh().catch(function(){}) : Promise.resolve();
+  return pre.then(run).then(function(res){
+    if(res.status === 401 && !retried && (cloudCfg.session || {}).refresh_token){
+      return cloudRefresh().then(function(){ return cloudCall(path, opts, true); });
+    }
+    return cloudRead(res).then(function(o){
+      if(!o.res.ok) throw cloudFail(o);
+      return o.body;
+    });
+  });
+}
+
+/* 이메일·비밀번호 로그인 — 비밀번호는 저장하지 않고 토큰만 받는다 */
+function cloudSignIn(url, key, email, pw){
+  return fetch(String(url).replace(/\/+$/, '') + '/auth/v1/token?grant_type=password', {
+    method:'POST',
+    headers:{ 'Content-Type':'application/json', apikey: key },
+    body: JSON.stringify({ email:email, password:pw })
+  }).then(cloudRead).then(function(o){
+    if(!o.res.ok){
+      if(o.res.status === 400 || o.res.status === 401) throw new Error('이메일 또는 비밀번호가 맞지 않습니다');
+      throw cloudFail(o);
+    }
+    var s = o.body || {};
+    if(!s.access_token) throw new Error('로그인 응답에 토큰이 없습니다');
+    if(s.expires_at == null && s.expires_in) s.expires_at = Math.floor(Date.now() / 1000) + Number(s.expires_in);
+    return s;
+  });
+}
+
+/* attachments 행 → 작성기 목록 레코드 (모양이 다르면 null) */
+function cloudParseRow(row){
+  if(!row || !row.memo) return null;
+  var d = null;
+  try{ d = JSON.parse(row.memo); }catch(e){ return null; }
+  if(!d || typeof d !== 'object' || !d.payload) return null;
+  var p = d.payload;
+  var at = Number(d.at || 0);
+  if(!at && row.updated_at) at = Date.parse(row.updated_at) || 0;
+  return { id:String(row.id || ''), name:String(d.name || p.name || ''), age:String(d.age || ''),
+           dateKey:String(d.dateKey || p.dateKey || ''), at:at, payload:p,
+           photosSkipped: !!(d.photosSkipped || p.photosSkipped), updatedAt:String(row.updated_at || '') };
+}
+function cloudList(){
+  var q = 'select=id,name,memo,updated_at,taken_at&mime=eq.' + encodeURIComponent(CLOUD_MIME) +
+          '&order=updated_at.desc&limit=500';
+  return cloudCall('/rest/v1/attachments?' + q).then(function(rows){
+    var list = Array.isArray(rows) ? rows : [];
+    cloudRows = list.map(cloudParseRow).filter(function(r){ return !!r; });
+    cloudSyncAt = Date.now(); cloudSyncErr = '';
+    return cloudRows;
+  });
+}
+
+/* 목록 패널을 열 때·저장/삭제 뒤에 조용히 맞춰 본다 */
+function cloudSync(loud){
+  if(!cloudReady()){ cloudPaint(); return Promise.resolve(cloudRows); }
+  if(cloudSyncing) return Promise.resolve(cloudRows);
+  cloudSyncing = true; cloudPaint();
+  return cloudList().then(function(rows){
+    cloudSyncing = false; cloudPaint();
+    if(tempPanel && tempPanel.classList.contains('open')) tempRender();
+    if(loud) toast('☁️ 클라우드 ' + rows.length + '건을 받아 왔습니다');
+    return rows;
+  }, function(err){
+    cloudSyncing = false;
+    cloudSyncErr = String((err && err.message) || err || '동기화 실패');
+    cloudPaint();
+    if(loud){ toast('☁️ 클라우드 동기화 실패 — ' + cloudSyncErr); status('☁️ 클라우드 동기화 실패', true); }
+    return cloudRows;
+  });
+}
+
+/* 상단 배지·목록 머리·설정 창의 상태를 한 번에 칠한다 */
+function cloudPaint(){
+  var on = cloudReady();
+  var state = on
+    ? ('연결됨 · ' + (cloudEmail() || '계정') + (cloudSyncing ? ' · 동기화 중…' : (cloudSyncErr ? ' · 오류: ' + cloudSyncErr : (cloudSyncAt ? ' · ' + tempAtLabel(cloudSyncAt) + ' 동기화' : ''))))
+    : (cloudCfg && cloudCfg.url ? '로그인 필요 — 이메일·비밀번호로 연결해 주세요' : '아직 연결하지 않았습니다');
+  var b = $('#tmpCloud');
+  if(b){ b.textContent = '☁️ ' + (on ? '클라우드 연결됨' : '클라우드 연결'); b.classList.toggle('on', on); }
+  var s = $('#cloudState'); if(s) s.textContent = state;
+  var bar = $('#cloudBarText');
+  if(bar){
+    bar.textContent = on
+      ? ('☁️ 클라우드 연결됨 · ' + (cloudEmail() || '계정') + ' — 💾 임시저장하면 어느 기기에서든 📂 임시저장 목록에 뜹니다')
+      : '☁️ 클라우드 미연결 — 연결하면 진료실 PC·데스크 PC·폴드에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정)';
+  }
+  var go = $('#syncCloudBtn');
+  if(go) go.textContent = on ? '☁️ 설정' : '☁️ 클라우드 연결';
+  var tip = $('#syncTip');
+  if(tip) tip.classList.toggle('on', on);
+}
+
+/* '이름|검진일' 이 같으면 같은 행 — 어느 기기에서 저장해도 덮어쓴다 */
+function cloudHash(str){
+  var s = String(str || ''), h = 2166136261;
+  for(var i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = (h * 16777619) >>> 0; }
+  return ('0000000' + h.toString(16)).slice(-8);
+}
+function cloudDraftId(rec){
+  var day = String((rec && rec.dateKey) || '').replace(/[^0-9]/g, '').slice(0, 8);
+  return 'ckdraft_' + (day || '00000000') + '_' + cloudHash(identityOf(rec));
+}
+function cloudSlimPayload(p){
+  var out = {};
+  Object.keys(p || {}).forEach(function(k){ out[k] = p[k]; });
+  out.photos = []; out.photosSkipped = true;
+  out.pd = ((p && p.pd) || []).map(function(b){ return { id:(b && b.id) || '', desc:(b && b.desc) || '', photos:[] }; });
+  return out;
+}
+function cloudBytes(o){
+  var s = '{}';
+  try{ s = JSON.stringify(o); }catch(e){ return 0; }
+  try{ return new Blob([s]).size; }catch(e){ return s.length * 2; }
+}
+function cloudBody(id, doc){
+  return { id:id, patient_id:null, visit_id:null, name:CLOUD_NAME, mime:CLOUD_MIME,
+           data_url:'', thumb_url:'', storage_path:'', memo:JSON.stringify(doc),
+           taken_at: doc.dateKey ? (doc.dateKey + 'T00:00:00') : null, author:'',
+           updated_at:new Date().toISOString() };
+}
+function cloudPushRow(id, doc){
+  return cloudCall('/rest/v1/attachments?on_conflict=id', {
+    method:'POST',
+    headers:{ Prefer:'resolution=merge-duplicates,return=representation' },
+    body: JSON.stringify([cloudBody(id, doc)])
+  });
+}
+/* 임시저장 한 건을 클라우드에 upsert — 사진이 너무 크면(상한 초과·413) 사진만 빼고 다시 */
+function cloudPush(rec){
+  if(!cloudReady() || !rec || !rec.payload) return Promise.resolve(null);
+  var id = rec.cloudId || cloudDraftId(rec);
+  function docFor(slim){
+    return { kind:'checkup-draft', v:1, app:'wecare-checkup-editor',
+             name: rec.name || '', age: rec.age || '', dateKey: rec.dateKey || '',
+             at: rec.at || Date.now(), photosSkipped: !!slim,
+             payload: slim ? cloudSlimPayload(rec.payload) : rec.payload };
+  }
+  var doc = docFor(false), slim = false;
+  if(cloudBytes(doc) > CLOUD_CAP){ slim = true; doc = docFor(true); }
+  return cloudPushRow(id, doc).catch(function(err){
+    if(slim) throw err;
+    if(!(err && (err.status === 413 || err.status === 414 || /too large|payload|exceed|size/i.test(String(err.message || ''))))) throw err;
+    slim = true;
+    return cloudPushRow(id, docFor(true));
+  }).then(function(){
+    rec.cloudId = id;
+    var key = identityOf(rec), hit = false;
+    (cloudRows || []).forEach(function(r){
+      if(r.id === id || identityOf(r) === key){
+        r.id = id; r.name = rec.name; r.age = rec.age; r.dateKey = rec.dateKey; r.at = rec.at;
+        r.payload = rec.payload; r.photosSkipped = slim; hit = true;
+      }
+    });
+    if(!hit){
+      cloudRows.unshift({ id:id, name:rec.name, age:rec.age, dateKey:rec.dateKey, at:rec.at,
+                          payload:rec.payload, photosSkipped:slim, updatedAt:new Date().toISOString() });
+    }
+    cloudSyncAt = Date.now(); cloudSyncErr = '';
+    return { id:id, slim:slim };
+  });
+}
+/* 같은 환자이름·검진일 행을 클라우드에서 지운다(예전 id 가 남아 있으면 그것도) */
+function cloudRemoveRow(rec){
+  if(!cloudReady() || !rec) return Promise.resolve(false);
+  var ids = [rec.cloudId || cloudDraftId(rec)], key = identityOf(rec);
+  (cloudRows || []).forEach(function(r){ if(identityOf(r) === key && ids.indexOf(r.id) < 0) ids.push(r.id); });
+  return Promise.all(ids.map(function(x){
+    return cloudCall('/rest/v1/attachments?id=eq.' + encodeURIComponent(x), { method:'DELETE' });
+  })).then(function(){
+    cloudRows = (cloudRows || []).filter(function(r){ return ids.indexOf(r.id) < 0; });
+    cloudPaint();
+    return true;
+  });
+}
+
+/* 임시저장 목록 — 로컬(IndexedDB) + 클라우드 병합(같은 환자면 최신 쪽 내용) */
+function tempMerged(list){
+  var out = [], byIdent = {};
+  (list || []).forEach(function(r){
+    var it = { rec:r, cloud:false, newer:false };
+    out.push(it); byIdent[identityOf(r)] = it;
+  });
+  (cloudRows || []).forEach(function(cr){
+    var key = identityOf(cr), hit = byIdent[key];
+    if(!hit){
+      out.push({ rec:{ id:'c:' + cr.id, name:cr.name, age:cr.age, dateKey:cr.dateKey, at:cr.at,
+                        payload:cr.payload, cloudId:cr.id, photosSkipped:cr.photosSkipped },
+                 cloud:true, newer:false });
+      return;
+    }
+    hit.cloud = true;
+    if((cr.at || 0) > (hit.rec.at || 0)){
+      /* 다른 기기에서 더 최근에 저장 — 그 내용을 보여 준다 */
+      hit.rec = { id:hit.rec.id, name:cr.name, age:cr.age, dateKey:cr.dateKey, at:cr.at,
+                  payload:cr.payload, cloudId:cr.id, photosSkipped:cr.photosSkipped };
+      hit.newer = true;
+    }else{
+      hit.rec.cloudId = cr.id;
+    }
+  });
+  out.sort(function(a, b){ return (b.rec.at || 0) - (a.rec.at || 0); });
+  return out;
+}
+
+/* ---------- 설정 창 ---------- */
+function cloudOpen(force){
+  var w = $('#cloudWrap');
+  if(!w) return;
+  var on = (typeof force === 'boolean') ? force : w.hasAttribute('hidden');
+  if(!on){ w.setAttribute('hidden', ''); return; }
+  $('#cloudUrl').value = cloudCfg.url || '';
+  $('#cloudKey').value = cloudCfg.anonKey || '';
+  $('#cloudEmail').value = cloudEmail();
+  $('#cloudPw').value = '';
+  $('#cloudMsg').textContent = '';
+  w.removeAttribute('hidden');
+  cloudPaint();
+  setTimeout(function(){ var f = $('#cloudUrl'); if(f && !f.value) f.focus(); }, 40);
+}
+function cloudNote(msg){ var el = $('#cloudMsg'); if(el) el.textContent = msg; }
+
+function cloudConnect(){
+  var url = String($('#cloudUrl').value || '').trim().replace(/\/+$/, '');
+  var key = String($('#cloudKey').value || '').trim();
+  var email = String($('#cloudEmail').value || '').trim();
+  var pw = String($('#cloudPw').value || '');
+  var btn = $('#cloudGo');
+  if(!/^https:\/\/\S+$/i.test(url)){ cloudNote('URL 은 https://프로젝트id.supabase.co 형식으로 넣어 주세요'); return; }
+  if(!key){ cloudNote('anon key 를 넣어 주세요'); return; }
+  if(!email || !pw){ cloudNote('이메일·비밀번호를 넣거나, 아래 EMR 설정 JSON 을 붙여넣어 주세요'); return; }
+  btn.disabled = true; cloudNote('연결하는 중…');
+  cloudSignIn(url, key, email, pw).then(function(sess){
+    cloudCfg = { url:url, anonKey:key, session:sess };
+    cloudWriteCfg();
+    $('#cloudPw').value = '';
+    cloudPaint();
+    return cloudList().then(function(rows){
+      cloudNote('연결되었습니다 · 클라우드 임시저장 ' + rows.length + '건');
+      toast('☁️ 클라우드에 연결했습니다 — 다른 기기와 같은 목록을 씁니다');
+      status('☁️ 클라우드 ' + rows.length + '건 · ' + nowLabel(), false);
+      cloudOpen(false);
+      tempRefreshCount();
+      if(tempPanel && tempPanel.classList.contains('open')) tempRender();
+    }, function(err){
+      cloudNote('로그인은 되었지만 목록을 읽지 못했습니다 — ' + String((err && err.message) || err));
+    });
+  }).catch(function(err){
+    cloudNote(String((err && err.message) || err || '연결하지 못했습니다'));
+  }).then(function(){ btn.disabled = false; });
+}
+
+function cloudApplyJson(){
+  var raw = String($('#cloudJson').value || '').trim();
+  if(!raw){ cloudNote('붙여넣을 JSON 이 없습니다'); return; }
+  var o = null;
+  try{ o = JSON.parse(raw); }catch(e){ cloudNote('JSON 형식이 아닙니다 — { } 부터 끝까지 그대로 붙여넣어 주세요'); return; }
+  if(!o || typeof o !== 'object'){ cloudNote('JSON 형식이 아닙니다'); return; }
+  var url = String(o.supabaseUrl || o.supabase_url || o.url || o.SUPABASE_URL || '').trim();
+  var key = String(o.supabaseKey || o.anon_key || o.anonKey || o.SUPABASE_ANON_KEY || o.key || '').trim();
+  var cand = (o.session && typeof o.session === 'object') ? o.session : ((o.access_token && o.refresh_token) ? o : null);
+  var sess = null;
+  if(cand && cand.access_token){
+    sess = { access_token:String(cand.access_token), refresh_token:String(cand.refresh_token || ''),
+             expires_at:Number(cand.expires_at || 0) || null, user:(cand.user || {}) };
+    if(!sess.expires_at && cand.expires_in) sess.expires_at = Math.floor(Date.now() / 1000) + Number(cand.expires_in);
+  }
+  if(!url && !key && !sess){ cloudNote('supabaseUrl · supabaseKey 를 찾지 못했습니다 (EMR 설정 JSON 형식)'); return; }
+  if(url) $('#cloudUrl').value = url;
+  if(key) $('#cloudKey').value = key;
+  if(sess){
+    cloudCfg = { url: ($('#cloudUrl').value || '').trim().replace(/\/+$/, ''), anonKey: ($('#cloudKey').value || '').trim(), session:sess };
+    cloudWriteCfg(); cloudPaint();
+    $('#cloudEmail').value = cloudEmail();
+    cloudNote('토큰까지 읽었습니다 — 바로 클라우드 목록을 씁니다');
+    cloudList().then(function(rows){
+      cloudNote('연결되었습니다 · 클라우드 임시저장 ' + rows.length + '건');
+      cloudOpen(false); tempRefreshCount();
+      if(tempPanel && tempPanel.classList.contains('open')) tempRender();
+    }, function(err){ cloudNote('토큰은 읽었지만 목록을 읽지 못했습니다 — ' + String((err && err.message) || err)); });
+  }else{
+    cloudNote('URL·키를 넣었습니다 — 이메일·비밀번호를 넣고 ☁️ 연결하기를 누르거나, 토큰까지 들어 있는 JSON 을 붙여주세요');
+  }
+}
+
+function cloudTestConn(){
+  var url = String($('#cloudUrl').value || '').trim().replace(/\/+$/, '');
+  var key = String($('#cloudKey').value || '').trim();
+  if(!url || !key){ cloudNote('URL 과 anon key 를 먼저 넣어 주세요'); return; }
+  if(!cloudReady() || !cloudCfg.session){ cloudNote('이메일·비밀번호로 먼저 연결해 주세요 (토큰이 필요합니다)'); return; }
+  var prev = cloudCfg;
+  cloudCfg = { url:url, anonKey:key, session:prev.session };
+  cloudNote('표를 확인하는 중…');
+  cloudCall('/rest/v1/attachments?select=id&limit=1').then(function(rows){
+    cloudCfg = prev; cloudWriteCfg();
+    cloudNote('연결 OK — attachments 표를 읽었습니다 (' + (Array.isArray(rows) ? rows.length : 0) + '행)');
+  }, function(err){
+    cloudCfg = prev; cloudWriteCfg();
+    cloudNote('연결 실패 — ' + String((err && err.message) || err));
+  });
+}
+
+function cloudDisconnect(){
+  if(!cloudCfg.session && !cloudCfg.url){ cloudNote('연결된 상태가 아닙니다'); return; }
+  if(!confirm('☁️ 클라우드 연결을 끊을까요?\n(이 기기의 임시저장 목록은 그대로 남고, 클라우드에 저장된 초안도 지우지 않습니다)')) return;
+  var s = cloudCfg.session;
+  cloudCfg.session = null;
+  cloudWriteCfg();
+  cloudRows = []; cloudSyncAt = 0; cloudSyncErr = '';
+  cloudPaint();
+  cloudNote('연결을 끊었습니다 (URL·키는 다음 연결을 위해 남겨 두었습니다)');
+  toast('☁️ 클라우드 연결을 끊었습니다');
+  if(s && s.access_token){
+    fetch(cloudBase() + '/auth/v1/logout', { method:'POST', headers:{ apikey: cloudCfg.anonKey, Authorization:'Bearer ' + s.access_token } }).catch(function(){});
+  }
+  tempRefreshCount();
+  if(tempPanel && tempPanel.classList.contains('open')) tempRender();
+}
+
+function cloudBootSoon(){
+  setTimeout(function(){
+    cloudPaint();
+    if(cloudReady()) cloudSync(false);
+  }, 900);
+}
+
+$('#tmpCloud').addEventListener('click', function(e){ e.stopPropagation(); cloudOpen(true); });
+$('#tmpCloudSync').addEventListener('click', function(e){ e.stopPropagation(); if(!cloudReady()){ cloudOpen(true); return; } cloudSync(true); });
+$('#cloudClose').addEventListener('click', function(){ cloudOpen(false); });
+$('#cloudWrap').addEventListener('click', function(e){ if(e.target === $('#cloudWrap')) cloudOpen(false); });
+$('#cloudGo').addEventListener('click', cloudConnect);
+$('#cloudTest').addEventListener('click', cloudTestConn);
+$('#cloudOff').addEventListener('click', cloudDisconnect);
+$('#cloudJsonApply').addEventListener('click', cloudApplyJson);
+$('#cloudPw').addEventListener('keydown', function(e){ if(e.key === 'Enter'){ e.preventDefault(); cloudConnect(); } });
+$('#syncCloudBtn').addEventListener('click', function(){ cloudOpen(true); });
+
+/* 테스트·점검용 (값 자체가 아니라 상태만 노출한다) */
+window.__wcCloud = {
+  ready: cloudReady,
+  email: cloudEmail,
+  rows: function(){ return (cloudRows || []).slice(); },
+  state: function(){ return { url: cloudCfg.url, hasKey: !!cloudCfg.anonKey, email: cloudEmail(), at: cloudSyncAt, err: cloudSyncErr }; }
+};
 
 /* 검사지 · 카톡 창은 Esc 로 닫기 */
 doc.addEventListener('keydown', function(e){
   if(e.key !== 'Escape') return;
+  if($('#cloudWrap') && !$('#cloudWrap').hasAttribute('hidden')){ cloudOpen(false); return; }
   if(labIsOpen()){ labOpen(false); return; }
   if(kakaoIsOpen()){ kakaoOpen(false); return; }
   if(qfPanelOpen()){ qfToggle(false); }

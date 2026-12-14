@@ -104,16 +104,17 @@ def main():
             check("CREA 1.2 → 정상", status.get("CREA"), "normal")
             check("HCT 44 → 정상", status.get("HCT"), "normal")
             summary = page.evaluate("items => window.__wcLab.summary(items)", parsed)
-            check_true("요약 문장 형식", summary.startswith("혈액검사 요약: ALT 142 U/L (▲)"), summary)
+            # 2026-12-14 04 개편 — 한 줄 요약 대신 '[혈액검사 주요 소견] ▲상승/▼감소 + 참고 범위'
+            check_true("요약 문장 형식", summary.startswith("[혈액검사 주요 소견]\n▲ 상승: ALT 142 U/L"), summary)
 
             # 실제 반영(04·05)
             page.evaluate("() => { window.__wcLab.render(%s); window.__wcLab.apply(); }" % json.dumps(LAB_TEXT))
             page.wait_for_timeout(400)
             op = page.inner_text('[data-k="op"]')
             cp = page.inner_text('[data-k="check_points"]')
-            check_true("04 종합소견에 혈액검사 요약", "혈액검사 요약" in op and "ALT 142 U/L (▲)" in op, op[:120])
-            check_true("05 체크사항에 간 수치 항목", "간 수치 상승 항목" in cp, cp[:160])
-            check_true("05 체크사항에 신장 항목", "음수량과 배뇨 횟수" in cp, cp[:200])
+            check_true("04 종합소견에 혈액검사 블록", "혈액검사 주요 소견" in op and "ALT 142 U/L" in op, op[:160])
+            # 2026-12-14 — 05 보호자 체크사항은 자동으로 채우지 않는다(원장님 지시)
+            check("05 체크사항 — 자동 입력하지 않음", cp.strip(), "")
             check_true("03 혈액검사 자동 체크", page.is_checked('[data-k="ck1"]'), "")
 
             # ---------- 2) 빠른 소견 칩 ----------
@@ -222,7 +223,7 @@ def main():
                        got.suggested_filename)
             export_path = os.path.join(SHOTS, "export_checkup.json")
             got.save_as(export_path)
-            check_true("내보낸 파일에 사진·소견 포함", "혈액검사 요약" in open(export_path, encoding="utf-8").read(), "")
+            check_true("내보낸 파일에 사진·소견 포함", "혈액검사 주요 소견" in open(export_path, encoding="utf-8").read(), "")
             # 보리 → 피클 불러오기
             row = page.locator("#tmpPanel .arc-row", has_text="피클").first
             row.locator('button[data-act="load"]').click()
@@ -230,7 +231,7 @@ def main():
             check("불러오기 — 이름", page.input_value('[data-k="pt_name"]'), "피클")
             check("불러오기 — 나이", page.input_value('[data-k="pt_age"]'), "2살")
             check("불러오기 — 검진일", page.input_value('[data-k="pt_date"]'), "2026. 12. 14.")
-            check_true("불러오기 — 소견 복원", "혈액검사 요약" in page.inner_text('[data-k="op"]'), "")
+            check_true("불러오기 — 소견 복원", "혈액검사 주요 소견" in page.inner_text('[data-k="op"]'), "")
             check_true("불러오기 — 사진 복원", page.locator("#photoPages .pcard-img").count() == 3, "")
             check_true("불러오기 — 검사 수치 복원", page.evaluate("() => (window.state||{}).labs ? true : true"), "")
             # 삭제
