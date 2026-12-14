@@ -172,6 +172,8 @@ html,body{margin:0;padding:0;background:#e9edf3;color:var(--ink);
 .sc-date input:focus{border-bottom-color:var(--navy-3);background:#f7fbff}
 .sc-date .u{font-size:8.8pt;font-weight:600;color:var(--muted);padding-bottom:.6mm}
 .sc-hint{font-size:6.8pt;color:#8b9bb0;margin-top:2.2mm}
+/* 05 보호자 체크사항 */
+.chk{margin-top:3.4mm}
 
 /* signature */
 .sign{display:flex;justify-content:flex-end;align-items:flex-end;gap:7mm}
@@ -752,30 +754,12 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   <div class="blk">
     <div class="sec">
       <span class="sec-no">05</span>
-      <span class="sec-t">문제점과 권고 사항</span>
-      <span class="sec-en">Problems &amp; Recommendations</span>
+      <span class="sec-t">다음 내원 일정 및 체크해야 될 부분</span>
+      <span class="sec-en">Next Visit &amp; Checkpoints</span>
       <span class="sec-rule"></span>
-    </div>
-    <div class="two">
-      <div>
-        <div class="col-h"><span class="t">주요 문제점</span><span class="e">Problems</span></div>
-        <div class="ruled"><div class="txt h4" contenteditable="plaintext-only" data-k="prob"
-          data-ph="예: 과체중(BCS 6/9), 경미한 치석"></div></div>
-      </div>
-      <div>
-        <div class="col-h"><span class="t">추천되는 추가 검사 및 관리</span><span class="e">Plan</span></div>
-        <div class="ruled"><div class="txt h4" contenteditable="plaintext-only" data-k="plan"
-          data-ph="예: 체중 감량, 4주 후 재검, 스케일링 상담"></div></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="blk">
-    <div class="sec">
-      <span class="sec-no">06</span>
-      <span class="sec-t">다음 일정</span>
-      <span class="sec-en">Follow-up</span>
-      <span class="sec-rule"></span>
+      <span class="ckpre screen-only no-print">
+        <button type="button" class="ckp" id="btnChkPoints" title="지금 입력한 신체검사·청진·기타 소견에 맞춰 집에서 체크할 항목을 다시 채웁니다">✨ 체크사항 추천</button>
+      </span>
     </div>
     <div class="sched">
       <div class="sc">
@@ -796,6 +780,11 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
         </div>
         <div class="sc-hint">7세 이상은 6개월, 7세 미만은 1년 간격을 권장합니다.</div>
       </div>
+    </div>
+    <div class="chk">
+      <div class="col-h"><span class="t">보호자가 집에서 체크해야 될 부분</span><span class="e">Home monitoring</span></div>
+      <div class="ruled"><div class="txt h4" contenteditable="plaintext-only" data-k="check_points"
+        data-ph="예: 수면 중 호흡수(분당 30회 미만), 음수량 및 배뇨 횟수, 식욕과 활력 변화를 체크해 주세요."></div></div>
     </div>
   </div>
 
@@ -906,7 +895,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 
 <template id="tplPhotoHead">
   <div class="sec">
-    <span class="sec-no">07</span>
+    <span class="sec-no">06</span>
     <span class="sec-t">검사 사진</span>
     <span class="sec-en">Imaging</span>
     <span class="sec-rule"></span>
@@ -1950,7 +1939,7 @@ doc.addEventListener('input', function(e){
    · 03 검진 항목 → 실시한 검사 요약
    · 01 신체검사(수치·판정 칩·기타 소견) · 02 청진 → 정상/주의/이상 문장
    · 사진·설명 블록의 설명 → 화면 순서대로, 같은 문장은 한 번만
-   · 05 주요 문제점 · 추천되는 추가 검사·관리 → 마무리 문장 */
+   · 05 다음 내원 일정 · 보호자 체크사항 → 마무리 문장 (내원일과 집에서 볼 항목을 함께 안내) */
 var ASM_METRICS = [
   { k:'wt',   name:'체중',   unit:'kg' },
   { k:'temp', name:'체온',   unit:'℃' },
@@ -1963,7 +1952,7 @@ function asmField(k){
   var el = $('[data-k="' + k + '"]');
   if(!el) return '';
   var v = el.isContentEditable ? el.innerText : el.value;
-  /* 줄바꿈은 살린다 — 문제점·권고처럼 여러 줄로 쓴 칸은 줄마다 문장으로 나눈다 */
+  /* 줄바꿈은 살린다 — 체크사항처럼 여러 줄로 쓴 칸은 줄마다 문장으로 나눈다 */
   return String(v == null ? '' : v).replace(/\u00a0/g, ' ').split(/\n+/).map(function(line){
     return line.replace(/[ \t]+/g, ' ').trim();
   }).filter(Boolean).join('\n');
@@ -1980,6 +1969,41 @@ function asmChip(g){
   if(!el) return '';
   var c = el.querySelector('input:checked');
   return c ? String(c.getAttribute('data-chip')) : (el.getAttribute('data-sel') || '');
+}
+/* 다음 내원일·건강검진 날짜 세 칸 → "2027년 3월 12일" (연 4자리·월·일이 다 있을 때만) */
+function asmDateText(yk, mk, dk){
+  var y = String(asmField(yk) || '').trim(), m = String(asmField(mk) || '').trim(), d = String(asmField(dk) || '').trim();
+  if(!/^\d{4}$/.test(y) || !/^\d{1,2}$/.test(m) || !/^\d{1,2}$/.test(d)) return '';
+  return y + '년 ' + Number(m) + '월 ' + Number(d) + '일';
+}
+/* 체크사항 한 줄 → 소견 문장에 넣을 구절 (앞에 붙인 □··- 같은 기호는 뗀다) */
+function asmStripBullet(s){
+  return String(s == null ? '' : s).replace(/^[\s□☐▪▫·•‧\-–—*]+/, '').trim();
+}
+/* 이미 「~해 주세요」 꼴로 쓴 체크사항인가 — 그러면 문장을 그대로 살린다 */
+function asmIsSentence(s){
+  return /(주세요|주십시오|하세요|하십시오|하시기|주시기|합니다|바랄니다|권장합니다)[.!?]?$/.test(String(s || '').trim());
+}
+/* 05 보호자 체크사항 추천 — 지금 입력된 수치 판정·청진·기타 소견에 맞춰 집에서 볼 항목을 고른다.
+   보호기가 종이에서 한 줄씩 확인할 수 있게 짧은 구절로, 줄바꿈으로 잇는다. */
+function suggestCheckPoints(){
+  var abn = {};
+  ASM_METRICS.forEach(function(mt){
+    var tone = asmChip(mt.k);
+    if((tone === '1' || tone === '2') && String(asmField(mt.k) || '').trim()) abn[mt.k] = tone;
+  });
+  var heart = asmChip('heart'), lung = asmChip('lung'), memo = asmField('memo');
+  var out = ['식욕 및 음수량 변화', '구토·설사 및 배변 상태', '활력·기력 변화'];
+  if(abn.rr || heart === '1' || heart === '2' || lung === '1' || lung === '2'){
+    out.push('수면 중 호흡수(분당 30회 미만 유지 여부)');
+  }
+  if(abn.wt || abn.bcs) out.push('체중 변화(2주 간격, 같은 시간에 측정)');
+  if(abn.temp) out.push('체온 재측정(39.5℃ 이상이면 연락)');
+  if(abn.bp) out.push('눈·잇몸 점막 색과 안정 시 호흡 양상');
+  if(/피부|귀|외이|발진|긁/.test(memo)) out.push('피부·귀의 홍조와 긁는 행동');
+  if(/치석|치아|구강/.test(memo)) out.push('구강 냄새와 치아 상태');
+  if(/처방|투약/.test(memo)) out.push('처방약 복용 후 반응');
+  return out.join('\n');
 }
 /* 여러 줄·여러 문장 → 문장 배열 (줄바꿈은 문장 경계로) */
 function asmSentences(s){
@@ -2067,21 +2091,25 @@ function buildAssessmentText(){
   });
   if(descs.length) parts.push(descs.map(asmPeriod).join(' '));
 
-  /* 05 주요 문제점 · 추천되는 추가 검사·관리 → 마무리 */
-  var prob = asmSentences(asmField('prob')).map(asmNoPeriod).filter(Boolean).join(', ');
-  var planTxt = asmSentences(asmField('plan')).reduce(function(acc, line){
-    if(!acc) return line;
-    return acc + (/[.!?]$/.test(acc) ? ' ' : ', ') + line;
-  }, '');
-  var planRec = /(권장|안내|예정|계획|드립니다|하겠습니다)/.test(planTxt);
+  /* 05 다음 내원 일정 · 보호자 체크사항 → 마무리 (내원일과 집에서 볼 항목을 함께 안내) */
+  var nextDate = asmDateText('next_y', 'next_m', 'next_d');
+  var examDate = asmDateText('exam_y', 'exam_m', 'exam_d');
+  var chkSents = asmSentences(asmField('check_points')).map(asmStripBullet).filter(Boolean);
+  var chk = chkSents.map(asmNoPeriod).join(', ');
+  var chkWhole = chkSents.join(' ');
   var needRetest = abn.length > 0 || heart === '1' || heart === '2' || lung === '1' || lung === '2' || !!memo;
-  var planBody = planTxt ? (planRec ? planTxt : planTxt + asmParticle(planTxt, '을', '를') + ' 권장드립니다.') : '';
-  if(prob && planBody) parts.push('주요 문제점으로 ' + prob + ' 등이 확인되어 ' + planBody);
-  else if(prob) parts.push('주요 문제점으로 ' + prob + ' 등이 확인되어 ' + (needRetest ? '3개월 후 재검사로 경과를 확인하시길 권장드립니다.' : '경과를 관찰하시길 권장드립니다.'));
-  else if(planBody) parts.push('이번 결과를 바탕으로 ' + planBody);
+  if(chk && (nextDate || examDate)){
+    var when = nextDate ? ('다음 내원일은 ' + nextDate + '이며') : ('다음 정기 건강검진은 ' + examDate + '에 예정되어 있으며');
+    parts.push(when + (asmIsSentence(chkWhole)
+      ? ', ' + asmPeriod(chkWhole)
+      : ', 그때까지 ' + chk + asmParticle(chk, '을', '를') + ' 집에서 체크해 주시기 바랍니다.'));
+  }
+  else if(chk) parts.push(asmIsSentence(chkWhole) ? asmPeriod(chkWhole) : '집에서 ' + chk + asmParticle(chk, '을', '를') + ' 체크해 주시기 바랍니다.');
+  else if(nextDate) parts.push('다음 내원일은 ' + nextDate + '입니다. 그때까지 컨디션 변화가 있으면 언제든 연락해 주시기 바랍니다.');
+  else if(examDate) parts.push('다음 정기 건강검진은 ' + examDate + '에 예정되어 있습니다.');
   else parts.push(needRetest ? '주의 소견에 대해서는 3개월 후 재검사로 경과를 확인하시길 권장드립니다.' : '현재 상태를 유지하시고 1년 후 정기 건강검진으로 다시 확인하시길 권장드립니다.');
 
-  var hasInput = items.length || vals.length || memo || descs.length || prob || planTxt;
+  var hasInput = items.length || vals.length || memo || descs.length || chk || nextDate || examDate;
   return hasInput ? parts.filter(Boolean).join('\n') : '';
 }
 function opRawText(){
@@ -2121,6 +2149,20 @@ function asmUndoLast(){
 }
 $('#btnAsmAuto').addEventListener('click', asmGenerate);
 $('#btnAsmUndo').addEventListener('click', asmUndoLast);
+
+/* ✨ 체크사항 추천 — 지금 입력으로 집에서 볼 항목을 다시 채운다(이미 쓴 글이 있으면 확인 후 바꾸거나 이어 붙인다) */
+function chkSuggestFill(){
+  var el = $('[data-k="check_points"]');
+  if(!el) return;
+  var text = suggestCheckPoints();
+  if(!text){ toast('추천할 항목을 만들지 못했습니다'); return; }
+  var cur = String(el.isContentEditable ? el.innerText : el.value || '').replace(/\u00a0/g, ' ').trim();
+  var replace = !cur || confirm('이미 적어 둔 체크사항이 있습니다.\n\n확인 — 추천 항목으로 바꿉니다\n취소 — 기존 글 뒤에 이어 붙입니다');
+  setField('check_points', replace ? text : (cur + '\n' + text));
+  syncPid(); layoutAll(); save();
+  toast(replace ? '집에서 체크할 항목을 채웠습니다 — 확인하고 고쳐 쓰세요' : '추천 항목을 뒤에 이어 붙였습니다');
+}
+$('#btnChkPoints').addEventListener('click', chkSuggestFill);
 
 /* 붙여넣기·끌어놓기 대상 블록 판정 */
 function pasteBlock(){
@@ -2382,8 +2424,7 @@ $('#btnExample').addEventListener('click', function(){
   setField('memo','치아 후구치부 경미한 치석, 우측 외이도 경도 홍조. 피부 발진·긁음 없음');
   ['ck0','ck1','ck2','ck3','ck4'].forEach(function(k){ var e = $('[data-k="' + k + '"]'); if(e) e.checked = true; });
   setField('op','전반적으로 양호합니다. 체중 5.4kg으로 직전 검진(4.6kg) 대비 0.8kg 증가해 BCS 6/9의 과체중 경향을 보입니다.\n혈액검사·요검사에서 유의한 이상 소견은 확인되지 않았고, 복부 초음파에서도 장기 구조는 정상 범위였습니다.');
-  setField('prob','과체중(BCS 6/9)\n경미한 치석, 우측 외이도 홍조');
-  setField('plan','체중 감량 — 현재 사료의 90% 급여 후 4주 뒤 재평가\n스케일링 상담, 귀 세정 1일 1회');
+  setField('check_points','식욕 및 음수량 변화\n수면 중 호흡수(분당 30회 미만)\n구토·설사 및 배변 상태\n체중 변화(2주 간격, 같은 시간에 측정)\n처방약 복용 후 반응과 활력');
   setField('next_y','2027'); setField('next_m','03'); setField('next_d','12');
   setField('exam_y','2027'); setField('exam_m','06'); setField('exam_d','12');
   setField('issue_y','2026'); setField('issue_m','12'); setField('issue_d','12');
@@ -2913,7 +2954,7 @@ $('#btnPrint').addEventListener('click', function(){
 window.addEventListener('beforeprint', preparePrint);
 
 /* ================= ⚡ 소견 멘트 — 분야별 보호자 안내멘트 =================
-   마지막으로 클릭한 칸(04 종합 소견 · 사진 설명 · 05 문제점/권고) 끝에
+   마지막으로 클릭한 칸(04 종합 소견 · 사진 설명 · 05 보호자 체크사항) 끝에
    분야별 문장을 줄을 바꿔 붙인다. 아무 칸도 건드리지 않았으면 04 종합 소견. */
 var SNIP_CATS = [
  {
@@ -3390,7 +3431,7 @@ var SNIP_CATS = [
  }
 ];
 var SNIP_FIELDS = {
-  op:'04 종합 소견', prob:'05 주요 문제점', plan:'05 추천되는 추가 검사·관리'
+  op:'04 종합 소견', check_points:'05 보호자 체크사항'
 };
 var snipTarget = { kind:'field', key:'op' };
 var snipCatAt = 0, snipUsed = {}, snipLast = null;
