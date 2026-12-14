@@ -73,6 +73,16 @@ html,body{margin:0;padding:0;background:#e9edf3;color:var(--ink);
 .sec-en{font-size:6.9pt;font-weight:600;color:#9daec3;letter-spacing:.19em;text-transform:uppercase;padding-top:1mm}
 .sec-rule{flex:1;height:1px;background:linear-gradient(90deg,var(--line) 0%,rgba(214,224,235,.12) 100%)}
 .sec-side{font-size:7.3pt;font-weight:600;color:var(--muted);padding-top:1mm}
+/* 검진 항목 프리셋 — 화면에서만 보이고 인쇄물에는 나오지 않는다 */
+.ckpre{margin-left:2mm;display:flex;align-items:center;gap:1.5mm}
+.ckp{appearance:none;border:1px solid #c6d6e7;background:#f3f8fd;color:var(--navy);font:inherit;
+  font-size:7.7pt;font-weight:700;line-height:1.45;padding:.9mm 2.4mm;border-radius:1.5mm;cursor:pointer;
+  white-space:nowrap;transition:background .12s,border-color .12s}
+.ckp:hover{background:#e4eefa;border-color:#9cbad9}
+.ckp.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.ckp.primary:hover{background:var(--navy-2)}
+.ckp.off{background:transparent;border-color:#dae3ee;color:#7b8b9f;font-weight:600}
+.ckp.off:hover{background:#f1f5fa}
 .body{padding:0 14mm}
 
 /* ---------- metric cards ---------- */
@@ -407,6 +417,8 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   .pcap .t:focus,.pcap .c:focus,.ruled .txt:focus,.pcard input:focus,.m-v input:focus,.sc-date input:focus,
   .sign-lines .date input:focus,.memo input:focus,.check .mini:focus,.pcap .t,.pcap .c{background:transparent!important}
   .vbody{overflow:hidden}
+  /* 수치를 비워 둔 카드(심박·호흡 등)는 빈 수치줄과 단위만 남기지 않는다 — 판정 칩만 깔끔하게 */
+  .m.blank-v .m-v,.m.blank-v .m-u{display:none!important}
 }
 </style>
 </head>
@@ -603,6 +615,11 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
         <span class="sec-en">Performed</span>
         <span class="sec-rule"></span>
         <span class="sec-side">실시한 항목에 체크</span>
+        <span class="ckpre screen-only no-print">
+          <button type="button" class="ckp primary" id="ckPresetPremium" title="신체검사 · 혈액검사 · 요검사 · 방사선 · 복부 초음파 5개 항목을 체크합니다">건강검진 프리미엄</button>
+          <button type="button" class="ckp" id="ckPresetCardio" title="프리미엄 5개 + 심초음파 · 심전도(ECG)">심장 정밀</button>
+          <button type="button" class="ckp off" id="ckPresetNone" title="검진 항목을 모두 해제합니다">전체 해제</button>
+        </span>
       </div>
 
       <div class="check">
@@ -868,6 +885,45 @@ function applyChipDefaults(onlyEmpty){
   });
 }
 
+/* 수치 기본값 — 체온 39℃·혈압 수축기 125mmHg 를 기본으로 깔고 판정은 '정상'에서 시작한다.
+   심박수·호흡수는 수치를 비워 두어도 되고(입력은 언제든 가능) 판정만 '정상'으로 둔다. */
+var FIELD_DEFAULTS = { temp:'39', bp:'125' };
+function fieldDefault(k){
+  return Object.prototype.hasOwnProperty.call(FIELD_DEFAULTS, k) ? FIELD_DEFAULTS[k] : '';
+}
+function applyFieldDefaults(){
+  Object.keys(FIELD_DEFAULTS).forEach(function(k){ setField(k, FIELD_DEFAULTS[k]); });
+}
+
+/* 03 검진 항목 — 프리셋과 기본 체크. '건강검진 프리미엄' = 신체·혈액·요·방사선·복부 초음파 */
+var CK_KEYS = ['ck0','ck1','ck2','ck3','ck4','ck5','ck6','ck7','ck8'];
+var CK_PRESETS = {
+  premium: ['ck0','ck1','ck2','ck3','ck4'],
+  cardio:  ['ck0','ck1','ck2','ck3','ck4','ck5','ck6'],
+  none:    []
+};
+var CK_DEFAULT = CK_PRESETS.premium;
+function ckOnDefault(k){ return CK_DEFAULT.indexOf(k) >= 0; }
+function applyCheckKeys(keys){
+  CK_KEYS.forEach(function(k){
+    var el = $('[data-k="' + k + '"]');
+    if(el) el.checked = keys.indexOf(k) >= 0;
+  });
+  if(keys.indexOf('ck8') < 0) setField('ck_etc', '');
+}
+function applyCkDefaults(){ applyCheckKeys(CK_DEFAULT); }
+
+/* 수치를 비운 카드 — 인쇄에서 빈 수치줄·단위가 남지 않도록 표시 */
+var METRIC_KEYS = ['wt','temp','hr','rr','bp','bcs'];
+function syncMetricBlank(){
+  METRIC_KEYS.forEach(function(k){
+    var el = $('[data-k="' + k + '"]');
+    if(!el || !el.closest) return;
+    var card = el.closest('.m');
+    if(card) card.classList.toggle('blank-v', String(el.value == null ? '' : el.value).trim() === '');
+  });
+}
+
 /* ---------------- toast / status ---------------- */
 var toastEl = $('#toast'), toastTimer = null;
 function toast(msg){
@@ -996,9 +1052,10 @@ function payloadWork(p){
     var k = keys[i], v = f[k];
     if(k === 'issue_y') continue;
     if(k.indexOf('chip_') === 0){ if(String(v) !== chipDefault(k.slice(5))) return true; continue; }
+    if(CK_KEYS.indexOf(k) >= 0){ if(!!v !== ckOnDefault(k)) return true; continue; }
     if(typeof v === 'number'){ if(v) return true; continue; }
     var s = String(v == null ? '' : v).replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, '').trim();
-    if(s !== '') return true;
+    if(s !== fieldDefault(k)) return true;
   }
   return false;
 }
@@ -1062,7 +1119,7 @@ function applyPayload(d){
              photos: (Array.isArray(b && b.photos) ? b.photos : []).filter(validPhoto).map(function(ph){
                return { id: ph.id || uid(), src: ph.src }; }) };
   });
-  syncPhotoBtn(); syncPid(); renderPd();
+  syncPhotoBtn(); syncPid(); renderPd(); syncMetricBlank();
   return true;
 }
 
@@ -1900,7 +1957,9 @@ doc.addEventListener('input', function(e){
   }
   if(el.matches('[data-k]')){
     scheduleSave();
-    if(el.getAttribute('data-k').indexOf('pt_') === 0) syncPid();
+    var fk = el.getAttribute('data-k');
+    if(fk.indexOf('pt_') === 0) syncPid();
+    if(METRIC_KEYS.indexOf(fk) >= 0) syncMetricBlank();
   }
 });
 doc.addEventListener('focusout', function(){ setTimeout(function(){ if(needsRelayout()) layoutFlow(); }, 60); });
@@ -1929,6 +1988,9 @@ $('#btnReset').addEventListener('click', function(){
   });
   $$('.chips').forEach(function(g){ chipSelect(g, ''); });
   applyChipDefaults(false);
+  applyFieldDefaults();
+  applyCkDefaults();
+  syncMetricBlank();
   state.photos = [];
   state.photoVisible = true;
   state.pd = [];
@@ -1941,6 +2003,20 @@ $('#btnReset').addEventListener('click', function(){
   toast('초기화했습니다');
   window.scrollTo({ top:0, behavior:'smooth' });
 });
+
+/* ---------------- 검진 항목 프리셋 (03) ---------------- */
+function useCheckPreset(key){
+  var keys = CK_PRESETS[key];
+  if(!keys) return;
+  applyCheckKeys(keys);
+  syncMetricBlank();
+  save();
+  var label = key === 'premium' ? '건강검진 프리미엄' : (key === 'cardio' ? '심장 정밀' : '전체 해제');
+  toast(keys.length ? (label + ' — ' + keys.length + '개 항목을 체크했습니다') : '검진 항목을 모두 해제했습니다');
+}
+$('#ckPresetPremium').addEventListener('click', function(){ useCheckPreset('premium'); });
+$('#ckPresetCardio').addEventListener('click', function(){ useCheckPreset('cardio'); });
+$('#ckPresetNone').addEventListener('click', function(){ useCheckPreset('none'); });
 
 /* ---------------- sample data ---------------- */
 function sampleUltrasound(v){
@@ -2020,9 +2096,9 @@ function hasWork(){
   for(var i=0;i<els.length;i++){
     var el = els[i], k = el.getAttribute('data-k');
     if(k === 'issue_y') continue;
-    if(el.type === 'checkbox'){ if(el.checked) return true; continue; }
+    if(el.type === 'checkbox'){ if(el.checked !== ckOnDefault(k)) return true; continue; }
     var v = el.isContentEditable ? el.innerText : el.value;
-    if(String(v == null ? '' : v).trim() !== '') return true;
+    if(String(v == null ? '' : v).trim() !== fieldDefault(k)) return true;
   }
   return $$('.chips[data-group]').some(function(g){
     return (g.getAttribute('data-sel') || '') !== chipDefault(g.getAttribute('data-group'));
@@ -2073,6 +2149,7 @@ $('#btnExample').addEventListener('click', function(){
   state.photoVisible = true;
   snipResetState();
   syncPhotoBtn();
+  syncMetricBlank();
   renderPd();
   layoutAll(); save();
   toast('예시 데이터를 불러왔습니다');
@@ -2779,7 +2856,8 @@ snipRender();
 function boot(){
   var restored = load();
   blocks = buildFlowList();        // 04 뒤에 사진·설명 블록을 끼운 순서로 페이지 나눔
-  if(!restored) applyChipDefaults(false);
+  if(!restored){ applyChipDefaults(false); applyFieldDefaults(); applyCkDefaults(); }
+  syncMetricBlank();
   if(!$('[data-k="issue_y"]').value) $('[data-k="issue_y"]').value = String(new Date().getFullYear());
   syncPhotoBtn();
   layoutAll();
