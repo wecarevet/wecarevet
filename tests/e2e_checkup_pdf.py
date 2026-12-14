@@ -159,10 +159,12 @@ def run(playwright, mobile=False):
     page.wait_for_timeout(600)
     op = page.evaluate("() => (document.querySelector('[data-k=\"op\"]') || {}).innerText || ''")
     cp = page.evaluate("() => (document.querySelector('[data-k=\"check_points\"]') || {}).innerText || ''")
-    check_true("글자 PDF — 04 요약 반영", op.startswith("혈액검사 요약: ALT 142 U/L (▲)"), op[:80])
-    check_true("글자 PDF — 05 간 항목", "간 수치 상승 항목" in cp, cp[:80])
-    check_true("글자 PDF — 05 신장 항목", "음수량과 배뇨 횟수" in cp, cp[:120])
-    check_true("글자 PDF — 05 췌장(리파제) 항목", "구토·복통" in cp, cp[:160])
+    check_true("글자 PDF — 04 첫 줄", op.split("\n")[0] == "[혈액검사 주요 소견]", op[:120])
+    check_true("글자 PDF — 상승 줄에 참고 범위", any(l.startswith("▲ 상승: ") and "(참고 " in l for l in op.split("\n")), op[:200])
+    check_true("글자 PDF — ALT 수치·참고 범위", "ALT 142 U/L (참고 " in op, op[:200])
+    check_true("글자 PDF — 예전 한 줄 요약 아님", "혈액검사 요약:" not in op, op[:120])
+    check_true("글자 PDF — 04 블록은 하나만", op.count("[혈액검사 주요 소견]") == 1, op[:200])
+    check("글자 PDF — 05 보호자 체크사항은 비워 둔다", cp.strip(), "")
     check("글자 PDF — 환자 기본정보 한 번에 반영", patient_fields(page), {
         "pt_name": "RUI", "pt_breed": "개 / Pomeranian", "pt_sex": "중성화 수컷",
         "pt_age": "7세", "pt_date": "2026. 12. 14."})
@@ -182,6 +184,10 @@ def run(playwright, mobile=False):
     check_true("겹치는 칸 — 안내에 유지 표시", "그대로" in page.evaluate(
         "() => (document.querySelector('#labStatus') || {}).textContent || ''"),
         page.inner_text("#labStatus"))
+    op2 = page.evaluate("() => (document.querySelector('[data-k=\"op\"]') || {}).innerText || ''")
+    check_true("다시 넣어도 04 블록은 하나", op2.count("[혈액검사 주요 소견]") == 1, op2[:200])
+    check_true("05 는 그대로 비어 있음", "간 수치 상승 항목" not in page.evaluate(
+        "() => (document.querySelector('[data-k=\"check_points\"]') || {}).innerText || ''"))
 
     page.click("#btnLabOcr")
     page.wait_for_selector("#labWrap", state="visible", timeout=5000)
@@ -224,7 +230,7 @@ def run(playwright, mobile=False):
         page.click("#labApply")
         page.wait_for_timeout(600)
         op2 = page.evaluate("() => (document.querySelector('[data-k=\"op\"]') || {}).innerText || ''")
-        check_true("스캔 PDF — 04 요약 반영", op2.startswith("혈액검사 요약:"), op2[:80])
+        check_true("스캔 PDF — 04 요약 반영", op2.startswith("[혈액검사 주요 소견]"), op2[:80])
 
     check("콘솔 오류 없음", [e for e in errors if "favicon" not in e.lower()], [])
     ctx.close()

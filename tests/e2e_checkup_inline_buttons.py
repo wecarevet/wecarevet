@@ -159,7 +159,7 @@ def main():
             page.evaluate("() => { window.__wcLab.render(%s); window.__wcLab.apply(); }" % json.dumps(
                 "ALT 142 U/L 10 - 100\nBUN 38 mg/dL 7 - 27\n"))
             page.wait_for_timeout(400)
-            check_true("검사지 반영 — 04 소견", "혈액검사 요약" in page.inner_text('[data-k="op"]'))
+            check_true("검사지 반영 — 04 소견", "[혈액검사 주요 소견]" in page.inner_text('[data-k="op"]'))
 
             # ---------- 인쇄 ----------
             page.emulate_media(media="print")

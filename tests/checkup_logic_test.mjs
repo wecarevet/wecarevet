@@ -167,7 +167,7 @@ const datePart = slice('function isoParts', 'function quickDateApply');
 const kakaoPart = slice('function buildKakaoText', 'function kakaoOpen');
 const helper = 'function trimNum(n){ return String(Math.round(n * 100) / 100).replace(/\\.0+$/, ""); }\n';
 const labCode = helper + parsePart + labPart + datePart + kakaoPart +
-  '\nreturn { labParseText, labSummaryText, labCareLines, labJudge, isoAddDays, isoAddMonths, buildKakaoText, labParsePatientMeta };';
+  '\nreturn { labParseText, labSummaryText, labJudge, isoAddDays, isoAddMonths, buildKakaoText, labParsePatientMeta };';
 const LAB = new Function('$', 'state', 'toast', 'syncPid', 'layoutAll', 'save', 'asmSentences',
   labCode)($, state, toast, syncPid, layoutAll, save, (s) => {
     const out = [];
@@ -278,13 +278,27 @@ check('비율 표기 — BUN/CREA 는 CREA 로 읽지 않는다',
   LAB.labParseText('BUN/CREA Ratio 22\nBUN 38 mg/dL 7 - 27', 'dog').map((x) => x.key), ['BUN']);
 check('단위가 L 로 끝나도 낮음으로 오판하지 않음',
   LAB.labParseText('K 4.2 mmol/L', 'dog')[0].st, 'normal');
-check('요약 문장 형식', LAB.labSummaryText([{ key: 'ALT', value: 142, unit: 'U/L', st: 'high' }, { key: 'BUN', value: 38, unit: 'mg/dL', st: 'high' }]),
-  '혈액검사 요약: ALT 142 U/L (▲), BUN 38 mg/dL (▲).');
+check('요약 — 상승·감소를 나눈 여러 줄 블록', LAB.labSummaryText([
+  { key: 'BUN', value: 29.2, unit: 'mg/dL', st: 'high', lo: 7, hi: 27 },
+  { key: 'ALT', value: 137, unit: 'U/L', st: 'high', lo: 10, hi: 100 },
+  { key: 'CL', value: 107, unit: 'mmol/L', st: 'low', lo: 109, hi: 122 },
+  { key: 'MCV', value: 59, unit: 'fL', st: 'low', lo: 61, hi: 73 },
+  { key: 'CREA', value: 1.2, unit: 'mg/dL', st: 'normal', lo: 0.5, hi: 1.8 },
+]).split('\n'), [
+  '[혈액검사 주요 소견]',
+  '▲ 상승: BUN 29.2 mg/dL (참고 7~27) · ALT 137 U/L (참고 10~100)',
+  '▼ 감소: CL 107 mmol/L (참고 109~122) · MCV 59 fL (참고 61~73)',
+]);
+check('요약 — 위험 수치를 먼저', LAB.labSummaryText([
+  { key: 'GLU', value: 520, unit: 'mg/dL', st: 'critical', lo: 74, hi: 143 },
+  { key: 'ALT', value: 137, unit: 'U/L', st: 'high', lo: 10, hi: 100 },
+]).split('\n')[1], '▲▲ 위험: GLU 520 mg/dL (참고 74~143)');
+check('요약 — 참고 범위 없으면 콸호 생략', LAB.labSummaryText([{ key: 'PLT', value: 546, unit: '10³/µL', st: 'high' }]),
+  '[혈액검사 주요 소견]\n▲ 상승: PLT 546 10³/µL');
 check('요약 — 이상 없음', LAB.labSummaryText([{ key: 'CREA', value: 1.2, unit: 'mg/dL', st: 'normal' }]),
-  '혈액검사 요약: 이상 수치 없음 (1항목 참고 범위 내).');
-check('체크사항 — 간 항목 중복 제거', LAB.labCareLines([{ key: 'ALT', st: 'high' }, { key: 'ALP', st: 'high' }]),
-  ['간 수치 상승 항목 — 2~4주 후 재검사, 처방약·식이 변화 확인']);
-check('체크사항 — 신장·췌장', LAB.labCareLines([{ key: 'CREA', st: 'high' }, { key: 'LIP', st: 'high' }]).length, 2);
+  '[혈액검사 주요 소견]\n이상 수치 없음 (1항목 참고 범위 내).');
+check('요약 — 예전 한 줄 형식이 아니다', LAB.labSummaryText([{ key: 'ALT', value: 142, unit: 'U/L', st: 'high', lo: 10, hi: 100 }])
+  .includes('혈액검사 요약:'), false);
 check('판정 — 위험 구간', LAB.labJudge('GLU', 520, 'dog', ''), 'critical');
 // 날짜 계산
 check('날짜 — 1/31 +1개월', LAB.isoAddMonths('2026-01-31', 1), '2026-02-28');
@@ -294,7 +308,7 @@ check('날짜 — 윤년 2/29 +1년', LAB.isoAddMonths('2028-02-29', 12), '2029-
 const kak = LAB.buildKakaoText({
   name: '피클', breed: '개 / 포메라니안', age: '2살', date: '2026. 12. 14.',
   op: '전반적으로 양호합니다. 체중이 증가해 과체중 경향을 보입니다.',
-  lab: '혈액검사 요약: ALT 142 U/L (▲).',
+  lab: '혈액검사 주요 소견\n▲ 상승: ALT 142 U/L (참고 10~100)',
   chk: '식욕 및 음수량 변화\n체중 변화(2주 간격)',
   next: '2027년 3월 12일', exam: '2027년 6월 12일',
 });

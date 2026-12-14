@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261214-2';
+window.CHECKUP_BUILD_VERSION = '20261214-3';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -668,7 +668,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     <button class="tb-btn primary" id="btnPrint">🖨️ 인쇄 / PDF 저장</button>
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span id="tbStatusText">준비됨</span>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261214-2</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261214-3</span></div>
 </div>
 
 <!-- ⚡ 소견 멘트 패널 (화면 전용 — 인쇄에는 나오지 않는다) -->
@@ -742,7 +742,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     </div>
     <div class="ocr-drop" id="labDrop">
       <div class="hint">IDEXX(Catalyst·ProCyte·VetConnect) · V200 · PT10V · 스노베 등 <b>혈액·생화학 결과지</b>의 수치 부분이 보이는 화면 캡처·인쇄지 사진·<b>결과지 PDF</b>를 넣어 주세요.<br>
-        수치를 읽어 개·고양이 참고 범위와 대조한 뒤, 이상 수치만 골라 <b>04 종합소견</b>·<b>05 체크사항</b>에 넣습니다 · 머리말에 적힌 <b>환자·보호자·품종·성별·나이·검사일</b>도 함께 읽어 옵니다 · 사진·PDF는 이 PC 안에서만 처리됩니다.</div>
+        수치를 읽어 개·고양이 참고 범위와 대조한 뒤, 높은 수치(▲)·낮은 수치(▼)를 참고 범위와 함께 <b>04 종합소견</b>에 보기 쉽게 정리해 넣습니다 (05 보호자 체크사항은 직접 쓰거나 ‘체크사항 추천’으로) · 머리말에 적힌 <b>환자·보호자·품종·성별·나이·검사일</b>도 함께 읽어 옵니다 · 사진·PDF는 이 PC 안에서만 처리됩니다.</div>
       <div class="ocr-acts">
         <button type="button" class="ocr-btn primary" id="labPick">사진·PDF 선택</button>
         <button type="button" class="ocr-btn" id="labPasteTip">클립보드 붙여넣기 안내</button>
@@ -766,7 +766,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     <div class="lab-wrap" id="labWrapList" hidden></div>
     <pre class="ocr-raw" id="labRaw" hidden></pre>
     <div class="ocr-foot">
-      <button type="button" class="ocr-btn primary" id="labApply" disabled>04·05에 넣기</button>
+      <button type="button" class="ocr-btn primary" id="labApply" disabled>04에 넣기</button>
       <button type="button" class="ocr-btn" id="labAgain" hidden>다른 검사지로 다시</button>
       <span class="mini" id="labFootNote">인식 결과는 넣기 전에 표에서 직접 고칠 수 있습니다</span>
     </div>
@@ -947,7 +947,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
         <span class="sec-rule"></span>
         <span class="sec-side">실시한 항목에 체크</span>
         <span class="ckpre screen-only no-print">
-          <button type="button" class="ckp lab" id="ckLabLoad" title="혈액·생화학·전해질 검사 결과지(장비 화면·인쇄지 사진·결과지 PDF)에서 수치를 읽어 04 종합소견·05 체크사항에 넣습니다 (사진·PDF는 PC 안에서만 처리)">🧪 검사지 불러오기</button>
+          <button type="button" class="ckp lab" id="ckLabLoad" title="혈액·생화학·전해질 검사 결과지(장비 화면·인쇄지 사진·결과지 PDF)에서 수치를 읽어 04 종합소견에 보기 쉽게 정리해 넣습니다 (사진·PDF는 PC 안에서만 처리)">🧪 검사지 불러오기</button>
           <button type="button" class="ckp primary" id="ckPresetPremium" title="신체검사 · 혈액검사 · 요검사 · 방사선 · 복부 초음파 5개 항목을 체크합니다">건강검진 프리미엄</button>
           <button type="button" class="ckp" id="ckPresetCardio" title="프리미엄 5개 + 심초음파 · 심전도(ECG)">심장 정밀</button>
           <button type="button" class="ckp off" id="ckPresetNone" title="검진 항목을 모두 해제합니다">전체 해제</button>
@@ -1006,7 +1006,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
         <button type="button" class="ckp off" id="btnAsmUndo" hidden title="자동 작성 직전의 글로 되돌립니다">↩ 되돌리기</button>
       </span>
     </div>
-    <div class="ruled"><div class="txt h4" contenteditable="plaintext-only" data-k="op"
+    <div class="ruled"><div class="txt h4" contenteditable="plaintext-only" spellcheck="false" data-k="op"
       data-ph="예: 전반적으로 양호합니다. 체중이 직전 검진보다 증가해 과체중 경향을 보이며, 그 외 유의한 이상 소견은 없었습니다."></div></div>
     <div class="pdadd-row screen-only">
       <button type="button" class="pdaddbtn" id="btnAddPd">＋ 사진·설명 블록 추가</button>
@@ -1056,7 +1056,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     </div>
     <div class="chk">
       <div class="col-h"><span class="t">보호자가 집에서 체크해야 될 부분</span><span class="e">Home monitoring</span></div>
-      <div class="ruled"><div class="txt h4" contenteditable="plaintext-only" data-k="check_points"
+      <div class="ruled"><div class="txt h4" contenteditable="plaintext-only" spellcheck="false" data-k="check_points"
         data-ph="예: 수면 중 호흡수(분당 30회 미만), 음수량 및 배뇨 횟수, 식욕과 활력 변화를 체크해 주세요."></div></div>
     </div>
   </div>
@@ -3231,7 +3231,7 @@ ocrWrap.addEventListener('drop', function(e){
 window.__wcOcr = { parse: parsePlusVet, fixBreed: fixBreed, image: ocrImageFile, asm: buildAssessmentText };
 /* 검사지 파서·판정·반영도 검증에서 부를 수 있게 (사진 없이 텍스트만) */
 window.__wcLab = {
-  parse: labParseText, summary: labSummaryText, care: labCareLines, judge: labJudge,
+  parse: labParseText, summary: labSummaryText, judge: labJudge,
   render: labParseAndRender, apply: labApply, items: function(){ return labItems; },
   addDays: isoAddDays, addMonths: isoAddMonths, kakao: buildKakaoText,
   pdfText: function(file){ return pdfExtractText(file).then(function(r){ return r.text; }); },
@@ -3241,7 +3241,7 @@ window.__wcLab = {
 };
 
 /* ======================================================================
-   🧪 검사 결과지 OCR — 수치 추출 → 원내 참고 범위 판정 → 04·05 반영
+   🧪 검사 결과지 OCR — 수치 추출 → 원내 참고 범위 판정 → 04 종합소견에 정리
    · 장비(IDEXX Catalyst·ProCyte, V200, PT10V, 스노베 등) 화면·인쇄지 사진을 읽는다.
    · 참고 범위는 위케어 원내 기준(개·고양이) — EMR analyzer.js 와 같은 값.
    · 이미지·글자는 브라우저 안에서만 처리되고 어디에도 보내지 않는다.
@@ -3312,32 +3312,7 @@ var LAB_ALIAS = {
   T4:['t4','tt4','thyroxine'], LAC:['lac','lactate','젖산'], NH3:['nh3','ammonia','암모니아'],
   USG:['usg','요비중']
 };
-/* 이상 수치별로 05 보호자 체크사항에 넣을 문구 */
-var LAB_CARE = {
-  liver:'간 수치 상승 항목 — 2~4주 후 재검사, 처방약·식이 변화 확인',
-  kidney:'음수량과 배뇨 횟수 관찰, 2~4주 후 신장 수치 재검사',
-  glucose:'식욕·음수량·체중 변화 관찰, 필요 시 혈당 재측정',
-  wbc:'발열·식욕 저하 등 염증 증상 관찰',
-  rbc:'잇몸·결막 색과 활력 관찰, 빈혈 진행 여부 재검사',
-  plt:'멍·출혈 여부 관찰, 필요 시 혈소판 재검사',
-  protein:'체중과 식욕 관찰, 단백질 상태 재확인',
-  lipid:'체중 관리와 식이 조절(기름진 간식 줄이기)',
-  mineral:'식이·활력 관찰, 필요 시 전해질 재검사',
-  electrolyte:'구토·설사 여부와 음수량 관찰, 전해질 재검사',
-  inflam:'염증 반응 추적 — 1~2주 후 재검사',
-  pancreas:'구토·복통·식욕 저하 관찰, 필요 시 재검사'
-};
-var LAB_CARE_OF = {
-  ALT:'liver', AST:'liver', ALP:'liver', GGT:'liver', TBIL:'liver',
-  BUN:'kidney', CREA:'kidney', SDMA:'kidney', USG:'kidney',
-  GLU:'glucose', FRU:'glucose',
-  WBC:'wbc', NEU:'wbc', LYM:'wbc', MON:'wbc', EOS:'wbc',
-  RBC:'rbc', HGB:'rbc', HCT:'rbc', MCV:'rbc', MCH:'rbc', MCHC:'rbc', RETIC:'rbc',
-  PLT:'plt', MPV:'plt', TP:'protein', ALB:'protein', GLOB:'protein',
-  TCHO:'lipid', TG:'lipid', CA:'mineral', PHOS:'mineral', T4:'mineral',
-  NA:'electrolyte', K:'electrolyte', CL:'electrolyte', TCO2:'electrolyte', LAC:'electrolyte', NH3:'electrolyte',
-  CRP:'inflam', CCRP:'inflam', FSAA:'inflam', LIP:'pancreas', AMY:'pancreas'
-};
+/* 이상 수치 → 05 보호자 체크사항 자동 문구는 없었다 — 05는 원장님이 직접 쓰거나 체크사항 추천 버튼으로만 채운다 */
 var LAB_MARK = { high:'▲', low:'▼', critical:'▲▲', normal:'' };
 /* 소수 한 자리로 인쇄되는데 OCR 이 소수점을 자주 놓치는 항목 — 범위를 벗어났을 때만 10으로 나눠 본다 */
 var LAB_DEC_FIX = { WBC:1, HCT:1, HGB:1, MCV:1, MCH:1, MCHC:1, NEU:1, LYM:1, CREA:1, TP:1, ALB:1, GLOB:1, CA:1, PHOS:1, K:1, TCO2:1, T4:1, LAC:1, MG:1 };
@@ -3705,31 +3680,35 @@ function labRefText(it){
 function labValText(it){
   return trimNum(it.value) + (it.unit ? ' ' + it.unit : '');
 }
-/* "혈액검사 요약: ALT 142 U/L (▲), BUN 38 mg/dL (▲)" */
+/* "[혈액검사 주요 소견]
+     ▲ 상승: BUN 29.2 mg/dL (참고 7~27) · ALT 137 U/L (참고 10~100)
+     ▼ 감소: CL 107 mmol/L (참고 109~122)"
+   — 04 종합소견에 넣을 알기 쉬운 여러 줄 블록(상승·감소를 따로, 참고 범위 콸호) */
 function labSummaryText(items){
   var list = (items || []).filter(function(it){ return isFinite(it.value); });
   if(!list.length) return '';
-  var abn = list.filter(labIsAbn);
-  if(!abn.length) return '혈액검사 요약: 이상 수치 없음 (' + list.length + '항목 참고 범위 내).';
-  var body = abn.map(function(it){
-    return it.key + ' ' + labValText(it) + ' (' + LAB_MARK[it.st] + ')';
-  }).join(', ');
-  var normal = list.length - abn.length;
-  return '혈액검사 요약: ' + body + (normal > 0 ? ' · 그 외 ' + normal + '항목은 참고 범위 내' : '') + '.';
-}
-/* 이상 수치 → 05 보호자 체크사항 문구(중복 제거, 입력 순서) */
-function labCareLines(items){
-  var out = [], seen = {};
-  (items || []).forEach(function(it){
-    if(!labIsAbn(it)) return;
-    var cat = LAB_CARE_OF[it.key];
-    var txt = cat ? LAB_CARE[cat] : '';
-    if(!txt || seen[txt]) return;
-    seen[txt] = 1; out.push(txt);
+  var hi = [], lo = [], crit = [];
+  list.forEach(function(it){
+    if(it.st === 'critical') crit.push(it);
+    else if(it.st === 'high') hi.push(it);
+    else if(it.st === 'low') lo.push(it);
   });
-  return out;
+  if(!hi.length && !lo.length && !crit.length){
+    return '[혈액검사 주요 소견]\n이상 수치 없음 (' + list.length + '항목 참고 범위 내).';
+  }
+  var ref = function(it){
+    if(it.lo == null && it.hi == null) return '';
+    if(it.lo == null) return ' (참고 ≤' + it.hi + ')';
+    if(it.hi == null) return ' (참고 ≥' + it.lo + ')';
+    return ' (참고 ' + it.lo + '~' + it.hi + ')';
+  };
+  var fmt = function(it){ return it.key + ' ' + labValText(it) + ref(it); };
+  var lines = ['[혈액검사 주요 소견]'];
+  if(crit.length) lines.push('▲▲ 위험: ' + crit.map(fmt).join(' · '));
+  if(hi.length) lines.push('▲ 상승: ' + hi.map(fmt).join(' · '));
+  if(lo.length) lines.push('▼ 감소: ' + lo.map(fmt).join(' · '));
+  return lines.join('\n');
 }
-
 /* ---- 검토 표 · 모달 ---- */
 var labWrapEl = $('#labWrap');
 var labStatusEl = $('#labStatus');
@@ -4184,15 +4163,29 @@ function setEditableText(el, v){
   var w = el.closest ? el.closest('.pdblk') : null;
   if(w){ var b = pdFind(w.getAttribute('data-pb')); if(b) b.desc = el.innerText; }
 }
-function putLine(el, text, prefix){
-  if(!el) return 'none';
+/* 04 종합소견에 [혈액검사 주요 소견] 블록을 넣는다
+   · 아직 없으면 문서 끝에 빈 줄 하나를 두고 붙인다
+   · 이미 있으면(예전 '혈액검사 요약: …' 한 줄 포함) 그 자리만 새 블록으로 바꿈다 */
+function putLabBlock(el, block){
+  if(!el || !block) return 'none';
   var cur = String(el.innerText || '').replace(/\u00a0/g, ' ');
-  var lines = cur.split('\n');
-  var i = -1;
-  if(prefix) lines.forEach(function(l, k){ if(l.trim().indexOf(prefix) === 0) i = k; });
-  if(i >= 0){ lines[i] = text; setEditableText(el, lines.join('\n')); return 'replaced'; }
+  var lines = cur.split('\n'), start = -1, end = -1;
+  var isHead = function(l){ return l.indexOf('[혈액검사') === 0 || l.indexOf('혈액검사 요약') === 0; };
+  for(var i = 0; i < lines.length; i++){
+    if(isHead(lines[i].trim())){ start = i; break; }
+  }
+  var blockLines = block.split('\n');
+  if(start >= 0){
+    end = start;
+    if(lines[start].trim().indexOf('[혈액검사') === 0){          /* 예전에 만든 여러 줄 블록까지 같이 교체 */
+      while(end + 1 < lines.length && /^(?:▲|▼|‼|이상 수치|그 외|참고)/.test(lines[end + 1].trim())) end++;
+    }
+    lines.splice.apply(lines, [start, end - start + 1].concat(blockLines));
+    setEditableText(el, lines.join('\n'));
+    return 'replaced';
+  }
   var add = cur.replace(/\s+$/, '');
-  setEditableText(el, add ? (add + '\n' + text) : text);
+  setEditableText(el, add ? (add + '\n\n' + block) : block);
   return 'added';
 }
 function addLineIfMissing(el, text){
@@ -4207,20 +4200,17 @@ function addLineIfMissing(el, text){
   return true;
 }
 
-/* 04 종합소견 + 05 체크사항에 반영 (환자 기본정보도 체크되어 있으면 함께) */
+/* 04 종합소견에 혈액검사 소견 블록을 반영 (환자 기본정보도 체크되어 있으면 함께)
+   · 05 보호자 체크사항은 여기서 건드리지 않는다 — 원장님이 직접 쓰거나 '체크사항 추천' 버튼으로만 */
 function labApply(){
   var picked = labItems.filter(function(it){ return it.pick && isFinite(it.value); });
   var wantPat = labPatWanted();
   if(!picked.length && !wantPat){ toast('넣을 항목을 골라 주세요'); return; }
-  var r1 = '', added = 0;
+  var r1 = '';
   if(picked.length){
     var summary = labSummaryText(picked);
-    var opEl = $('[data-k="op"]'), cpEl = $('[data-k="check_points"]');
-    r1 = putLine(opEl, summary, '혈액검사 요약');
-    var cares = labCareLines(picked);
-    cares.forEach(function(t){ if(addLineIfMissing(cpEl, t)) added++; });
-    var ck1 = $('[data-k="ck1"]');
-    if(ck1) ck1.checked = true;
+    var opEl = $('[data-k="op"]');
+    r1 = putLabBlock(opEl, summary);
     state.labs = labItems.map(function(it){
       return { key:it.key, value:it.value, unit:it.unit, st:it.st, pick:!!it.pick };
     });
@@ -4228,11 +4218,11 @@ function labApply(){
   var pat = wantPat ? labApplyPatient() : { filled:[], kept:0 };
   syncPid(); syncMetricBlank(); layoutAll(); save();
   var msg = picked.length
-    ? ('04 종합소견에 ' + (r1 === 'replaced' ? '요약을 갱신했습니다' : '요약을 넣었습니다') +
-       (added ? ' · 05 체크사항에 ' + added + '줄을 추가했습니다' : ' · 05에 넣을 새 항목이 없었습니다'))
+    ? ('04 종합소견에 혈액검사 소견을 ' + (r1 === 'replaced' ? '갱신했습니다' : '넣었습니다'))
     : '넣을 수치가 없어 환자 기본정보만 채웠습니다';
   if(pat.filled.length) msg += ' · 환자정보 ' + pat.filled.length + '칸';
   if(pat.kept) msg += ' (이미 입력된 ' + pat.kept + '칸은 그대로)';
+  if(picked.length) msg += ' · 05는 직접 쓰세요';
   labSay(msg, 'ok');
   var bits = [];
   if(picked.length) bits.push('검사 수치');
