@@ -80,6 +80,17 @@ check('설명이 겹치는 항목 없음', dupD, []);
 
 // ---------- 1-1) 망상적혈구: 절대 수치(K/µL)와 비율(%)을 갈라 읽는다 ----------
 // ProCyte One 은 RETIC 90.8 K/µL(정상)를 찍는데, 예전에는 RETIC 한 항목(0~1.5 %)으로만 판정해 '높음'이 됐다
+for (const [raw, key, val] of [
+ ['RETIC 1.2 K/µL','RETIC',1.2], ['RETIC 0.8 10^3/uL','RETIC',0.8],
+ ['RETIC 0.8 %','RETICPCT',0.8], ['USG 1.015','USG',1.015], ['USG 1,035','USG',1.035],
+ ['K 12 mmol/L','K',12], ['WBC 120 K/uL','WBC',120]
+]) {
+ const r = api.labParseText(raw,'dog')[0];
+ check(raw,[r?.key,r?.value],[key,val]);
+}
+check('참고 범위만 인쇄된 줄',api.labParseText('ALT 10 - 100','dog'),[]);
+checkTrue('중복값은 검토 표시', !!api.labParseText('ALT 22\nALT 123','dog')[0].review);
+checkTrue('단위 없는 RETIC은 검토 표시', !!api.labParseText('RETIC 1.2','dog')[0].review);
 const r1 = api.labParseText('RETIC 90.8 K/uL 10 - 110', 'dog')[0];
 check('RETIC 90.8 K/µL — 항목', r1.key, 'RETIC');
 check('RETIC 90.8 K/µL — 단위·참고범위', [r1.unit, r1.lo, r1.hi], ['K/µL', 10, 110]);

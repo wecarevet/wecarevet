@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""검진서 작성기(checkup.html) — 전체 혈액검사·보호자 설명·이상 안내문·ChatGPT 프롬프트·다음 검진일 E2E (20261214-9)
+"""검진서 작성기(checkup.html) — 전체 혈액검사·보호자 설명·이상 안내문·ChatGPT 프롬프트·다음 검진일 E2E (20261215-1)
 
 실행: python3 tests/e2e_checkup_lab_notes.py
 필요: playwright(python) + chromium, pymupdf
@@ -283,7 +283,7 @@ def run(playwright):
         page.wait_for_timeout(300)
         check("클라우드 — 위케어 EMR 기본값", page.evaluate("""() => [document.querySelector('#cloudUrl').value,
             document.querySelector('#cloudKey').value, document.querySelector('#cloudEmail').value]"""),
-              ["https://jalkyairkabcnkovpgrb.supabase.co", "sb_publishable_00zqXFG2mlFW2sJJBhDxuA_s0l_BQLN", "doctor@wecare.vet"])
+              ["https://jalkyairkabcnkovpgrb.supabase.co", "sb_publishable_00zqXFG2mlFW2sJJBhDxuA_s0l_BQLN", ""])
         check("클라우드 — 비밀번호는 비어 있음", page.evaluate("() => document.querySelector('#cloudPw').value"), "")
     else:
         check("클라우드 — 기본값 버튼", False, True)
