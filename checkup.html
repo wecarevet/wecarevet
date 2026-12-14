@@ -431,6 +431,11 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 .ocr-res .k{color:var(--muted);font-weight:600;flex:0 0 22mm}
 .ocr-res .v{font-weight:700;color:var(--navy);word-break:break-all}
 .ocr-res .v.miss{color:#b9c3cf;font-weight:500}
+.ocr-res .row.hit{background:#eef8ef;border-radius:1.2mm;padding:1.2mm 1.6mm;border-bottom-color:#cfe7d6}
+.ocr-res .v.hit{color:#1f6b45}
+.ocr-res .v.hit::after{content:" ✓ 자동 입력";font-size:7pt;font-weight:700;color:#2f8a5b}
+.m.flash{animation:mflash 1.8s ease-out 1}
+@keyframes mflash{0%{box-shadow:0 0 0 0 rgba(47,138,91,.55)}35%{box-shadow:0 0 0 1.6mm rgba(47,138,91,.26)}100%{box-shadow:0 0 0 0 rgba(47,138,91,0)}}
 .ocr-raw{margin-top:3mm;max-height:34mm;overflow:auto;background:var(--soft);border:1px solid var(--line-2);
   border-radius:1.6mm;padding:2.4mm 3mm;font-size:7.6pt;line-height:1.55;color:#4a5a6d;white-space:pre-wrap}
 .ocr-foot{margin-top:3mm;display:flex;align-items:center;gap:2mm;flex-wrap:wrap}
@@ -732,6 +737,10 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       <span class="sec-en">Assessment</span>
       <span class="sec-rule"></span>
       <span class="sec-side">검진 결과를 종합한 담당 수의사 소견</span>
+      <span class="ckpre screen-only no-print">
+        <button type="button" class="ckp primary" id="btnAsmAuto" title="입력한 검진 항목 · 신체검사 · 청진 · 사진 설명을 모아 종합 소견을 자동으로 씁니다 (무료 · 외부 전송 없음)">✨ 종합소견 자동 작성</button>
+        <button type="button" class="ckp off" id="btnAsmUndo" hidden title="자동 작성 직전의 글로 되돌립니다">↩ 되돌리기</button>
+      </span>
     </div>
     <div class="ruled"><div class="txt h4" contenteditable="plaintext-only" data-k="op"
       data-ph="예: 전반적으로 양호합니다. 체중이 직전 검진보다 증가해 과체중 경향을 보이며, 그 외 유의한 이상 소견은 없었습니다."></div></div>
@@ -764,17 +773,6 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   <div class="blk">
     <div class="sec">
       <span class="sec-no">06</span>
-      <span class="sec-t">식이 관리 및 주의할 점</span>
-      <span class="sec-en">Diet &amp; Care</span>
-      <span class="sec-rule"></span>
-    </div>
-    <div class="ruled"><div class="txt" contenteditable="plaintext-only" data-k="diet"
-      data-ph="예: 간식은 하루 열량의 10% 이내로 제한하고, 식후 30분 산책을 권장합니다."></div></div>
-  </div>
-
-  <div class="blk">
-    <div class="sec">
-      <span class="sec-no">07</span>
       <span class="sec-t">다음 일정</span>
       <span class="sec-en">Follow-up</span>
       <span class="sec-rule"></span>
@@ -908,7 +906,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 
 <template id="tplPhotoHead">
   <div class="sec">
-    <span class="sec-no">08</span>
+    <span class="sec-no">07</span>
     <span class="sec-t">검사 사진</span>
     <span class="sec-en">Imaging</span>
     <span class="sec-rule"></span>
@@ -1947,6 +1945,172 @@ doc.addEventListener('input', function(e){
   if(needsRelayout()) scheduleLayout(500);
 });
 
+/* ================= ✨ 종합 소견 자동 작성 (무료 규칙 기반) =================
+   이 문서에 입력된 내용만 읽어 보호자용 종합 소견을 만든다 — 외부 전송·API 없음.
+   · 03 검진 항목 → 실시한 검사 요약
+   · 01 신체검사(수치·판정 칩·기타 소견) · 02 청진 → 정상/주의/이상 문장
+   · 사진·설명 블록의 설명 → 화면 순서대로, 같은 문장은 한 번만
+   · 05 주요 문제점 · 추천되는 추가 검사·관리 → 마무리 문장 */
+var ASM_METRICS = [
+  { k:'wt',   name:'체중',   unit:'kg' },
+  { k:'temp', name:'체온',   unit:'℃' },
+  { k:'hr',   name:'심박수', unit:'회/분' },
+  { k:'rr',   name:'호흡수', unit:'회/분' },
+  { k:'bp',   name:'혈압',   unit:'mmHg' },
+  { k:'bcs',  name:'BCS',    unit:'/9', bcs:true }
+];
+function asmField(k){
+  var el = $('[data-k="' + k + '"]');
+  if(!el) return '';
+  var v = el.isContentEditable ? el.innerText : el.value;
+  /* 줄바꿈은 살린다 — 문제점·권고처럼 여러 줄로 쓴 칸은 줄마다 문장으로 나눈다 */
+  return String(v == null ? '' : v).replace(/\u00a0/g, ' ').split(/\n+/).map(function(line){
+    return line.replace(/[ \t]+/g, ' ').trim();
+  }).filter(Boolean).join('\n');
+}
+/* 받침에 맞춰 을/를, 이/가를 고른다 */
+function asmParticle(word, withJong, withoutJong){
+  var t = String(word || '').trim();
+  var code = t ? t.charCodeAt(t.length - 1) : 0;
+  if(code < 0xAC00 || code > 0xD7A3) return withoutJong;
+  return ((code - 0xAC00) % 28) ? withJong : withoutJong;
+}
+function asmChip(g){
+  var el = $('.chips[data-group="' + g + '"]');
+  if(!el) return '';
+  var c = el.querySelector('input:checked');
+  return c ? String(c.getAttribute('data-chip')) : (el.getAttribute('data-sel') || '');
+}
+/* 여러 줄·여러 문장 → 문장 배열 (줄바꿈은 문장 경계로) */
+function asmSentences(s){
+  var out = [];
+  String(s == null ? '' : s).replace(/\u00a0/g, ' ').split(/\n+/).forEach(function(line){
+    var buf = '';
+    for(var i = 0; i < line.length; i++){
+      var ch = line.charAt(i);
+      buf += ch;
+      if((ch === '.' || ch === '!' || ch === '?') && (i === line.length - 1 || /\s/.test(line.charAt(i + 1)))){
+        out.push(buf.trim()); buf = '';
+      }
+    }
+    if(buf.trim()) out.push(buf.trim());
+  });
+  return out.filter(Boolean);
+}
+function asmPeriod(s){ var t = String(s || '').trim(); return t ? (/[.!?]$/.test(t) ? t : t + '.') : ''; }
+function asmNoPeriod(s){ return String(s || '').trim().replace(/[.\s]+$/, ''); }
+function asmAbnLine(a){
+  var v = a.v, u = a.unit, warns = a.tone === '1';
+  if(a.k === 'wt')   return '체중 ' + v + u + (warns ? '으로 다소 과체중 경향이 확인됩니다.' : '으로 저체중 경향이 확인됩니다.');
+  if(a.k === 'temp') return '체온 ' + v + u + (warns ? '로 정상 범위보다 다소 높게 측정되었습니다.' : '로 발열 범위에 해당합니다.');
+  if(a.k === 'hr')   return '심박수 ' + v + u + (warns ? '로 정상 범위보다 다소 빠른 편입니다.' : '로 빠른 상태입니다.');
+  if(a.k === 'rr')   return '호흡수 ' + v + u + (warns ? '로 정상 범위보다 다소 빠른 편입니다.' : '로 호흡수가 증가한 상태입니다.');
+  if(a.k === 'bp')   return '혈압 ' + v + u + (warns ? '로 정상 범위보다 다소 높은 편입니다.' : '로 고혈압 의심 범위에 해당합니다.');
+  if(a.k === 'bcs')  return 'BCS ' + v + '/9로 ' + (warns ? '과체중' : '저체중') + ' 경향이 확인됩니다.';
+  return '';
+}
+function buildAssessmentText(){
+  var parts = [], items = [], vals = [], abn = [], allOk = true;
+  [['ck0','신체검사'],['ck1','혈액검사'],['ck2','요검사'],['ck3','방사선 검사'],['ck4','복부 초음파'],
+   ['ck5','심초음파'],['ck6','심전도'],['ck7','안과 검사']].forEach(function(p){
+    var el = $('[data-k="' + p[0] + '"]');
+    if(el && el.checked) items.push(p[1]);
+  });
+  var ck8 = $('[data-k="ck8"]');
+  if(ck8 && ck8.checked) items.push(asmField('ck_etc') || '기타 검사');
+
+  ASM_METRICS.forEach(function(mt){
+    var v = asmField(mt.k), tone = asmChip(mt.k);
+    if(tone === '1' || tone === '2') allOk = false;
+    if(!v) return;
+    vals.push(mt.bcs ? ('BCS ' + v + '/9') : (mt.name + ' ' + v + mt.unit));
+    if(tone === '1' || tone === '2') abn.push({ k:mt.k, v:v, unit:mt.unit, tone:tone });
+  });
+  /* 체중과 BCS가 같은 방향으로 표시되면 BCS 문장 하나로 합친다 */
+  if(abn.length > 1 && abn.some(function(a){ return a.k === 'bcs'; })){
+    abn = abn.filter(function(a){ return a.k !== 'wt'; });
+  }
+  var heart = asmChip('heart'), lung = asmChip('lung'), memo = asmField('memo');
+  if(heart === '1' || heart === '2' || lung === '1' || lung === '2' || memo) allOk = false;
+
+  var date = asmField('pt_date');
+  if(items.length) parts.push((date ? date + ' ' : '') + '건강검진에서 ' + items.join(' · ') + '를 실시하였습니다.');
+  if(allOk && (vals.length || heart || lung)) parts.push('신체검사 및 청진 소견은 전반적으로 양호합니다.');
+  if(vals.length) parts.push('신체검사에서 ' + vals.join(', ') + '로 측정되었습니다.');
+  abn.forEach(function(a){ var line = asmAbnLine(a); if(line) parts.push(line); });
+  if(heart === '1') parts.push('청진에서 심음 잡음이 의심되는 소견이 확인되었습니다.');
+  else if(heart === '2') parts.push('청진에서 심음 이상 소견이 확인되었습니다.');
+  if(lung === '1') parts.push('폐음에서 이상음이 의심되는 소견이 확인되었습니다.');
+  else if(lung === '2') parts.push('폐음 이상 소견이 확인되었습니다.');
+  if(allOk && (heart || lung)) parts.push('심음과 폐음에서도 특이 소견은 확인되지 않았습니다.');
+  if(memo){
+    var memoTxt = asmNoPeriod(memo);
+    parts.push(/없|정상|특이\s*사항/.test(memoTxt) ? ('기타 소견은 ' + memoTxt + '입니다.') : ('기타 소견으로 ' + memoTxt + ' 등이 확인되었습니다.'));
+  }
+
+  /* 사진·설명 블록 — 원장님이 직접 쓴 설명을 화면 순서대로, 같은 문장은 한 번만 */
+  var descs = [], seen = {};
+  state.pd.forEach(function(b){
+    asmSentences(b.desc).forEach(function(s){
+      var key = s.replace(/[\s.,!?~·:;'"()]/g, '');
+      if(!key || seen[key]) return;
+      seen[key] = 1; descs.push(s);
+    });
+  });
+  if(descs.length) parts.push(descs.map(asmPeriod).join(' '));
+
+  /* 05 주요 문제점 · 추천되는 추가 검사·관리 → 마무리 */
+  var prob = asmSentences(asmField('prob')).map(asmNoPeriod).filter(Boolean).join(', ');
+  var planTxt = asmSentences(asmField('plan')).join(' ');
+  var planRec = /(권장|안내|예정|계획|드립니다|하겠습니다)/.test(planTxt);
+  var needRetest = abn.length > 0 || heart === '1' || heart === '2' || lung === '1' || lung === '2' || !!memo;
+  var planBody = planTxt ? (planRec ? planTxt : planTxt + asmParticle(planTxt, '을', '를') + ' 권장드립니다.') : '';
+  if(prob && planBody) parts.push('주요 문제점으로 ' + prob + ' 등이 확인되어 ' + planBody);
+  else if(prob) parts.push('주요 문제점으로 ' + prob + ' 등이 확인되어 ' + (needRetest ? '3개월 후 재검사로 경과를 확인하시길 권장드립니다.' : '경과를 관찰하시길 권장드립니다.'));
+  else if(planBody) parts.push('이번 결과를 바탕으로 ' + planBody);
+  else parts.push(needRetest ? '주의 소견에 대해서는 3개월 후 재검사로 경과를 확인하시길 권장드립니다.' : '현재 상태를 유지하시고 1년 후 정기 건강검진으로 다시 확인하시길 권장드립니다.');
+
+  var hasInput = items.length || vals.length || memo || descs.length || prob || planTxt;
+  return hasInput ? parts.filter(Boolean).join('\n') : '';
+}
+function opRawText(){
+  var el = $('[data-k="op"]');
+  if(!el) return '';
+  return String((el.isContentEditable ? el.innerText : el.value) || '').replace(/\u00a0/g, ' ');
+}
+function setOpText(v){
+  var el = $('[data-k="op"]');
+  if(!el) return;
+  if(el.isContentEditable) el.textContent = v;
+  else el.value = v;
+}
+var asmBackup = null;
+function asmGenerate(){
+  var text = buildAssessmentText();
+  if(!text){ toast('먼저 검진 항목이나 신체검사를 입력해 주세요'); return; }
+  var cur = opRawText().trim();
+  /* 이미 글이 있으면: 확인=새로 쓰기 / 취소=뒤에 이어 붙이기. 어느 쪽이든 ↩ 되돌리기로 복구된다. */
+  var append = cur ? !confirm('이미 작성된 종합 소견이 있습니다.\n\n확인 — 새로 만든 소견으로 바꿉니다\n취소 — 기존 글 뒤에 이어 붙입니다') : false;
+  var next = append ? (cur + '\n\n' + text) : text;
+  asmBackup = { text: opRawText(), at: Date.now() };
+  setOpText(next);
+  var un = $('#btnAsmUndo');
+  if(un) un.hidden = false;
+  syncPid(); layoutAll(); save();
+  toast('종합 소견을 자동 작성했습니다 — 확인하고 고쳐 쓰세요');
+}
+function asmUndoLast(){
+  if(!asmBackup) return;
+  setOpText(asmBackup.text);
+  asmBackup = null;
+  var un = $('#btnAsmUndo');
+  if(un) un.hidden = true;
+  layoutAll(); save();
+  toast('자동 작성 전으로 되돌렸습니다');
+}
+$('#btnAsmAuto').addEventListener('click', asmGenerate);
+$('#btnAsmUndo').addEventListener('click', asmUndoLast);
+
 /* 붙여넣기·끌어놓기 대상 블록 판정 */
 function pasteBlock(){
   var el = doc.activeElement;
@@ -2209,7 +2373,6 @@ $('#btnExample').addEventListener('click', function(){
   setField('op','전반적으로 양호합니다. 체중 5.4kg으로 직전 검진(4.6kg) 대비 0.8kg 증가해 BCS 6/9의 과체중 경향을 보입니다.\n혈액검사·요검사에서 유의한 이상 소견은 확인되지 않았고, 복부 초음파에서도 장기 구조는 정상 범위였습니다.');
   setField('prob','과체중(BCS 6/9)\n경미한 치석, 우측 외이도 홍조');
   setField('plan','체중 감량 — 현재 사료의 90% 급여 후 4주 뒤 재평가\n스케일링 상담, 귀 세정 1일 1회');
-  setField('diet','간식은 하루 열량의 10% 이내로 제한하고, 식후 30분 산책을 권장합니다. 물은 자유 급수하세요. 체중 변화를 2주마다 기록해 주세요.');
   setField('next_y','2027'); setField('next_m','03'); setField('next_d','12');
   setField('exam_y','2027'); setField('exam_m','06'); setField('exam_d','12');
   setField('issue_y','2026'); setField('issue_m','12'); setField('issue_d','12');
@@ -2510,16 +2673,27 @@ function parsePlusVet(text){
     if(m) out.age = m[1] + '세' + (m[2] ? ' ' + m[2] + '개월' : '');
   }
 
-  /* 5) 체중 — '3.2kg(0.219)' → '3.2'
+  /* 5) 체중 — '3.2kg(0.219)' · '체중/체표면적 3.2(0.219)' · '3.2 kq' → '3.2'
+     · kg 글자가 흐리거나 잘려도 읽도록 라벨(체중·체표면적)과 체표면적 괄호를 함께 본다
      · 소수점을 놓쳐 '32kg' 으로 읽히면 괄호 속 체표면적으로 소수 자리를 되살린다
        (개 BSA = 0.101 × W^(2/3)) */
-  m = flat.match(/(?:체\s*중|제\s*중\s*량?)[^0-9]{0,10}(\d{1,3}(?:[.,]\d{1,2})?)\s*(?:kg|kq|KB|kg\.)/i)
-      || flat.match(/(\d{1,3}[.,]\d)\s*(?:kg|kq)/i);
-  if(m){
+  var WLBL = '(?:[체채]\\s*중|제\\s*중\\s*량?)';
+  var WKG = '(?:kg|kq|k9|kb|㎏|kg\\.)';
+  var wm = flat.match(new RegExp(WLBL + '[^0-9]{0,12}(\\d{1,3}(?:[.,]\\d{1,2})?)\\s*' + WKG, 'i'))
+        || flat.match(new RegExp('(\\d{1,3}[.,]\\d{1,2})\\s*' + WKG, 'i'))
+        || flat.match(new RegExp(WLBL + '\\s*[\\/|:]?\\s*(?:[체채]\\s*표\\s*면\\s*적|BSA)?[^0-9]{0,8}(\\d{1,3}(?:[.,]\\d{1,2})?)', 'i'));
+  if(!wm){
+    /* kg 도 라벨도 못 읽었을 때 — 체중 뒤에 붙는 체표면적 '(0.219)' 괄호만 보고 앞 숫자를 체중으로 */
+    var bsm = flat.match(/(\d{1,3}(?:[.,]\d{1,2})?)\s*[\(\[]?\s*(0[.,]\d{1,4})\s*[\)\]]?/);
+    if(bsm && !/^20\d\d$/.test(bsm[1])) wm = bsm;
+  }
+  if(wm){
     /* 체표면적 괄호는 체중 바로 뒤에만 본다 — 앞쪽 차트번호 '9703' 을 잘못 집지 않도록 */
-    var tail = flat.slice(m.index + m[0].length, m.index + m[0].length + 18);
-    var bsaM = tail.match(/[(oO0]?\D{0,2}(\d{2,4}|0[.,]\d{1,4})\s*\)/);
-    out.weight = normalizeWeight(m[1], bsaM ? bsaM[1] : '');
+    var wTail = flat.slice(wm.index + wm[0].length, wm.index + wm[0].length + 18);
+    var wBsa = wm[2] || (wTail.match(/[(oO0]?\D{0,2}(\d{2,4}|0[.,]\d{1,4})\s*\)/) || [])[1] || '';
+    var wVal = normalizeWeight(wm[1], wBsa);
+    var wNum = parseFloat(wVal);
+    out.weight = (isFinite(wNum) && wNum >= 0.3 && wNum <= 120) ? wVal : '';
   }
 
   /* 6) 검진일 — '2026.12.14(월)' → '2026. 12. 14.' (소수점·구분자가 날아간 '20261214' 도) */
@@ -2551,9 +2725,12 @@ function ocrRenderResult(p){
   ocrResEl.textContent = '';
   OCR_FIELDS.forEach(function(f){
     var row = doc.createElement('div'); row.className = 'row';
+    /* 체중은 01 신체검사 칸에 자동으로 들어가므로 눈에 띄게 */
+    if(f.key === 'weight' && p[f.key]) row.className += ' hit';
     var k = doc.createElement('span'); k.className = 'k'; k.textContent = f.label;
-    var v = doc.createElement('span'); v.className = 'v' + (p[f.key] ? '' : ' miss');
-    v.textContent = p[f.key] || '인식 안 됨';
+    var v = doc.createElement('span');
+    v.className = 'v' + (p[f.key] ? '' : ' miss') + (f.key === 'weight' && p[f.key] ? ' hit' : '');
+    v.textContent = f.key === 'weight' && p[f.key] ? (p[f.key] + ' kg') : (p[f.key] || '인식 안 됨');
     row.appendChild(k); row.appendChild(v); ocrResEl.appendChild(row);
   });
 }
@@ -2574,13 +2751,28 @@ function ocrApply(p){
   ocrSnapshot = { fields: before, at: Date.now() };
   ocrUndoBtn.disabled = !done.length;
   syncPid(); syncMetricBlank(); layoutAll(); save();
-  var warn = done.length < 2;
-  ocrSay(done.length ? ('반영됨 — ' + done.length + '개 칸을 채웠습니다. 오타만 확인해 주세요.') : '채울 칸을 찾지 못했습니다 — 캡처를 다시 확인해 주세요.', warn ? 'warn' : 'ok');
+  if(p.weight) flashField('wt');
+  var warn = done.length < 2 || !p.weight;
+  ocrSay(done.length
+    ? ('반영됨 — ' + done.length + '개 칸을 채웠습니다' + (p.weight ? ' · 체중 ' + p.weight + ' kg 자동 입력' : '') + '. 오타만 확인해 주세요.'
+        + (p.weight ? '' : ' 체중은 인식하지 못했습니다 — 직접 입력해 주세요.'))
+    : '채울 칸을 찾지 못했습니다 — 캡처를 다시 확인해 주세요.', warn ? 'warn' : 'ok');
   var bits = [];
   if(p.guardian) bits.push('보호자 ' + p.guardian);
   if(p.patient) bits.push('환자 ' + p.patient);
-  if(p.weight) bits.push(p.weight + 'kg');
-  toast((bits.length ? bits.join(' · ') + ' 반영 — 오타만 확인해 주세요' : '환자정보를 반영했습니다'));
+  bits.push(p.weight ? ('체중 ' + p.weight + ' kg') : '체중 인식 안 됨');
+  toast((done.length ? bits.join(' · ') + ' 반영 — 오타만 확인해 주세요' : '환자정보를 반영했습니다'));
+}
+
+/* 반영된 칸을 잠깐 반짝여 눈에 띄게 */
+function flashField(k){
+  var el = $('[data-k="' + k + '"]');
+  if(!el || !el.closest) return;
+  var card = el.closest('.m') || el;
+  card.classList.remove('flash');
+  void card.offsetWidth;
+  card.classList.add('flash');
+  setTimeout(function(){ card.classList.remove('flash'); }, 1900);
 }
 
 function ocrUndoApply(){
@@ -2694,7 +2886,7 @@ ocrWrap.addEventListener('drop', function(e){
 }, true);
 
 /* 검증·다른 도구에서 쓸 수 있게 파서만 열어 둔다 (환자정보는 담지 않음) */
-window.__wcOcr = { parse: parsePlusVet, fixBreed: fixBreed, image: ocrImageFile };
+window.__wcOcr = { parse: parsePlusVet, fixBreed: fixBreed, image: ocrImageFile, asm: buildAssessmentText };
 
 /* ---------------- print ---------------- */
 function preparePrint(){
@@ -2710,7 +2902,7 @@ $('#btnPrint').addEventListener('click', function(){
 window.addEventListener('beforeprint', preparePrint);
 
 /* ================= ⚡ 소견 멘트 — 분야별 보호자 안내멘트 =================
-   마지막으로 클릭한 칸(04 종합 소견 · 사진 설명 · 05 문제점/권고 · 06 식이 관리) 끝에
+   마지막으로 클릭한 칸(04 종합 소견 · 사진 설명 · 05 문제점/권고) 끝에
    분야별 문장을 줄을 바꿔 붙인다. 아무 칸도 건드리지 않았으면 04 종합 소견. */
 var SNIP_CATS = [
  {
@@ -3187,7 +3379,7 @@ var SNIP_CATS = [
  }
 ];
 var SNIP_FIELDS = {
-  op:'04 종합 소견', prob:'05 주요 문제점', plan:'05 추천되는 추가 검사·관리', diet:'06 식이 관리 및 주의할 점'
+  op:'04 종합 소견', prob:'05 주요 문제점', plan:'05 추천되는 추가 검사·관리'
 };
 var snipTarget = { kind:'field', key:'op' };
 var snipCatAt = 0, snipUsed = {}, snipLast = null;
