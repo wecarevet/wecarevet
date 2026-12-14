@@ -159,7 +159,11 @@ def main():
             page.evaluate("() => { window.__wcLab.render(%s); window.__wcLab.apply(); }" % json.dumps(
                 "ALT 142 U/L 10 - 100\nBUN 38 mg/dL 7 - 27\n"))
             page.wait_for_timeout(400)
-            check_true("검사지 반영 — 04 소견", "[혈액검사 주요 소견]" in page.inner_text('[data-k="op"]'))
+            # 2026-12-14 #23366 — 04 에는 줄글 대신 혈액검사 표가 들어간다
+            check_true("검사지 반영 — 04 혈액검사 표", page.is_visible("#labDoc")
+                       and "ALT" in page.inner_text("#labDocTable"))
+            check_true("검사지 반영 — 05 는 비어 있음",
+                       page.inner_text('[data-k="check_points"]').strip() == "")
 
             # ---------- 인쇄 ----------
             page.emulate_media(media="print")
