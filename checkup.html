@@ -4346,7 +4346,7 @@ function labDocClearAll(){
   toast('혈액검사 표를 비웠습니다');
 }
 (function labDocEvents(){
-  /* 행 ✕ 는 04 칸과 이어찍기 블록 어디에 있어도지도록 문서 전체에서 받는다 */
+  /* 행 ✕ 는 04 칸·이어찍기 블록 어디에 있든 받도록 문서 전체에 붙인다 */
   doc.addEventListener('click', function(e){
     var del = e.target.closest && e.target.closest('[data-labdoc-del]');
     if(!del) return;
