@@ -161,5 +161,86 @@ check('추천 — 과체중이면 체중', s6.includes('체중 변화(2주 간�
 check('추천 — 기타 소견(치석·외이도)', s6.includes('구강 냄새와 치아 상태') && s6.includes('피부·귀의 홍조와 긁는 행동'), true);
 check('추천 — 정상이면 호흡수 항목 없음', s6.includes('수면 중 호흡수(분당 30회 미만 유지 여부)'), false);
 
+// ================= 검사지 OCR 파서 · 판정 · 요약 · 날짜 · 카톡 =================
+const labPart = slice('var LAB_REFS', '/* ---- 검토 표 · 모달 ---- */');
+const datePart = slice('function isoParts', 'function quickDateApply');
+const kakaoPart = slice('function buildKakaoText', 'function kakaoOpen');
+const helper = 'function trimNum(n){ return String(Math.round(n * 100) / 100).replace(/\\.0+$/, ""); }\n';
+const labCode = helper + labPart + datePart + kakaoPart +
+  '\nreturn { labParseText, labSummaryText, labCareLines, labJudge, isoAddDays, isoAddMonths, buildKakaoText };';
+const LAB = new Function('$', 'state', 'toast', 'syncPid', 'layoutAll', 'save', 'asmSentences',
+  labCode)($, state, toast, syncPid, layoutAll, save, (s) => {
+    const out = [];
+    String(s == null ? '' : s).replace(/\u00a0/g, ' ').split(/\n+/).forEach((line) => {
+      let buf = '';
+      for (let i = 0; i < line.length; i++) {
+        const ch = line.charAt(i);
+        buf += ch;
+        if ((ch === '.' || ch === '!' || ch === '?') && (i === line.length - 1 || /\s/.test(line.charAt(i + 1)))) {
+          out.push(buf.trim()); buf = '';
+        }
+      }
+      if (buf.trim()) out.push(buf.trim());
+    });
+    return out.filter(Boolean);
+  });
+
+const LAB_SHEET = [
+  'IDEXX Catalyst One  Chemistry',
+  'ALT 142 U/L 10 - 100',
+  'AST 38 U/L 0 - 50',
+  'ALKP 320 U/L 23 - 212',
+  'BUN 38 mg/dL 7 - 27',
+  'CREA 12 mg/dL 0.5 - 1.8',
+  'GLU 96 mg/dL 74 - 143',
+  'SDMA 11 ug/dL 0 - 14',
+  'WBC 12400 /uL 6000 - 17000',
+  'PLT 310 10^3/uL 200 - 500',
+  'CRP 4.2 mg/L 0 - 10',
+  'Lipase 320 U/L 0 - 200',
+].join('\n');
+const li = LAB.labParseText(LAB_SHEET, 'dog');
+const byKey = (k) => li.find((x) => x.key === k) || {};
+check('검사지 — 항목 11개', li.length, 11);
+check('검사지 — ALT 높음', byKey('ALT').st, 'high');
+check('검사지 — ALKP→ALP 높음', byKey('ALP').st, 'high');
+check('검사지 — BUN 높음', byKey('BUN').st, 'high');
+check('검사지 — CREA 소수점 보정', [byKey('CREA').value, byKey('CREA').st, byKey('CREA').fixed], [1.2, 'normal', '소수점']);
+check('검사지 — SDMA 정상(11 유지)', [byKey('SDMA').value, byKey('SDMA').st], [11, 'normal']);
+check('검사지 — WBC 단위 보정(12400→12.4)', [byKey('WBC').value, byKey('WBC').unit], [12.4, '10³/µL']);
+check('검사지 — PLT 정상', byKey('PLT').st, 'normal');
+check('검사지 — 리파제 높음', byKey('LIP').st, 'high');
+const catSheet = LAB.labParseText('ALP 90 U/L 0 - 62\nBUN 20 mg/dL 15 - 34', 'cat');
+check('고양이 기준 — ALP 높음', catSheet.find((x) => x.key === 'ALP').st, 'high');
+check('고양이 기준 — BUN 정상', catSheet.find((x) => x.key === 'BUN').st, 'normal');
+check('요약 문장 형식', LAB.labSummaryText([{ key: 'ALT', value: 142, unit: 'U/L', st: 'high' }, { key: 'BUN', value: 38, unit: 'mg/dL', st: 'high' }]),
+  '혈액검사 요약: ALT 142 U/L (▲), BUN 38 mg/dL (▲).');
+check('요약 — 이상 없음', LAB.labSummaryText([{ key: 'CREA', value: 1.2, unit: 'mg/dL', st: 'normal' }]),
+  '혈액검사 요약: 이상 수치 없음 (1항목 참고 범위 내).');
+check('체크사항 — 간 항목 중복 제거', LAB.labCareLines([{ key: 'ALT', st: 'high' }, { key: 'ALP', st: 'high' }]),
+  ['간 수치 상승 항목 — 2~4주 후 재검사, 처방약·식이 변화 확인']);
+check('체크사항 — 신장·췌장', LAB.labCareLines([{ key: 'CREA', st: 'high' }, { key: 'LIP', st: 'high' }]).length, 2);
+check('판정 — 위험 구간', LAB.labJudge('GLU', 520, 'dog', ''), 'critical');
+// 날짜 계산
+check('날짜 — 1/31 +1개월', LAB.isoAddMonths('2026-01-31', 1), '2026-02-28');
+check('날짜 — 12/14 +2주', LAB.isoAddDays('2026-12-14', 14), '2026-12-28');
+check('날짜 — 윤년 2/29 +1년', LAB.isoAddMonths('2028-02-29', 12), '2029-02-28');
+// 카톡 안내문
+const kak = LAB.buildKakaoText({
+  name: '피클', breed: '개 / 포메라니안', age: '2살', date: '2026. 12. 14.',
+  op: '전반적으로 양호합니다. 체중이 증가해 과체중 경향을 보입니다.',
+  lab: '혈액검사 요약: ALT 142 U/L (▲).',
+  chk: '식욕 및 음수량 변화\n체중 변화(2주 간격)',
+  next: '2027년 3월 12일', exam: '2027년 6월 12일',
+});
+check('카톡 — 머리말', kak.split('\n')[0], '[위케어동물의료센터 건강검진 결과 안내]');
+check('카톡 — 환자·품종·나이', kak.includes('피클(개 / 포메라니안, 2살)의 건강검진 결과'), true);
+check('카톡 — 항목들', ['■ 검진일', '■ 종합 소견', '■ 혈액검사', '■ 집에서 체크해 주세요', '■ 다음 일정'].every((s) => kak.includes(s)), true);
+check('카톡 — 체크사항 불릿', kak.includes('· 식욕 및 음수량 변화') && kak.includes('· 체중 변화(2주 간격)'), true);
+check('카톡 — 일정', kak.includes('· 다음 내원일: 2027년 3월 12일') && kak.includes('· 다음 건강검진: 2027년 6월 12일'), true);
+check('카톡 — 연락처', kak.includes('031-994-6346'), true);
+const kakEmpty = LAB.buildKakaoText({});
+check('카톡 — 빈 문서', kakEmpty.includes('· 검진 결과는 함께 보내드린 결과안내서'), true);
+
 console.log('\nSUMMARY: ' + pass + ' pass / ' + fail + ' fail');
 process.exit(fail ? 1 : 0);

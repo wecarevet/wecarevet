@@ -273,6 +273,12 @@ body{padding-bottom:20mm}
 .arc-row button.del{color:#b23a2b;border-color:#e7cdc7}
 .arc-row button.del:hover{background:#fdf3f1;border-color:#d9a99f}
 .arc-empty{font-size:7.6pt;color:#7d8da2;line-height:1.6;padding:1.6mm 1mm 2mm}
+/* 임시저장 목록 — 파일로 옮기기 */
+.tmp-io{margin-top:2.4mm;padding-top:2.2mm;border-top:1px dashed var(--line);display:flex;gap:1.4mm;flex-wrap:wrap}
+.tmp-io button{border:1px solid var(--sky-2);background:#fff;color:var(--navy);font:inherit;font-size:7.2pt;font-weight:700;
+  padding:1.4mm 2mm;border-radius:1.5mm;cursor:pointer}
+.tmp-io button:hover{background:#eef6ff;border-color:var(--navy-3)}
+.tmp-note{flex:1 1 100%;font-size:6.8pt;color:#7d8da2;line-height:1.5;margin-top:.6mm}
 
 /* ---------- ⚡ 소견 멘트 (분야별 보호자 안내멘트) ---------- */
 .snip-panel{position:fixed;left:50%;transform:translateX(-50%);top:16mm;z-index:140;
@@ -443,6 +449,65 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 .ocr-foot{margin-top:3mm;display:flex;align-items:center;gap:2mm;flex-wrap:wrap}
 .ocr-foot .mini{font-size:7.6pt;color:var(--muted);margin-left:auto}
 
+/* ---------- 기기 간 동기화 안내 ---------- */
+.synctip{max-width:210mm;margin:2.6mm auto 0;padding:1.8mm 3mm;display:flex;align-items:center;gap:2.4mm;flex-wrap:wrap;
+  border:1px solid #cfe0f2;background:linear-gradient(180deg,#f6fbff,#eef6ff);border-radius:2.2mm;
+  font-size:7.8pt;color:#4a5a6e;line-height:1.5}
+.synctip b{color:var(--navy)}
+.synctip a{color:var(--navy-3);font-weight:700;text-decoration:none;border-bottom:1px solid rgba(47,98,153,.35)}
+.synctip a:hover{color:var(--navy)}
+.synctip .x{margin-left:auto;border:0;background:transparent;color:#8b9bb0;font:inherit;font-size:10pt;cursor:pointer;line-height:1;padding:0 1mm}
+.synctip.off{display:none}
+
+/* ---------- 🧪 검사 결과지 OCR (화면 전용) ---------- */
+.lab-sum{display:flex;align-items:center;gap:2mm;flex-wrap:wrap;margin-top:2.4mm;font-size:8.6pt;color:var(--muted);font-weight:600}
+.lab-sum b{color:var(--navy)}
+.lab-sum .badge{font-size:7.6pt;font-weight:700;padding:.6mm 2mm;border-radius:1.4mm;background:#eef6ff;color:var(--navy-3)}
+.lab-sum .badge.red{background:#fdecea;color:#b23a2b}
+.lab-sum .badge.amber{background:#fff4e2;color:#a4610d}
+.lab-sum .badge.green{background:#eaf7ee;color:#1f6b45}
+.lab-wrap{max-height:58vh;overflow:auto;margin-top:2.6mm;border:1px solid var(--line);border-radius:2mm}
+.lab-table{width:100%;border-collapse:collapse;font-size:8.4pt}
+.lab-table th{position:sticky;top:0;background:#f3f8fe;color:var(--navy);font-size:7.6pt;font-weight:700;text-align:left;padding:1.4mm 2mm;border-bottom:1px solid var(--line);white-space:nowrap}
+.lab-table td{padding:1.2mm 2mm;border-bottom:1px dotted var(--line-2);vertical-align:middle}
+.lab-table td.c{width:7mm;text-align:center}
+.lab-table td.n b{color:var(--navy);font-weight:700}
+.lab-table td.n span{color:#93a5bb;font-weight:600;font-size:7.2pt;margin-left:1mm}
+.lab-table td.v{font-weight:700;white-space:nowrap}
+.lab-table td.r{color:#93a5bb;font-size:7.6pt;white-space:nowrap}
+.lab-table tr.high td.v,.lab-table tr.critical td.v{color:#b45309}
+.lab-table tr.low td.v{color:#1f6b9e}
+.lab-table tr.critical td.v{color:#b23a2b}
+.lab-table tr.off{opacity:.45}
+.lab-table .st{font-size:7.4pt;font-weight:700;padding:.4mm 1.6mm;border-radius:1.2mm;background:#eef2f7;color:#68788c;white-space:nowrap}
+.lab-table .st.high{background:#fff4e2;color:#a4610d}
+.lab-table .st.low{background:#eaf2fb;color:#1f6b9e}
+.lab-table .st.critical{background:#fdecea;color:#b23a2b}
+.lab-table .st.normal{background:#eaf7ee;color:#1f6b45}
+.lab-none{padding:6mm 4mm;text-align:center;font-size:9pt;color:var(--muted);line-height:1.7}
+.lab-opt{display:flex;align-items:center;gap:2mm;flex-wrap:wrap;margin-top:2.6mm;font-size:8.4pt;color:#5b6b7f}
+.lab-opt select,.lab-opt input[type=text]{font:inherit;font-size:8.4pt;border:1px solid #c6d6e7;border-radius:1.4mm;padding:1.2mm 2mm;color:var(--navy)}
+
+/* ---------- 🩺 빠른 소견 칩 (화면 전용) ---------- */
+.qf-link{display:inline-flex;align-items:center;gap:1.4mm;font-size:7.6pt;font-weight:700;color:var(--navy-3);cursor:pointer;user-select:none}
+.qf-link input{width:3.6mm;height:3.6mm;accent-color:#2f6299}
+.qf-chip span.care{color:#1f6b45;font-weight:600}
+.qf-chip span.care::before{content:"05 → ";color:#8aa4bd;font-weight:700}
+
+/* ---------- 📅 날짜 퀵 버튼 (화면 전용) ---------- */
+.sc-q{display:flex;gap:1.2mm;flex-wrap:wrap;margin-top:1.8mm}
+.sc-q button{appearance:none;border:1px solid #c6d6e7;background:#fff;color:var(--navy);font:inherit;font-size:7.6pt;
+  font-weight:700;padding:1.1mm 2.2mm;border-radius:1.4mm;cursor:pointer;line-height:1}
+.sc-q button:hover{background:#eef5fd;border-color:#9cbad9}
+.sc-q button:active{background:#e0eefc}
+.sc-q button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+
+/* ---------- 🗨 카톡 안내문 (화면 전용) ---------- */
+.kak-txt{width:100%;min-height:78mm;border:1px solid var(--line);border-radius:2mm;background:#fbfdff;color:var(--ink);
+  font:inherit;font-size:9pt;line-height:1.75;padding:3mm 3.4mm;resize:vertical;outline:none}
+.kak-txt:focus{background:#fff;border-color:var(--navy-3)}
+.kak-tip{margin-top:2mm;font-size:7.8pt;color:var(--muted);line-height:1.6}
+
 /* ---------- print ---------- */
 @media print{
   @page{size:A4;margin:0}
@@ -478,6 +543,21 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     <button class="tb-btn" id="btnSaveFile" title="입력 내용과 사진을 JSON 파일로 내려받기">💾 파일 저장</button>
     <button class="tb-btn" id="btnLoadFile" title="저장한 JSON 파일 불러오기">📂 파일 불러오기</button>
     <button class="tb-btn" id="btnOcr" title="플러스벳 상단 캡처에서 환자정보를 읽어 채웁니다 (무료 OCR · 사진은 PC 밖으로 나가지 않습니다)">📷 플러스벳 캡처</button>
+    <button class="tb-btn" id="btnLabOcr" title="혈액·생화학 검사 결과지(장비 화면·인쇄지) 사진에서 수치를 읽어 정상 범위와 대조합니다 (사진은 PC 안에서만 처리)">🧪 검사지 OCR</button>
+    <div class="tb-group">
+      <button class="tb-btn" id="btnTempSave" title="지금 작성 중인 검진서를 환자 이름으로 임시저장합니다 (사진 포함 · 이 브라우저에만 저장)">💾 임시저장</button>
+      <button class="tb-btn" id="btnTempList" title="임시저장한 검진서 목록 — 여러 환자를 동시에 보관하고 골라 불러옵니다">📂 임시저장 목록 <b id="tempCount">(0건)</b></button>
+      <div class="arc-panel" id="tmpPanel">
+        <div class="arc-head"><b>📂 임시저장 목록</b><button type="button" class="arc-x" id="tmpClose" title="닫기">✕</button></div>
+        <div class="arc-cur" id="tmpCur"></div>
+        <div class="arc-list" id="tmpList"></div>
+        <div class="tmp-io">
+          <button type="button" id="tmpExport">⤓ 이 기기 파일로 내보내기(.json)</button>
+          <button type="button" id="tmpImport">⤒ 파일에서 불러오기</button>
+          <div class="tmp-note">파일을 카톡·USB·메일로 옮기면 다른 PC에서도 그대로 열립니다 · 기기 간 자동 동기화는 WeCare EMR에서</div>
+        </div>
+      </div>
+    </div>
     <div class="tb-group">
       <button class="tb-btn" id="btnArchive" title="브라우저에 보관된 최근 작성 목록">📁 보관함</button>
       <div class="arc-panel" id="arcPanel">
@@ -487,7 +567,9 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       </div>
     </div>
     <span class="tb-sep"></span>
+    <button class="tb-btn" id="btnQuickFind" title="검진에서 자주 쓰는 소견 칩 — 누르면 04 소견과 05 보호자 체크사항에 함께 들어갑니다">🩺 빠른 소견</button>
     <button class="tb-btn" id="btnSnippets" title="분야별 보호자 안내멘트 91개 — 눌러서 소견 칸에 넣기">⚡ 소견 멘트</button>
+    <button class="tb-btn" id="btnKakao" title="보호자에게 카카오톡·문자로 보낼 건강검진 안내문을 만들어 복사합니다">🗨 카톡 안내문</button>
     <button class="tb-btn" id="btnExample">📝 예시 불러오기</button>
     <button class="tb-btn ghost" id="btnReset">🔄 새로 작성</button>
     <button class="tb-btn primary" id="btnPrint">🖨️ 인쇄 / PDF 저장</button>
@@ -537,6 +619,81 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       <span class="mini">인식 결과는 자동 저장됩니다 · 오타가 있으면 칸에서 직접 고쳐 주세요</span>
     </div>
   </div>
+</div>
+
+<!-- 🩺 빠른 소견 칩 (화면 전용 — 인쇄에는 나오지 않는다) -->
+<div class="snip-panel screen-only no-print" id="qfPanel">
+  <div class="snip-head">
+    <b>🩺 빠른 소견</b>
+    <span class="snip-tag" id="qfTargetTag">넣을 칸 · 04 종합 소견</span>
+    <label class="qf-link" title="소견을 넣을 때 보호자 체크사항(05)에 집에서 볼 항목도 함께 넣습니다">
+      <input type="checkbox" id="qfLinkCare" checked><span>05 체크사항 함께</span>
+    </label>
+    <span class="snip-sp"></span>
+    <button type="button" class="snip-act" id="qfUndo" title="방금 넣은 소견을 지웁니다">↩ 마지막 삽입 취소</button>
+    <button type="button" class="snip-x" id="qfClose" title="닫기 (Esc)">✕</button>
+  </div>
+  <div class="snip-tabs" id="qfTabs"></div>
+  <div class="snip-body" id="qfBody"></div>
+  <div class="snip-foot" id="qfFoot"><b>칩을 누르면</b> 위에서 고른 칸 끝에 한 줄로 붙고, 같은 칩을 다시 누르면 중복으로 넣지 않습니다 · 사진 설명 칸에 커서를 두고 누르면 그 사진 설명으로 들어갑니다 · 인쇄에는 나오지 않습니다</div>
+</div>
+
+<!-- 🧪 검사 결과지 OCR (화면 전용 · 인쇄에는 나오지 않는다) -->
+<div class="ocrw screen-only no-print" id="labWrap" hidden>
+  <div class="ocrbox" role="dialog" aria-label="검사 결과지에서 수치 읽기">
+    <div class="ocr-head">
+      <b>🧪 검사 결과지에서 수치 읽기</b>
+      <span class="mini">혈액·생화학·전해질 · Ctrl+V · 끌어다 놓기</span>
+      <button type="button" class="ocr-x" id="labClose" title="닫기 (Esc)">✕</button>
+    </div>
+    <div class="ocr-drop" id="labDrop">
+      <div class="hint">IDEXX(Catalyst·ProCyte) · V200 · PT10V · 스노베 등 <b>혈액·생화학 결과지</b>의 수치 부분이 보이는 화면 캡처나 인쇄지 사진을 넣어 주세요.<br>
+        수치를 읽어 개·고양이 참고 범위와 대조한 뒤, 이상 수치만 골라 <b>04 종합소견</b>·<b>05 체크사항</b>에 넣습니다 · 사진은 이 PC 안에서만 처리됩니다.</div>
+      <div class="ocr-acts">
+        <button type="button" class="ocr-btn primary" id="labPick">이미지 선택</button>
+        <button type="button" class="ocr-btn" id="labPasteTip">클립보드 붙여넣기 안내</button>
+      </div>
+      <input type="file" id="labFile" accept="image/*" hidden>
+    </div>
+    <div class="ocr-status" id="labStatus"></div>
+    <div class="lab-opt">
+      <label>종 <select id="labSpecies"><option value="dog">개</option><option value="cat">고양이</option></select></label>
+      <label>판정 <select id="labPickMode"><option value="abn">이상 수치만</option><option value="all">전체 수치</option></select></label>
+      <span id="labHintText">참고 범위는 위케어 원내 기준(개·고양이)입니다.</span>
+    </div>
+    <div class="lab-sum" id="labSum"></div>
+    <div class="lab-wrap" id="labWrapList" hidden></div>
+    <pre class="ocr-raw" id="labRaw" hidden></pre>
+    <div class="ocr-foot">
+      <button type="button" class="ocr-btn primary" id="labApply" disabled>04·05에 넣기</button>
+      <button type="button" class="ocr-btn" id="labAgain" hidden>다른 검사지로 다시</button>
+      <span class="mini" id="labFootNote">인식 결과는 넣기 전에 표에서 직접 고칠 수 있습니다</span>
+    </div>
+  </div>
+</div>
+
+<!-- 🗨 카카오톡 보호자 안내문 (화면 전용 · 인쇄에는 나오지 않는다) -->
+<div class="ocrw screen-only no-print" id="kakWrap" hidden>
+  <div class="ocrbox" role="dialog" aria-label="카카오톡 보호자 안내문">
+    <div class="ocr-head">
+      <b>🗨 카카오톡 · 문자 보호자 안내문</b>
+      <span class="mini">보호자명 · 환자명 · 검진일 · 소견 · 체크사항 · 다음 일정</span>
+      <button type="button" class="ocr-x" id="kakClose" title="닫기 (Esc)">✕</button>
+    </div>
+    <textarea class="kak-txt" id="kakText" spellcheck="false"></textarea>
+    <div class="kak-tip">내용은 그대로 고쳐 쓸 수 있습니다 · 복사한 뒤 카카오톡·문자에 붙여넣으세요 · 인쇄물에는 들어가지 않습니다.</div>
+    <div class="ocr-foot">
+      <button type="button" class="ocr-btn primary" id="kakCopy">📋 복사하기</button>
+      <button type="button" class="ocr-btn" id="kakRebuild">↻ 내용 다시 만들기</button>
+      <span class="mini" id="kakState"></span>
+    </div>
+  </div>
+</div>
+
+<div class="synctip screen-only no-print" id="syncTip">
+  <span>💡 이 작성기는 <b>이 기기(브라우저)에만 임시저장</b>됩니다. 진료실 PC·데스크 PC·폴드에서 <b>같은 목록을 자동으로</b> 쓰려면 <b>WeCare EMR</b>의 건강검진서에서 저장하세요 — 클라우드에 저장되어 어느 기기에서든 그대로 열립니다.</span>
+  <a href="https://wecare-emr-app.vercel.app" target="_blank" rel="noopener">WeCare EMR 열기 ↗</a>
+  <button type="button" class="x" id="syncTipClose" title="안내 닫기">✕</button>
 </div>
 
 <div class="hintbar screen-only">
@@ -769,6 +926,13 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
           <input type="text" inputmode="numeric" maxlength="2" data-k="next_m"><span class="u">월</span>
           <input type="text" inputmode="numeric" maxlength="2" data-k="next_d"><span class="u">일</span>
         </div>
+        <div class="sc-q screen-only no-print" data-qg="next">
+          <button type="button" data-qd="7d">+1주</button>
+          <button type="button" data-qd="14d">+2주</button>
+          <button type="button" data-qd="1m">+1개월</button>
+          <button type="button" data-qd="3m">+3개월</button>
+          <button type="button" data-qd="6m">+6개월</button>
+        </div>
         <div class="sc-hint">치료·재검 일정에 따라 안내드립니다.</div>
       </div>
       <div class="sc">
@@ -777,6 +941,10 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
           <input type="text" inputmode="numeric" maxlength="4" data-k="exam_y"><span class="u">년</span>
           <input type="text" inputmode="numeric" maxlength="2" data-k="exam_m"><span class="u">월</span>
           <input type="text" inputmode="numeric" maxlength="2" data-k="exam_d"><span class="u">일</span>
+        </div>
+        <div class="sc-q screen-only no-print" data-qg="exam">
+          <button type="button" data-qd="6m">+6개월</button>
+          <button type="button" data-qd="12m">+1년</button>
         </div>
         <div class="sc-hint">7세 이상은 6개월, 7세 미만은 1년 간격을 권장합니다.</div>
       </div>
@@ -918,7 +1086,7 @@ var doc = document;
 var $  = function(s,r){ return (r||doc).querySelector(s); };
 var $$ = function(s,r){ return Array.prototype.slice.call((r||doc).querySelectorAll(s)); };
 
-var state = { fields:{}, photos:[], photoVisible:true, pd:[] };
+var state = { fields:{}, photos:[], photoVisible:true, pd:[], labs:[] };
 var blocks = null;
 var migrated = false;
 
@@ -1082,7 +1250,7 @@ function buildPayload(){
   var raw = String(f.pt_date || '').trim();
   return { v:2, app:'wecare-checkup-editor', savedAt:new Date().toISOString(),
            name:String(f.pt_name || '').trim(), dateRaw:raw, dateKey:dateKey(raw),
-           fields:f, photoVisible:state.photoVisible,
+           fields:f, photoVisible:state.photoVisible, labs:(state.labs || []).slice(),
            photos:state.photos.map(function(p){ return { id:p.id, src:p.src, title:p.title || '', cap:p.cap || '' }; }),
            pd:blkSnapshot() };
 }
@@ -1095,6 +1263,7 @@ function blkSnapshot(){
 function payloadWork(p){
   if(!p) return false;
   if((p.photos || []).length) return true;
+  if((p.labs || []).length) return true;
   if((p.pd || []).some(function(b){ return ((b && b.photos) || []).length || String((b && b.desc) || '').trim() !== ''; })) return true;
   var f = p.fields || {};
   var keys = Object.keys(f);
@@ -1163,6 +1332,9 @@ function applyPayload(d){
     return { id: p.id || ('p' + i + uid()), src: p.src, title: p.title || '', cap: p.cap || '' };
   });
   state.photoVisible = d.photoVisible !== false;
+  state.labs = (Array.isArray(d.labs) ? d.labs : []).filter(function(l){
+    return l && LAB_REFS[l.key] && isFinite(l.value);
+  }).map(function(l){ return { key:l.key, value:l.value, unit:l.unit || '', st:l.st || '', pick:l.pick !== false }; });
   state.pd = (Array.isArray(d.pd) ? d.pd : []).map(function(b){
     return { id: (b && b.id) ? b.id : ('b' + uid()),
              desc: (b && b.desc) || '',
@@ -1194,6 +1366,8 @@ function downloadJson(filename, text){
   var url = URL.createObjectURL(blob);
   var a = doc.createElement('a');
   a.href = url; a.download = filename; a.style.display = 'none';
+  /* 내려받기 클릭이 바깥클릭으로 번져 열린 목록(임시저장·보관함)이 닫히지 않게 */
+  a.addEventListener('click', function(ev){ ev.stopPropagation(); });
   doc.body.appendChild(a); a.click();
   setTimeout(function(){ if(a.parentNode) a.parentNode.removeChild(a); URL.revokeObjectURL(url); }, 4000);
 }
@@ -1703,12 +1877,22 @@ function shrinkImage(file, maxSide, quality){
 function addFiles(fileList){
   var files = Array.prototype.slice.call(fileList || []).filter(function(f){ return /^image\//.test(f.type); });
   if(!files.length){ toast('이미지 파일이 아닙니다'); return; }
+  /* 여러 장을 한꺼번에 고르거나 끌어다 놓으면 파일 이름 순서대로 사진 1, 2, 3… 자리에 차례로 넣는다 */
+  files = files.map(function(f, i){ return { f:f, i:i }; }).sort(function(a, b){
+    var na = String(a.f.name || ''), nb = String(b.f.name || '');
+    var c = na.localeCompare(nb, 'ko', { numeric:true, sensitivity:'base' });
+    return c || (a.i - b.i);
+  }).map(function(x){ return x.f; });
+  var start = state.photos.length;
   Promise.all(files.map(function(f){ return shrinkImage(f); })).then(function(list){
     var added = 0;
     list.forEach(function(src){ if(src){ state.photos.push({ id:uid(), src:src, title:'', cap:'' }); added++; } });
     if(!added){ toast('사진을 읽지 못했습니다'); return; }
     if(!state.photoVisible){ state.photoVisible = true; syncPhotoBtn(); }
-    layoutPhotos(); save(); toast(added + '장의 사진을 추가했습니다');
+    layoutPhotos(); save();
+    var from = start + 1, to = start + added;
+    toast(added === 1 ? ('사진 ' + to + '번에 넣었습니다')
+      : (added + '장을 사진 ' + from + '~' + to + '번에 순서대로 넣었습니다'));
   });
 }
 
@@ -2939,6 +3123,1116 @@ ocrWrap.addEventListener('drop', function(e){
 
 /* 검증·다른 도구에서 쓸 수 있게 파서만 열어 둔다 (환자정보는 담지 않음) */
 window.__wcOcr = { parse: parsePlusVet, fixBreed: fixBreed, image: ocrImageFile, asm: buildAssessmentText };
+/* 검사지 파서·판정·반영도 검증에서 부를 수 있게 (사진 없이 텍스트만) */
+window.__wcLab = {
+  parse: labParseText, summary: labSummaryText, care: labCareLines, judge: labJudge,
+  render: labParseAndRender, apply: labApply, items: function(){ return labItems; },
+  addDays: isoAddDays, addMonths: isoAddMonths, kakao: buildKakaoText
+};
+
+/* ======================================================================
+   🧪 검사 결과지 OCR — 수치 추출 → 원내 참고 범위 판정 → 04·05 반영
+   · 장비(IDEXX Catalyst·ProCyte, V200, PT10V, 스노베 등) 화면·인쇄지 사진을 읽는다.
+   · 참고 범위는 위케어 원내 기준(개·고양이) — EMR analyzer.js 와 같은 값.
+   · 이미지·글자는 브라우저 안에서만 처리되고 어디에도 보내지 않는다.
+   ====================================================================== */
+var LAB_REFS = {
+  WBC:  { n:'백혈구', u:'10³/µL', dog:[6.0,17.0], cat:[5.5,19.5], crit:[2.0,45] },
+  RBC:  { n:'적혈구', u:'10⁶/µL', dog:[5.5,8.5], cat:[5.0,10.0], crit:[2.5,12] },
+  HGB:  { n:'혈색소', u:'g/dL', dog:[12.0,18.0], cat:[8.0,15.0], crit:[5,22] },
+  HCT:  { n:'헤마토크릿', u:'%', dog:[37,55], cat:[30,45], crit:[15,65] },
+  MCV:  { n:'평균적혈구용적', u:'fL', dog:[60,77], cat:[39,55] },
+  MCH:  { n:'평균적혈구혈색소량', u:'pg', dog:[19.5,24.5], cat:[12.5,17.5] },
+  MCHC: { n:'평균적혈구혈색소농도', u:'g/dL', dog:[32,36], cat:[30,36] },
+  RDW:  { n:'적혈구분포폭', u:'%', dog:[13,21], cat:[14,22] },
+  RETIC:{ n:'망상적혈구', u:'%', dog:[0,1.5], cat:[0,0.6] },
+  NEU:  { n:'호중구', u:'10³/µL', dog:[3.0,11.4], cat:[2.5,12.5] },
+  LYM:  { n:'림프구', u:'10³/µL', dog:[1.0,4.8], cat:[1.5,7.0] },
+  MON:  { n:'단구', u:'10³/µL', dog:[0.15,1.35], cat:[0.0,0.9] },
+  EOS:  { n:'호산구', u:'10³/µL', dog:[0.1,1.25], cat:[0.0,1.9] },
+  BASO: { n:'호염기구', u:'10³/µL', dog:[0.0,0.1], cat:[0.0,0.1] },
+  PLT:  { n:'혈소판', u:'10³/µL', dog:[200,500], cat:[300,800], crit:[50,1200] },
+  MPV:  { n:'평균혈소판용적', u:'fL', dog:[8.0,14.0], cat:[9.0,17.0] },
+  ALT:  { n:'알라닌아미노전이효소', u:'U/L', dog:[10,100], cat:[10,100], crit:[null,1000] },
+  AST:  { n:'아스파르테이트아미노전이효소', u:'U/L', dog:[0,50], cat:[0,50] },
+  ALP:  { n:'알칼리성인산분해효소', u:'U/L', dog:[23,212], cat:[0,62] },
+  GGT:  { n:'감마글루타밀전이효소', u:'U/L', dog:[0,7], cat:[0,3] },
+  TBIL: { n:'총빌리루빈', u:'mg/dL', dog:[0,0.9], cat:[0,0.5], crit:[null,10] },
+  BUN:  { n:'혈액요소질소', u:'mg/dL', dog:[7,27], cat:[15,34], crit:[null,120] },
+  CREA: { n:'크레아티닌', u:'mg/dL', dog:[0.5,1.8], cat:[0.8,2.4], crit:[null,5.0] },
+  SDMA: { n:'SDMA', u:'µg/dL', dog:[0,14], cat:[0,14] },
+  GLU:  { n:'혈당', u:'mg/dL', dog:[74,143], cat:[74,159], crit:[40,500] },
+  TP:   { n:'총단백', u:'g/dL', dog:[5.2,8.2], cat:[5.7,8.9] },
+  ALB:  { n:'알부민', u:'g/dL', dog:[2.3,4.0], cat:[2.3,3.9], crit:[1.5,null] },
+  GLOB: { n:'글로불린', u:'g/dL', dog:[2.5,4.5], cat:[2.6,5.1] },
+  CA:   { n:'칼슘', u:'mg/dL', dog:[7.9,12.0], cat:[7.8,11.8], crit:[6.5,14] },
+  PHOS: { n:'인', u:'mg/dL', dog:[2.5,6.8], cat:[2.4,8.2] },
+  NA:   { n:'나트륨', u:'mmol/L', dog:[144,160], cat:[145,158], crit:[130,170] },
+  K:    { n:'칼륨', u:'mmol/L', dog:[3.5,5.8], cat:[3.4,5.2], crit:[2.5,7.0] },
+  CL:   { n:'염소', u:'mmol/L', dog:[109,122], cat:[110,124] },
+  TCO2: { n:'중탄산염', u:'mmol/L', dog:[17,24], cat:[15,22] },
+  TCHO: { n:'총콜레스테롤', u:'mg/dL', dog:[110,320], cat:[65,225] },
+  TG:   { n:'중성지방', u:'mg/dL', dog:[20,150], cat:[20,150] },
+  CRP:  { n:'C-반응단백', u:'mg/L', dog:[0,10], cat:[0,10] },
+  CCRP: { n:'개 C-반응단백', u:'mg/L', dog:[0,10], cat:[null,null] },
+  FSAA: { n:'혈청 아밀로이드 A', u:'µg/mL', dog:[null,null], cat:[0,5] },
+  LIP:  { n:'리파제', u:'U/L', dog:[0,200], cat:[0,100] },
+  AMY:  { n:'아밀라제', u:'U/L', dog:[200,1200], cat:[300,1100] },
+  FRU:  { n:'프룩토사민', u:'µmol/L', dog:[190,365], cat:[190,365] },
+  T4:   { n:'총 T4', u:'µg/dL', dog:[1.0,4.0], cat:[1.0,4.0], crit:[0.3,null] },
+  LAC:  { n:'젖산', u:'mmol/L', dog:[0.5,2.5], cat:[0.5,2.5], crit:[null,8] },
+  NH3:  { n:'암모니아', u:'µmol/L', dog:[0,60], cat:[0,60] },
+  USG:  { n:'요비중', u:'', dog:[1.015,1.045], cat:[1.035,1.060] }
+};
+/* 장비·인쇄지가 쓰는 여러 표기를 한 코드로 — OCR 이 한 글자 틀린 것도 포함 */
+var LAB_ALIAS = {
+  WBC:['wbc','wbc*','백혈구'], RBC:['rbc','적혈구'], HGB:['hgb','hb','혈색소'], HCT:['hct','pcv','헤마토크릿'],
+  MCV:['mcv'], MCH:['mch'], MCHC:['mchc'], RDW:['rdw'], RETIC:['retic','망상적혈구'],
+  NEU:['neu','neut','neutrophil','호중구'], LYM:['lym','lymph','lymphocyte','림프구'], MON:['mon','mono','단구'],
+  EOS:['eos','eosinophil','호산구'], BASO:['baso','호염기구'], PLT:['plt','platelet','혈소판'], MPV:['mpv'],
+  ALT:['alt','sgpt','gpt','알라닌'], AST:['ast','sgot','got'], ALP:['alp','alkp','alk. phos','alkaline phosphatase','알칼리'],
+  GGT:['ggt','ggtp'], TBIL:['tbil','bili','bilirubin','빌리루빈'], BUN:['bun','urea','요소질소'],
+  CREA:['crea','creatinine','creat','크레아티닌'], SDMA:['sdma'], GLU:['glu','glucose','혈당','bg'],
+  TP:['tp','total protein','총단백'], ALB:['alb','albumin','알부민'], GLOB:['glob','globulin','글로블린','글로불린'],
+  CA:['ca','calcium','칼슘'], PHOS:['phos','phosphorus','ip','인산'], NA:['na','sodium','나트륨'],
+  K:['k','potassium','칼륨'], CL:['cl','chloride','염소'], TCO2:['tco2','bicarbonate','중탄산'],
+  TCHO:['tcho','chol','cholesterol','콜레스테롤'], TG:['tg','triglyceride','중성지방'],
+  CRP:['crp','c-reactive','c반응단백'], CCRP:['ccrp','c-crp','crp-h'], FSAA:['fsaa','f-saa','saa'],
+  LIP:['lip','lipa','lipase','리파제'], AMY:['amy','amylase','아밀라제'], FRU:['fru','fructosamine','프룩토사민'],
+  T4:['t4','tt4','thyroxine'], LAC:['lac','lactate','젖산'], NH3:['nh3','ammonia','암모니아'],
+  USG:['usg','요비중']
+};
+/* 이상 수치별로 05 보호자 체크사항에 넣을 문구 */
+var LAB_CARE = {
+  liver:'간 수치 상승 항목 — 2~4주 후 재검사, 처방약·식이 변화 확인',
+  kidney:'음수량과 배뇨 횟수 관찰, 2~4주 후 신장 수치 재검사',
+  glucose:'식욕·음수량·체중 변화 관찰, 필요 시 혈당 재측정',
+  wbc:'발열·식욕 저하 등 염증 증상 관찰',
+  rbc:'잇몸·결막 색과 활력 관찰, 빈혈 진행 여부 재검사',
+  plt:'멍·출혈 여부 관찰, 필요 시 혈소판 재검사',
+  protein:'체중과 식욕 관찰, 단백질 상태 재확인',
+  lipid:'체중 관리와 식이 조절(기름진 간식 줄이기)',
+  mineral:'식이·활력 관찰, 필요 시 전해질 재검사',
+  electrolyte:'구토·설사 여부와 음수량 관찰, 전해질 재검사',
+  inflam:'염증 반응 추적 — 1~2주 후 재검사',
+  pancreas:'구토·복통·식욕 저하 관찰, 필요 시 재검사'
+};
+var LAB_CARE_OF = {
+  ALT:'liver', AST:'liver', ALP:'liver', GGT:'liver', TBIL:'liver',
+  BUN:'kidney', CREA:'kidney', SDMA:'kidney', USG:'kidney',
+  GLU:'glucose', FRU:'glucose',
+  WBC:'wbc', NEU:'wbc', LYM:'wbc', MON:'wbc', EOS:'wbc',
+  RBC:'rbc', HGB:'rbc', HCT:'rbc', MCV:'rbc', MCH:'rbc', MCHC:'rbc', RETIC:'rbc',
+  PLT:'plt', MPV:'plt', TP:'protein', ALB:'protein', GLOB:'protein',
+  TCHO:'lipid', TG:'lipid', CA:'mineral', PHOS:'mineral', T4:'mineral',
+  NA:'electrolyte', K:'electrolyte', CL:'electrolyte', TCO2:'electrolyte', LAC:'electrolyte', NH3:'electrolyte',
+  CRP:'inflam', CCRP:'inflam', FSAA:'inflam', LIP:'pancreas', AMY:'pancreas'
+};
+var LAB_MARK = { high:'▲', low:'▼', critical:'▲▲', normal:'' };
+/* 소수 한 자리로 인쇄되는데 OCR 이 소수점을 자주 놓치는 항목 — 범위를 벗어났을 때만 10으로 나눠 본다 */
+var LAB_DEC_FIX = { CREA:1, TP:1, ALB:1, GLOB:1, CA:1, PHOS:1, K:1, TCO2:1, T4:1, LAC:1, MG:1 };
+function labStatusText(st){
+  return st === 'high' ? '▲ 높음' : st === 'low' ? '▼ 낮음' : st === 'critical' ? '▲▲ 위험' : st === 'normal' ? '정상' : '판정불가';
+}
+function labReEsc(s){ return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+function labNorm(t){
+  return String(t == null ? '' : t)
+    .replace(/\u00a0/g, ' ')
+    .replace(/[↑▲]/g, ' H ').replace(/[↓▼]/g, ' L ')
+    .replace(/[（]/g, '(').replace(/[）]/g, ')')
+    .replace(/[｜|]/g, ' ').replace(/[，]/g, ',')
+    .replace(/[’‘`]/g, "'")
+    .replace(/\s+/g, ' ').trim();
+}
+/* 줄에서 검사 항목 코드를 찾는다 — 짧은 약어는 앞뒤가 글자·숫자가 아닐 때만 */
+function labFindKey(line){
+  var best = null;
+  Object.keys(LAB_ALIAS).forEach(function(key){
+    if(!LAB_REFS[key]) return;
+    LAB_ALIAS[key].forEach(function(a){
+      var re = new RegExp('(^|[^a-z0-9])' + labReEsc(a) + '(?![a-z0-9])', 'i');
+      var m = re.exec(line);
+      if(!m) return;
+      var at = m.index + m[1].length;
+      if(!best || at < best.at || (at === best.at && a.length > best.len)) best = { key:key, at:at, len:a.length };
+    });
+  });
+  return best;
+}
+function labRefOf(key, species){
+  var ref = LAB_REFS[key];
+  if(!ref) return null;
+  var r = (species === 'cat' ? ref.cat : ref.dog) || ref.dog || [null, null];
+  return { lo:r[0], hi:r[1], crit:ref.crit || [null, null] };
+}
+function labJudge(key, value, species, flag){
+  var ref = labRefOf(key, species);
+  if(!ref || !isFinite(value)) return 'unknown';
+  var st = 'normal';
+  if(ref.lo != null && value < ref.lo) st = 'low';
+  if(ref.hi != null && value > ref.hi) st = 'high';
+  if(flag){
+    var f = String(flag).toUpperCase();
+    if(st === 'normal' && f.indexOf('H') === 0) st = 'high';
+    if(st === 'normal' && f.indexOf('L') === 0) st = 'low';
+  }
+  if((ref.crit[0] != null && value < ref.crit[0]) || (ref.crit[1] != null && value > ref.crit[1])) st = 'critical';
+  return st;
+}
+/* OCR 텍스트 → [{key, value, unit, st, lo, hi, pick}] (같은 항목은 처음 것만) */
+function labParseText(text, species){
+  var out = [], seen = {};
+  String(text == null ? '' : text).split(/\r?\n/).forEach(function(line){
+    var t = labNorm(line);
+    if(!t || t.length > 90) return;
+    var hit = labFindKey(t);
+    if(!hit) return;
+    var rest = t.slice(hit.at + hit.len);
+    var flag = '';
+    var fm = rest.match(/^\s*[\(\[:]?\s*(HH|LL|H|L|HIGH|LOW)\b/i);
+    if(fm){ flag = fm[1].toUpperCase(); rest = rest.slice(fm[0].length); }
+    rest = rest.replace(/^\s*[\)\]]\s*/, '');
+    var vm = rest.match(/[:：=]?\s*(-?\d+(?:[.,]\d+)?)/);
+    if(!vm) return;
+    var value = parseFloat(vm[1].replace(',', '.'));
+    if(!isFinite(value)) return;
+    var tail = rest.slice(vm.index + vm[0].length);
+    var um = tail.match(/^\s*([A-Za-zµμ%\/0-9^²³\.\*]{1,10})/);
+    var unit = um ? um[1].replace(/[.,;:*]+$/, '') : '';
+    if(!unit || /^[\d\-]/.test(unit)) unit = '';
+    var ref0 = labRefOf(hit.key, species) || { lo:null, hi:null };
+    var uCanon = LAB_REFS[hit.key].u;
+    var fixed = '';
+    /* CBC 는 10³/µL 인쇄지가 많은데 OCR 이 배율을 놓치면 12,400 처럼 읽힌다 → 12.4 로 */
+    if(/10\^?3|10³/.test(uCanon) && unit && !/10\^?3|10³|^10/.test(unit) && value >= 1000){
+      value = Math.round(value) / 1000; fixed = '단위';
+    }
+    /* 소수점이 날아간 작은 수치(1.2 → 12) — 소수 한 자리로 쓰는 항목만, 범위를 벗어난 값일 때만 */
+    if(!fixed && LAB_DEC_FIX[hit.key] && String(vm[1]).indexOf('.') < 0 && String(vm[1]).indexOf(',') < 0 &&
+       value >= 10 && ref0.hi != null && value > ref0.hi){
+      var v1 = value / 10;
+      if(v1 >= (ref0.lo != null ? ref0.lo : 0) && v1 <= ref0.hi){ value = v1; fixed = '소수점'; }
+    }
+    if(hit.key === 'USG' && value > 2){ value = value / 1000; fixed = '소수점'; }
+    if(!flag){
+      var ef = t.match(/\b(HH|LL|H|L)\s*\*?\s*$/);
+      if(ef) flag = ef[1].toUpperCase();
+    }
+    if(seen[hit.key]) return;
+    seen[hit.key] = 1;
+    var ref = labRefOf(hit.key, species) || { lo:null, hi:null };
+    out.push({
+      key:hit.key, name:LAB_REFS[hit.key].n, unit:uCanon || LAB_REFS[hit.key].u,
+      value:value, lo:ref.lo, hi:ref.hi, st:labJudge(hit.key, value, species, flag), fixed:fixed, pick:true
+    });
+  });
+  return out;
+}
+/* 검토 표에서 사람이 고친 값으로 판정을 다시 */
+function labRejudge(item, species, flag){
+  item.st = labJudge(item.key, item.value, species, flag || '');
+  return item;
+}
+function labIsAbn(it){ return it.st === 'high' || it.st === 'low' || it.st === 'critical'; }
+function labRefText(it){
+  if(it.lo == null && it.hi == null) return '—';
+  if(it.lo == null) return '≤ ' + it.hi;
+  if(it.hi == null) return '≥ ' + it.lo;
+  return it.lo + '–' + it.hi;
+}
+function labValText(it){
+  return trimNum(it.value) + (it.unit ? ' ' + it.unit : '');
+}
+/* "혈액검사 요약: ALT 142 U/L (▲), BUN 38 mg/dL (▲)" */
+function labSummaryText(items){
+  var list = (items || []).filter(function(it){ return isFinite(it.value); });
+  if(!list.length) return '';
+  var abn = list.filter(labIsAbn);
+  if(!abn.length) return '혈액검사 요약: 이상 수치 없음 (' + list.length + '항목 참고 범위 내).';
+  var body = abn.map(function(it){
+    return it.key + ' ' + labValText(it) + ' (' + LAB_MARK[it.st] + ')';
+  }).join(', ');
+  var normal = list.length - abn.length;
+  return '혈액검사 요약: ' + body + (normal > 0 ? ' · 그 외 ' + normal + '항목은 참고 범위 내' : '') + '.';
+}
+/* 이상 수치 → 05 보호자 체크사항 문구(중복 제거, 입력 순서) */
+function labCareLines(items){
+  var out = [], seen = {};
+  (items || []).forEach(function(it){
+    if(!labIsAbn(it)) return;
+    var cat = LAB_CARE_OF[it.key];
+    var txt = cat ? LAB_CARE[cat] : '';
+    if(!txt || seen[txt]) return;
+    seen[txt] = 1; out.push(txt);
+  });
+  return out;
+}
+
+/* ---- 검토 표 · 모달 ---- */
+var labWrapEl = $('#labWrap');
+var labStatusEl = $('#labStatus');
+var labSumEl = $('#labSum');
+var labListEl = $('#labWrapList');
+var labRawEl = $('#labRaw');
+var labApplyBtn = $('#labApply');
+var labAgainBtn = $('#labAgain');
+var labSpeciesSel = $('#labSpecies');
+var labModeSel = $('#labPickMode');
+var labDrop = $('#labDrop');
+var labItems = [];
+var labBusy = false;
+var labTextCache = '';
+
+function labSay(msg, tone){
+  if(!labStatusEl) return;
+  labStatusEl.textContent = msg || '';
+  labStatusEl.className = 'ocr-status' + (tone ? ' ' + tone : '');
+}
+function labSpecies(){
+  var v = labSpeciesSel ? labSpeciesSel.value : 'dog';
+  return v === 'cat' ? 'cat' : 'dog';
+}
+function labOpen(open){
+  if(!labWrapEl) return;
+  labWrapEl.hidden = !open;
+  doc.body.style.overflow = open ? 'hidden' : '';
+  if(open){
+    if(snipPanelOpen()) snipToggle(false);
+    if(qfPanelOpen()) qfToggle(false);
+    var breed = String(asmField('pt_breed') || '');
+    if(labSpeciesSel && /고양이|cat|feline/i.test(breed)) labSpeciesSel.value = 'cat';
+    labSay('', '');
+    setTimeout(function(){ var b = $('#labPick'); if(b) b.focus(); }, 40);
+  }
+}
+function labIsOpen(){ return labWrapEl && !labWrapEl.hidden; }
+function labCounts(){
+  var n = labItems.length, a = labItems.filter(labIsAbn).length;
+  return { n:n, abn:a };
+}
+function labRenderSum(){
+  if(!labSumEl) return;
+  labSumEl.textContent = '';
+  if(!labItems.length) return;
+  var c = labCounts();
+  var b1 = doc.createElement('b'); b1.textContent = c.n + '개 항목 인식';
+  labSumEl.appendChild(b1);
+  var s1 = doc.createElement('span');
+  s1.className = 'badge ' + (c.abn ? 'amber' : 'green');
+  s1.textContent = c.abn ? '이상 ' + c.abn + '개' : '이상 없음';
+  labSumEl.appendChild(s1);
+  var picked = labItems.filter(function(it){ return it.pick; }).length;
+  var s2 = doc.createElement('span'); s2.className = 'badge';
+  s2.textContent = '넣을 항목 ' + picked + '개';
+  labSumEl.appendChild(s2);
+  if(labApplyBtn) labApplyBtn.disabled = !picked;
+}
+function labRenderTable(){
+  if(!labListEl) return;
+  labListEl.textContent = '';
+  if(!labItems.length){
+    labListEl.hidden = true;
+    labRenderSum();
+    return;
+  }
+  labListEl.hidden = false;
+  var tb = doc.createElement('table');
+  tb.className = 'lab-table';
+  tb.innerHTML = '<thead><tr><th class="c"><input type="checkbox" id="labPickAll" checked aria-label="전체 선택"></th>' +
+    '<th>항목</th><th>수치</th><th>단위</th><th>참고 범위</th><th>판정</th></tr></thead>';
+  var body = doc.createElement('tbody');
+  labItems.forEach(function(it, i){
+    var tr = doc.createElement('tr');
+    tr.setAttribute('data-li', String(i));
+    tr.className = it.st;
+    var td0 = doc.createElement('td'); td0.className = 'c';
+    var cb = doc.createElement('input'); cb.type = 'checkbox'; cb.checked = !!it.pick; cb.setAttribute('data-lab-pick', String(i));
+    td0.appendChild(cb);
+    var td1 = doc.createElement('td'); td1.className = 'n';
+    var bn = doc.createElement('b'); bn.textContent = it.key;
+    var sn = doc.createElement('span'); sn.textContent = it.name;
+    td1.appendChild(bn); td1.appendChild(sn);
+    if(it.fixed){
+      var fixi = doc.createElement('em');
+      fixi.style.cssText = 'font-style:normal;font-size:6.8pt;font-weight:700;color:#1f6b9e;margin-left:1.2mm';
+      fixi.textContent = '· ' + it.fixed + ' 자동 보정';
+      td1.appendChild(fixi);
+    }
+    var td2 = doc.createElement('td'); td2.className = 'v';
+    var inp = doc.createElement('input'); inp.type = 'text'; inp.setAttribute('data-lab-val', String(i));
+    inp.value = trimNum(it.value); inp.style.width = '18mm'; inp.style.font = 'inherit'; inp.style.fontWeight = '700';
+    inp.style.border = '1px solid transparent'; inp.style.background = 'transparent'; inp.style.color = 'inherit';
+    inp.style.padding = '0.4mm 1mm'; inp.style.borderRadius = '1mm';
+    td2.appendChild(inp);
+    var td3 = doc.createElement('td'); td3.textContent = it.unit || '';
+    var td4 = doc.createElement('td'); td4.className = 'r'; td4.textContent = labRefText(it);
+    var td5 = doc.createElement('td');
+    var st = doc.createElement('span'); st.className = 'st ' + it.st; st.textContent = labStatusText(it.st);
+    td5.appendChild(st);
+    [td0, td1, td2, td3, td4, td5].forEach(function(td){ tr.appendChild(td); });
+    body.appendChild(tr);
+  });
+  tb.appendChild(body);
+  labListEl.appendChild(tb);
+  var all = $('#labPickAll');
+  if(all) all.addEventListener('change', function(){
+    labItems.forEach(function(it){ it.pick = all.checked; });
+    labRenderTable();
+  });
+  labRenderSum();
+}
+function labUpdateRow(i){
+  var it = labItems[i];
+  if(!it || !labListEl) return;
+  var tr = labListEl.querySelector('tr[data-li="' + i + '"]');
+  if(!tr) return;
+  tr.className = it.st;
+  var st = tr.querySelector('.st');
+  if(st){ st.className = 'st ' + it.st; st.textContent = labStatusText(it.st); }
+  labRenderSum();
+}
+function labHandlePick(e){
+  var i = e.target.getAttribute && e.target.getAttribute('data-lab-pick');
+  if(i == null) return;
+  labItems[Number(i)].pick = !!e.target.checked;
+  labRenderSum();
+}
+function labHandleVal(e){
+  var i = e.target.getAttribute && e.target.getAttribute('data-lab-val');
+  if(i == null) return;
+  var it = labItems[Number(i)];
+  var v = parseFloat(String(e.target.value || '').replace(',', '.').replace(/[^0-9.\-]/g, ''));
+  if(!isFinite(v)) return;
+  it.value = v;
+  labRejudge(it, labSpecies());
+  labUpdateRow(Number(i));
+}
+function labParseAndRender(text){
+  labTextCache = String(text || '');
+  labItems = labParseText(labTextCache, labSpecies());
+  /* 기본은 이상 수치만 넣게 — 이상이 없으면 전체를 넣을 수 있게 */
+  var anyAbn = labItems.some(labIsAbn);
+  labItems.forEach(function(it){ it.pick = anyAbn ? labIsAbn(it) : true; });
+  if(labModeSel) labModeSel.value = anyAbn ? 'abn' : 'all';
+  if(labRawEl){ labRawEl.textContent = labTextCache; labRawEl.hidden = true; }
+  if(!labItems.length){
+    labSay('수치를 찾지 못했습니다 — 수치가 크게 보이는 부분만 잘라 다시 넣어 보세요', 'warn');
+    labRenderTable();
+    return;
+  }
+  var c = labCounts();
+  labSay('읽었습니다 — ' + c.n + '개 항목' + (c.abn ? ' · 이상 ' + c.abn + '개' : ' · 이상 없음') + '. 표에서 값을 확인하고 고칠 수 있습니다.', c.abn ? '' : 'ok');
+  labRenderTable();
+}
+function labImageFile(file){
+  if(!file || labBusy) return;
+  if(!/^image\//i.test(String(file.type || ''))){ labSay('이미지 파일이 아닙니다 (JPG · PNG)', 'warn'); return; }
+  labBusy = true;
+  if(labAgainBtn) labAgainBtn.hidden = true;
+  labSay('인식 중… 준비하고 있습니다 (처음 한 번은 엔진을 내려받아 10~40초 걸립니다)');
+  var worker = null;
+  Promise.resolve()
+    .then(function(){ return loadTesseract(); })
+    .then(function(Tess){
+      return fileToDataUrl(file).then(function(dataUrl){
+        labSay('인식 중… 이미지를 보정하는 중');
+        return ocrPreprocess(dataUrl).then(function(big){
+          labSay('인식 중… 글자를 읽는 중');
+          return Tess.createWorker('kor+eng', 1, { logger:function(msg){
+            if(!msg) return;
+            if(msg.status === 'recognizing text') labSay('인식 중… ' + Math.round((msg.progress || 0) * 100) + '%');
+          } }).then(function(w){ worker = w; return w.recognize(big); });
+        });
+      });
+    })
+    .then(function(res){
+      labParseAndRender((res && res.data && res.data.text) || '');
+      if(labAgainBtn) labAgainBtn.hidden = false;
+    })
+    .catch(function(err){
+      labSay('OCR 실패 — ' + (err && err.message ? err.message : String(err)), 'warn');
+    })
+    .then(function(){
+      var stop = worker ? worker.terminate() : Promise.resolve();
+      return stop.then(function(){ labBusy = false; }, function(){ labBusy = false; });
+    });
+}
+
+/* 줄 하나를 칸에 넣기 — 같은 앞머리 줄이 이미 있으면 그 줄을 바꾼다(다시 찍었을 때 갱신) */
+function setEditableText(el, v){
+  if(!el) return;
+  el.textContent = v;
+  el.dispatchEvent(new Event('input', { bubbles:true }));
+  var w = el.closest ? el.closest('.pdblk') : null;
+  if(w){ var b = pdFind(w.getAttribute('data-pb')); if(b) b.desc = el.innerText; }
+}
+function putLine(el, text, prefix){
+  if(!el) return 'none';
+  var cur = String(el.innerText || '').replace(/\u00a0/g, ' ');
+  var lines = cur.split('\n');
+  var i = -1;
+  if(prefix) lines.forEach(function(l, k){ if(l.trim().indexOf(prefix) === 0) i = k; });
+  if(i >= 0){ lines[i] = text; setEditableText(el, lines.join('\n')); return 'replaced'; }
+  var add = cur.replace(/\s+$/, '');
+  setEditableText(el, add ? (add + '\n' + text) : text);
+  return 'added';
+}
+function addLineIfMissing(el, text){
+  if(!el) return false;
+  var cur = String(el.innerText || '').replace(/\u00a0/g, ' ');
+  var norm = function(s){ return s.replace(/^[\s□☐▪▫·•‧\-–—*]+/, '').replace(/\s+/g, ' ').trim(); };
+  var want = norm(text);
+  var has = cur.split('\n').some(function(l){ return norm(l) === want; });
+  if(has) return false;
+  var add = cur.replace(/\s+$/, '');
+  setEditableText(el, add ? (add + '\n' + text) : text);
+  return true;
+}
+
+/* 04 종합소견 + 05 체크사항에 반영 */
+function labApply(){
+  var picked = labItems.filter(function(it){ return it.pick && isFinite(it.value); });
+  if(!picked.length){ toast('넣을 항목을 골라 주세요'); return; }
+  var summary = labSummaryText(picked);
+  var opEl = $('[data-k="op"]'), cpEl = $('[data-k="check_points"]');
+  var r1 = putLine(opEl, summary, '혈액검사 요약');
+  var cares = labCareLines(picked), added = 0;
+  cares.forEach(function(t){ if(addLineIfMissing(cpEl, t)) added++; });
+  var ck1 = $('[data-k="ck1"]');
+  if(ck1) ck1.checked = true;
+  state.labs = labItems.map(function(it){
+    return { key:it.key, value:it.value, unit:it.unit, st:it.st, pick:!!it.pick };
+  });
+  syncPid(); layoutAll(); save();
+  labSay('04 종합소견에 ' + (r1 === 'replaced' ? '요약을 갱신했습니다' : '요약을 넣었습니다') +
+    (added ? ' · 05 체크사항에 ' + added + '줄을 추가했습니다' : ' · 05에 넣을 새 항목이 없었습니다'), 'ok');
+  toast('검사 수치를 04·05에 반영했습니다 — 확인하고 고쳐 쓰세요');
+  setTimeout(function(){ labOpen(false); }, 700);
+}
+
+$('#btnLabOcr').addEventListener('click', function(){ labOpen(true); });
+$('#labClose').addEventListener('click', function(){ labOpen(false); });
+labWrapEl.addEventListener('click', function(e){ if(e.target === labWrapEl) labOpen(false); });
+$('#labPick').addEventListener('click', function(){ $('#labFile').click(); });
+$('#labFile').addEventListener('change', function(e){
+  var f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if(f) labImageFile(f);
+});
+$('#labPasteTip').addEventListener('click', function(){
+  labSay('이 창이 열린 상태에서 Ctrl+V 를 누르면 클립보드의 캡처를 바로 읽습니다.');
+});
+labAgainBtn.addEventListener('click', function(){
+  labAgainBtn.hidden = true; labItems = []; labTextCache = '';
+  if(labRawEl) labRawEl.hidden = true;
+  labSay('', ''); labRenderTable();
+});
+labApplyBtn.addEventListener('click', labApply);
+labSpeciesSel.addEventListener('change', function(){
+  labItems.forEach(function(it){ labRejudge(it, labSpecies()); });
+  labRenderTable();
+});
+labModeSel.addEventListener('change', function(){
+  var all = labModeSel.value === 'all';
+  labItems.forEach(function(it){ it.pick = all ? true : labIsAbn(it); });
+  labRenderTable();
+});
+labListEl.addEventListener('change', function(e){
+  if(e.target.getAttribute('data-lab-pick') != null) labHandlePick(e);
+  else if(e.target.getAttribute('data-lab-val') != null) labHandleVal(e);
+});
+labListEl.addEventListener('input', function(e){
+  if(e.target.getAttribute && e.target.getAttribute('data-lab-val') != null) labHandleVal(e);
+});
+doc.addEventListener('paste', function(e){
+  if(!labIsOpen() || !e.clipboardData) return;
+  var items = Array.prototype.slice.call(e.clipboardData.items || []);
+  var imgs = items.filter(function(i){ return String(i.type || '').indexOf('image') === 0; });
+  if(!imgs.length) return;
+  e.preventDefault(); e.stopPropagation();
+  var f = imgs[0].getAsFile();
+  if(f) labImageFile(f);
+}, true);
+['dragenter','dragover'].forEach(function(t){
+  labWrapEl.addEventListener(t, function(e){
+    if(!e.dataTransfer) return;
+    e.preventDefault(); e.stopPropagation(); labDrop.classList.add('on');
+  }, true);
+});
+['dragleave','dragend'].forEach(function(t){
+  labWrapEl.addEventListener(t, function(){ labDrop.classList.remove('on'); }, true);
+});
+labWrapEl.addEventListener('drop', function(e){
+  e.preventDefault(); e.stopPropagation();
+  labDrop.classList.remove('on');
+  var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  if(f) labImageFile(f);
+}, true);
+
+/* ======================================================================
+   🩺 빠른 소견 칩 — 자주 쓰는 검진 소견을 카테고리 칩으로
+   · 04 종합소견에 문장을 넣고, 같은 칩의 05 보호자 체크사항도 함께 넣는다.
+   · 사진 설명 칸에 커서를 두고 누르면 그 사진 설명으로 들어간다.
+   ====================================================================== */
+var QF_CATS = [
+  { key:'dental', tab:'구강·치과', items:[
+    { id:'d1', label:'치석 1단계(경미)', op:'구강 검사에서 후구치부에 경미한 치석이 관찰됩니다.', care:'양치질 교육과 정기적 스케일링 권장' },
+    { id:'d2', label:'치석 2단계(스케일링 권장)', op:'구강 검사에서 치석이 뚜렷하게 관찰되어 스케일링이 필요합니다.', care:'스케일링 일정 안내와 양치질 습관 점검' },
+    { id:'d3', label:'치은염/구내염', op:'치은에 경미한 염증 소견이 관찰됩니다.', care:'구강 냄새와 잇몸 출혈 여부 관찰' },
+    { id:'d4', label:'치아 파절', op:'치아 파절 소견이 확인되어 추가 평가가 필요합니다.', care:'딱딱한 간식·장난감을 피하고 구강 통증 여부 관찰' }
+  ]},
+  { key:'ortho', tab:'근골격·관절', items:[
+    { id:'o1', label:'슬개골 탈구 좌 1기', op:'좌측 슬개골 탈구 1기 소견이 확인됩니다.', care:'무리한 점프·미끄러짐 방지, 관절 영양제 급여 상담' },
+    { id:'o2', label:'슬개골 탈구 우 1기', op:'우측 슬개골 탈구 1기 소견이 확인됩니다.', care:'무리한 점프·미끄러짐 방지, 관절 영양제 급여 상담' },
+    { id:'o3', label:'슬개골 탈구 2기(수술 상담)', op:'슬개골 탈구 2기 소견으로 정형외과 수술 상담을 권장합니다.', care:'점프·계단을 제한하고 보행 상태 관찰' },
+    { id:'o4', label:'고관절 이형성', op:'고관절 이형성 소견이 의심됩니다.', care:'체중 관리와 미끄럼 방지, 필요 시 정형외과 상담' },
+    { id:'o5', label:'관절염 의심', op:'관절의 퇴행성 변화로 관절염이 의심됩니다.', care:'체중 관리와 적절한 운동, 통증·보행 상태 관찰' }
+  ]},
+  { key:'cardio', tab:'순환기·흉부', items:[
+    { id:'c1', label:'심잡음 Grade 1-2(경미)', op:'청진에서 Grade 1–2의 심잡음이 들립니다.', care:'안정 시 호흡수와 기침 여부 관찰, 다음 검진 시 재청진' },
+    { id:'c2', label:'심잡음 Grade 3 이상(정밀 심초음파 권장)', op:'청진에서 Grade 3 이상의 심잡음이 확인되어 정밀 심초음파 검사를 권장합니다.', care:'수면 중 호흡수 체크와 심초음파 검사 일정 안내' },
+    { id:'c3', label:'기관협착증', op:'흉부 방사선에서 기관 허탈(기관협착증) 소견이 의심됩니다.', care:'목줄 대신 하네스 사용, 기침 유발 상황 관찰' }
+  ]},
+  { key:'abdo', tab:'복부·비뇨기', items:[
+    { id:'a1', label:'방광 슬러지 소량', op:'방광 내 소량의 슬러지 소견이 관찰됩니다.', care:'음수량을 늘리고 배뇨 횟수·혈뇨 여부 관찰' },
+    { id:'a2', label:'방광 결석 의심', op:'방광 결석이 의심되는 구조물이 관찰됩니다.', care:'배뇨 곤란·혈뇨가 보이면 즉시 내원' },
+    { id:'a3', label:'간수치 경도 상승', op:'혈액검사에서 간 수치(ALT)가 경도로 상승되어 있습니다.', care:'2~4주 후 간 수치 재검사, 처방약·식이 변화 확인' },
+    { id:'a4', label:'담낭 슬러지', op:'담낭 내 슬러지 소견이 관찰됩니다.', care:'식이 조절과 구토·황달 여부 관찰' },
+    { id:'a5', label:'비장 결절 의심', op:'비장에 결절성 병변이 의심됩니다.', care:'3~6개월 간격 초음파로 추적 관찰' }
+  ]},
+  { key:'skin', tab:'피부·귀', items:[
+    { id:'s1', label:'외이염(말라세치아/세균)', op:'편측 또는 양측 외이도에 염증과 분비물이 관찰됩니다.', care:'귀 세정과 처방약 적용, 머리 흔들기·긁음 여부 관찰' },
+    { id:'s2', label:'알러지성 피부염', op:'피부 발진과 가려움이 알러지성 피부염 소견과 부합합니다.', care:'긁음·발진 부위 관찰, 식이·환경 알레르기 요인 점검' },
+    { id:'s3', label:'양성 피부 종괴', op:'피부에 양성 경향의 종괴가 관찰됩니다.', care:'월 1회 크기를 만져 확인하고 사진으로 기록' }
+  ]},
+  { key:'body', tab:'신체·영양', items:[
+    { id:'b1', label:'체중 관리 필요(과체중/비만)', op:'체중이 적정 범위를 넘어 체중 관리가 필요합니다.', care:'2주 간격 체중 측정과 하루 급여량 점검' },
+    { id:'b2', label:'BCS 6/9', op:'BCS 6/9로 과체중 경향이 확인됩니다.', care:'하루 급여량 10~20% 감량과 활동량 유지' },
+    { id:'b3', label:'BCS 7/9', op:'BCS 7/9로 비만에 해당합니다.', care:'체중 감량 계획을 세우고 4주 후 재측정' },
+    { id:'b4', label:'근감소증', op:'근육량 감소 소견이 확인됩니다.', care:'단백질 급여와 근력 운동, 체중 변화 관찰' }
+  ]}
+];
+var qfCatAt = 0, qfUsed = {}, qfLast = null;
+var qfPanelEl = $('#qfPanel');
+function qfPanelOpen(){ return qfPanelEl && qfPanelEl.classList.contains('open'); }
+function qfLinkCare(){ var el = $('#qfLinkCare'); return !el || el.checked; }
+function qfSyncTarget(){ $('#qfTargetTag').textContent = '넣을 칸 · ' + snipLabel(snipTarget); }
+function qfToggle(open){
+  var on = (open === undefined) ? !qfPanelOpen() : !!open;
+  qfPanelEl.classList.toggle('open', on);
+  var btn = $('#btnQuickFind');
+  if(btn) btn.classList.toggle('on', on);
+  if(on){
+    if(snipPanelOpen()) snipToggle(false);
+    qfSyncTarget(); qfRender(); qfPlace();
+  }
+}
+function qfPlace(){
+  if(!qfPanelOpen()) return;
+  var tb = $('#toolbar');
+  var top = tb ? Math.round(tb.getBoundingClientRect().bottom + 6) : 8;
+  if(top < 4) top = 4;
+  qfPanelEl.style.top = top + 'px';
+  qfPanelEl.style.maxHeight = Math.max(180, window.innerHeight - top - 10) + 'px';
+}
+function qfItem(id){
+  var out = null;
+  QF_CATS.forEach(function(c){ c.items.forEach(function(it){ if(it.id === id) out = it; }); });
+  return out;
+}
+function qfRender(){
+  var tabs = $('#qfTabs');
+  tabs.innerHTML = '';
+  QF_CATS.forEach(function(c, i){
+    var b = doc.createElement('button');
+    b.type = 'button';
+    b.className = 'snip-tab' + (i === qfCatAt ? ' on' : '');
+    b.textContent = c.tab;
+    b.addEventListener('click', function(){ qfCatAt = i; qfRender(); });
+    tabs.appendChild(b);
+  });
+  var c = QF_CATS[qfCatAt] || QF_CATS[0];
+  var host = $('#qfBody');
+  host.innerHTML = '';
+  var head = doc.createElement('div'); head.className = 'snip-cat';
+  var hb = doc.createElement('b'); hb.textContent = c.tab;
+  var hs = doc.createElement('span'); hs.textContent = '누르면 04 소견' + (qfLinkCare() ? ' + 05 체크사항' : '') + '에 들어갑니다';
+  var he = doc.createElement('em'); he.textContent = c.items.length + '개';
+  head.appendChild(hb); head.appendChild(hs); head.appendChild(he);
+  host.appendChild(head);
+  var grid = doc.createElement('div'); grid.className = 'snip-grid';
+  c.items.forEach(function(it){
+    var chip = doc.createElement('button');
+    chip.type = 'button';
+    chip.className = 'snip-chip qf-chip' + (qfUsed[it.id] ? ' used' : '') + (qfLast && qfLast.id === it.id ? ' last' : '');
+    var cn = doc.createElement('b'); cn.textContent = it.label;
+    var ct = doc.createElement('span'); ct.textContent = it.op;
+    chip.appendChild(cn); chip.appendChild(ct);
+    if(it.care){
+      var cc = doc.createElement('span'); cc.className = 'care'; cc.textContent = it.care;
+      chip.appendChild(cc);
+    }
+    chip.addEventListener('click', function(){ qfInsert(it); });
+    grid.appendChild(chip);
+  });
+  host.appendChild(grid);
+}
+function qfTargetLabel(){ return snipLabel(snipTarget); }
+function qfInsert(it){
+  var el = snipResolve(snipTarget);
+  if(!el && snipTarget.kind === 'pd'){
+    snipTarget = { kind:'field', key:'op' };
+    snipSyncTarget(); qfSyncTarget();
+    el = snipResolve(snipTarget);
+    toast('사진·설명 칸이 없어 04 종합 소견에 넣었습니다');
+  }
+  if(!el){ toast('넣을 칸을 찾지 못했습니다'); return; }
+  var isPhoto = snipTarget.kind === 'pd';
+  var cur = String(el.innerText || '').replace(/\s+$/, '');
+  var dup = cur.split('\n').some(function(l){ return l.trim() === it.op.trim(); });
+  if(dup){ toast('이미 들어 있는 소견입니다'); return; }
+  var before = String(el.innerText || '');
+  var cpEl = $('[data-k="check_points"]');
+  var cpBefore = cpEl ? String(cpEl.innerText || '') : '';
+  setEditableText(el, cur ? (cur + '\n' + it.op) : it.op);
+  var careAdded = false;
+  if(qfLinkCare() && it.care && !isPhoto) careAdded = addLineIfMissing(cpEl, it.care);
+  qfUsed[it.id] = true;
+  qfLast = { id:it.id, target:{ kind:snipTarget.kind, key:snipTarget.key, id:snipTarget.id }, before:before, cpBefore:cpBefore, care:careAdded };
+  layoutAll(); save();
+  qfRender();
+  toast(qfTargetLabel() + '에 넣었습니다' + (careAdded ? ' · 05 체크사항도 함께' : ''));
+}
+function qfUndoLast(){
+  if(!qfLast){ toast('취소할 소견이 없습니다'); return; }
+  var el = snipResolve(qfLast.target);
+  if(el) setEditableText(el, qfLast.before);
+  if(qfLast.care){
+    var cpEl = $('[data-k="check_points"]');
+    if(cpEl) setEditableText(cpEl, qfLast.cpBefore);
+  }
+  delete qfUsed[qfLast.id];
+  qfLast = null;
+  layoutAll(); save();
+  if(qfPanelOpen()) qfRender();
+  toast('마지막으로 넣은 소견을 지웠습니다');
+}
+$('#btnQuickFind').addEventListener('click', function(){ qfToggle(); });
+$('#qfClose').addEventListener('click', function(){ qfToggle(false); });
+$('#qfUndo').addEventListener('click', qfUndoLast);
+$('#qfLinkCare').addEventListener('change', function(){ if(qfPanelOpen()) qfRender(); });
+
+/* ======================================================================
+   📅 다음 내원일 · 다음 검진일 원클릭 계산 (검사일 기준)
+   ====================================================================== */
+function isoParts(iso){ return String(iso).split('-'); }
+function pad2(n){ return (n < 10 ? '0' : '') + n; }
+function isoAddDays(iso, days){
+  var p = isoParts(iso);
+  var d = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+  d.setDate(d.getDate() + days);
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+function isoAddMonths(iso, months){
+  var p = isoParts(iso);
+  var y = Number(p[0]), m = Number(p[1]) - 1, day = Number(p[2]);
+  var target = new Date(y, m, 1);
+  target.setMonth(target.getMonth() + months);
+  var last = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  target.setDate(Math.min(day, last));
+  return target.getFullYear() + '-' + pad2(target.getMonth() + 1) + '-' + pad2(target.getDate());
+}
+function setDateParts(pre, iso){
+  var p = isoParts(iso);
+  setField(pre + '_y', p[0]); setField(pre + '_m', p[1]); setField(pre + '_d', p[2]);
+}
+function quickDateApply(group, spec){
+  var base = dateKey(currentDateRaw());
+  var iso = spec.charAt(spec.length - 1) === 'd' ? isoAddDays(base, parseInt(spec, 10)) : isoAddMonths(base, parseInt(spec, 10));
+  setDateParts(group === 'exam' ? 'exam' : 'next', iso);
+  var label = group === 'exam' ? '다음 건강검진' : '다음 내원일';
+  var p = isoParts(iso);
+  var dow = ['일','월','화','수','목','금','토'][new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])).getDay()];
+  syncPid(); layoutAll(); save();
+  toast(label + ' ' + p[0] + '. ' + p[1] + '. ' + p[2] + '. (' + dow + ') 로 넣었습니다');
+  $$('.sc-q[data-qg="' + group + '"] button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-qd') === spec); });
+}
+doc.addEventListener('click', function(e){
+  var b = e.target.closest && e.target.closest('.sc-q button[data-qd]');
+  if(!b) return;
+  e.preventDefault();
+  var host = b.closest('.sc-q');
+  quickDateApply(host.getAttribute('data-qg'), b.getAttribute('data-qd'));
+});
+
+/* ======================================================================
+   🗨 카카오톡 · 문자 보호자 안내문
+   ====================================================================== */
+function kakaoModel(){
+  var m = {
+    name:asmField('pt_name'), breed:asmField('pt_breed'), sex:asmField('pt_sex'),
+    age:asmField('pt_age'), date:asmField('pt_date'),
+    op:asmField('op'), chk:asmField('check_points'),
+    next:asmDateText('next_y', 'next_m', 'next_d'),
+    exam:asmDateText('exam_y', 'exam_m', 'exam_d')
+  };
+  var lc = (state.labs || []).filter(function(l){ return l.pick !== false; });
+  if(lc.length){
+    m.lab = labSummaryText(lc.map(function(l){
+      return { key:l.key, value:l.value, unit:l.unit, st:l.st };
+    }));
+  } else m.lab = '';
+  return m;
+}
+function buildKakaoText(m){
+  m = m || {};
+  var lines = [];
+  var who = String(m.name || '').trim();
+  var head = who ? (who + (m.breed ? '(' + m.breed + (m.age ? ', ' + m.age : '') + ')' : (m.age ? '(' + m.age + ')' : ''))) : '아이';
+  lines.push('[위케어동물의료센터 건강검진 결과 안내]');
+  lines.push('');
+  lines.push('보호자님, 안녕하세요.');
+  lines.push(head + '의 건강검진 결과를 안내드립니다.');
+  if(String(m.date || '').trim()) { lines.push(''); lines.push('■ 검진일'); lines.push(String(m.date).trim()); }
+  var op = String(m.op || '').replace(/\u00a0/g, ' ').trim();
+  lines.push('');
+  lines.push('■ 종합 소견');
+  if(op){
+    var sents = asmSentences(op).slice(0, 10);
+    lines.push(sents.map(function(s){ return '· ' + s.replace(/^[\s·•\-]+/, ''); }).join('\n'));
+  } else {
+    lines.push('· 검진 결과는 함께 보내드린 결과안내서에 자세히 적어 두었습니다.');
+  }
+  if(m.lab){
+    lines.push('');
+    lines.push('■ 혈액검사');
+    lines.push('· ' + String(m.lab).replace(/^혈액검사 요약:\s*/, ''));
+  }
+  var chkSents = asmSentences(String(m.chk || '')).map(function(s){ return s.replace(/^[\s□☐▪▫·•‧\-–—*]+/, '').trim(); }).filter(Boolean);
+  if(chkSents.length){
+    lines.push('');
+    lines.push('■ 집에서 체크해 주세요');
+    lines.push(chkSents.slice(0, 10).map(function(s){ return '· ' + s; }).join('\n'));
+  }
+  if(m.next || m.exam){
+    lines.push('');
+    lines.push('■ 다음 일정');
+    if(m.next) lines.push('· 다음 내원일: ' + m.next);
+    if(m.exam) lines.push('· 다음 건강검진: ' + m.exam);
+  }
+  lines.push('');
+  lines.push('궁금하신 점은 언제든 연락 주세요.');
+  lines.push('위케어동물의료센터 031-994-6346');
+  lines.push('카카오채널: 위케어동물의료센터');
+  return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+function kakaoOpen(open){
+  var w = $('#kakWrap');
+  if(!w) return;
+  w.hidden = !open;
+  doc.body.style.overflow = open ? 'hidden' : '';
+  if(open){
+    if(snipPanelOpen()) snipToggle(false);
+    if(qfPanelOpen()) qfToggle(false);
+    $('#kakText').value = buildKakaoText(kakaoModel());
+    $('#kakState').textContent = '';
+  }
+}
+function kakaoIsOpen(){ var w = $('#kakWrap'); return w && !w.hidden; }
+function kakaoCopy(){
+  var ta = $('#kakText');
+  var txt = ta ? ta.value : '';
+  if(!txt.trim()){ toast('복사할 내용이 없습니다'); return; }
+  function done(){ $('#kakState').textContent = '복사했습니다 — 카톡·문자에 붙여넣으세요'; toast('보호자 안내문을 복사했습니다'); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(done, function(){ snipCopyFallback(txt, done); });
+  } else snipCopyFallback(txt, done);
+}
+$('#btnKakao').addEventListener('click', function(){ kakaoOpen(true); });
+$('#kakClose').addEventListener('click', function(){ kakaoOpen(false); });
+$('#kakWrap').addEventListener('click', function(e){ if(e.target === $('#kakWrap')) kakaoOpen(false); });
+$('#kakCopy').addEventListener('click', kakaoCopy);
+$('#kakRebuild').addEventListener('click', function(){
+  $('#kakText').value = buildKakaoText(kakaoModel());
+  $('#kakState').textContent = '지금 입력한 내용으로 다시 만들었습니다';
+});
+
+/* ======================================================================
+   💾 환자별 임시저장 — 여러 환자를 동시에 보관하고 골라 불러온다
+   · 사진(base64)까지 함께 보관해야 하므로 IndexedDB 를 쓴다.
+   · IndexedDB 를 못 쓰는 환경(시크릿 모드 등)에서는 localStorage 로 내려가고,
+     용량이 모자라면 사진을 빼고 나머지만 보관한다.
+   ====================================================================== */
+var TEMP_DB = 'wecare-checkup-temp', TEMP_STORE = 'saves', TEMP_LS = 'wecare-checkup-temp-v1';
+var tempDB = null, tempDBSettled = false, tempCache = [];
+var tempPanel = $('#tmpPanel');
+
+function tempAtLabel(ts){
+  var d = new Date(ts || Date.now()), p = function(n){ return (n < 10 ? '0' : '') + n; };
+  return p(d.getMonth() + 1) + '/' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+}
+function tempLabel(rec){
+  var name = String((rec && rec.name) || '').trim();
+  var age = String((rec && rec.age) || '').trim();
+  var at = tempAtLabel(rec && rec.at);
+  if(!name) return '미입력 환자 · 임시저장 (' + at + ')';
+  return name + (age ? ' · ' + age : '') + ' (' + at + ')';
+}
+function idbOpen(){
+  if(tempDBSettled) return Promise.resolve(tempDB);
+  return new Promise(function(resolve){
+    if(!window.indexedDB){ tempDBSettled = true; resolve(null); return; }
+    var req;
+    try{ req = indexedDB.open(TEMP_DB, 1); }catch(e){ tempDBSettled = true; resolve(null); return; }
+    req.onupgradeneeded = function(){
+      var db = req.result;
+      if(!db.objectStoreNames.contains(TEMP_STORE)) db.createObjectStore(TEMP_STORE, { keyPath:'id' });
+    };
+    req.onsuccess = function(){ tempDB = req.result; tempDBSettled = true; resolve(tempDB); };
+    req.onerror = function(){ tempDBSettled = true; resolve(null); };
+    req.onblocked = function(){ tempDBSettled = true; resolve(null); };
+  });
+}
+/* mode: readonly | readwrite — fn(store) 가 돌려준 요청 결과로 resolve (실패는 undefined) */
+function idbDo(mode, fn){
+  return idbOpen().then(function(db){
+    if(!db) return undefined;
+    return new Promise(function(resolve){
+      var req;
+      try{
+        var tx = db.transaction(TEMP_STORE, mode);
+        req = fn(tx.objectStore(TEMP_STORE));
+        tx.oncomplete = function(){ resolve(req ? (req.result === undefined ? true : req.result) : true); };
+        tx.onerror = function(){ resolve(undefined); };
+        tx.onabort = function(){ resolve(undefined); };
+      }catch(e){ resolve(undefined); }
+    });
+  }, function(){ return undefined; });
+}
+function tempLSAll(){
+  try{ var a = JSON.parse(localStorage.getItem(TEMP_LS) || '[]'); return Array.isArray(a) ? a : []; }
+  catch(e){ return []; }
+}
+function tempLSWrite(list){
+  try{ localStorage.setItem(TEMP_LS, JSON.stringify(list)); return true; }
+  catch(e){
+    /* 용량 초과 — 사진을 빼고 다시 */
+    var slim = list.map(function(r){
+      var p = {};
+      for(var k in r.payload){ if(Object.prototype.hasOwnProperty.call(r.payload, k)) p[k] = r.payload[k]; }
+      p.photos = []; p.photosSkipped = true;
+      p.pd = (p.pd || []).map(function(b){ return { id:b.id, desc:b.desc, photos:[] }; });
+      return { id:r.id, name:r.name, age:r.age, dateKey:r.dateKey, at:r.at, payload:p };
+    });
+    try{ localStorage.setItem(TEMP_LS, JSON.stringify(slim)); return true; }catch(e2){ return false; }
+  }
+}
+function tempAll(){
+  return idbDo('readonly', function(s){ return s.getAll(); }).then(function(rows){
+    if(rows && rows.length !== undefined){ tempCache = rows.slice(); return tempCache; }
+    tempCache = tempLSAll();
+    return tempCache;
+  }, function(){ tempCache = tempLSAll(); return tempCache; });
+}
+function tempPut(rec){
+  return idbDo('readwrite', function(s){ return s.put(rec); }).then(function(ok){
+    if(ok !== undefined) return 'idb';
+    var list = tempLSAll().filter(function(r){ return r.id !== rec.id; });
+    list.unshift(rec);
+    return tempLSWrite(list) ? 'ls' : '';
+  }, function(){
+    var list = tempLSAll().filter(function(r){ return r.id !== rec.id; });
+    list.unshift(rec);
+    return tempLSWrite(list) ? 'ls' : '';
+  });
+}
+function tempDel(id){
+  return idbDo('readwrite', function(s){ return s.delete(id); }).then(function(ok){
+    if(ok !== undefined){
+      if(!tempLSAll().length) return true;
+    }
+    tempLSWrite(tempLSAll().filter(function(r){ return r.id !== id; }));
+    return true;
+  }, function(){
+    tempLSWrite(tempLSAll().filter(function(r){ return r.id !== id; }));
+    return true;
+  });
+}
+function tempRefreshCount(){
+  var el = $('#tempCount');
+  if(!el) return;
+  tempAll().then(function(list){ el.textContent = '(' + (list || []).length + '건)'; });
+}
+
+function tempExport(rec){
+  var p = rec && rec.payload ? rec.payload : buildPayload();
+  var nm = safeName(rec && rec.name ? rec.name : currentName()) || '미입력';
+  var dk = (rec && rec.dateKey) || dateKey(currentDateRaw());
+  var file = '건강검진_' + nm + '_' + dk + '.json';
+  downloadJson(file, JSON.stringify(p));
+  toast('📂 ' + file + ' 을 내려받았습니다 — 다른 PC에서 📂 파일 불러오기로 열기');
+}
+function tempRemove(rec){
+  if(!rec) return;
+  if(!confirm('임시저장 「' + tempLabel(rec) + '」을 지울까요?\n(지운 뒤에는 되돌릴 수 없습니다)')) return;
+  tempDel(rec.id).then(function(){
+    tempRefreshCount();
+    tempRender();
+    toast('임시저장에서 지웠습니다');
+  });
+}
+function tempSave(){
+  if(!hasWork()){ toast('임시저장할 내용이 없습니다 — 환자 이름부터 입력해 주세요'); return; }
+  var p = buildPayload();
+  p.firstSeen = Date.now();
+  var rec = { id:'t' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+              name:currentName(), age:asmField('pt_age'), dateKey:p.dateKey, at:Date.now(), payload:p };
+  tempAll().then(function(list){
+    /* 같은 환자 · 같은 검진일이면 새로 쌓지 않고 그 항목을 갱신 */
+    var cur = identityOf(rec);
+    var dups = (list || []).filter(function(r){ return identityOf(r) === cur; });
+    if(dups.length) rec.id = dups[0].id;
+    return tempPut(rec).then(function(mode){
+      if(!mode){ toast('임시저장하지 못했습니다 — 저장 공간을 확인해 주세요'); return; }
+      if(dups.length > 1){
+        dups.slice(1).forEach(function(r){ tempDel(r.id); });
+      }
+      tempRefreshCount();
+      if(tempPanel && tempPanel.classList.contains('open')) tempRender();
+      toast('💾 「' + tempLabel(rec) + '」 임시저장했습니다');
+      status('임시저장됨 · ' + tempLabel(rec), false);
+    });
+  });
+}
+
+function tempRender(){
+  if(!tempPanel) return;
+  var cur = $('#tmpCur');
+  cur.textContent = '';
+  var l = doc.createElement('div'); l.className = 'l'; l.textContent = '지금 작성 중';
+  var n = doc.createElement('div'); n.className = 'n';
+  n.textContent = (currentName() || '이름 없음') + (asmField('pt_age') ? ' · ' + asmField('pt_age') : '') +
+                  ' · 검진일 ' + dateKey(currentDateRaw()) + ' · 사진 ' + state.photos.length + '장';
+  cur.appendChild(l); cur.appendChild(n);
+  var box = $('#tmpList');
+  box.textContent = '';
+  tempAll().then(function(list){
+    box.textContent = '';
+    var el = $('#tempCount');
+    if(el) el.textContent = '(' + (list || []).length + '건)';
+    if(!list || !list.length){
+      var e = doc.createElement('div');
+      e.className = 'arc-empty';
+      e.textContent = '아직 임시저장한 검진서가 없습니다. 환자 정보를 입력한 뒤 위의 💾 임시저장을 누르면 이름·나이·저장시각으로 목록에 남습니다.';
+      box.appendChild(e);
+      return;
+    }
+    list.slice().sort(function(a, b){ return (b.at || 0) - (a.at || 0); }).forEach(function(rec){
+      var row = doc.createElement('div');
+      row.className = 'arc-row'; row.setAttribute('data-tmp', rec.id);
+      var m = doc.createElement('div'); m.className = 'm';
+      var nn = doc.createElement('div'); nn.className = 'n'; nn.textContent = tempLabel(rec);
+      var ss = doc.createElement('div'); ss.className = 's';
+      var ph = ((rec.payload && rec.payload.photos) || []).length;
+      ss.textContent = '검진일 ' + (rec.dateKey || '-') + ' · 사진 ' + ph + '장' +
+        ((rec.payload && rec.payload.photosSkipped) ? ' (사진 미포함)' : '');
+      m.appendChild(nn); m.appendChild(ss);
+      var b1 = doc.createElement('button'); b1.type = 'button'; b1.setAttribute('data-act', 'load'); b1.textContent = '불러오기';
+      var b3 = doc.createElement('button'); b3.type = 'button'; b3.setAttribute('data-act', 'export'); b3.title = '이 항목을 .json 파일로 내보내기 (다른 기기로 옮길 때)'; b3.textContent = '⤓ 파일';
+      var b2 = doc.createElement('button'); b2.type = 'button'; b2.className = 'del'; b2.setAttribute('data-act', 'delete'); b2.textContent = '삭제';
+      row.appendChild(m); row.appendChild(b1); row.appendChild(b3); row.appendChild(b2);
+      box.appendChild(row);
+    });
+  });
+}
+function tempToggle(force){
+  if(!tempPanel) return;
+  var open = (typeof force === 'boolean') ? force : !tempPanel.classList.contains('open');
+  tempPanel.classList.toggle('open', open);
+  $('#btnTempList').classList.toggle('on', open);
+  if(open){
+    if(arcPanel && arcPanel.classList.contains('open')) toggleArchive(false);
+    tempRender();
+    tempPanel.style.left = '';
+    var r = tempPanel.getBoundingClientRect();
+    var vw = doc.documentElement.clientWidth, pad = 8, shift = 0;
+    if(r.right > vw - pad) shift = (vw - pad) - r.right;
+    if(r.left + shift < pad) shift = pad - r.left;
+    tempPanel.style.left = shift ? (shift + 'px') : '';
+  } else tempPanel.style.left = '';
+}
+function tempLoad(rec){
+  if(!rec || !rec.payload) return;
+  var label = tempLabel(rec);
+  /* 지금 작업은 잃지 않게 보관함에 먼저 담는다(같은 환자면 그대로 둔다) */
+  if(hasWork()){
+    var cur = { name:currentName(), dateKey:dateKey(currentDateRaw()) };
+    if(identityOf(cur) !== identityOf(rec)) parkCurrent();
+  }
+  lastPayload = null; parkQueue = []; clearTimeout(parkTimer);
+  applyPayload(rec.payload);
+  state.labs = (state.labs || []).slice();
+  syncPhotoBtn(); syncMetricBlank(); renderPd(); syncPid();
+  lastPayload = buildPayload();
+  lastPayload.firstSeen = Date.now();
+  layoutAll(); save();
+  tempToggle(false);
+  window.scrollTo({ top:0, behavior:'smooth' });
+  toast('📂 「' + label + '」을 불러왔습니다');
+  status('임시저장에서 불러옴 · ' + nowLabel(), false);
+}
+$('#btnTempSave').addEventListener('click', tempSave);
+$('#btnTempList').addEventListener('click', function(e){ e.stopPropagation(); tempToggle(); });
+$('#tmpClose').addEventListener('click', function(){ tempToggle(false); });
+$('#tmpExport').addEventListener('click', function(){ tempExport(null); });
+$('#tmpImport').addEventListener('click', function(){ $('#jsonInput').click(); });
+
+/* 기기 간 동기화 안내 — 한 번 닫으면 다시 보이지 않는다 */
+$('#syncTipClose').addEventListener('click', function(){
+  var el = $('#syncTip');
+  if(el) el.classList.add('off');
+  try{ localStorage.setItem('wecare-checkup-synctip', 'off'); }catch(e){}
+});
+(function(){
+  try{
+    if(localStorage.getItem('wecare-checkup-synctip') === 'off'){
+      var el = $('#syncTip');
+      if(el) el.classList.add('off');
+    }
+  }catch(e){}
+})();
+if(tempPanel){
+  tempPanel.addEventListener('click', function(e){
+    var btn = e.target.closest ? e.target.closest('button[data-act]') : null;
+    if(!btn) return;
+    var row = btn.closest('[data-tmp]');
+    var id = row ? row.getAttribute('data-tmp') : '';
+    var rec = null;
+    tempAll().then(function(list){
+      (list || []).forEach(function(r){ if(r.id === id) rec = r; });
+      if(!rec) return;
+      if(btn.getAttribute('data-act') === 'load') tempLoad(rec);
+      else if(btn.getAttribute('data-act') === 'export') tempExport(rec);
+      else tempRemove(rec);
+    });
+  });
+}
+doc.addEventListener('click', function(e){
+  if(!tempPanel || !tempPanel.classList.contains('open') || !e.target.closest) return;
+  if(e.target.closest('#tmpPanel') || e.target.closest('#btnTempList')) return;
+  tempToggle(false);
+});
+function tempBootSoon(){ setTimeout(tempRefreshCount, 60); }
+if(doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', tempBootSoon);
+else tempBootSoon();
+
+/* 검사지 · 카톡 창은 Esc 로 닫기 */
+doc.addEventListener('keydown', function(e){
+  if(e.key !== 'Escape') return;
+  if(labIsOpen()){ labOpen(false); return; }
+  if(kakaoIsOpen()){ kakaoOpen(false); return; }
+  if(qfPanelOpen()){ qfToggle(false); }
+});
 
 /* ---------------- print ---------------- */
 function preparePrint(){
