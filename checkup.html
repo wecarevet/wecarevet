@@ -83,6 +83,16 @@ html,body{margin:0;padding:0;background:#e9edf3;color:var(--ink);
 .ckp.primary:hover{background:var(--navy-2)}
 .ckp.off{background:transparent;border-color:#dae3ee;color:#7b8b9f;font-weight:600}
 .ckp.off:hover{background:#f1f5fa}
+/* 섹션 안으로 옮긴 불러오기 버튼(검사지·플러스벳) — 화면에서만 보이고 인쇄물에는 나오지 않는다 */
+.ckp.lab{background:#eef8f3;border-color:#a8d2c2;color:#14614a}
+.ckp.lab:hover{background:#e0f2ea;border-color:#79bda6}
+/* 환자 기본정보 카드 — 오른쪽 아래 모서리에 붙는 플러스벳 불러오기 (화면 전용) */
+.pcard-tools{position:absolute;right:6mm;bottom:-3.6mm;display:flex;gap:1.5mm;z-index:3}
+.pcard-tools button{appearance:none;border:1px solid #c6d6e7;background:#fff;color:var(--navy);font:inherit;
+  font-size:7.7pt;font-weight:700;line-height:1.45;padding:1.1mm 2.6mm;border-radius:1.6mm;cursor:pointer;
+  white-space:nowrap;box-shadow:0 1.5px 6px rgba(16,51,94,.13);transition:background .12s,border-color .12s}
+.pcard-tools button:hover{background:#eef5fd;border-color:#9cbad9}
+.pcard-tools button:active{background:#e0eefc}
 .body{padding:0 14mm}
 
 /* ---------- metric cards ---------- */
@@ -731,6 +741,9 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       <div class="pf"><span class="pf-l">성별</span><input type="text" data-k="pt_sex" placeholder="남 / 여"></div>
       <div class="pf"><span class="pf-l">연령</span><input type="text" data-k="pt_age" placeholder="예: 5년 2개월"></div>
       <div class="pf"><span class="pf-l">검진일</span><input type="text" data-k="pt_date" placeholder="2026. 00. 00."></div>
+      <div class="pcard-tools screen-only no-print">
+        <button type="button" id="pcardOcr" title="플러스벳 화면 상단 바를 캡처해 넣으면 이름·품종·성별·연령·검진일·체중을 이 카드에 바로 채웁니다 (무료 OCR · 사진은 PC 밖으로 나가지 않습니다)">📷 플러스벳 캡처 불러오기</button>
+      </div>
     </div>
 
     <div class="body" style="margin-top:9.5mm">
@@ -843,6 +856,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
         <span class="sec-rule"></span>
         <span class="sec-side">실시한 항목에 체크</span>
         <span class="ckpre screen-only no-print">
+          <button type="button" class="ckp lab" id="ckLabLoad" title="혈액·생화학·전해질 검사 결과지(장비 화면·인쇄지 사진·결과지 PDF)에서 수치를 읽어 04 종합소견·05 체크사항에 넣습니다 (사진·PDF는 PC 안에서만 처리)">🧪 검사지 불러오기</button>
           <button type="button" class="ckp primary" id="ckPresetPremium" title="신체검사 · 혈액검사 · 요검사 · 방사선 · 복부 초음파 5개 항목을 체크합니다">건강검진 프리미엄</button>
           <button type="button" class="ckp" id="ckPresetCardio" title="프리미엄 5개 + 심초음파 · 심전도(ECG)">심장 정밀</button>
           <button type="button" class="ckp off" id="ckPresetNone" title="검진 항목을 모두 해제합니다">전체 해제</button>
@@ -3077,6 +3091,8 @@ function ocrImageFile(file){
 
 /* 모달 열기/닫기 */
 $('#btnOcr').addEventListener('click', function(){ ocrShow(true); });
+/* 환자 기본정보 카드 안의 불러오기 버튼 — 같은 플러스벳 캡처 창을 연다 */
+$('#pcardOcr').addEventListener('click', function(){ ocrShow(true); });
 $('#ocrClose').addEventListener('click', function(){ ocrShow(false); });
 ocrWrap.addEventListener('click', function(e){ if(e.target === ocrWrap) ocrShow(false); });
 $('#ocrPick').addEventListener('click', function(){ $('#ocrFile').click(); });
@@ -3859,6 +3875,8 @@ function labApply(){
 }
 
 $('#btnLabOcr').addEventListener('click', function(){ labOpen(true); });
+/* 03 검진 항목 헤더의 검사지 불러오기 — 같은 검사지 OCR 창을 연다 */
+$('#ckLabLoad').addEventListener('click', function(){ labOpen(true); });
 $('#labClose').addEventListener('click', function(){ labOpen(false); });
 labWrapEl.addEventListener('click', function(e){ if(e.target === labWrapEl) labOpen(false); });
 $('#labPick').addEventListener('click', function(){ $('#labFile').click(); });
