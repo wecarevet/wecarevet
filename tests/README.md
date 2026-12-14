@@ -6,8 +6,10 @@
     python3 tests/e2e_checkup_pdf.py
     python3 tests/e2e_checkup_cloud.py       # ☁️ 클라우드 임시저장 동기화 (71항목 · Supabase 목킹)
     python3 tests/e2e_checkup_lab_notes.py   # 🩸 전체 혈액검사 46종·보호자 설명·이상 안내문·ChatGPT 복사·다음 검진일 (43항목)
+    python3 tests/e2e_checkup_legacy_cp.py    # 🧹 05 옛 자동 5줄 자동 정리 · 플러스벳 검사지 날짜 반영 (33항목)
     node tests/checkup_logic_test.mjs        # 체중 파서 · 소견 자동작성 회귀
     node tests/checkup_lab_test.mjs          # 혈액검사 사전(설명·높음/낮음)·안내문·프롬프트·다음 검진일 규칙 (39항목)
+    node tests/checkup_meta_test.mjs         # 05 옛 5줄 정리 규칙 · 검사지 머리말 날짜(플러스벳 회색 띠) 해석 (31항목)
 
 Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더를 http 로 직접 띄운다.
 이 환경에서 chromium 이 라이브러리를 못 찾을 때는 `LD_LIBRARY_PATH=/workspace/debs/root/usr/lib/x86_64-linux-gnu:/workspace/debs/root/lib/x86_64-linux-gnu` 를 붙인다.
@@ -24,7 +26,25 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 
 버전을 올리지 않으면 브라우저·CDN 캐시(최대 10분)에 남은 옛 화면을 원장님이 계속 보게 된다.
 
-동작 규칙(자세한 것은 checkup.html 머리말 주석):
+## 🧹 05 보호자 체크사항 옛 자동 5줄 정리 (2026-12-14 · v20261214-7)
+
+- 2026-12-14 이전 판은 혈액검사 이상 수치에서 05 보호자 체크사항을 자동으로 채웠다. 그 자동 입력은 이미 없앴지만
+  **그때 저장된 자동저장본·파일·임시저장·보관함에는 5줄이 남아** 새로고침마다 되살아났다.
+- `stripLegacyCheckPoints()` 가 불러올 때(`applyPayload`) 5줄만 걷어낸다 — `\n`·`<br>`·`<div>` 어느 모양이든,
+  □·- 를 붙였거나 두 줄이 붙은 경우도 지우고, **원장님이 뒤에 말을 더 붙인 줄은 남긴다**.
+- 자동저장본에서 지웠으면 `localStorage`도 곧바로 정리된 상태로 덮어쓴다. 옛 줄이 없으면 저장본을 건드리지 않는다.
+- `tests/e2e_checkup_legacy_cp.py` 가 자동저장·보관함·파일 불러오기 세 길을 모두 확인한다.
+
+## 📄 플러스벳 「진단 검사 결과」 날짜 (v20261214-7)
+
+- 플러스벳 검사지 PDF는 환자 정보 표 아래 회색 띠에 `2026.12.08 12:15 | Biochemical Analysis … | Catalyst One`
+  처럼 날짜를 찍는다. 표가 길면 이 줄이 위쪽 12줄을 넘어가므로 **앞부분 60줄 전체**를 본다.
+- 우선순위: ① 날짜+시각(HH:MM)이 있는 줄 ② 위쪽 12줄의 날짜 ③ 수치 표 줄이 아닌 짧은 줄.
+  `생년월일` 줄의 날짜는 쓰지 않고, `검사일` 라벨이 있으면 그 값이 먼저다.
+- 읽은 날짜는 `2026. 12. 08.`(두 자리) 꼴로 검진일 칸에 들어간다. 검진일이 **비었거나 오늘로 채워져 있으면**
+  '빈 칸만' 모드에서도 검사지 날짜로 바꾸고, 다른 날을 직접 적어 둔 칸은 그대로 둔다(덮어쓰기 버튼으로 바꿀 수 있다).
+
+## 동작 규칙(자세한 것은 checkup.html 머리말 주석):
 
 - `file://` 로 연 로컬 사본에서는 버전 확인을 하지 않는다.
 - 이미 입력·클릭을 시작한 화면은 말없이 새로고침하지 않고 툴바 배지를 `v<현재> → v<새것>`(노란색)으로 바꾼다. 누르면 새로 고침.

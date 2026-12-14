@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261214-6';
+window.CHECKUP_BUILD_VERSION = '20261214-7';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -744,7 +744,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     <button class="tb-btn primary" id="btnPrint">🖨️ 인쇄 / PDF 저장</button>
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span id="tbStatusText">준비됨</span>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261214-6</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261214-7</span></div>
 </div>
 
 <!-- ⚡ 소견 멘트 패널 (화면 전용 — 인쇄에는 나오지 않는다) -->
@@ -1587,11 +1587,75 @@ function writeAuto(payload){
 
 function validPhoto(p){ return !!(p && typeof p.src === 'string' && /^data:image\//.test(p.src)); }
 
+/* ---------------- 옛 판이 05 보호자 체크사항에 자동으로 넣던 5줄 정리 ----------------
+   2026-12-14 에 05 자동 입력을 없앴지만, 그 전에 자동저장·파일·임시저장·보관함에 담긴
+   검진서에는 아래 5줄이 그대로 남아 있다. 불러올 때 조용히 지우고 저장본도 덮어쓴다.
+   (원장님이 직접 쓴 다른 줄은 그대로 둔다 — 이 5줄만 걷어낸다) */
+var CP_LEGACY = [
+  '구토·설사 여부와 음수량 관찰, 전해질 재검사',
+  '음수량과 배뇨 횟수 관찰, 2~4주 후 신장 수치 재검사',
+  '간 수치 상승 항목 — 2~4주 후 재검사, 처방약·식이 변화 확인',
+  '잇몸·결막 색과 활력 관찰, 빈혈 진행 여부 재검사',
+  '멍·출혈 여부 관찰, 필요 시 혈소판 재검사'
+];
+var cpCleaned = false;   /* 옛 5줄을 지웠는지 — 부팅 때 자동저장본을 정리된 상태로 덮어쓴다 */
+
+/* 한 줄(HTML 조각) → 비교용 글자 — 태그·엔티티·공백·앞뒤 기호를 모두 없앤다 */
+function cpKey(s){
+  return String(s == null ? '' : s)
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&nbsp;|&#160;/gi, ' ').replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>').replace(/&quot;/gi, '"')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\s+/g, '')
+    .replace(/^[□☐▪▫·•‧\-–—*]+/, '')
+    .replace(/[□☐▪▫·•‧]+$/, '');
+}
+var CP_LEGACY_KEY = CP_LEGACY.map(cpKey);
+/* 그 줄이 옛 문장만으로 되어 있는가 — □·- 를 붙였거나 두 문장이 붙어도 지운다.
+   뒤에 원장님이 말을 더 붙인 줄(예: … 재검사는 2주 뒤에)은 남긴다 */
+function cpIsLegacy(line){
+  var k = cpKey(line);
+  if(!k) return false;
+  var rest = k;
+  for(var i = 0; i < CP_LEGACY_KEY.length; i++){
+    if(rest.indexOf(CP_LEGACY_KEY[i]) < 0) continue;
+    rest = rest.split(CP_LEGACY_KEY[i]).join('');   /* 여러 문장이 붙어 있어도 모두 뺀다 */
+  }
+  return !rest;
+}
+/* check_points HTML → 옛 5줄을 뺀 HTML. 바뀐 것이 없으면 원래 글을 그대로 돌려준다 */
+function stripLegacyCheckPoints(html){
+  var src = (html == null) ? '' : String(html);
+  if(!src) return { html:src, changed:false };
+  /* plaintext-only 칸은 줄을 <br> 로도, <div>·<p> 로도, 그냥 줄바꿈으로도 남긴다 */
+  var parts = src.replace(/<br\s*\/?>/gi, '\n')
+                 .replace(/<\/(?:div|p|li)\s*>/gi, '\n')
+                 .replace(/<(?:div|p|li)\b[^>]*>/gi, '\n')
+                 .split('\n');
+  var kept = [], dropped = 0;
+  parts.forEach(function(p){
+    if(cpIsLegacy(p)){ dropped++; return; }
+    if(!cpKey(p)) return;                       /* 빈 줄(자리표시용 빈 div)은 버린다 */
+    kept.push(p.replace(/^\s+|\s+$/g, ''));
+  });
+  if(!dropped) return { html:src, changed:false };
+  return { html:kept.join('<br>'), changed:true };
+}
+
 /* 저장된 모양(자동저장·파일·보관함)을 화면에 되살린다 */
 function applyPayload(d){
   if(!d || typeof d !== 'object' || Array.isArray(d)) return false;
   if(!d.fields && !d.photos && !d.pd) return false;
-  applyFields(d.fields || {});
+  var f = d.fields || {}, cp = stripLegacyCheckPoints(f.check_points);
+  if(cp.changed){
+    var copy = {}, k;
+    for(k in f){ if(Object.prototype.hasOwnProperty.call(f, k)) copy[k] = f[k]; }
+    copy.check_points = cp.html;
+    f = copy;
+    cpCleaned = true;
+  }
+  applyFields(f);
   // 기본값이 없던 예전 판에서 저장한 빈 칩은 새 기본값으로 메우고 다시 저장한다
   if(!d.d){ applyChipDefaults(true); migrated = true; }
   state.photos = (Array.isArray(d.photos) ? d.photos : []).filter(validPhoto).map(function(p, i){
@@ -1621,7 +1685,12 @@ function load(){
   var raw = null;
   try{ raw = localStorage.getItem(KEY); }catch(e){ status('자동 저장을 사용할 수 없습니다', true); return false; }
   if(!raw) return false;
-  try{ return applyPayload(JSON.parse(raw)); }catch(e){ return false; }
+  try{
+    var ok = applyPayload(JSON.parse(raw));
+    /* 옛 5줄을 지웠으면 자동저장본도 곧바로 정리된 상태로 덮어쓴다 — 새로고침해도 되살아나지 않게 */
+    if(ok && cpCleaned) save();
+    return ok;
+  }catch(e){ return false; }
 }
 
 /* ================= 💾 파일 저장 / 📂 파일 불러오기 ================= */
@@ -3790,7 +3859,7 @@ function labParseText(text, species){
    · 'Patient: RUI  Species: Canine  Age: 2 years' 처럼 라벨이 여러 개 붙은
      한 줄은 라벨마다 끊어 본다(표 칸이 한 줄로 합쳐지는 PDF·OCR 대비)
    · 읽은 값은 넣기 전에 모달 배지에서 확인하고 덮어쓰기 여부를 고를 수 있다 */
-var META_LABELS = /(환\s*자\s*명|환\s*자\s*이름|환\s*자|동\s*물\s*명|동\s*물\s*이름|반려동물\s*(?:명|이름)|수\s*진\s*자\s*(?:명|성명)?|보\s*호\s*자\s*성\s*함|보\s*호\s*자\s*명|보\s*호\s*자|소\s*유\s*자\s*명|소\s*유\s*자|종\s*\/\s*품\s*종|종\s*류|품\s*종|성\s*별|나\s*이|연\s*령|생\s*년\s*월\s*일|검\s*사\s*일\s*시|검\s*사\s*일(?:\s*자)?|검\s*사\s*날\s*짜|접\s*수\s*일(?:\s*자)?|채\s*혈\s*일(?:\s*시)?|의\s*뢰\s*일|검\s*체\s*채\s*취\s*일|측\s*정\s*일(?:\s*시)?|보\s*고\s*일|결\s*과\s*일|patient\s*(?:name|id)?|pet\s*name|animal\s*name|owner(?:\s*name)?|client(?:\s*name)?|guardian|species|breed|sex|gender|age|birth(?:\s*date)?|test\s*date|run\s*date|analysis\s*date|performed(?:\s*date)?|sample\s*date|collection\s*date|collected(?:\s*date)?|date\s*collected|received(?:\s*date)?|reported(?:\s*date)?|report\s*date|accession\s*date|date\s*\/\s*time|date\s*time|\bdate\b)/gi;
+var META_LABELS = /(동\s*물\s*등\s*록\s*번\s*호|등\s*록\s*번\s*호|차\s*트\s*번\s*호|보\s*호\s*자\s*번\s*호|연\s*락\s*처|전\s*화\s*번\s*호|주\s*소|환\s*자\s*명|환\s*자\s*이름|환\s*자|동\s*물\s*명|동\s*물\s*이름|반려동물\s*(?:명|이름)|수\s*진\s*자\s*(?:명|성명)?|보\s*호\s*자\s*성\s*함|보\s*호\s*자\s*명|보\s*호\s*자|소\s*유\s*자\s*명|소\s*유\s*자|종\s*\/\s*품\s*종|종\s*류|품\s*종|성\s*별|나\s*이|연\s*령|생\s*년\s*월\s*일|검\s*사\s*일\s*시|검\s*사\s*일(?:\s*자)?|검\s*사\s*날\s*짜|접\s*수\s*일(?:\s*자)?|채\s*혈\s*일(?:\s*시)?|의\s*뢰\s*일|검\s*체\s*채\s*취\s*일|측\s*정\s*일(?:\s*시)?|보\s*고\s*일|결\s*과\s*일|patient\s*(?:name|id)?|pet\s*name|animal\s*name|owner(?:\s*name)?|client(?:\s*name)?|guardian|species|breed|sex|gender|age|birth(?:\s*date)?|test\s*date|run\s*date|analysis\s*date|performed(?:\s*date)?|sample\s*date|collection\s*date|collected(?:\s*date)?|date\s*collected|received(?:\s*date)?|reported(?:\s*date)?|report\s*date|accession\s*date|date\s*\/\s*time|date\s*time|\bdate\b)/gi;
 var META_MAX_LINES = 60, META_LINE_MAX = 160;
 
 function labMetaKey(label){
@@ -3923,7 +3992,8 @@ function labMetaDate(v){
   else return null;
   if(!(mo >= 1 && mo <= 12) || !(d >= 1 && d <= 31)) return null;
   var p2 = function(n){ return ('0' + n).slice(-2); };
-  return { text:y + '. ' + mo + '. ' + d + '.', key:y + '-' + p2(mo) + '-' + p2(d) };
+  /* 칸의 자리표시(2026. 00. 00.)와 같은 두 자리 표기로 — 2026. 12. 08. */
+  return { text:y + '. ' + p2(mo) + '. ' + p2(d) + '.', key:y + '-' + p2(mo) + '-' + p2(d) };
 }
 var CAT_BREEDS = /코리안숏헤어|러시안블루|페르시안|스코티시폴드|샴|벵갈|먼치킨|노르웨이숲|메인쿤|브리티시숏헤어|랙돌|아비시니안|터키시|cat|feline|persian|siamese|bengal|ragdoll|maine|russian|scottish|british/i;
 function labBreedSpecies(breed){
@@ -3972,16 +4042,29 @@ function labParsePatientMeta(text){
   });
   /* 라벨 없이 머리말에만 찍힌 검사일 — '검사일' 라벨을 못 찾았을 때만, 위쪽 줄부터
      (2026-12-14 14:22 · 2026.12.14 · 20261214 … 외주 랩·장비 PDF 헤더) */
+  /* 라벨 없이 머리말·회색 띠에만 찍힌 검사일 — '검사일' 라벨을 못 찾았을 때
+     · 플러스벳 「진단 검사 결과」는 환자 정보 표(보호자 성함·등록번호·연락처·주소·동물명·품종·나이·성별)
+       아래 회색 줄에 `2026.12.08 12:15 | Biochemical Analysis (…) | Catalyst One` 처럼 찍힌다.
+       표가 길면 날짜가 위쪽 12줄을 넘어가므로, 앞부분(META_MAX_LINES) 전체를 본다.
+     · 1순위 — 날짜와 시각(HH:MM)이 함께 있는 줄: 장비·검사 묶음 머리글
+     · 2순위 — 위쪽 12줄의 날짜(옅은 헤더)
+     · 3순위 — 그 밖의 줄 가운데 수치 표 줄이 아닌 짧은 줄 */
   if(!out.date){
-    for(var li = 0; li < Math.min(lines.length, 12); li++){
+    var strong = null, near = null, anyLine = null;
+    for(var li = 0; li < lines.length; li++){
       var ln = lines[li];
       if(/생\s*년\s*월\s*일|birth/i.test(ln)) continue;
       var hm = ln.match(/((?:19|20)\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/) ||
                ln.match(/((?:19|20)\d{2})(\d{2})(\d{2})(?!\d)/);
       if(!hm) continue;
       var fd = labMetaDate(hm[0]);
-      if(fd && fd.key){ out.date = fd.text; out.dateKey = fd.key; break; }
+      if(!fd || !fd.key) continue;
+      if(/\d{1,2}\s*:\s*\d{2}/.test(ln)){ if(!strong) strong = fd; continue; }
+      if(li < 12){ if(!near) near = fd; continue; }
+      if(!anyLine && !labFindKey(ln)) anyLine = fd;
     }
+    var pick = strong || near || anyLine;
+    if(pick){ out.date = pick.text; out.dateKey = pick.key; }
   }
   if(!out.species && out.breed) out.species = labBreedSpecies(out.breed);
   if(!out.age && birthKey) out.age = labAgeFromBirth(birthKey, out.dateKey);
@@ -4106,10 +4189,23 @@ function labPatientTargets(){
 }
 function labPatientConflicts(){
   return labPatientTargets().filter(function(t){
+    if(labPatAutoDate(t)) return false;       /* 비었거나 오늘로 채운 검진일은 덮어써도 된다 */
     var el = $('[data-k="' + t.k + '"]');
     var cur = el ? String(el.value || '').trim() : '';
     return !!cur && cur !== t.v;
   });
+}
+/* 검진일 칸이 비었거나 '오늘'이면 빈 칸과 같이 본다 — 검사지에 적힌 날짜를 살린다
+   (원장이 다른 날을 직접 적어 둔 경우는 '빈 칸만' 모드에서 그대로 둔다) */
+function labPatAutoDate(t){
+  if(!t || t.k !== 'pt_date') return false;
+  var el = $('[data-k="pt_date"]');
+  var cur = el ? String(el.value || '').trim() : '';
+  if(!cur) return true;
+  var d = labMetaDate(cur);
+  if(!d || !d.key) return false;
+  var now = new Date(), p2 = function(n){ return ('0' + n).slice(-2); };
+  return d.key === now.getFullYear() + '-' + p2(now.getMonth() + 1) + '-' + p2(now.getDate());
 }
 function labPatWanted(){ return !!(labPatChkEl && labPatChkEl.checked && labPatientTargets().length); }
 function labRenderPatient(){
@@ -4136,7 +4232,7 @@ function labApplyPatient(){
     var el = $('[data-k="' + t.k + '"]'); if(!el) return;
     var cur = String(el.value || '').trim();
     if(cur === t.v) return;
-    if(cur && labPatMode !== 'all'){ kept++; return; }
+    if(cur && labPatMode !== 'all' && !labPatAutoDate(t)){ kept++; return; }
     setField(t.k, t.v); filled.push(t.k);
   });
   return { filled:filled, kept:kept };
