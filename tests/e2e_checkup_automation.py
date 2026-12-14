@@ -258,6 +258,10 @@ def main():
                 return out;
             }""")
             check("인쇄 지면 넘침 없음", overflow, [])
+            # 서명란 — 면허번호는 넣지 않는다(원장 지시 2026-12-14)
+            sign_txt = page.inner_text(".sign")
+            check_true("서명란 — 면허번호 없음", "면허" not in sign_txt, sign_txt.replace("\n", " | "))
+            check_true("서명란 — 담당 수의사 표기", "위케어동물의료센터 수의사" in sign_txt, sign_txt.replace("\n", " | "))
             page.pdf(path=os.path.join(SHOTS, "checkup_print.pdf"), format="A4", print_background=True)
             page.emulate_media(media="screen")
 

@@ -213,6 +213,71 @@ check('검사지 — 리파제 높음', byKey('LIP').st, 'high');
 const catSheet = LAB.labParseText('ALP 90 U/L 0 - 62\nBUN 20 mg/dL 15 - 34', 'cat');
 check('고양이 기준 — ALP 높음', catSheet.find((x) => x.key === 'ALP').st, 'high');
 check('고양이 기준 — BUN 정상', catSheet.find((x) => x.key === 'BUN').st, 'normal');
+
+// --- PDF 결과지(pdf.js 로 뽑은 글자) 표 형식 ---
+// 항목명·수치·참고범위가 줄마다 갈라지고, 두 칸 표는 이웃 항목의 이름이 수치 줄 끝에 붙는다
+const PDF_TEXT = [
+  'IDEXX VetConnect PLUS',
+  'Patient: RUI Species: Canine Age: 2 years Collected: 2026-12-14',
+  'CHEMISTRY',
+  'Result Reference Range',
+  'ALT (GPT)',
+  '142 U/L',
+  '10 - 125',
+  'ALKP',
+  '320 U/L',
+  '23 - 212',
+  'BUN',
+  '38 mg/dL 7 - 27',
+  'CREA',
+  '1.2 mg/dL 0.5 - 1.8',
+  'GLU',
+  '96 mg/dL 74 - 143',
+  'SDMA',
+  '15 ug/dL 0 - 14',
+  'TP',
+  '6.8 g/dL',
+  '5.2 - 8.2',
+  'ALB',
+  '3.1 g/dL',
+  '2.3 - 4.0',
+  'HEMATOLOGY',
+  'HEMATOLOGY (cont.)',
+  'WBC',
+  '12.4 10^3/uL 6.0 - 17.0 HCT',
+  '44.0 % 37 - 55',
+  'PLT',
+  '310 10^3/uL 200 - 500 HGB',
+  '15.2 g/dL 12.0 - 18.0',
+  'REFERENCE LABORATORY',
+  'T4',
+  '2.1 ug/dL 1.0 - 4.0',
+  'LIP',
+  '320 U/L 0 - 200',
+  'CRP',
+  '4.2 mg/L 0 - 10',
+  'Printed: 2026-12-14 10:22 Page 1 of 1',
+].join('\n');
+const pdi = LAB.labParseText(PDF_TEXT, 'dog');
+const pdfBy = (k) => pdi.find((x) => x.key === k) || {};
+check('PDF 표 — 15개 항목', pdi.length, 15);
+check('PDF 표 — 줄이 갈라진 ALT 142 높음', [pdfBy('ALT').value, pdfBy('ALT').st], [142, 'high']);
+check('PDF 표 — ALKP 320 높음', pdfBy('ALP').st, 'high');
+check('PDF 표 — 두 칸 표 HCT 44 정상', [pdfBy('HCT').value, pdfBy('HCT').st], [44, 'normal']);
+check('PDF 표 — 두 칸 표 HGB 15.2 정상', [pdfBy('HGB').value, pdfBy('HGB').st], [15.2, 'normal']);
+check('PDF 표 — 이웃 칸 이름에 수치가 먹히지 않음', [pdfBy('WBC').value, pdfBy('PLT').value], [12.4, 310]);
+check('PDF 표 — TP 6.8 g/dL 정상', [pdfBy('TP').value, pdfBy('TP').unit], [6.8, 'g/dL']);
+check('PDF 표 — SDMA 15 높음', pdfBy('SDMA').st, 'high');
+check('PDF 표 — T4 2.1 정상', [pdfBy('T4').value, pdfBy('T4').st], [2.1, 'normal']);
+check('한 줄에 두 항목 — 둘 다 집는다',
+  LAB.labParseText('ALT 142 U/L 10 - 125 BUN 38 mg/dL 7 - 27', 'dog').map((x) => x.key), ['ALT', 'BUN']);
+check('천 단위 쉼표 — PLT 1,150 높음(1.15 로 읽지 않음)',
+  [LAB.labParseText('PLT 1,150 10^3/uL 200 - 500', 'dog')[0].value,
+   LAB.labParseText('PLT 1,150 10^3/uL 200 - 500', 'dog')[0].st], [1150, 'high']);
+check('비율 표기 — BUN/CREA 는 CREA 로 읽지 않는다',
+  LAB.labParseText('BUN/CREA Ratio 22\nBUN 38 mg/dL 7 - 27', 'dog').map((x) => x.key), ['BUN']);
+check('단위가 L 로 끝나도 낮음으로 오판하지 않음',
+  LAB.labParseText('K 4.2 mmol/L', 'dog')[0].st, 'normal');
 check('요약 문장 형식', LAB.labSummaryText([{ key: 'ALT', value: 142, unit: 'U/L', st: 'high' }, { key: 'BUN', value: 38, unit: 'mg/dL', st: 'high' }]),
   '혈액검사 요약: ALT 142 U/L (▲), BUN 38 mg/dL (▲).');
 check('요약 — 이상 없음', LAB.labSummaryText([{ key: 'CREA', value: 1.2, unit: 'mg/dL', st: 'normal' }]),

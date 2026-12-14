@@ -543,7 +543,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     <button class="tb-btn" id="btnSaveFile" title="입력 내용과 사진을 JSON 파일로 내려받기">💾 파일 저장</button>
     <button class="tb-btn" id="btnLoadFile" title="저장한 JSON 파일 불러오기">📂 파일 불러오기</button>
     <button class="tb-btn" id="btnOcr" title="플러스벳 상단 캡처에서 환자정보를 읽어 채웁니다 (무료 OCR · 사진은 PC 밖으로 나가지 않습니다)">📷 플러스벳 캡처</button>
-    <button class="tb-btn" id="btnLabOcr" title="혈액·생화학 검사 결과지(장비 화면·인쇄지) 사진에서 수치를 읽어 정상 범위와 대조합니다 (사진은 PC 안에서만 처리)">🧪 검사지 OCR</button>
+    <button class="tb-btn" id="btnLabOcr" title="혈액·생화학 검사 결과지(장비 화면·인쇄지 사진·결과지 PDF)에서 수치를 읽어 정상 범위와 대조합니다 (사진·PDF는 PC 안에서만 처리)">🧪 검사지(사진·PDF)</button>
     <div class="tb-group">
       <button class="tb-btn" id="btnTempSave" title="지금 작성 중인 검진서를 환자 이름으로 임시저장합니다 (사진 포함 · 이 브라우저에만 저장)">💾 임시저장</button>
       <button class="tb-btn" id="btnTempList" title="임시저장한 검진서 목록 — 여러 환자를 동시에 보관하고 골라 불러옵니다">📂 임시저장 목록 <b id="tempCount">(0건)</b></button>
@@ -643,17 +643,17 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   <div class="ocrbox" role="dialog" aria-label="검사 결과지에서 수치 읽기">
     <div class="ocr-head">
       <b>🧪 검사 결과지에서 수치 읽기</b>
-      <span class="mini">혈액·생화학·전해질 · Ctrl+V · 끌어다 놓기</span>
+      <span class="mini">혈액·생화학·전해질 · 사진·PDF · Ctrl+V · 끌어다 놓기</span>
       <button type="button" class="ocr-x" id="labClose" title="닫기 (Esc)">✕</button>
     </div>
     <div class="ocr-drop" id="labDrop">
-      <div class="hint">IDEXX(Catalyst·ProCyte) · V200 · PT10V · 스노베 등 <b>혈액·생화학 결과지</b>의 수치 부분이 보이는 화면 캡처나 인쇄지 사진을 넣어 주세요.<br>
-        수치를 읽어 개·고양이 참고 범위와 대조한 뒤, 이상 수치만 골라 <b>04 종합소견</b>·<b>05 체크사항</b>에 넣습니다 · 사진은 이 PC 안에서만 처리됩니다.</div>
+      <div class="hint">IDEXX(Catalyst·ProCyte·VetConnect) · V200 · PT10V · 스노베 등 <b>혈액·생화학 결과지</b>의 수치 부분이 보이는 화면 캡처·인쇄지 사진·<b>결과지 PDF</b>를 넣어 주세요.<br>
+        수치를 읽어 개·고양이 참고 범위와 대조한 뒤, 이상 수치만 골라 <b>04 종합소견</b>·<b>05 체크사항</b>에 넣습니다 · 사진·PDF는 이 PC 안에서만 처리됩니다.</div>
       <div class="ocr-acts">
-        <button type="button" class="ocr-btn primary" id="labPick">이미지 선택</button>
+        <button type="button" class="ocr-btn primary" id="labPick">사진·PDF 선택</button>
         <button type="button" class="ocr-btn" id="labPasteTip">클립보드 붙여넣기 안내</button>
       </div>
-      <input type="file" id="labFile" accept="image/*" hidden>
+      <input type="file" id="labFile" accept="image/*,.pdf,application/pdf" hidden>
     </div>
     <div class="ocr-status" id="labStatus"></div>
     <div class="lab-opt">
@@ -963,7 +963,6 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
           <span class="k">발행일</span>
           <span class="date"><input type="text" inputmode="numeric" maxlength="4" data-k="issue_y" style="width:16mm"><span class="u">년</span><input type="text" inputmode="numeric" maxlength="2" data-k="issue_m"><span class="u">월</span><input type="text" inputmode="numeric" maxlength="2" data-k="issue_d"><span class="u">일</span></span>
         </div>
-        <div class="r"><span class="k">수의사 면허번호</span><span class="v">21047</span></div>
         <div class="r" style="margin-bottom:0"><span class="k">위케어동물의료센터 수의사</span></div>
         <div class="sign-name">박 성 수</div>
       </div>
@@ -3127,7 +3126,9 @@ window.__wcOcr = { parse: parsePlusVet, fixBreed: fixBreed, image: ocrImageFile,
 window.__wcLab = {
   parse: labParseText, summary: labSummaryText, care: labCareLines, judge: labJudge,
   render: labParseAndRender, apply: labApply, items: function(){ return labItems; },
-  addDays: isoAddDays, addMonths: isoAddMonths, kakao: buildKakaoText
+  addDays: isoAddDays, addMonths: isoAddMonths, kakao: buildKakaoText,
+  pdfText: function(file){ return pdfExtractText(file).then(function(r){ return r.text; }); },
+  pdfLines: pdfPageLines, status: function(){ return labStatusEl ? labStatusEl.textContent : ''; }
 };
 
 /* ======================================================================
@@ -3230,7 +3231,7 @@ var LAB_CARE_OF = {
 };
 var LAB_MARK = { high:'▲', low:'▼', critical:'▲▲', normal:'' };
 /* 소수 한 자리로 인쇄되는데 OCR 이 소수점을 자주 놓치는 항목 — 범위를 벗어났을 때만 10으로 나눠 본다 */
-var LAB_DEC_FIX = { CREA:1, TP:1, ALB:1, GLOB:1, CA:1, PHOS:1, K:1, TCO2:1, T4:1, LAC:1, MG:1 };
+var LAB_DEC_FIX = { WBC:1, HCT:1, HGB:1, MCV:1, MCH:1, MCHC:1, NEU:1, LYM:1, CREA:1, TP:1, ALB:1, GLOB:1, CA:1, PHOS:1, K:1, TCO2:1, T4:1, LAC:1, MG:1 };
 function labStatusText(st){
   return st === 'high' ? '▲ 높음' : st === 'low' ? '▼ 낮음' : st === 'critical' ? '▲▲ 위험' : st === 'normal' ? '정상' : '판정불가';
 }
@@ -3279,52 +3280,118 @@ function labJudge(key, value, species, flag){
   if((ref.crit[0] != null && value < ref.crit[0]) || (ref.crit[1] != null && value > ref.crit[1])) st = 'critical';
   return st;
 }
-/* OCR 텍스트 → [{key, value, unit, st, lo, hi, pick}] (같은 항목은 처음 것만) */
+/* 줄에서 검사 항목 코드를 모두 찾는다 — PDF 표처럼 한 줄에 두 항목이 붙어 있을 때 */
+function labFindAll(line){
+  var hits = [];
+  Object.keys(LAB_ALIAS).forEach(function(key){
+    if(!LAB_REFS[key]) return;
+    LAB_ALIAS[key].forEach(function(a){
+      var re = new RegExp('(^|[^a-z0-9])' + labReEsc(a) + '(?![a-z0-9])', 'ig'), m;
+      while((m = re.exec(line))){
+        var at = m.index + m[1].length;
+        hits.push({ key:key, at:at, len:a.length });
+        re.lastIndex = at + a.length;
+      }
+    });
+  });
+  hits.sort(function(x, y){ return x.at - y.at || y.len - x.len; });
+  var out = [];
+  hits.forEach(function(h){
+    var prev = out[out.length - 1];
+    if(prev && h.at < prev.at + prev.len) return;   /* 별칭이 겹치면 앞의 것만 */
+    out.push(h);
+  });
+  return out;
+}
+/* 한 줄에서 꺼낸 (항목·수치·단위) 을 보정·판정까지 붙여 담는다 */
+function labMakeItem(key, rawNum, unit, flag, species){
+  var numText = String(rawNum == null ? '' : rawNum).trim();
+  /* 12,400 처럼 천 단위 쉼표로 인쇄된 수치 → 12400 (1,2 같은 소수 쉼표는 소수로) */
+  if(/^\d{1,3}(,\d{3})+$/.test(numText)) numText = numText.replace(/,/g, '');
+  else numText = numText.replace(',', '.');
+  var value = parseFloat(numText);
+  if(!isFinite(value)) return null;
+  var ref0 = labRefOf(key, species) || { lo:null, hi:null };
+  var uCanon = LAB_REFS[key].u;
+  var fixed = '';
+  /* CBC 는 10³/µL 인쇄지가 많은데 배율을 놓치면 12,400 처럼 읽힌다 → 12.4 로 */
+  if(/10\^?3|10³/.test(uCanon) && unit && !/10\^?3|10³|^10/.test(unit) && value >= 1000){
+    value = Math.round(value) / 1000; fixed = '단위';
+  }
+  /* 소수점이 날아간 작은 수치(1.2 → 12, 44.0 → 440) — 소수 한 자리로 쓰는 항목만,
+     참고 범위를 한참 벗어난 값일 때만 /10 해서 다시 본다 */
+  if(!fixed && LAB_DEC_FIX[key] && numText.indexOf('.') < 0 &&
+     value >= 10 && ((ref0.hi != null && value > ref0.hi) || (ref0.lo != null && value < ref0.lo))){
+    var v1 = value / 10;
+    var lo1 = ref0.lo != null ? ref0.lo * 0.3 : 0;
+    var hi1 = ref0.hi != null ? ref0.hi * 1.2 : v1;
+    if(v1 >= lo1 && v1 <= hi1){ value = v1; fixed = '소수점'; }
+  }
+  if(key === 'USG' && value > 2){ value = value / 1000; fixed = '소수점'; }
+  var ref = labRefOf(key, species) || { lo:null, hi:null };
+  return {
+    key:key, name:LAB_REFS[key].n, unit:uCanon || LAB_REFS[key].u,
+    value:value, lo:ref.lo, hi:ref.hi, st:labJudge(key, value, species, flag || ''), fixed:fixed, pick:true
+  };
+}
+/* OCR·PDF 텍스트 → [{key, value, unit, st, lo, hi, pick}] (같은 항목은 처음 것만)
+   · 표 한 줄에 항목이 둘 이상 붙어 있어도(labFindAll) 각각 집는다
+   · 항목명과 수치가 다른 줄에 놓인 PDF 표는 대기(pending)로 이어 붙인다 */
 function labParseText(text, species){
   var out = [], seen = {};
+  var pending = null;      /* {key, life} — 다음 줄에서 수치를 기다리는 항목 */
+  var LINE_MAX = 120;      /* PDF 표 한 줄은 OCR 한 줄보다 길다 */
   String(text == null ? '' : text).split(/\r?\n/).forEach(function(line){
     var t = labNorm(line);
-    if(!t || t.length > 90) return;
-    var hit = labFindKey(t);
-    if(!hit) return;
-    var rest = t.slice(hit.at + hit.len);
-    var flag = '';
-    var fm = rest.match(/^\s*[\(\[:]?\s*(HH|LL|H|L|HIGH|LOW)\b/i);
-    if(fm){ flag = fm[1].toUpperCase(); rest = rest.slice(fm[0].length); }
-    rest = rest.replace(/^\s*[\)\]]\s*/, '');
-    var vm = rest.match(/[:：=]?\s*(-?\d+(?:[.,]\d+)?)/);
-    if(!vm) return;
-    var value = parseFloat(vm[1].replace(',', '.'));
-    if(!isFinite(value)) return;
-    var tail = rest.slice(vm.index + vm[0].length);
-    var um = tail.match(/^\s*([A-Za-zµμ%\/0-9^²³\.\*]{1,10})/);
-    var unit = um ? um[1].replace(/[.,;:*]+$/, '') : '';
-    if(!unit || /^[\d\-]/.test(unit)) unit = '';
-    var ref0 = labRefOf(hit.key, species) || { lo:null, hi:null };
-    var uCanon = LAB_REFS[hit.key].u;
-    var fixed = '';
-    /* CBC 는 10³/µL 인쇄지가 많은데 OCR 이 배율을 놓치면 12,400 처럼 읽힌다 → 12.4 로 */
-    if(/10\^?3|10³/.test(uCanon) && unit && !/10\^?3|10³|^10/.test(unit) && value >= 1000){
-      value = Math.round(value) / 1000; fixed = '단위';
+    if(!t) return;
+    /* 1) 줄이 수치로 시작하면 바로 앞 항목의 수치로 붙이고, 남은 조각은 계속 읽는다
+          (PDF 표는 항목명·수치·참고범위가 줄마다 갈라져 나온다) */
+    if(pending){
+      var bm = t.match(/^(?:[\(\[]?\s*(HH|LL|H|L|HIGH|LOW)\s*[\)\]]?\s*)?(-?\d+(?:[.,]\d+)?)(?:\s*([A-Za-zµμ%\/0-9^²³\.\*]{1,10}))?\b/i);
+      if(bm && !/^-?\d+(?:[.,]\d+)?\s*[-–~]\s*-?\d/.test(t)){
+        var bu = (bm[3] || '').replace(/[.,;:*]+$/, '');
+        if(/^[\d\-]/.test(bu)) bu = '';
+        var made0 = labMakeItem(pending.key, bm[2], bu, bm[1] || '', species);
+        if(made0 && !seen[made0.key]){ seen[made0.key] = 1; out.push(made0); }
+        pending = null;
+        t = t.slice(bm[0].length).trim();
+        if(!t) return;
+      } else if(--pending.life <= 0) pending = null;
     }
-    /* 소수점이 날아간 작은 수치(1.2 → 12) — 소수 한 자리로 쓰는 항목만, 범위를 벗어난 값일 때만 */
-    if(!fixed && LAB_DEC_FIX[hit.key] && String(vm[1]).indexOf('.') < 0 && String(vm[1]).indexOf(',') < 0 &&
-       value >= 10 && ref0.hi != null && value > ref0.hi){
-      var v1 = value / 10;
-      if(v1 >= (ref0.lo != null ? ref0.lo : 0) && v1 <= ref0.hi){ value = v1; fixed = '소수점'; }
-    }
-    if(hit.key === 'USG' && value > 2){ value = value / 1000; fixed = '소수점'; }
-    if(!flag){
-      var ef = t.match(/\b(HH|LL|H|L)\s*\*?\s*$/);
-      if(ef) flag = ef[1].toUpperCase();
-    }
-    if(seen[hit.key]) return;
-    seen[hit.key] = 1;
-    var ref = labRefOf(hit.key, species) || { lo:null, hi:null };
-    out.push({
-      key:hit.key, name:LAB_REFS[hit.key].n, unit:uCanon || LAB_REFS[hit.key].u,
-      value:value, lo:ref.lo, hi:ref.hi, st:labJudge(hit.key, value, species, flag), fixed:fixed, pick:true
+    if(t.length > LINE_MAX){ pending = null; return; }
+    var hits = labFindAll(t);
+    if(!hits.length) return;
+    var got = 0, lineFlag = '';
+    var ef = t.match(/(?:^|[\s\)])(HH|LL|H|L)\s*\*?\s*$/);
+    if(ef) lineFlag = ef[1].toUpperCase();
+    hits.forEach(function(hit, i){
+      if(hit.at > 0 && t.charAt(hit.at - 1) === '/') return;     /* BUN/CREA 비율의 뒤 항목 */
+      var nextAt = i + 1 < hits.length ? hits[i + 1].at : t.length;
+      var rest = t.slice(hit.at + hit.len, nextAt);
+      if(/^\s*\//.test(rest)) return;                            /* BUN/CREA 같은 비율 표기 */
+      var flag = '';
+      var fm = rest.match(/^\s*[\(\[:]?\s*(HH|LL|H|L|HIGH|LOW)\b/i);
+      if(fm){ flag = fm[1].toUpperCase(); rest = rest.slice(fm[0].length); }
+      rest = rest.replace(/^\s*[\)\]]\s*/, '');
+      var vm = rest.match(/[:：=]?\s*(-?\d+(?:[.,]\d+)?)/);
+      if(!vm) return;
+      var tail = rest.slice(vm.index + vm[0].length);
+      var um = tail.match(/^\s*([A-Za-zµμ%\/0-9^²³\.\*]{1,10})/);
+      var unit = um ? um[1].replace(/[.,;:*]+$/, '') : '';
+      if(!unit || /^[\d\-]/.test(unit)) unit = '';
+      if(!flag && i === hits.length - 1) flag = lineFlag;
+      var made = labMakeItem(hit.key, vm[1], unit, flag, species);
+      if(!made || seen[made.key]) return;
+      seen[made.key] = 1; got++; out.push(made);
     });
+    if(!got){
+      /* 항목명이 "ALT (GPT)" 처럼 별칭이 둘 붙어도 같은 항목이면 수치를 기다린다 */
+      var keys = {};
+      hits.forEach(function(h){ keys[h.key] = 1; });
+      var uKeys = Object.keys(keys);
+      if(uKeys.length === 1 && !seen[uKeys[0]]) pending = { key:uKeys[0], life:2 };
+      else pending = null;
+    } else pending = null;
   });
   return out;
 }
@@ -3524,9 +3591,190 @@ function labParseAndRender(text){
   labSay('읽었습니다 — ' + c.n + '개 항목' + (c.abn ? ' · 이상 ' + c.abn + '개' : ' · 이상 없음') + '. 표에서 값을 확인하고 고칠 수 있습니다.', c.abn ? '' : 'ok');
   labRenderTable();
 }
+/* ================= 📄 검사 결과지 PDF (pdf.js) =================
+   · pdf.js 로 글자를 그대로 뽑는다 — 표의 칸을 좌표로 묶어 한 줄씩 만든다.
+   · 글자가 거의 없는 스캔본이면 앞 1~2쪽을 그림으로 그려 Tesseract 로 읽는다.
+   · PDF 도 이 PC 안에서만 열린다(엔진만 CDN 에서 한 번 받는다). */
+var PDFJS_CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.min.js';
+var PDFJS_WORKER = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.worker.min.js';
+var PDF_MAX_PAGES = 5, PDF_OCR_PAGES = 2;
+var pdfjsPromise = null;
+
+function loadPdfJs(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if(!pdfjsPromise){
+    pdfjsPromise = new Promise(function(resolve, reject){
+      var s = doc.createElement('script');
+      s.src = PDFJS_CDN; s.async = true;
+      s.onload = function(){
+        if(!window.pdfjsLib){ pdfjsPromise = null; reject(new Error('PDF 엔진을 시작하지 못했습니다')); return; }
+        try{ window.pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; }catch(e){}
+        resolve(window.pdfjsLib);
+      };
+      s.onerror = function(){ pdfjsPromise = null; reject(new Error('PDF 엔진을 불러오지 못했습니다 — 인터넷 연결을 확인하거나, 온라인 페이지(wecarevet.github.io/wecarevet/checkup.html)에서 써 주세요')); };
+      doc.head.appendChild(s);
+    });
+  }
+  return pdfjsPromise;
+}
+function fileToArrayBuffer(file){
+  return new Promise(function(resolve, reject){
+    var r = new FileReader();
+    r.onload = function(){ resolve(r.result); };
+    r.onerror = function(){ reject(new Error('파일을 읽지 못했습니다')); };
+    r.readAsArrayBuffer(file);
+  });
+}
+/* 한 쪽의 글자 조각을 y 좌표로 줄로 묶고, 칸 사이가 넓으면 따로 떼어 놓는다 */
+function pdfPageLines(pg, content){
+  var vp = pg.getViewport({ scale: 1 });
+  var pw = vp && vp.width ? vp.width : 595;
+  var items = [];
+  ((content && content.items) || []).forEach(function(it){
+    var str = String(it && it.str != null ? it.str : '');
+    if(!str.trim()) return;
+    var tr = it.transform || [];
+    items.push({
+      s: str,
+      x: isFinite(tr[4]) ? tr[4] : 0,
+      y: isFinite(tr[5]) ? tr[5] : 0,
+      w: isFinite(it.width) ? it.width : 0,
+      h: Math.abs(tr[3]) || it.height || 8
+    });
+  });
+  items.sort(function(a, b){ return b.y - a.y || a.x - b.x; });
+  var rows = [], row = null;
+  items.forEach(function(it){
+    var tol = Math.max(2, it.h * 0.55);
+    if(row && Math.abs(row.y - it.y) <= tol) row.items.push(it);
+    else { row = { y: it.y, items: [it] }; rows.push(row); }
+  });
+  var lines = [], gapLimit = Math.max(30, pw * 0.10);
+  rows.forEach(function(r){
+    r.items.sort(function(a, b){ return a.x - b.x; });
+    var buf = '', end = null, out = [];
+    r.items.forEach(function(it){
+      var gap = end == null ? 0 : it.x - end;
+      if(end != null && gap > gapLimit){ if(buf.trim()) out.push(buf); buf = ''; }
+      buf += (buf && gap > 0.8 ? ' ' : '') + it.s;
+      end = it.x + it.w;
+    });
+    if(buf.trim()) out.push(buf);
+    out.forEach(function(s){ if(s.trim()) lines.push(s.replace(/\s+/g, ' ').trim()); });
+  });
+  return lines;
+}
+/* PDF 전체(최대 PDF_MAX_PAGES 쪽) 글자 → {doc, text, numPages} */
+function pdfExtractText(file, onStatus){
+  var pdfDoc = null;
+  return loadPdfJs().then(function(pdfjs){
+    return fileToArrayBuffer(file).then(function(buf){
+      return pdfjs.getDocument({ data:new Uint8Array(buf), isEvalSupported:false, useSystemFonts:true }).promise;
+    });
+  }).then(function(doc0){
+    pdfDoc = doc0;
+    var total = Math.min(pdfDoc.numPages, PDF_MAX_PAGES);
+    var all = [], chain = Promise.resolve();
+    for(var n = 1; n <= total; n++){
+      (function(num){
+        chain = chain.then(function(){
+          if(onStatus) onStatus(num, total);
+          return pdfDoc.getPage(num)
+            .then(function(pg){ return pg.getTextContent().then(function(c){ return pdfPageLines(pg, c); }); })
+            .then(function(ls){ all = all.concat(ls); });
+        });
+      })(n);
+    }
+    return chain.then(function(){
+      return { doc:pdfDoc, text:all.join('\n'), numPages:pdfDoc.numPages, pages:total };
+    });
+  });
+}
+/* 한 쪽을 그림으로 — 스캔본 OCR 용 */
+function pdfPageImage(pdfDoc, num){
+  return pdfDoc.getPage(num).then(function(pg){
+    var vp = pg.getViewport({ scale: 2 });
+    var c = doc.createElement('canvas');
+    c.width = Math.ceil(vp.width); c.height = Math.ceil(vp.height);
+    return pg.render({ canvasContext:c.getContext('2d'), viewport:vp }).promise.then(function(){
+      return c.toDataURL('image/png');
+    });
+  });
+}
+/* 스캔본 앞 몇 쪽을 Tesseract 로 읽어 글자로 */
+function pdfOcrPages(pdfDoc, pages, baseText){
+  var worker = null, text = '';
+  return loadTesseract().then(function(Tess){
+    return Tess.createWorker('kor+eng', 1, { logger:function(msg){
+      if(msg && msg.status === 'recognizing text') labSay('인식 중… ' + Math.round((msg.progress || 0) * 100) + '%');
+    } });
+  }).then(function(w){
+    worker = w;
+    var chain = Promise.resolve();
+    for(var n = 1; n <= pages; n++){
+      (function(num){
+        chain = chain.then(function(){
+          labSay('스캔본 — ' + num + '/' + pages + '쪽을 그림으로 바꾸는 중');
+          return pdfPageImage(pdfDoc, num)
+            .then(function(url){ return ocrPreprocess(url); })
+            .then(function(big){
+              labSay('인식 중… ' + num + '/' + pages + '쪽 글자를 읽는 중');
+              return worker.recognize(big);
+            })
+            .then(function(r){ text += ((r && r.data && r.data.text) || '') + '\n'; });
+        });
+      })(n);
+    }
+    return chain;
+  }).then(function(){
+    var full = (baseText ? baseText + '\n' : '') + text;
+    var stop = worker ? worker.terminate() : Promise.resolve();
+    return stop.then(function(){ return { text:full, ocr:true }; }, function(){ return { text:full, ocr:true }; });
+  });
+}
+/* PDF 파일 읽기 — 글자가 충분하면 바로 파싱, 스캔본이면 OCR */
+function labPdfFile(file){
+  if(!file || labBusy) return;
+  labBusy = true;
+  if(labAgainBtn) labAgainBtn.hidden = true;
+  labSay('PDF를 읽는 중… 준비하고 있습니다 (처음 한 번은 엔진을 내려받아 10~30초 걸립니다)');
+  var pdfDoc = null;
+  pdfExtractText(file, function(n, total){
+    labSay('PDF를 읽는 중… ' + n + '/' + total + '쪽');
+  })
+    .then(function(res){
+      pdfDoc = res.doc;
+      var items = labParseText(res.text, labSpecies());
+      var chars = String(res.text).replace(/[^0-9A-Za-z가-힣]/g, '').length;
+      if(items.length >= 2 || chars >= 40) return { text:res.text, ocr:false };
+      var pages = Math.max(1, Math.min(res.numPages, PDF_OCR_PAGES));
+      labSay('스캔한 PDF로 보입니다 — 앞 ' + pages + '쪽을 그림으로 바꿔 글자를 읽습니다');
+      return pdfOcrPages(pdfDoc, pages, res.text);
+    })
+    .then(function(res){
+      labParseAndRender(res.text);
+      if(labAgainBtn) labAgainBtn.hidden = false;
+      if(res.ocr && labStatusEl) labStatusEl.textContent += ' · 스캔본이라 그림에서 읽었습니다 — 표에서 값을 꼭 확인하세요';
+    })
+    .catch(function(err){
+      labSay('PDF 인식 실패 — ' + (err && err.message ? err.message : String(err)), 'warn');
+    })
+    .then(function(){
+      labBusy = false;
+      if(pdfDoc && pdfDoc.destroy){ try{ pdfDoc.destroy(); }catch(e){} }
+    });
+}
+/* 고른 파일이 PDF 인지 그림인지 가려서 넘긴다 */
+function labInputFile(file){
+  if(!file || labBusy) return;
+  var name = String(file.name || ''), type = String(file.type || '');
+  if(/\.pdf$/i.test(name) || /pdf/i.test(type)){ labPdfFile(file); return; }
+  labImageFile(file);
+}
+
 function labImageFile(file){
   if(!file || labBusy) return;
-  if(!/^image\//i.test(String(file.type || ''))){ labSay('이미지 파일이 아닙니다 (JPG · PNG)', 'warn'); return; }
+  if(!/^image\//i.test(String(file.type || ''))){ labSay('그림(JPG·PNG)이나 PDF 파일을 넣어 주세요', 'warn'); return; }
   labBusy = true;
   if(labAgainBtn) labAgainBtn.hidden = true;
   labSay('인식 중… 준비하고 있습니다 (처음 한 번은 엔진을 내려받아 10~40초 걸립니다)');
@@ -3617,7 +3865,7 @@ $('#labPick').addEventListener('click', function(){ $('#labFile').click(); });
 $('#labFile').addEventListener('change', function(e){
   var f = e.target.files && e.target.files[0];
   e.target.value = '';
-  if(f) labImageFile(f);
+  if(f) labInputFile(f);
 });
 $('#labPasteTip').addEventListener('click', function(){
   labSay('이 창이 열린 상태에서 Ctrl+V 를 누르면 클립보드의 캡처를 바로 읽습니다.');
@@ -3666,7 +3914,7 @@ labWrapEl.addEventListener('drop', function(e){
   e.preventDefault(); e.stopPropagation();
   labDrop.classList.remove('on');
   var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-  if(f) labImageFile(f);
+  if(f) labInputFile(f);
 }, true);
 
 /* ======================================================================
