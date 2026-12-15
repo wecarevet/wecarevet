@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261215-4';
+window.CHECKUP_BUILD_VERSION = '20261215-5';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -153,16 +153,9 @@ html,body{margin:0;padding:0;background:#e9edf3;color:var(--ink);
 .ckp.primary:hover{background:var(--navy-2)}
 .ckp.off{background:transparent;border-color:#dae3ee;color:#7b8b9f;font-weight:600}
 .ckp.off:hover{background:#f1f5fa}
-/* 섹션 안으로 옮긴 불러오기 버튼(검사지·플러스벳) — 화면에서만 보이고 인쇄물에는 나오지 않는다 */
+/* 섹션 안으로 옮긴 불러오기 버튼(검사지) — 화면에서만 보이고 인쇄물에는 나오지 않는다 */
 .ckp.lab{background:#eef8f3;border-color:#a8d2c2;color:#14614a}
 .ckp.lab:hover{background:#e0f2ea;border-color:#79bda6}
-/* 환자 기본정보 카드 — 오른쪽 아래 모서리에 붙는 플러스벳 불러오기 (화면 전용) */
-.pcard-tools{position:absolute;right:6mm;bottom:-3.6mm;display:flex;gap:1.5mm;z-index:3}
-.pcard-tools button{appearance:none;border:1px solid #c6d6e7;background:#fff;color:var(--navy);font:inherit;
-  font-size:7.7pt;font-weight:700;line-height:1.45;padding:1.1mm 2.6mm;border-radius:1.6mm;cursor:pointer;
-  white-space:nowrap;box-shadow:0 1.5px 6px rgba(16,51,94,.13);transition:background .12s,border-color .12s}
-.pcard-tools button:hover{background:#eef5fd;border-color:#9cbad9}
-.pcard-tools button:active{background:#e0eefc}
 .body{padding:0 14mm}
 
 /* ---------- metric cards ---------- */
@@ -550,7 +543,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   box-shadow:0 8px 26px rgba(16,51,94,.4);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
-/* ---------- 📷 플러스벳 캡처 OCR (화면 전용) ---------- */
+/* ---------- 검사지 OCR 및 공통 대화창 (화면 전용) ---------- */
 .ocrw{position:fixed;inset:0;z-index:70;background:rgba(9,24,42,.58);display:flex;align-items:center;
   justify-content:center;padding:18px}
 .ocrw[hidden]{display:none}
@@ -803,7 +796,6 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     <div><b>건강검진 결과안내서 작성기</b><span>WECARE ANIMAL MEDICAL CENTER</span></div>
   </div>
   <div class="tb-actions">
-    <button class="tb-btn" id="btnOcr" title="플러스벳 상단 캡처에서 환자정보를 읽어 채웁니다 (무료 OCR · 사진은 PC 밖으로 나가지 않습니다)">📷 플러스벳 캡처</button>
     <button class="tb-btn" id="btnLabOcr" title="혈액·생화학 검사 결과지(장비 화면·인쇄지 사진·결과지 PDF)에서 수치를 읽어 정상 범위와 대조합니다 (사진·PDF는 PC 안에서만 처리)">🧪 검사지<span class="tb-sub">(사진·PDF)</span></button>
     <button class="tb-btn" id="btnAddPhoto" title="사진을 골라 지금 블록에 넣습니다">＋ 사진 추가</button>
     <div class="tb-group">
@@ -853,7 +845,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><span id="cloudBarText">☁️ 클라우드 미연결</span></button>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261215-4</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261215-5</span></div>
 </div>
 
 <dialog class="wc-compose screen-only no-print" id="macroDialog" aria-labelledby="macroTitle">
@@ -927,34 +919,6 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   <div class="snip-tabs" id="snipTabs"></div>
   <div class="snip-body" id="snipBody"></div>
   <div class="snip-foot" id="snipFoot"><b>칩을 누르면</b> 위에서 고른 칸 끝에 줄을 바꿔 붙습니다 · 같은 문구는 한 번만 들어갑니다 · 인쇄에는 나오지 않습니다</div>
-</div>
-
-<!-- 📷 플러스벳 캡처 → 환자정보 (화면 전용 · 인쇄에는 나오지 않는다) -->
-<div class="ocrw screen-only no-print" id="ocrWrap" hidden>
-  <div class="ocrbox" role="dialog" aria-label="플러스벳 캡처에서 환자정보 읽기">
-    <div class="ocr-head">
-      <b>📷 플러스벳 캡처에서 환자정보 읽기</b>
-      <span class="mini">Ctrl+V · 끌어다 놓기 · 파일 선택</span>
-      <button type="button" class="ocr-x" id="ocrClose" title="닫기 (Esc)">✕</button>
-    </div>
-    <div class="ocr-drop" id="ocrDrop">
-      <div class="hint">플러스벳 화면의 <b>상단 바</b>(보호자·환자·종/품종·성별·나이·체중·검진일)가 보이는 캡처를 넣어 주세요.<br>
-        이 칸에 <b>Ctrl+V</b> 로 붙여넣거나 파일을 끌어다 놓으면 바로 읽습니다 · 사진은 이 PC 안에서만 처리됩니다.</div>
-      <div class="ocr-acts">
-        <button type="button" class="ocr-btn primary" id="ocrPick">이미지 선택</button>
-        <button type="button" class="ocr-btn" id="ocrPasteTip">클립보드 붙여넣기 안내</button>
-      </div>
-      <input type="file" id="ocrFile" accept="image/*" hidden>
-    </div>
-    <div class="ocr-status" id="ocrStatus"></div>
-    <div class="ocr-res" id="ocrRes"></div>
-    <pre class="ocr-raw" id="ocrRaw" hidden></pre>
-    <div class="ocr-foot">
-      <button type="button" class="ocr-btn" id="ocrUndo" disabled>↩ 반영 취소</button>
-      <button type="button" class="ocr-btn" id="ocrAgain" hidden>다른 캡처로 다시</button>
-      <span class="mini">인식 결과는 자동 저장됩니다 · 오타가 있으면 칸에서 직접 고쳐 주세요</span>
-    </div>
-  </div>
 </div>
 
 <!-- 🩺 빠른 소견 칩 (화면 전용 — 인쇄에는 나오지 않는다) -->
@@ -1108,9 +1072,6 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       <div class="pf"><span class="pf-l">성별</span><input type="text" data-k="pt_sex" placeholder="남 / 여"></div>
       <div class="pf"><span class="pf-l">연령</span><input type="text" data-k="pt_age" placeholder="예: 5년 2개월"></div>
       <div class="pf"><span class="pf-l">검진일</span><input type="text" data-k="pt_date" placeholder="2026. 00. 00."></div>
-      <div class="pcard-tools screen-only no-print">
-        <button type="button" id="pcardOcr" title="플러스벳 화면 상단 바를 캡처해 넣으면 이름·품종·성별·연령·검진일·체중을 이 카드에 바로 채웁니다 (무료 OCR · 사진은 PC 밖으로 나가지 않습니다)">📷 플러스벳 캡처 불러오기</button>
-      </div>
     </div>
 
     <div class="body" style="margin-top:9.5mm">
@@ -3226,37 +3187,8 @@ $('#btnExample').addEventListener('click', function(){
   toast('예시 데이터를 불러왔습니다');
 });
 
-/* ================= 📷 플러스벳 캡처 → 환자정보 (무료 OCR · Tesseract.js) =================
-   · 캡처 인식은 이 모달이 열려 있을 때만 돈다 — 04 소견 칸에 사진을 붙여 넣는 동작은 그대로.
-   · OCR 은 브라우저 안(WASM)에서 돈다. 이미지는 PC 밖으로 나가지 않고,
-     엔진·한국어 데이터만 CDN 에서 한 번 받는다. API 키 없음. */
 var TESS_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 var tessPromise = null;
-var ocrWrap = $('#ocrWrap');
-var ocrDrop = $('#ocrDrop');
-var ocrStatusEl = $('#ocrStatus');
-var ocrRawEl = $('#ocrRaw');
-var ocrResEl = $('#ocrRes');
-var ocrUndoBtn = $('#ocrUndo');
-var ocrAgainBtn = $('#ocrAgain');
-var ocrBusy = false;
-var ocrSnapshot = null;
-
-function ocrSay(msg, tone){
-  ocrStatusEl.textContent = msg || '';
-  ocrStatusEl.className = 'ocr-status' + (tone ? ' ' + tone : '');
-}
-function ocrIsOpen(){ return ocrWrap && !ocrWrap.hidden; }
-function ocrShow(open){
-  if(!ocrWrap) return;
-  ocrWrap.hidden = !open;
-  doc.body.style.overflow = open ? 'hidden' : '';
-  if(open){
-    ocrSay('', '');
-    setTimeout(function(){ var b = $('#ocrPick'); if(b) b.focus(); }, 40);
-  }
-}
-
 function loadTesseract(){
   if(window.Tesseract) return Promise.resolve(window.Tesseract);
   if(!tessPromise){
@@ -3308,53 +3240,6 @@ function ocrPreprocess(dataUrl){
   });
 }
 
-/* 상단 바만 잘라 4배로 한 번 더 — 성별 코드(CM·SF) 같은 짧은 글자용 */
-function ocrPreprocessStrip(dataUrl){
-  return new Promise(function(resolve, reject){
-    var img = new Image();
-    img.onload = function(){
-      try{
-        var w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height;
-        var ch = Math.max(70, Math.min(Math.round(h0 * 0.30), 220));
-        var scale = Math.max(3, Math.min(6, 3000 / Math.max(1, w0)));
-        var w = Math.round(w0 * scale), h = Math.round(ch * scale);
-        var c = doc.createElement('canvas'); c.width = w; c.height = h;
-        var x = c.getContext('2d');
-        x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-        x.drawImage(img, 0, 0, w0, ch, 0, 0, w, h);
-        var data = x.getImageData(0, 0, w, h), p = data.data, i, g, min = 255, max = 0;
-        for(i = 0; i < p.length; i += 4){
-          g = (p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114) | 0;
-          p[i] = p[i + 1] = p[i + 2] = g;
-          if(g < min) min = g;
-          if(g > max) max = g;
-        }
-        var span = Math.max(1, max - min), k = 255 / span;
-        for(i = 0; i < p.length; i += 4){
-          g = (p[i] - min) * k;
-          g = g < 0 ? 0 : (g > 255 ? 255 : g);
-          p[i] = p[i + 1] = p[i + 2] = g;
-        }
-        x.putImageData(data, 0, 0);
-        resolve(c.toDataURL('image/png'));
-      }catch(err){ reject(err); }
-    };
-    img.onerror = function(){ reject(new Error('이미지를 읽지 못했습니다')); };
-    img.src = dataUrl;
-  });
-}
-
-/* 성별 코드 — '성별 CM' 처럼 라벨 바로 뒤, 또는 'CM 나이' 처럼 나이 앞에 붙은 것만 인정한다.
-   (아무 데나 있는 두 글자를 주워 오면 엉뚱한 성별이 들어간다) */
-function parseSexCode(text){
-  var t = ocrFlat(text), m;
-  m = t.match(/성\s*[별님벌뼐]\s*[^A-Za-z]{0,4}(CM|MN|MC|SF|FS|FN|NM|NF)/)
-      || t.match(/(CM|MN|MC|SF|FS|FN|NM|NF)\s*(?:나\s*이|니\s*이)/);
-  if(!m) return '';
-  var code = String(m[1]).toUpperCase();
-  return SEX_MAP[code] ? (SEX_MAP[code] + '(' + code + ')') : '';
-}
-
 function fileToDataUrl(file){
   return new Promise(function(resolve, reject){
     var r = new FileReader();
@@ -3365,11 +3250,6 @@ function fileToDataUrl(file){
 }
 
 /* ---- OCR 텍스트 → 환자정보 ---- */
-var SEX_MAP = {
-  CM:'중성화 수컷', MN:'중성화 수컷', MC:'중성화 수컷', NM:'중성화 수컷',
-  SF:'중성화 암컷', FS:'중성화 암컷', FN:'중성화 암컷', NF:'중성화 암컷',
-  M:'수컷', F:'암컷'
-};
 var BREEDS = ['포메라니안','말티즈','푸들','시츄','시추','치와와','골든리트리버','래브라도리트리버','진돗개','비숑프리제',
   '스피츠','닥스훈트','요크셔테리어','코커스패니얼','보더콜리','셰틀랜드십독','웰시코기','달마시안',
   '코리안숏헤어','러시안블루','페르시안','스코티시폴드','샴','벵갈','먼치킨','노르웨이숲','메인쿤','브리티시숏헤어'];
@@ -3404,339 +3284,8 @@ function fixBreed(word){
   return (bestD <= limit && best) ? best : '';
 }
 
-/* '3.2' / '32'(+괄호 속 체표면적) / '3,2' → '3.2'
-   OCR 이 소수점을 놓치면 체표면적으로 소수 자리를 되살린다 — 개 BSA = 0.101 × W^(2/3) */
-function normalizeWeight(raw, bsaText){
-  var w = String(raw || '').replace(',', '.').replace(/[^0-9.]/g, '');
-  if(!w) return '';
-  var val = parseFloat(w);
-  if(!isFinite(val) || val <= 0) return '';
-  if(w.indexOf('.') >= 0) return String(val);
-  var bsa = NaN;
-  if(bsaText){
-    var bt = String(bsaText).replace(',', '.');
-    bsa = parseFloat(bt);
-    if(!(bsa > 0.02 && bsa < 2)){
-      var digits = bt.replace(/\D/g, '').replace(/^0+/, '');
-      if(digits.length >= 2) bsa = parseFloat('0.' + digits);
-    }
-  }
-  if(isFinite(bsa) && bsa > 0.02 && bsa < 2){
-    var fromBsa = Math.pow(bsa / 0.101, 1.5);
-    var cands = [val / 100, val / 10, val].filter(function(c){ return c > 0.3 && c < 120; });
-    var best = null, bestD = 1e9;
-    cands.forEach(function(c){
-      var d = Math.abs(c - fromBsa) / fromBsa;
-      if(d < bestD){ bestD = d; best = c; }
-    });
-    if(best && bestD < 0.3) return trimNum(best);
-    if(fromBsa > 0.3 && fromBsa < 120) return trimNum(Math.round(fromBsa * 10) / 10);
-  }
-  return String(val);
-}
 function trimNum(n){ return String(Math.round(n * 100) / 100).replace(/\.0+$/, ''); }
 
-function ocrFlat(text){
-  return String(text || '')
-    .replace(/\r/g, ' ')
-    .replace(/[\u200b\ufeff]/g, '')
-    .replace(/[|｜]/g, ' ')
-    .replace(/[·ㆍ•]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/* 플러스벳 상단 바 → { guardian, patient, species, breed, sex, age, weight, date } */
-function parsePlusVet(text){
-  var flat = ocrFlat(text);
-  var out = { guardian:'', patient:'', species:'', breed:'', sex:'', age:'', weight:'', date:'', phone:'', raw:flat };
-  var m;
-
-  /* 1) 이름(차트번호) — 보호자 · 환자 둘 다 '이름(9703)' 꼴 */
-  var people = [], re = /([가-힣]{1,5}[0-9]?)\s*[\(\[]\s*(\d{3,6})\s*[\)\]]/g;
-  /* OCR 이 이름 끝 글자를 숫자로 읽는 경우가 있어(이세희→이세9) 끝자리 숫자는 뺀다 */
-  var cleanName = function(v){ return String(v || '').replace(/[0-9]+$/, '').trim(); };
-  while((m = re.exec(flat))) people.push({ name:cleanName(m[1]), no:m[2] });
-  var phoneM = flat.match(/0\s*1\s*\d[\s\-)]*\d{3,4}[\s\-]?\d{4}/);
-  if(phoneM) out.phone = phoneM[0].replace(/[^0-9]/g, '').replace(/^(\d{3})(\d{3,4})(\d{4})$/, '$1-$2-$3');
-  if(people.length >= 2){
-    out.guardian = people[0].name;   // 상단 바 왼쪽이 보호자
-    out.patient = people[people.length - 1].name;
-  }else if(people.length === 1){
-    /* 하나뿐이면 휴대폰 번호 앞이면 보호자, 뒤면 환자 */
-    var at = flat.indexOf(people[0].name + '(');
-    if(at < 0) at = flat.indexOf(people[0].name);
-    if(out.phone && at >= 0 && at < flat.indexOf(phoneM ? phoneM[0] : '\u0000')) out.guardian = people[0].name;
-    else out.patient = people[0].name;
-  }
-  /* 이름이 글자 사이에 껴서 못 잡았을 때 — '보호자' 라벨 옆 */
-  if(!out.guardian){
-    m = flat.match(/보\s*호\s*자\s*[:：]?\s*([가-힣]{2,5})/);
-    if(m) out.guardian = m[1];
-  }
-  if(!out.patient){
-    m = flat.match(/(?:환\s*자|동\s*물)\s*(?:명)?\s*[:：]?\s*([가-힣]{2,8})/);
-    if(m && m[1] !== out.guardian) out.patient = m[1];
-  }
-
-  /* 2) 종/품종 — '종/품종 개/포메라니안' */
-  m = flat.match(/종\s*\/?\s*품\s*종?\s*[:：]?\s*([가-힣]{1,3})\s*\/\s*([가-힣A-Za-z]{2,20})/)
-      || flat.match(/([가-힣]{1,3})\s*\/\s*([가-힣]{3,20})/);
-  if(m){
-    var sp = m[1], br = m[2];
-    out.species = /개|견|강아지|Canine/i.test(sp) ? '개' : (/고양이|묘|Cat/i.test(sp) ? '고양이' : sp);
-    out.breed = fixBreed(br) || br;
-  }else{
-    m = flat.match(/품\s*종\s*[:：]?\s*([가-힣A-Za-z]{2,20})/);
-    if(m) out.breed = fixBreed(m[1]) || m[1];
-  }
-
-  /* 3) 성별 — '성별 CM' 처럼 라벨에 붙은 코드만 (엉뚱한 두 글자를 줍지 않는다) */
-  out.sex = parseSexCode(flat);
-
-  /* 4) 나이 — '7세2개월' → '7세 2개월' */
-  m = flat.match(/나\s*이\s*[:：]?\s*(\d{1,2})\s*(?:세|살|년)\s*(\d{1,2})?\s*개\s*월/);
-  if(m){
-    out.age = m[1] + '세' + (m[2] ? ' ' + m[2] + '개월' : '');
-  }else{
-    m = flat.match(/(\d{1,2})\s*(?:세|살)\s*(\d{1,2})?\s*개\s*월/);
-    if(m) out.age = m[1] + '세' + (m[2] ? ' ' + m[2] + '개월' : '');
-  }
-
-  /* 5) 체중 — '3.2kg(0.219)' · '체중/체표면적 3.2(0.219)' · '3.2 kq' → '3.2'
-     · kg 글자가 흐리거나 잘려도 읽도록 라벨(체중·체표면적)과 체표면적 괄호를 함께 본다
-     · 소수점을 놓쳐 '32kg' 으로 읽히면 괄호 속 체표면적으로 소수 자리를 되살린다
-       (개 BSA = 0.101 × W^(2/3)) */
-  var WLBL = '(?:[체채]\\s*중|제\\s*중\\s*량?)';
-  var WKG = '(?:kg|kq|k9|kb|㎏|kg\\.)';
-  var wm = flat.match(new RegExp(WLBL + '[^0-9]{0,12}(\\d{1,3}(?:[.,]\\d{1,2})?)\\s*' + WKG, 'i'))
-        || flat.match(new RegExp('(\\d{1,3}[.,]\\d{1,2})\\s*' + WKG, 'i'))
-        || flat.match(new RegExp(WLBL + '\\s*[\\/|:]?\\s*(?:[체채]\\s*표\\s*면\\s*적|BSA)?[^0-9]{0,8}(\\d{1,3}(?:[.,]\\d{1,2})?)', 'i'));
-  if(!wm){
-    /* kg 도 라벨도 못 읽었을 때 — 체중 뒤에 붙는 체표면적 '(0.219)' 괄호만 보고 앞 숫자를 체중으로 */
-    var bsm = flat.match(/(\d{1,3}(?:[.,]\d{1,2})?)\s*[\(\[]?\s*(0[.,]\d{1,4})\s*[\)\]]?/);
-    if(bsm && !/^20\d\d$/.test(bsm[1])) wm = bsm;
-  }
-  if(wm){
-    /* 체표면적 괄호는 체중 바로 뒤에만 본다 — 앞쪽 차트번호 '9703' 을 잘못 집지 않도록 */
-    var wTail = flat.slice(wm.index + wm[0].length, wm.index + wm[0].length + 18);
-    var wBsa = wm[2] || (wTail.match(/[(oO0]?\D{0,2}(\d{2,4}|0[.,]\d{1,4})\s*\)/) || [])[1] || '';
-    var wVal = normalizeWeight(wm[1], wBsa);
-    var wNum = parseFloat(wVal);
-    out.weight = (isFinite(wNum) && wNum >= 0.3 && wNum <= 120) ? wVal : '';
-  }
-
-  /* 6) 검진일 — '2026.12.14(월)' → '2026. 12. 14.' (소수점·구분자가 날아간 '20261214' 도) */
-  m = flat.match(/(20\d{2})\s*[.\-\/년]\s*(\d{1,2})\s*[.\-\/월]\s*(\d{1,2})/)
-      || flat.match(/(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/);
-  if(m){
-    var p2 = function(n){ return ('0' + n).slice(-2); };
-    var mm = parseInt(m[2], 10), dd = parseInt(m[3], 10);
-    if(mm >= 1 && mm <= 12 && dd >= 1 && dd <= 31){
-      out.date = m[1] + '. ' + parseInt(m[2], 10) + '. ' + parseInt(m[3], 10) + '.';
-      out.dateKey = m[1] + '-' + p2(mm) + '-' + p2(dd);
-    }
-  }
-  return out;
-}
-
-var OCR_FIELDS = [
-  { key:'guardian', label:'보호자' },
-  { key:'patient',  label:'환자' },
-  { key:'species',  label:'종' },
-  { key:'breed',    label:'품종' },
-  { key:'sex',      label:'성별' },
-  { key:'age',      label:'나이' },
-  { key:'weight',   label:'체중' },
-  { key:'date',     label:'검진일' }
-];
-
-function ocrRenderResult(p){
-  ocrResEl.textContent = '';
-  OCR_FIELDS.forEach(function(f){
-    var row = doc.createElement('div'); row.className = 'row';
-    /* 체중은 01 신체검사 칸에 자동으로 들어가므로 눈에 띄게 */
-    if(f.key === 'weight' && p[f.key]) row.className += ' hit';
-    var k = doc.createElement('span'); k.className = 'k'; k.textContent = f.label;
-    var v = doc.createElement('span');
-    v.className = 'v' + (p[f.key] ? '' : ' miss') + (f.key === 'weight' && p[f.key] ? ' hit' : '');
-    v.textContent = f.key === 'weight' && p[f.key] ? (p[f.key] + ' kg') : (p[f.key] || '인식 안 됨');
-    row.appendChild(k); row.appendChild(v); ocrResEl.appendChild(row);
-  });
-}
-
-function ocrApply(p){
-  var set = {
-    pt_name: p.patient, pt_breed: p.breed ? (p.species ? p.species + ' / ' + p.breed : p.breed) : '',
-    pt_sex: p.sex, pt_age: p.age, pt_date: p.date, wt: p.weight
-  };
-  var before = {};
-  Object.keys(set).forEach(function(k){ var el = $('[data-k="' + k + '"]'); before[k] = el ? el.value : ''; });
-  var done = [];
-  Object.keys(set).forEach(function(k){
-    if(!set[k]) return;
-    setField(k, set[k]);
-    done.push(k);
-  });
-  if(done.indexOf('pt_age') >= 0 || done.indexOf('pt_date') >= 0){
-    ['exam_y','exam_m','exam_d'].forEach(function(k){ before[k] = $('[data-k="' + k + '"]').value; });
-    if(examAutoSync()) done.push('exam_y','exam_m','exam_d');
-  }
-  var changed = {}, applied = {};
-  done.forEach(function(k){
-    changed[k] = before[k];
-    applied[k] = $('[data-k="' + k + '"]').value;
-  });
-  ocrSnapshot = done.length ? { fields:changed, applied:applied } : null;
-  done = done.filter(function(k){ return k.indexOf('exam_') !== 0; });
-  ocrUndoBtn.disabled = !done.length;
-  syncPid(); syncMetricBlank(); layoutAll(); save();
-  if(p.weight) flashField('wt');
-  var warn = done.length < 2 || !p.weight;
-  ocrSay(done.length
-    ? ('반영됨 — ' + done.length + '개 칸을 채웠습니다' + (p.weight ? ' · 체중 ' + p.weight + ' kg 자동 입력' : '') + '. 오타만 확인해 주세요.'
-        + (p.weight ? '' : ' 체중은 인식하지 못했습니다 — 직접 입력해 주세요.'))
-    : '채울 칸을 찾지 못했습니다 — 캡처를 다시 확인해 주세요.', warn ? 'warn' : 'ok');
-  var bits = [];
-  if(p.guardian) bits.push('보호자 ' + p.guardian);
-  if(p.patient) bits.push('환자 ' + p.patient);
-  bits.push(p.weight ? ('체중 ' + p.weight + ' kg') : '체중 인식 안 됨');
-  toast((done.length ? bits.join(' · ') + ' 반영 — 오타만 확인해 주세요' : '환자정보를 반영했습니다'));
-}
-
-/* 반영된 칸을 잠깐 반짝여 눈에 띄게 */
-function flashField(k){
-  var el = $('[data-k="' + k + '"]');
-  if(!el || !el.closest) return;
-  var card = el.closest('.m') || el;
-  card.classList.remove('flash');
-  void card.offsetWidth;
-  card.classList.add('flash');
-  setTimeout(function(){ card.classList.remove('flash'); }, 1900);
-}
-
-function ocrUndoApply(){
-  if(!ocrSnapshot) return;
-  var snap = ocrSnapshot;
-  Object.keys(snap.fields).forEach(function(k){
-    if(k.indexOf('exam_') === 0 && examDateLocked) return;
-    if($('[data-k="' + k + '"]').value === snap.applied[k]) setField(k, snap.fields[k]);
-  });
-  if(!examDateLocked && (('pt_age' in snap.fields) || ('pt_date' in snap.fields))) examAutoSync();
-  ocrSnapshot = null;
-  ocrUndoBtn.disabled = true;
-  syncPid(); syncMetricBlank(); layoutAll(); save();
-  ocrSay('반영을 취소했습니다', '');
-  toast('반영을 취소했습니다');
-}
-
-function ocrImageFile(file){
-  var epoch = importEpoch;
-  function progress(msg,tone){ if(epoch === importEpoch) ocrSay(msg,tone); }
-  if(!file || ocrBusy) return;
-  if(!/^image\//i.test(String(file.type || ''))){ progress('이미지 파일이 아닙니다 (JPG · PNG)', 'warn'); return; }
-  ocrBusy = true;
-  ocrAgainBtn.hidden = true;
-  progress('인식 중… 준비하고 있습니다 (처음 한 번은 OCR 엔진을 내려받아 10~40초 걸립니다)');
-  var worker = null;
-  Promise.resolve()
-    .then(function(){ return loadTesseract(); })
-    .then(function(Tess){
-      return fileToDataUrl(file).then(function(dataUrl){
-        progress('인식 중… 이미지를 보정하는 중');
-        return ocrPreprocess(dataUrl).then(function(big){
-          progress('인식 중… 글자를 읽는 중');
-          return Tess.createWorker('kor+eng', 1, { logger: function(msg){
-            if(!msg) return;
-            if(msg.status === 'recognizing text') progress('인식 중… ' + Math.round((msg.progress || 0) * 100) + '%');
-            else if(msg.status) progress('인식 중… (' + msg.status + ')');
-          } }).then(function(w){
-            worker = w;
-            return w.recognize(big);
-          }).then(function(res){
-            var text = (res && res.data && res.data.text) || '';
-            var parsed = parsePlusVet(text);
-            if(parsed.sex) return { text: text, parsed: parsed };
-            /* 성별을 못 읽었을 때만 상단 바를 크게 키워 한 번 더 — 짧은 코드(CM·SF)는 글자가 커야 읽힌다 */
-            progress('인식 중… 상단 바를 한 번 더 확인하는 중');
-            return ocrPreprocessStrip(dataUrl).then(function(strip){
-              return worker.recognize(strip).then(function(res2){
-                var t2 = (res2 && res2.data && res2.data.text) || '';
-                var sex = parseSexCode(t2);
-                if(sex) parsed.sex = sex;
-                return { text: text + (t2 ? '\n--- 상단 확대 ---\n' + t2 : ''), parsed: parsed };
-              }, function(){ return { text: text, parsed: parsed }; });
-            }, function(){ return { text: text, parsed: parsed }; });
-          });
-        });
-      });
-    })
-    .then(function(out){
-      if(epoch !== importEpoch) return;
-      ocrRawEl.textContent = out.text;
-      ocrRawEl.hidden = !String(out.text).trim();
-      ocrRenderResult(out.parsed);
-      ocrApply(out.parsed);
-      ocrAgainBtn.hidden = false;
-    })
-    .catch(function(err){
-      progress('OCR 실패 — ' + (err && err.message ? err.message : String(err)), 'warn');
-    })
-    .then(function(){
-      var stop = worker ? worker.terminate() : Promise.resolve();
-      return stop.then(function(){ if(epoch === importEpoch) ocrBusy = false; }, function(){ if(epoch === importEpoch) ocrBusy = false; });
-    });
-}
-
-/* 모달 열기/닫기 */
-$('#btnOcr').addEventListener('click', function(){ ocrShow(true); });
-/* 환자 기본정보 카드 안의 불러오기 버튼 — 같은 플러스벳 캡처 창을 연다 */
-$('#pcardOcr').addEventListener('click', function(){ ocrShow(true); });
-$('#ocrClose').addEventListener('click', function(){ ocrShow(false); });
-ocrWrap.addEventListener('click', function(e){ if(e.target === ocrWrap) ocrShow(false); });
-$('#ocrPick').addEventListener('click', function(){ $('#ocrFile').click(); });
-$('#ocrFile').addEventListener('change', function(e){
-  var f = e.target.files && e.target.files[0];
-  e.target.value = '';
-  if(f) ocrImageFile(f);
-});
-$('#ocrAgain').addEventListener('click', function(){ ocrAgainBtn.hidden = true; ocrRawEl.hidden = true; ocrResEl.textContent = ''; ocrSay('', ''); });
-ocrUndoBtn.addEventListener('click', ocrUndoApply);
-$('#ocrPasteTip').addEventListener('click', function(){
-  ocrSay('이 창이 열린 상태에서 Ctrl+V 를 누르면 클립보드의 캡처를 바로 읽습니다.');
-});
-doc.addEventListener('keydown', function(e){
-  if(e.key === 'Escape' && ocrIsOpen()){ ocrShow(false); }
-});
-
-/* 이 창이 열려 있을 때의 붙여넣기·드롭은 환자정보 OCR 로만 간다 (04 소견 사진과 섞이지 않게) */
-doc.addEventListener('paste', function(e){
-  if(!ocrIsOpen() || !e.clipboardData) return;
-  var items = Array.prototype.slice.call(e.clipboardData.items || []);
-  var imgs = items.filter(function(i){ return String(i.type || '').indexOf('image') === 0; });
-  if(!imgs.length) return;
-  e.preventDefault(); e.stopPropagation();
-  var f = imgs[0].getAsFile();
-  if(f) ocrImageFile(f);
-}, true);
-['dragenter','dragover'].forEach(function(t){
-  ocrWrap.addEventListener(t, function(e){
-    if(!e.dataTransfer) return;
-    e.preventDefault(); e.stopPropagation(); ocrDrop.classList.add('on');
-  }, true);
-});
-['dragleave','dragend'].forEach(function(t){
-  ocrWrap.addEventListener(t, function(){ ocrDrop.classList.remove('on'); }, true);
-});
-ocrWrap.addEventListener('drop', function(e){
-  e.preventDefault(); e.stopPropagation();
-  ocrDrop.classList.remove('on');
-  var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-  if(f) ocrImageFile(f);
-}, true);
-
-/* 검증·다른 도구에서 쓸 수 있게 파서만 열어 둔다 (환자정보는 담지 않음) */
-window.__wcOcr = { parse: parsePlusVet, fixBreed: fixBreed, image: ocrImageFile, asm: buildAssessmentText };
 /* 검사지 파서·판정·반영도 검증에서 부를 수 있게 (사진 없이 텍스트만) */
 window.__wcLab = {
   parse: labParseText, summary: labSummaryText, judge: labJudge,
@@ -7272,11 +6821,7 @@ doc.addEventListener('keydown', function(e){
 var importEpoch = 0;
 function clearPatientImports(){
   importEpoch++;
-  ocrBusy = false; labBusy = false;
-  ocrSnapshot = null; ocrUndoBtn.disabled = true;
-  ocrRawEl.hidden = true; ocrRawEl.textContent = ''; ocrResEl.textContent = '';
-  ocrAgainBtn.hidden = true; ocrDrop.classList.remove('on'); ocrSay('');
-  if(ocrIsOpen()) ocrShow(false);
+  labBusy = false;
   labItems = []; labMeta = null; labTextCache = ''; labPatMode = 'empty';
   labRawEl.textContent = ''; labRawEl.hidden = true; labAgainBtn.hidden = true;
   labPatChkEl.checked = true; labPatTxtEl.textContent = ''; labPatNoteEl.textContent = '';
@@ -7734,6 +7279,8 @@ window.addEventListener('resize',()=>{if(box.open)$$('textarea',preview).forEach
 return {reset};
 })();
 /* ---------------- boot ---------------- */
+window.addEventListener('pagehide',function(){ if(saveTimer) save(); });
+window.addEventListener('pageshow',function(e){ if(e.persisted) window.location.reload(); });
 function boot(){
   $$('input,textarea').forEach(function(el){ if(el.hasAttribute('data-k')) el.autocomplete='off'; });
   retainAuto();
