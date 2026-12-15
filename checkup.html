@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261215-3';
+window.CHECKUP_BUILD_VERSION = '20261215-4';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -808,7 +808,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     <button class="tb-btn" id="btnAddPhoto" title="사진을 골라 지금 블록에 넣습니다">＋ 사진 추가</button>
     <div class="tb-group">
       <button class="tb-btn" id="btnTempSave" title="지금 작성 중인 검진서를 환자 이름으로 임시저장합니다 (사진 포함 · 이 브라우저에만 저장)">💾 임시저장</button>
-      <button class="tb-btn" id="btnTempList" title="임시저장한 검진서 목록 — 여러 환자를 동시에 보관하고 골라 불러옵니다">📂 목록 <b id="tempCount">(0건)</b></button>
+      <button class="tb-btn" id="btnTempList" title="임시저장한 검진서 목록 — 여러 환자를 동시에 보관하고 골라 불러옵니다">📂 임시저장 목록 <b id="tempCount">(0건)</b></button>
       <div class="arc-panel" id="tmpPanel">
         <div class="arc-head"><b>📂 임시저장 목록</b><button type="button" class="arc-cloud" id="tmpCloud" title="Supabase 클라우드에 연결하면 다른 PC·폰에서도 같은 임시저장 목록을 엽니다">☁️ 클라우드 연결</button><button type="button" class="arc-x" id="tmpClose" title="닫기">✕</button></div>
         <div class="arc-cur" id="tmpCur"></div>
@@ -853,7 +853,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><span id="cloudBarText">☁️ 클라우드 미연결</span></button>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261215-3</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261215-4</span></div>
 </div>
 
 <dialog class="wc-compose screen-only no-print" id="macroDialog" aria-labelledby="macroTitle">
@@ -1720,7 +1720,7 @@ var lastPayload = null;          // 마지막으로 저장한 상태 — 환자(
 function scheduleSave(){ clearTimeout(saveTimer); saveTimer = setTimeout(save, 250); }
 
 function save(){
-  clearTimeout(saveTimer);
+  clearTimeout(saveTimer); saveTimer = null;
   state.fields = collectFields();
   var payload = buildPayload();
   var prev = lastPayload;
@@ -1851,16 +1851,35 @@ function applyPayload(d){
   return true;
 }
 
-function load(){
-  var raw = null;
-  try{ raw = localStorage.getItem(KEY); }catch(e){ status('자동 저장을 사용할 수 없습니다', true); return false; }
-  if(!raw) return false;
-  try{
-    var ok = applyPayload(JSON.parse(raw));
-    /* 옛 5줄을 지웠으면 자동저장본도 곧바로 정리된 상태로 덮어쓴다 — 새로고침해도 되살아나지 않게 */
-    if(ok && cpCleaned) save();
-    return ok;
-  }catch(e){ return false; }
+// Opening the editor never paints a previous patient. Keep unsent work local.
+function retainAuto(){
+  var raw, p;
+  try{ raw = localStorage.getItem(KEY); if(!raw) return; p = JSON.parse(raw); }catch(e){ return; }
+  if(!p || !p.fields || !payloadWork(p)) return;
+  var at = Date.parse(p.savedAt) || p.firstSeen || Date.now();
+  var rec = {id:'auto-' + at, auto:true, at:at, name:p.name || p.fields.pt_name || '',
+    age:p.fields.pt_age || '', dateKey:p.dateKey || dateKey(p.fields.pt_date || ''), payload:p};
+  function done(){
+    try{ if(localStorage.getItem(KEY) === raw) localStorage.removeItem(KEY); }catch(e){}
+    tempRefreshCount();
+    if(tempPanel && tempPanel.classList.contains('open')) tempRender();
+  }
+  tempAll().then(function(list){
+    function same(a,b){
+      return ['fields','photos','pd','labs','labNotes','labNotesOn','labsDesc','photoVisible','examLocked'].every(function(k){
+        return JSON.stringify(a[k])===JSON.stringify(b[k]);
+      });
+    }
+    if(list.some(function(r){return r.payload && identityOf(r)===identityOf(rec) && same(r.payload,p);}))return done();
+    return idbDo('readwrite', function(s){return s.put(rec);}).then(function(result){
+      if(result!==undefined)return done();
+      try{
+        var records=tempLSAll().filter(function(r){return r.id!==rec.id;});
+        localStorage.setItem(TEMP_LS,JSON.stringify([rec].concat(records)));
+        done();
+      }catch(e){status('이전 자동저장 보관 공간이 부족합니다. 임시저장 목록을 확인하세요.',true);}
+    });
+  });
 }
 
 /* ================= 💾 파일 저장 / 📂 파일 불러오기 ================= */
@@ -5862,7 +5881,7 @@ function tempExport(rec){
 }
 function tempRemove(rec){
   if(!rec) return;
-  var cloudOn = cloudReady();
+  var cloudOn = !rec.auto && cloudReady();
   if(!confirm('임시저장 「' + tempLabel(rec) + '」을 지울까요?\n' + (cloudOn ? '(☁️ 클라우드에 저장된 같은 검진서도 함께 지워집니다 · ' : '(') + '되돌릴 수 없습니다)')) return;
   tempDel(rec.id).then(function(){
     tempRefreshCount();
@@ -5887,7 +5906,7 @@ function tempSave(){
   tempAll().then(function(list){
     /* 같은 환자 · 같은 검진일이면 새로 쌓지 않고 그 항목을 갱신 */
     var cur = identityOf(rec);
-    var dups = (list || []).filter(function(r){ return identityOf(r) === cur; });
+    var dups = (list || []).filter(function(r){ return !r.auto && identityOf(r) === cur; });
     if(dups.length){
       rec.id = dups[0].id;
       if(dups[0].cloudId) rec.cloudId = dups[0].cloudId;   /* 클라우드에서는 같은 행을 덮어쓴다 */
@@ -5958,7 +5977,7 @@ function tempRender(){
         var tag = doc.createElement('span'); tag.className = 'arc-cloudtag'; tag.textContent = '☁️';
         nn.appendChild(tag);
       }
-      nn.appendChild(doc.createTextNode(tempLabel(rec)));
+      nn.appendChild(doc.createTextNode((rec.auto?'[이 기기 자동저장] ':'')+tempLabel(rec)));
       var ss = doc.createElement('div'); ss.className = 's';
       var ph = ((rec.payload && rec.payload.photos) || []).length;
       ss.textContent = '검진일 ' + (rec.dateKey || '-') + ' · 사진 ' + ph + '장' +
@@ -6369,7 +6388,7 @@ function tempMerged(list){
   var out = [], byIdent = {};
   (list || []).forEach(function(r){
     var it = { rec:r, cloud:false, newer:false };
-    out.push(it); byIdent[identityOf(r)] = it;
+    out.push(it); if(!r.auto) byIdent[identityOf(r)] = it;
   });
   (cloudRows || []).forEach(function(cr){
     var key = identityOf(cr), hit = byIdent[key];
@@ -7716,9 +7735,10 @@ return {reset};
 })();
 /* ---------------- boot ---------------- */
 function boot(){
-  var restored = load();
+  $$('input,textarea').forEach(function(el){ if(el.hasAttribute('data-k')) el.autocomplete='off'; });
+  retainAuto();
   blocks = buildFlowList();        // 04 뒤에 사진·설명 블록을 끼운 순서로 페이지 나눔
-  if(!restored){ applyChipDefaults(false); applyFieldDefaults(); applyCkDefaults(); }
+  applyChipDefaults(false); applyFieldDefaults(); applyCkDefaults();
   examAutoSync();                  /* 나이·검진일이 있으면 다음 검진 날짜를 권장 간격으로 */
   syncMetricBlank();
   if(!$('[data-k="issue_y"]').value) $('[data-k="issue_y"]').value = String(new Date().getFullYear());
@@ -7727,10 +7747,7 @@ function boot(){
   // 지금 상태를 '마지막 저장본' 으로 기억해 두어야 환자가 바뀌었을 때만 자동 보관한다
   lastPayload = buildPayload();
   lastPayload.firstSeen = Date.now();
-  if(restored){ status('이전 작업을 불러왔습니다 · ' + nowLabel(), false); toast('이전 작업을 불러왔습니다'); }
-  else status('자동 저장 켜짐', false);
-  // 저장 안 된 첫 상태도 기록해 두어 새로고침 시 기본값 상태 유지
-  if(!restored || migrated) scheduleSave();
+  status('새 검진서 · 이전 작업은 임시저장 목록에서 불러오세요', false);
   if(doc.fonts && doc.fonts.ready){
     doc.fonts.ready.then(function(){ layoutAll(); });
   }
