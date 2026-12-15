@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261214-9';
+window.CHECKUP_BUILD_VERSION = '20261215-2';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -712,6 +712,42 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   /* 수치를 비워 둔 카드(심박·호흡 등)는 빈 수치줄과 단위만 남기지 않는다 — 판정 칩만 깔끔하게 */
   .m.blank-v .m-v,.m.blank-v .m-u{display:none!important}
 }
+/* 소견 작성 도구는 인쇄물과 분리한다. */
+.wc-compose{margin:auto;padding:0;border:1px solid #dbe5ee;border-radius:16px;width:min(700px,96vw);max-width:96vw;color:var(--navy);box-shadow:0 20px 80px #0a234844;font:14px/1.5 Pretendard,sans-serif;overflow:auto;max-height:90vh;max-height:90dvh}
+.wc-compose[open]{display:flex;flex-direction:column}
+.wc-compose::backdrop{background:#10294366}
+.wc-compose .wc-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 16px;flex-shrink:0}
+.wc-compose .wc-title{border-bottom:1px solid #e3eaf0}
+.wc-compose strong{font-size:17px}
+.wc-compose .wc-end{margin-left:auto}
+.wc-compose button,.wc-compose select,.wc-compose input,.wc-compose textarea{color:inherit;background:white;border:1px solid #d2dfec;padding:8px 10px;border-radius:8px;font:inherit;line-height:1.4}
+.wc-compose button{font-weight:600;cursor:pointer}
+.wc-compose button:hover,.wc-compose button[aria-pressed=true]{color:#14598b;border-color:#82b8e5;background:#ebf6ff}
+.wc-compose button.wc-submit{background:#155782;color:white;border-color:#155782}
+.wc-compose button:disabled{opacity:.5;cursor:default}
+.wc-compose .wc-search{padding-bottom:6px}
+#phraseQuery{flex:1;min-width:140px;width:100%;font-size:16px}
+.wc-compose .wc-meta{color:#496480;font-size:12px;padding:0 16px 10px}
+#phraseDialog[open]{height:min(680px,88vh);height:min(680px,88dvh)}
+#phraseList{background:#f4f7fa;padding:6px 12px;flex:1 1 auto;overflow:auto;overscroll-behavior:contain;min-height:90px}
+#phraseList .wc-entry{display:flex;align-items:stretch;margin:5px 0;gap:4px}
+#phraseList .wc-phrase{flex:1;text-align:left;display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+#phraseList .wc-phrase span{color:#415874;font-size:13px;font-weight:400}
+#phraseList .wc-phrase[aria-pressed=true] b:before{content:'선택 · ';color:#007968}
+#phraseList .wc-star{font-size:20px;width:42px}
+#phraseList .wc-star[aria-pressed=true]{color:#975500;background:#fff6db;border-color:#e7c383}
+#phraseStatus{font-size:12px;color:#43627e}
+#assessmentPreview{margin:14px 16px 0;min-height:110px;resize:vertical}
+@media(max-width:500px){
+ .wc-compose .wc-row{gap:5px;padding:8px}
+ .wc-compose button,.wc-compose select{padding:8px 6px;font-size:12px}
+ .wc-compose strong{font-size:14px}
+ .wc-compose .wc-meta{padding:0 9px 6px}
+ #phraseList{padding:3px 6px}
+ #phraseStatus{display:none}
+ #phraseApply{margin-left:auto}
+}
+@media print{.wc-compose[open],.wc-compose::backdrop{display:none!important}}
 </style>
 </head>
 <body>
@@ -749,6 +785,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
         <button class="tb-mi narrow-only" data-cmd="btnTempSave">💾 임시저장</button>
         <button class="tb-mi narrow-only" data-cmd="btnTempList">📂 임시저장 목록</button>
         <div class="tb-mih">소견</div>
+        <button class="tb-mi" id="btnPhraseMenu">소견 모아 넣기 · Ctrl + /</button>
         <button class="tb-mi" id="btnQuickFind" title="검진에서 자주 쓰는 소견 칩 — 누르면 04 종합소견에 들어갑니다">🩺 빠른 소견</button>
         <button class="tb-mi" id="btnSnippets" title="분야별 보호자 안내멘트 91개 — 눌러서 소견 칸에 넣기">⚡ 소견 멘트</button>
         <button class="tb-mi" id="btnKakao" title="보호자에게 카카오톡·문자로 보낼 건강검진 안내문을 만들어 복사합니다">🗨 카톡 안내문</button>
@@ -770,8 +807,36 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><span id="cloudBarText">☁️ 클라우드 미연결</span></button>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261214-9</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261215-2</span></div>
 </div>
+
+<dialog id="phraseDialog" class="wc-compose screen-only no-print" aria-labelledby="phraseTitle">
+  <div class="wc-row wc-title"><strong id="phraseTitle">소견 모아 넣기</strong>
+    <select id="phraseTarget" aria-label="넣을 칸"></select>
+    <button class="wc-end" id="phraseClose" type="button">닫기</button>
+  </div>
+  <div class="wc-row wc-search">
+    <input id="phraseQuery" type="search" placeholder="치석, 슬개골, 담낭 등 검색" aria-label="전체 소견 검색" autocomplete="off" autofocus>
+    <button type="button" id="phraseFav" aria-pressed="false">즐겨찾기</button>
+    <button type="button" id="phrasePicked" aria-pressed="false">선택만</button>
+  </div>
+  <div class="wc-meta" id="phraseCount" aria-live="polite"></div>
+  <div id="phraseList"></div>
+  <div class="wc-row wc-bottom"><button type="button" id="phraseClear">선택 해제</button>
+    <span class="wc-end" id="phraseStatus" role="status"></span>
+    <button type="button" id="phraseApply" class="wc-submit" disabled>선택한 소견 넣기</button>
+  </div>
+</dialog>
+<dialog id="assessmentDialog" class="wc-compose screen-only no-print" aria-labelledby="assessmentTitle">
+  <div class="wc-row wc-title"><strong id="assessmentTitle">자동 작성한 종합 소견</strong>
+    <button type="button" class="wc-end" id="assessmentCancel" autofocus>취소</button>
+  </div>
+  <div class="wc-meta" style="padding-top:12px;padding-bottom:0">기본으로 선택된 검사 항목과 수치가 포함될 수 있습니다. 시행 여부와 측정값을 확인한 후 반영하세요.</div>
+  <textarea id="assessmentPreview" aria-label="자동 작성 초안" rows="9" spellcheck="false"></textarea>
+  <div class="wc-row wc-bottom"><button type="button" id="assessmentReplace">기존 글 교체</button>
+    <button type="button" class="wc-end wc-submit" id="assessmentAppend">기존 글 뒤에 추가</button>
+  </div>
+</dialog>
 
 <!-- ⚡ 소견 멘트 패널 (화면 전용 — 인쇄에는 나오지 않는다) -->
 <div class="snip-panel screen-only no-print" id="snipPanel">
@@ -786,7 +851,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
   <div class="snip-tabs" id="snipTabs"></div>
   <div class="snip-body" id="snipBody"></div>
-  <div class="snip-foot" id="snipFoot"><b>칩을 누르면</b> 위에서 고른 칸 끝에 줄을 바꿔 붙습니다 · 같은 칩을 다시 누르면 한 번 더 들어갑니다 · 인쇄에는 나오지 않습니다</div>
+  <div class="snip-foot" id="snipFoot"><b>칩을 누르면</b> 위에서 고른 칸 끝에 줄을 바꿔 붙습니다 · 같은 문구는 한 번만 들어갑니다 · 인쇄에는 나오지 않습니다</div>
 </div>
 
 <!-- 📷 플러스벳 캡처 → 환자정보 (화면 전용 · 인쇄에는 나오지 않는다) -->
@@ -1138,7 +1203,9 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       <span class="sec-rule"></span>
       <span class="sec-side">검진 결과를 종합한 담당 수의사 소견</span>
       <span class="ckpre screen-only no-print">
-        <button type="button" class="ckp primary" id="btnAsmAuto" title="입력한 검진 항목 · 신체검사 · 청진 · 사진 설명을 모아 종합 소견을 자동으로 씁니다 (무료 · 외부 전송 없음)">✨ 종합소견 자동 작성</button>
+        <button type="button" class="ckp primary" id="btnPhrases" title="소견 통합 검색 · Ctrl + /">소견 모아 넣기</button>
+        <button type="button" class="ckp" id="phraseUndo" hidden>삽입 취소</button>
+        <button type="button" class="ckp" id="btnAsmAuto" title="입력한 검진 항목 · 신체검사 · 청진 · 사진 설명을 모아 종합 소견을 자동으로 씁니다 (무료 · 외부 전송 없음)">자동 작성</button>
         <button type="button" class="ckp off" id="btnAsmUndo" hidden title="자동 작성 직전의 글로 되돌립니다">↩ 되돌리기</button>
       </span>
     </div>
@@ -1225,6 +1292,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
         <div class="sc-q screen-only no-print" data-qg="exam">
           <button type="button" data-qd="6m">+6개월</button>
           <button type="button" data-qd="12m">+1년</button>
+          <button type="button" id="examAutoBtn" title="직접 입력한 날짜 대신 나이와 검진일로 다시 계산">자동 계산</button>
         </div>
         <div class="sc-hint">10세 미만은 1년, 10세 이상은 6개월 간격을 권장합니다.</div>
       </div>
@@ -1699,7 +1767,7 @@ function applyPayload(d){
              photos: (Array.isArray(b && b.photos) ? b.photos : []).filter(validPhoto).map(function(ph){
                return { id: ph.id || uid(), src: ph.src }; }) };
   });
-  syncPhotoBtn(); syncPid(); renderPd(); syncMetricBlank(); renderLabDoc();
+  syncPhotoBtn(); syncPid(); renderPd(); syncMetricBlank(); snipResetState();
   return true;
 }
 
@@ -2668,11 +2736,26 @@ function asmGenerate(){
   var text = buildAssessmentText();
   if(!text){ toast('먼저 검진 항목이나 신체검사를 입력해 주세요'); return; }
   var cur = opRawText().trim();
-  /* 이미 글이 있으면: 확인=새로 쓰기 / 취소=뒤에 이어 붙이기. 어느 쪽이든 ↩ 되돌리기로 복구된다. */
-  var append = cur ? !confirm('이미 작성된 종합 소견이 있습니다.\n\n확인 — 새로 만든 소견으로 바꿉니다\n취소 — 기존 글 뒤에 이어 붙입니다') : false;
-  var next = append ? (cur + '\n\n' + text) : text;
-  asmBackup = { text: opRawText(), at: Date.now() };
+  $('#assessmentReplace').hidden=!cur;
+  $('#assessmentAppend').textContent=cur?'기존 글 뒤에 추가':'종합 소견에 넣기';
+  $('#assessmentPreview').value=text;
+  $('#assessmentDialog').showModal();
+}
+$('#assessmentCancel').onclick=function(){ $('#assessmentDialog').close(); };
+$('#assessmentAppend').onclick=function(){ asmFinish(true); };
+$('#assessmentReplace').onclick=function(){ asmFinish(false); };
+function asmFinish(append){
+  var text=$('#assessmentPreview').value.trim();
+  if(!text){$('#assessmentPreview').focus();return;}
+  $('#assessmentDialog').close();
+  var cur=opRawText().trim();
+  if(append&&phraseHas(cur,text)){toast('이미 들어 있는 소견입니다');return;}
+  asmWrite(append&&cur?cur+'\n\n'+text:text);
+}
+function asmWrite(next){
+  asmBackup = { text: opRawText() };
   setOpText(next);
+  asmBackup.after=opRawText();
   var un = $('#btnAsmUndo');
   if(un) un.hidden = false;
   syncPid(); layoutAll(); save();
@@ -2680,6 +2763,7 @@ function asmGenerate(){
 }
 function asmUndoLast(){
   if(!asmBackup) return;
+  if(asmBackup.after!==opRawText()){toast('이후 수정한 내용을 보호하기 위해 취소하지 않았습니다');return;}
   setOpText(asmBackup.text);
   asmBackup = null;
   var un = $('#btnAsmUndo');
@@ -2781,7 +2865,10 @@ doc.addEventListener('input', function(e){
     var fk = el.getAttribute('data-k');
     if(fk.indexOf('pt_') === 0) syncPid();
     if(METRIC_KEYS.indexOf(fk) >= 0) syncMetricBlank();
-    if(fk.indexOf('exam_') === 0 && !examAutoBusy) examDateLocked = true;   /* 직접 고친 날짜는 유지 */
+    if(fk.indexOf('exam_') === 0 && !examAutoBusy){
+      examDateLocked = true;
+      $$('.sc-q[data-qg="exam"] button').forEach(function(b){ b.classList.remove('on'); });
+    }   /* 직접 고친 날짜는 유지 */
     if(fk === 'pt_age' || fk === 'pt_date'){ if(examAutoSync()) scheduleSave(); }
   }
 });
@@ -3028,6 +3115,10 @@ $('#btnExample').addEventListener('click', function(){
          '담낭 벽 비후·결석은 관찰되지 않았으며, 신장 피질·수질 경계도 유지되어 있습니다.'
   }];
   state.photoVisible = true;
+  state.labs = []; state.labNotes = null; state.labNotesAuto = null;
+  state.labNotesOn = true; state.labsDesc = true;
+  setField('check_points',''); setField('ck_etc','');
+  ['ck5','ck6','ck7','ck8'].forEach(function(k){ var c = $('[data-k="' + k + '"]'); if(c) c.checked = false; });
   snipResetState();
   syncPhotoBtn();
   syncMetricBlank();
@@ -3388,7 +3479,17 @@ function ocrApply(p){
     setField(k, set[k]);
     done.push(k);
   });
-  ocrSnapshot = { fields: before, at: Date.now() };
+  if(done.indexOf('pt_age') >= 0 || done.indexOf('pt_date') >= 0){
+    ['exam_y','exam_m','exam_d'].forEach(function(k){ before[k] = $('[data-k="' + k + '"]').value; });
+    if(examAutoSync()) done.push('exam_y','exam_m','exam_d');
+  }
+  var changed = {}, applied = {};
+  done.forEach(function(k){
+    changed[k] = before[k];
+    applied[k] = $('[data-k="' + k + '"]').value;
+  });
+  ocrSnapshot = done.length ? { fields:changed, applied:applied } : null;
+  done = done.filter(function(k){ return k.indexOf('exam_') !== 0; });
   ocrUndoBtn.disabled = !done.length;
   syncPid(); syncMetricBlank(); layoutAll(); save();
   if(p.weight) flashField('wt');
@@ -3417,7 +3518,12 @@ function flashField(k){
 
 function ocrUndoApply(){
   if(!ocrSnapshot) return;
-  Object.keys(ocrSnapshot.fields).forEach(function(k){ setField(k, ocrSnapshot.fields[k]); });
+  var snap = ocrSnapshot;
+  Object.keys(snap.fields).forEach(function(k){
+    if(k.indexOf('exam_') === 0 && examDateLocked) return;
+    if($('[data-k="' + k + '"]').value === snap.applied[k]) setField(k, snap.fields[k]);
+  });
+  if(!examDateLocked && (('pt_age' in snap.fields) || ('pt_date' in snap.fields))) examAutoSync();
   ocrSnapshot = null;
   ocrUndoBtn.disabled = true;
   syncPid(); syncMetricBlank(); layoutAll(); save();
@@ -3426,23 +3532,25 @@ function ocrUndoApply(){
 }
 
 function ocrImageFile(file){
+  var epoch = importEpoch;
+  function progress(msg,tone){ if(epoch === importEpoch) ocrSay(msg,tone); }
   if(!file || ocrBusy) return;
-  if(!/^image\//i.test(String(file.type || ''))){ ocrSay('이미지 파일이 아닙니다 (JPG · PNG)', 'warn'); return; }
+  if(!/^image\//i.test(String(file.type || ''))){ progress('이미지 파일이 아닙니다 (JPG · PNG)', 'warn'); return; }
   ocrBusy = true;
   ocrAgainBtn.hidden = true;
-  ocrSay('인식 중… 준비하고 있습니다 (처음 한 번은 OCR 엔진을 내려받아 10~40초 걸립니다)');
+  progress('인식 중… 준비하고 있습니다 (처음 한 번은 OCR 엔진을 내려받아 10~40초 걸립니다)');
   var worker = null;
   Promise.resolve()
     .then(function(){ return loadTesseract(); })
     .then(function(Tess){
       return fileToDataUrl(file).then(function(dataUrl){
-        ocrSay('인식 중… 이미지를 보정하는 중');
+        progress('인식 중… 이미지를 보정하는 중');
         return ocrPreprocess(dataUrl).then(function(big){
-          ocrSay('인식 중… 글자를 읽는 중');
+          progress('인식 중… 글자를 읽는 중');
           return Tess.createWorker('kor+eng', 1, { logger: function(msg){
             if(!msg) return;
-            if(msg.status === 'recognizing text') ocrSay('인식 중… ' + Math.round((msg.progress || 0) * 100) + '%');
-            else if(msg.status) ocrSay('인식 중… (' + msg.status + ')');
+            if(msg.status === 'recognizing text') progress('인식 중… ' + Math.round((msg.progress || 0) * 100) + '%');
+            else if(msg.status) progress('인식 중… (' + msg.status + ')');
           } }).then(function(w){
             worker = w;
             return w.recognize(big);
@@ -3451,7 +3559,7 @@ function ocrImageFile(file){
             var parsed = parsePlusVet(text);
             if(parsed.sex) return { text: text, parsed: parsed };
             /* 성별을 못 읽었을 때만 상단 바를 크게 키워 한 번 더 — 짧은 코드(CM·SF)는 글자가 커야 읽힌다 */
-            ocrSay('인식 중… 상단 바를 한 번 더 확인하는 중');
+            progress('인식 중… 상단 바를 한 번 더 확인하는 중');
             return ocrPreprocessStrip(dataUrl).then(function(strip){
               return worker.recognize(strip).then(function(res2){
                 var t2 = (res2 && res2.data && res2.data.text) || '';
@@ -3465,6 +3573,7 @@ function ocrImageFile(file){
       });
     })
     .then(function(out){
+      if(epoch !== importEpoch) return;
       ocrRawEl.textContent = out.text;
       ocrRawEl.hidden = !String(out.text).trim();
       ocrRenderResult(out.parsed);
@@ -3472,11 +3581,11 @@ function ocrImageFile(file){
       ocrAgainBtn.hidden = false;
     })
     .catch(function(err){
-      ocrSay('OCR 실패 — ' + (err && err.message ? err.message : String(err)), 'warn');
+      progress('OCR 실패 — ' + (err && err.message ? err.message : String(err)), 'warn');
     })
     .then(function(){
       var stop = worker ? worker.terminate() : Promise.resolve();
-      return stop.then(function(){ ocrBusy = false; }, function(){ ocrBusy = false; });
+      return stop.then(function(){ if(epoch === importEpoch) ocrBusy = false; }, function(){ if(epoch === importEpoch) ocrBusy = false; });
     });
 }
 
@@ -4640,10 +4749,12 @@ function pdfPageImage(pdfDoc, num){
 }
 /* 스캔본 앞 몇 쪽을 Tesseract 로 읽어 글자로 */
 function pdfOcrPages(pdfDoc, pages, baseText){
+  var epoch = importEpoch;
+  function progress(msg,tone){ if(epoch === importEpoch) labSay(msg,tone); }
   var worker = null, text = '';
   return loadTesseract().then(function(Tess){
     return Tess.createWorker('kor+eng', 1, { logger:function(msg){
-      if(msg && msg.status === 'recognizing text') labSay('인식 중… ' + Math.round((msg.progress || 0) * 100) + '%');
+      if(msg && msg.status === 'recognizing text') progress('인식 중… ' + Math.round((msg.progress || 0) * 100) + '%');
     } });
   }).then(function(w){
     worker = w;
@@ -4651,11 +4762,11 @@ function pdfOcrPages(pdfDoc, pages, baseText){
     for(var n = 1; n <= pages; n++){
       (function(num){
         chain = chain.then(function(){
-          labSay('스캔본 — ' + num + '/' + pages + '쪽을 그림으로 바꾸는 중');
+          progress('스캔본 — ' + num + '/' + pages + '쪽을 그림으로 바꾸는 중');
           return pdfPageImage(pdfDoc, num)
             .then(function(url){ return ocrPreprocess(url); })
             .then(function(big){
-              labSay('인식 중… ' + num + '/' + pages + '쪽 글자를 읽는 중');
+              progress('인식 중… ' + num + '/' + pages + '쪽 글자를 읽는 중');
               return worker.recognize(big);
             })
             .then(function(r){ text += ((r && r.data && r.data.text) || '') + '\n'; });
@@ -4671,33 +4782,37 @@ function pdfOcrPages(pdfDoc, pages, baseText){
 }
 /* PDF 파일 읽기 — 글자가 충분하면 바로 파싱, 스캔본이면 OCR */
 function labPdfFile(file){
+  var epoch = importEpoch;
+  function progress(msg,tone){ if(epoch === importEpoch) labSay(msg,tone); }
   if(!file || labBusy) return;
   labBusy = true;
   if(labAgainBtn) labAgainBtn.hidden = true;
-  labSay('PDF를 읽는 중… 준비하고 있습니다 (처음 한 번은 엔진을 내려받아 10~30초 걸립니다)');
+  progress('PDF를 읽는 중… 준비하고 있습니다 (처음 한 번은 엔진을 내려받아 10~30초 걸립니다)');
   var pdfDoc = null;
   pdfExtractText(file, function(n, total){
-    labSay('PDF를 읽는 중… ' + n + '/' + total + '쪽');
+    progress('PDF를 읽는 중… ' + n + '/' + total + '쪽');
   })
     .then(function(res){
       pdfDoc = res.doc;
+      if(epoch !== importEpoch) return;
       var items = labParseText(res.text, labSpecies());
       var chars = String(res.text).replace(/[^0-9A-Za-z가-힣]/g, '').length;
       if(items.length >= 2 || chars >= 40) return { text:res.text, ocr:false };
       var pages = Math.max(1, Math.min(res.numPages, PDF_OCR_PAGES));
-      labSay('스캔한 PDF로 보입니다 — 앞 ' + pages + '쪽을 그림으로 바꿔 글자를 읽습니다');
+      progress('스캔한 PDF로 보입니다 — 앞 ' + pages + '쪽을 그림으로 바꿔 글자를 읽습니다');
       return pdfOcrPages(pdfDoc, pages, res.text);
     })
     .then(function(res){
+      if(epoch !== importEpoch) return;
       labParseAndRender(res.text);
       if(labAgainBtn) labAgainBtn.hidden = false;
       if(res.ocr && labStatusEl) labStatusEl.textContent += ' · 스캔본이라 그림에서 읽었습니다 — 표에서 값을 꼭 확인하세요';
     })
     .catch(function(err){
-      labSay('PDF 인식 실패 — ' + (err && err.message ? err.message : String(err)), 'warn');
+      progress('PDF 인식 실패 — ' + (err && err.message ? err.message : String(err)), 'warn');
     })
     .then(function(){
-      labBusy = false;
+      if(epoch === importEpoch) labBusy = false;
       if(pdfDoc && pdfDoc.destroy){ try{ pdfDoc.destroy(); }catch(e){} }
     });
 }
@@ -4710,36 +4825,39 @@ function labInputFile(file){
 }
 
 function labImageFile(file){
+  var epoch = importEpoch;
+  function progress(msg,tone){ if(epoch === importEpoch) labSay(msg,tone); }
   if(!file || labBusy) return;
-  if(!/^image\//i.test(String(file.type || ''))){ labSay('그림(JPG·PNG)이나 PDF 파일을 넣어 주세요', 'warn'); return; }
+  if(!/^image\//i.test(String(file.type || ''))){ progress('그림(JPG·PNG)이나 PDF 파일을 넣어 주세요', 'warn'); return; }
   labBusy = true;
   if(labAgainBtn) labAgainBtn.hidden = true;
-  labSay('인식 중… 준비하고 있습니다 (처음 한 번은 엔진을 내려받아 10~40초 걸립니다)');
+  progress('인식 중… 준비하고 있습니다 (처음 한 번은 엔진을 내려받아 10~40초 걸립니다)');
   var worker = null;
   Promise.resolve()
     .then(function(){ return loadTesseract(); })
     .then(function(Tess){
       return fileToDataUrl(file).then(function(dataUrl){
-        labSay('인식 중… 이미지를 보정하는 중');
+        progress('인식 중… 이미지를 보정하는 중');
         return ocrPreprocess(dataUrl).then(function(big){
-          labSay('인식 중… 글자를 읽는 중');
+          progress('인식 중… 글자를 읽는 중');
           return Tess.createWorker('kor+eng', 1, { logger:function(msg){
             if(!msg) return;
-            if(msg.status === 'recognizing text') labSay('인식 중… ' + Math.round((msg.progress || 0) * 100) + '%');
+            if(msg.status === 'recognizing text') progress('인식 중… ' + Math.round((msg.progress || 0) * 100) + '%');
           } }).then(function(w){ worker = w; return w.recognize(big); });
         });
       });
     })
     .then(function(res){
+      if(epoch !== importEpoch) return;
       labParseAndRender((res && res.data && res.data.text) || '');
       if(labAgainBtn) labAgainBtn.hidden = false;
     })
     .catch(function(err){
-      labSay('OCR 실패 — ' + (err && err.message ? err.message : String(err)), 'warn');
+      progress('OCR 실패 — ' + (err && err.message ? err.message : String(err)), 'warn');
     })
     .then(function(){
       var stop = worker ? worker.terminate() : Promise.resolve();
-      return stop.then(function(){ labBusy = false; }, function(){ labBusy = false; });
+      return stop.then(function(){ if(epoch === importEpoch) labBusy = false; }, function(){ if(epoch === importEpoch) labBusy = false; });
     });
 }
 
@@ -5137,7 +5255,8 @@ function labApply(){
   if(pat.filled.length) bits.push('환자정보 ' + pat.filled.length + '칸');
   toast((bits.length ? bits.join(' · ') + ' 반영' : '반영할 내용이 없습니다') + ' — 확인하고 고쳐 쓰세요');
   if(labPatMode === 'all') labPatMode = 'empty';
-  setTimeout(function(){ labOpen(false); }, 700);
+  var savedEpoch = importEpoch;
+  setTimeout(function(){ if(savedEpoch === importEpoch) labOpen(false); }, 700);
 }
 
 $('#btnLabOcr').addEventListener('click', function(){ labOpen(true); });
@@ -5354,7 +5473,7 @@ function qfInsert(it){
   var before = String(el.innerText || '');
   setEditableText(el, cur ? (cur + '\n' + it.op) : it.op);
   qfUsed[it.id] = true;
-  qfLast = { id:it.id, target:{ kind:snipTarget.kind, key:snipTarget.key, id:snipTarget.id }, before:before };
+  qfLast = { id:it.id, target:{ kind:snipTarget.kind, key:snipTarget.key, id:snipTarget.id }, before:before, after:el.innerText };
   layoutAll(); save();
   qfRender();
   toast(qfTargetLabel() + '에 넣었습니다');
@@ -5362,7 +5481,8 @@ function qfInsert(it){
 function qfUndoLast(){
   if(!qfLast){ toast('취소할 소견이 없습니다'); return; }
   var el = snipResolve(qfLast.target);
-  if(el) setEditableText(el, qfLast.before);
+  if(!el||el.innerText!==qfLast.after){toast('이후 수정한 내용을 보호하기 위해 취소하지 않았습니다');return;}
+  setEditableText(el, qfLast.before);
   delete qfUsed[qfLast.id];
   qfLast = null;
   layoutAll(); save();
@@ -5411,6 +5531,7 @@ function labTodayIso(){
   return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
 }
 function ageYearsOf(text){
+  if(/^\s*\d{1,2}\s*$/.test(text)) return Number(text);
   var s = labAgeText(text);
   if(!s) return null;
   var m = s.match(/(\d{1,2})\s*세/);
@@ -5485,7 +5606,7 @@ function buildKakaoText(m){
   lines.push('');
   lines.push('■ 종합 소견');
   if(op){
-    var sents = asmSentences(op).slice(0, 10);
+    var sents = asmSentences(op);
     lines.push(sents.map(function(s){ return '· ' + s.replace(/^[\s·•\-]+/, ''); }).join('\n'));
   } else {
     lines.push('· 검진 결과는 함께 보내드린 결과안내서에 자세히 적어 두었습니다.');
@@ -5499,7 +5620,7 @@ function buildKakaoText(m){
   if(chkSents.length){
     lines.push('');
     lines.push('■ 집에서 체크해 주세요');
-    lines.push(chkSents.slice(0, 10).map(function(s){ return '· ' + s; }).join('\n'));
+    lines.push(chkSents.map(function(s){ return '· ' + s; }).join('\n'));
   }
   if(m.next || m.exam){
     lines.push('');
@@ -6986,6 +7107,7 @@ function snipInsert(item, key, chip){
     toast('사진·설명 칸이 없어 04 종합 소견에 넣었습니다');
   }
   if(!el){ toast('삽입할 칸을 찾지 못했습니다'); return; }
+  if(phraseHas(el.innerText,item.text)){toast('이미 들어 있는 문구입니다');return;}
   snipAppend(el, item.text);
   $$('#snipBody .snip-chip.last').forEach(function(b){ b.classList.remove('last'); });
   snipUsed[key] = true;
@@ -7047,7 +7169,37 @@ doc.addEventListener('keydown', function(e){
 });
 
 /* 새 문서 · 예시 불러오기 → 삽입 위치와 칩 표시를 처음으로 */
+/* 문서가 바뀌면 직전 환자의 인식 결과, 취소 기록, 진행 중이던 비동기 반영도 무효화한다. */
+var importEpoch = 0;
+function clearPatientImports(){
+  importEpoch++;
+  ocrBusy = false; labBusy = false;
+  ocrSnapshot = null; ocrUndoBtn.disabled = true;
+  ocrRawEl.hidden = true; ocrRawEl.textContent = ''; ocrResEl.textContent = '';
+  ocrAgainBtn.hidden = true; ocrDrop.classList.remove('on'); ocrSay('');
+  if(ocrIsOpen()) ocrShow(false);
+  labItems = []; labMeta = null; labTextCache = ''; labPatMode = 'empty';
+  labRawEl.textContent = ''; labRawEl.hidden = true; labAgainBtn.hidden = true;
+  labPatChkEl.checked = true; labPatTxtEl.textContent = ''; labPatNoteEl.textContent = '';
+  labSpeciesSel.value = /고양이|cat|feline/i.test(asmField('pt_breed')) ? 'cat' : 'dog';
+  labModeSel.value = 'all'; labDrop.classList.remove('on');
+  labApplyBtn.disabled = true;
+  labSay(''); labRenderPatient(); labRenderTable(); renderLabDoc();
+  if(labIsOpen()) labOpen(false);
+  $$('.sc-q button').forEach(function(b){ b.classList.remove('on'); });
+}
 function snipResetState(){
+  clearPatientImports();
+  asmBackup=null; qfUsed={}; qfLast=null; phraseLast=null;
+  $('#btnAsmUndo').hidden=true; $('#phraseUndo').hidden=true;
+  phraseSelection.clear();phraseQuery.value='';
+  if(phraseBox.open)phraseBox.close();
+  if($('#assessmentDialog').open)$('#assessmentDialog').close();
+  $('#assessmentPreview').value='';
+  if(qfPanelOpen())qfToggle(false);
+  if(snipPanelOpen())snipToggle(false);
+  if(kakaoIsOpen())kakaoOpen(false);
+  $('#kakText').value='';
   snipUsed = {}; snipLast = null;
   snipTarget = { kind:'field', key:'op' };
   snipSyncTarget();
@@ -7057,6 +7209,136 @@ function snipResetState(){
 snipSyncTarget();
 snipRender();
 
+/* 기존 두 문구집을 한 곳에서 검색한다. 기기에는 즐겨찾기 식별자만 남긴다. */
+var phraseBox = $('#phraseDialog'), phraseList = $('#phraseList'), phraseQuery = $('#phraseQuery');
+var phraseFavKey = 'wc.checkup.favorite-phrases.v1', phraseStars = new Set();
+var phraseItems = [], phraseSelection = new Set(), phraseDest = [], phraseMode = '', phraseLast = null;
+try {
+  var storedStars = JSON.parse(localStorage.getItem(phraseFavKey) || '[]');
+  if(Array.isArray(storedStars)) phraseStars = new Set(storedStars.filter(function(x){return typeof x==='string';}));
+} catch(e){}
+function phraseNorm(s){return String(s || '').normalize('NFKC').toLowerCase().replace(/\s+/g,'');}
+function phraseAdd(id, group, name, body){
+  phraseItems.push({id:id, name:name, body:body, group:group, search:phraseNorm(group+name+body)});
+}
+QF_CATS.forEach(function(cat){cat.items.forEach(function(it){
+  phraseAdd('quick-'+it.id,cat.tab,it.label,it.op);
+});});
+SNIP_CATS.forEach(function(cat){cat.items.forEach(function(it,i){
+  phraseAdd('note-'+cat.key+'-'+i,cat.tab.replace(/^\d+\s*/,''),it.name,it.text);
+});});
+function phraseHas(text, body){
+  var norm=function(v){return String(v).replace(/\u00a0/g,' ').trim().replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n');};
+  return ('\n'+norm(text)+'\n').indexOf('\n'+norm(body)+'\n')!==-1;
+}
+function phraseRefresh(){
+  var n=phraseSelection.size;
+  $('#phraseApply').textContent=n?n+'개 넣기':'선택한 소견 넣기';
+  $('#phraseApply').disabled=!n;
+  $('#phraseClear').disabled=!n;
+  $('#phraseStatus').textContent=n?'선택한 순서대로 추가':'';
+}
+function phraseRender(){
+  var words=phraseQuery.value.trim().split(/\s+/).map(phraseNorm);
+  var rows=phraseItems.filter(function(it){
+    if(phraseMode==='star'&&!phraseStars.has(it.id))return false;
+    if(phraseMode==='pick'&&!phraseSelection.has(it))return false;
+    return words.every(function(w){return it.search.indexOf(w)!==-1;});
+  });
+  if(phraseMode==='pick')rows=Array.from(phraseSelection);
+  else rows.sort(function(a,b){return Number(phraseStars.has(b.id))-Number(phraseStars.has(a.id));});
+  $('#phraseCount').textContent=rows.length+'개 문구 · '+(phraseMode==='pick'?'선택한 순서입니다.':'별표로 자주 쓰는 문구를 위에 고정하세요.');
+  $('#phraseFav').setAttribute('aria-pressed',String(phraseMode==='star'));
+  $('#phrasePicked').setAttribute('aria-pressed',String(phraseMode==='pick'));
+  phraseList.textContent='';
+  if(!rows.length)phraseList.textContent=phraseMode==='pick'?'아직 선택한 문구가 없습니다.':phraseMode==='star'?'조건에 맞는 즐겨찾기가 없습니다.':'다른 검색어를 입력해 주세요.';
+  rows.forEach(function(it){
+    var row=doc.createElement('div'),btn=doc.createElement('button'),star=doc.createElement('button');
+    var name=doc.createElement('b'),body=doc.createElement('span');
+    row.className='wc-entry';btn.type=star.type='button';
+    name.textContent=it.group+' · '+it.name;body.textContent=it.body;
+    btn.append(name,body);btn.className='wc-phrase';btn.setAttribute('aria-pressed',String(phraseSelection.has(it)));
+    btn.onclick=function(){
+      if(phraseSelection.has(it))phraseSelection.delete(it);else phraseSelection.add(it);
+      btn.setAttribute('aria-pressed',String(phraseSelection.has(it)));
+      if(phraseMode==='pick')phraseRender();else phraseRefresh();
+    };
+    star.className='wc-star';star.setAttribute('aria-label',it.name+' 즐겨찾기');
+    star.textContent=phraseStars.has(it.id)?'★':'☆';star.setAttribute('aria-pressed',String(phraseStars.has(it.id)));
+    star.onclick=function(){
+      if(phraseStars.has(it.id))phraseStars.delete(it.id);else phraseStars.add(it.id);
+      phraseRender();
+      try{localStorage.setItem(phraseFavKey,JSON.stringify(Array.from(phraseStars)));}
+      catch(e){$('#phraseCount').textContent='이 기기에 즐겨찾기를 저장할 수 없습니다.';}
+    };
+    row.append(btn,star);phraseList.appendChild(row);
+  });
+  phraseList.scrollTop=0;
+  phraseRefresh();
+}
+function phraseOpen(target){
+  if(moreIsOpen())moreOpen(false);
+  if(snipPanelOpen())snipToggle(false);
+  if(qfPanelOpen())qfToggle(false);
+  phraseSelection.clear();phraseMode='';phraseQuery.value='';
+  phraseDest=[{kind:'field',key:'op'},{kind:'field',key:'check_points'}];
+  state.pd.forEach(function(b){phraseDest.push({kind:'pd',id:b.id});});
+  var select=$('#phraseTarget');select.textContent='';
+  phraseDest.forEach(function(t,i){
+    var o=doc.createElement('option');o.value=String(i);o.textContent=snipLabel(t);
+    o.selected=!!target&&target.kind===t.kind&&target.key===t.key&&target.id===t.id;
+    select.appendChild(o);
+  });
+  phraseRender();phraseBox.showModal();phraseQuery.focus();
+}
+function phraseFilter(mode){
+  phraseMode=phraseMode===mode?'':mode;
+  phraseQuery.value='';phraseRender();phraseQuery.focus();
+}
+$('#phraseFav').onclick=function(){phraseFilter('star');};
+$('#phrasePicked').onclick=function(){phraseFilter('pick');};
+$('#phraseClear').onclick=function(){phraseSelection.clear();phraseMode='';phraseRender();};
+$('#phraseClose').onclick=function(){phraseBox.close();};
+phraseQuery.oninput=function(){if(phraseMode==='pick')phraseMode='';phraseRender();};
+$('#btnPhrases').onclick=function(){phraseOpen();};
+$('#btnPhraseMenu').onclick=function(){phraseOpen(snipTarget);};
+doc.addEventListener('keydown',function(e){
+  if((e.ctrlKey||e.metaKey)&&e.code==='Slash'&&!e.isComposing&&!e.repeat&&!doc.querySelector('dialog[open],.ocrw:not([hidden])')){
+    e.preventDefault();phraseOpen(snipTarget);
+  }
+});
+$('#phraseApply').onclick=function(){
+  var t=phraseDest[Number($('#phraseTarget').value)],el=snipResolve(t);
+  if(!el){$('#phraseCount').textContent='넣을 칸을 다시 선택해 주세요.';return;}
+  var before=el.innerText, next=before.replace(/\s+$/,''),added=0;
+  phraseSelection.forEach(function(it){
+    if(!phraseHas(next,it.body)){next+=(next?'\n':'')+it.body;added++;}
+  });
+  if(!added){$('#phraseCount').textContent='선택한 문구가 이미 들어 있습니다.';return;}
+  phraseBox.close();
+  setEditableText(el,next);
+  phraseLast={target:t,before:before,after:el.innerText};
+  $('#phraseUndo').hidden=false;
+  layoutAll();save();snipScrollTo(el);
+  toast(snipLabel(t)+'에 '+added+'개 추가'+(added<phraseSelection.size?' · 중복 제외':''));
+};
+$('#phraseUndo').onclick=function(){
+  if(!phraseLast)return;
+  var el=snipResolve(phraseLast.target);
+  if(!el||el.innerText!==phraseLast.after){toast('이후 수정한 내용을 보호하기 위해 취소하지 않았습니다');return;}
+  setEditableText(el,phraseLast.before);phraseLast=null;this.hidden=true;
+  layoutAll();save();toast('선택한 문구를 넣기 전으로 되돌렸습니다');
+};
+
+$('#examAutoBtn').addEventListener('click',function(){
+  if(ageYearsOf(asmField('pt_age')) == null && !/^\s*\d{1,2}\s*$/.test(asmField('pt_age'))){
+    toast('나이를 먼저 확인해 주세요'); return;
+  }
+  examDateLocked = false;
+  examAutoSync();
+  $$('.sc-q[data-qg="exam"] button').forEach(function(b){ b.classList.toggle('on', b.id === 'examAutoBtn'); });
+  layoutAll(); save(); toast('다음 건강검진 날짜를 자동 계산으로 전환했습니다');
+});
 /* ---------------- boot ---------------- */
 function boot(){
   var restored = load();
