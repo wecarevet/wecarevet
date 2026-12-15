@@ -32,6 +32,9 @@ def run(browser):
        Object.defineProperty(navigator,'clipboard',{value:{writeText:async s=>window.copied=s}})""")
     page.goto(HOME)
     assert page.locator("#wcStatus").get_attribute("data-state") == "soon"
+    assert page.locator('.welcome .timetable #wcStatus').count() == 1
+    assert page.locator('.welcome img').count() == 0
+    assert page.locator('#doctor #vpPhoto').count() == 1
     assert page.evaluate("""() => {
         const ids = [...document.querySelectorAll('[id]')].map(el => el.id);
         return new Set(ids).size === ids.length;
@@ -46,6 +49,10 @@ def run(browser):
     for width in (1440, 1280, 1101, 1024, 981, 980, 850, 820, 768, 661, 590, 430, 390, 360, 320):
         page.set_viewport_size({"width": width, "height": 780})
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        assert page.is_visible(".timetable .way-link")
+        assert page.eval_on_selector(".welcome h1", """node =>
+            node.clientHeight <= 2 * parseFloat(getComputedStyle(node).lineHeight) + 1
+        """), width
         assert page.is_visible(".visit-row") == (width > 820)
         assert page.is_visible("#wcBar") == (width <= 820)
         assert page.is_visible(".menu-open") == (width <= 980)
