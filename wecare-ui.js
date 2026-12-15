@@ -8,13 +8,13 @@
   'use strict';
 
   var PHONE = '031-994-6346';
-  var KAKAO = 'http://pf.kakao.com/_lxhxmxnG';
+  var KAKAO = 'https://pf.kakao.com/_lxhxmxnG';
 
   var page = (function () {
     var p = location.pathname.split('/').pop();
     return p || 'index.html';
   })();
-  var VISIT = (page === 'visit.html') ? '#way' : 'visit.html';
+  var VISIT = (page === 'visit.html') ? '#way' : 'visit.html#way';
 
   /* 0=일 1=월 2=화 3=수 4=목 5=금 6=토  (3=수요일 정기휴무) */
   var SCHEDULE = {
@@ -25,6 +25,7 @@
     5: ['10:00', '16:00'],
     6: ['10:00', '20:00']
   };
+  var LAST_CHECK_IN = 20;
   var LUNCH_START = 13 * 60;
   var LUNCH_END = 14 * 60;
   var DAY_KO = ['일', '월', '화', '수', '목', '금', '토'];
@@ -32,6 +33,10 @@
   function toMin(hhmm) {
     var a = hhmm.split(':');
     return parseInt(a[0], 10) * 60 + parseInt(a[1], 10);
+  }
+
+  function lastCheckIn(dow) {
+    return SCHEDULE[dow] ? toMin(SCHEDULE[dow][1]) - LAST_CHECK_IN : null;
   }
 
   /* 기기 시간대와 무관하게 한국 시간(UTC+9)을 구한다 */
@@ -83,6 +88,9 @@
     }
     if (t >= LUNCH_START && t < LUNCH_END) {
       return { state: 'break', main: '점심시간', sub: '14:00 진료 재개' };
+    }
+    if (t >= lastCheckIn(now.dow) && t < close) {
+      return { state: 'cutoff', main: '오늘 접수 마감', sub: '진료 종료 ' + sch[1] };
     }
     if (t < close) {
       return { state: 'open', main: '지금 진료 중', sub: '오늘 ' + openText(now.dow) };
@@ -190,7 +198,10 @@
 
     var topbar = document.querySelector('.topbar');
     var status = buildStatus();
-    if (topbar && topbar.parentNode) {
+    var homeStatus = document.querySelector('[data-clinic-status]');
+    if (homeStatus) {
+      homeStatus.appendChild(status);
+    } else if (topbar && topbar.parentNode) {
       topbar.parentNode.insertBefore(status, topbar.nextSibling);
     } else {
       document.body.insertBefore(status, document.body.firstChild);
@@ -203,7 +214,14 @@
       });
     }
 
-    document.body.appendChild(buildBar());
+    var bar = buildBar();
+    if (homeStatus) {
+      ['phone','yellow','white'].forEach(function (type,i) {
+        var icon=document.querySelector('.visit-row .'+type+' svg');
+        if (icon) bar.querySelectorAll('.wc-bar-ico')[i].replaceChildren(icon.cloneNode(true));
+      });
+    }
+    document.body.appendChild(bar);
     var spacer = document.createElement('div');
     spacer.className = 'wc-spacer';
     spacer.setAttribute('aria-hidden', 'true');
@@ -222,6 +240,8 @@
     statusFor: statusFor,
     kstNow: kstNow,
     schedule: SCHEDULE,
+    lastCheckIn: lastCheckIn,
+    lunchStart: LUNCH_START,
     phone: PHONE,
     kakao: KAKAO
   };
