@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261215-2';
+window.CHECKUP_BUILD_VERSION = '20261215-3';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -748,6 +748,51 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
  #phraseApply{margin-left:auto}
 }
 @media print{.wc-compose[open],.wc-compose::backdrop{display:none!important}}
+/* Previews and controls must not affect the printed report. */
+@media screen{
+  #blkAssess .sec-side{display:none}
+  #blkAssess .ckpre{flex-wrap:wrap;justify-content:flex-end}
+  #btnCareMacros{margin-left:auto}
+}
+#macroDialog{width:min(1000px,96vw);height:min(735px,91vh);height:min(735px,91dvh)}
+#macroDialog button[hidden]{display:none}
+#macroDialog .wc-title{gap:14px}
+#macroDialog .mc-grid{display:grid;grid-template-columns:42% 58%;flex:1;min-height:220px}
+#macroDialog :is(.mc-catalog,.mc-draft){display:flex;flex-direction:column;min-width:0;min-height:0;padding:16px}
+#macroDialog .mc-draft{background:#f2f6fb;border-left:1px solid #dde7f1}
+#macroSearch{width:100%;min-width:0;flex-shrink:0;font-size:16px}
+#macroChoices,#macroPreview{overflow:auto;overscroll-behavior:contain;flex:1;min-height:0;padding:2px}
+#macroChoices h3{font-size:13px;margin:14px 0 5px;color:#49657d}
+#macroChoices button{font-size:13px;padding:7px 9px;margin:0 5px 6px 0;line-height:1.5}
+#macroChoices small{font-size:12px;margin-left:6px;color:#617b93;font-weight:500}
+#macroChoices button[aria-pressed=true]{background:#10335e;color:white;border-color:#10335e}
+#macroChoices button[aria-pressed=true] small{color:#bcdcff}
+#macroPreview article{background:white;border:1px solid #d4e0ed;border-radius:12px;padding:10px 12px;margin:0 0 10px}
+#macroDialog .mc-guide{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:6px}
+#macroDialog .mc-guide button,#macroPreview button{padding:4px 8px;font-size:12px}
+#macroPreview label{display:block;color:#476485;font-size:12px;font-weight:650;margin-top:6px}
+#macroPreview textarea{margin-top:4px;display:block;width:100%;box-sizing:border-box;font-family:inherit;font-size:14px;line-height:1.6;font-weight:400;padding:7px 9px;color:#233b51;resize:vertical}
+#macroPreview textarea:focus{outline:2px solid #85badd}
+#macroPreview .mc-empty{max-width:345px;margin:13% auto;padding:10px;color:#516781;font-size:14px;line-height:1.8}
+#macroPreview .mc-empty b{display:block;color:#10335e;margin-bottom:9px;font-size:16px}
+#macroNotice{padding:9px 16px;background:#eef5fa;color:#36536b;font-size:13px;flex:none}
+#macroNotice[data-alert=true]{color:#8a4217;background:#fff2df;font-weight:600}
+#macroDialog .wc-bottom{border-top:1px solid #dce6f0}
+#macroLoad{max-width:48%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+@media(max-width:720px){
+  #macroDialog{height:94vh;height:94dvh;max-height:94dvh}
+  #macroDialog .wc-title{gap:6px}
+  #macroDialog .wc-title strong{font-size:14px}
+  #macroOutput{max-width:47%}
+  #macroDialog .mc-grid{grid-template-columns:100%;grid-template-rows:42% 58%;min-height:320px}
+  #macroDialog :is(.mc-catalog,.mc-draft){padding:9px}
+  #macroDialog .mc-draft{border:0;border-top:1px solid #dce6f0}
+  #macroChoices h3{margin-top:8px}
+  #macroPreview .mc-empty{margin:0 auto;font-size:13px}
+  #macroPreview textarea{font-size:16px}
+  #macroNotice{padding:6px 10px;font-size:12px}
+  #macroLoad{max-width:37%}
+}
 </style>
 </head>
 <body>
@@ -785,6 +830,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
         <button class="tb-mi narrow-only" data-cmd="btnTempSave">💾 임시저장</button>
         <button class="tb-mi narrow-only" data-cmd="btnTempList">📂 임시저장 목록</button>
         <div class="tb-mih">소견</div>
+        <button class="tb-mi" id="btnMacroMenu">위케어 매크로 · Ctrl + .</button>
         <button class="tb-mi" id="btnPhraseMenu">소견 모아 넣기 · Ctrl + /</button>
         <button class="tb-mi" id="btnQuickFind" title="검진에서 자주 쓰는 소견 칩 — 누르면 04 종합소견에 들어갑니다">🩺 빠른 소견</button>
         <button class="tb-mi" id="btnSnippets" title="분야별 보호자 안내멘트 91개 — 눌러서 소견 칸에 넣기">⚡ 소견 멘트</button>
@@ -807,9 +853,38 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><span id="cloudBarText">☁️ 클라우드 미연결</span></button>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261215-2</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261215-3</span></div>
 </div>
 
+<dialog class="wc-compose screen-only no-print" id="macroDialog" aria-labelledby="macroTitle">
+  <div class="wc-row wc-title">
+    <strong id="macroTitle">위케어 매크로</strong>
+    <select id="macroOutput" aria-label="매크로를 넣을 칸">
+      <option value="op">04 종합 소견</option>
+      <option value="care">05 보호자 체크사항</option>
+      <option value="both">04 + 05 함께</option>
+    </select>
+    <button class="wc-end" type="button" id="macroClose">닫기</button>
+  </div>
+  <div class="mc-grid">
+    <div class="mc-catalog">
+      <input id="macroSearch" type="search" aria-label="소견명 또는 단축어" placeholder="소견 검색 또는 담소 치경 + Enter" autocomplete="off" autofocus>
+      <div id="macroChoices"></div>
+    </div>
+    <div class="mc-draft">
+      <div class="mc-guide"><b id="macroCount">문구 미리보기</b>
+        <button type="button" id="macroClear" disabled>선택 해제</button>
+      </div>
+      <div id="macroPreview"></div>
+    </div>
+  </div>
+  <div id="macroNotice" role="status"></div>
+  <div class="wc-row wc-bottom">
+    <button type="button" id="macroLoad" hidden>내 조합</button>
+    <button type="button" id="macroStore" disabled title="이 브라우저에 단축어 조합만 기억합니다. 수정한 문장은 저장하지 않습니다.">조합 기억</button>
+    <button type="button" id="macroApply" class="wc-end wc-submit" disabled title="Ctrl + Enter">문구 넣기</button>
+  </div>
+</dialog>
 <dialog id="phraseDialog" class="wc-compose screen-only no-print" aria-labelledby="phraseTitle">
   <div class="wc-row wc-title"><strong id="phraseTitle">소견 모아 넣기</strong>
     <select id="phraseTarget" aria-label="넣을 칸"></select>
@@ -1203,7 +1278,9 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       <span class="sec-rule"></span>
       <span class="sec-side">검진 결과를 종합한 담당 수의사 소견</span>
       <span class="ckpre screen-only no-print">
-        <button type="button" class="ckp primary" id="btnPhrases" title="소견 통합 검색 · Ctrl + /">소견 모아 넣기</button>
+        <button type="button" class="ckp primary" id="btnMacros" title="위케어 매크로 · Ctrl + .">위케어 매크로</button>
+        <button type="button" class="ckp" id="macroUndo" hidden>매크로 취소</button>
+        <button type="button" class="ckp" id="btnPhrases" title="소견 통합 검색 · Ctrl + /">소견 모아 넣기</button>
         <button type="button" class="ckp" id="phraseUndo" hidden>삽입 취소</button>
         <button type="button" class="ckp" id="btnAsmAuto" title="입력한 검진 항목 · 신체검사 · 청진 · 사진 설명을 모아 종합 소견을 자동으로 씁니다 (무료 · 외부 전송 없음)">자동 작성</button>
         <button type="button" class="ckp off" id="btnAsmUndo" hidden title="자동 작성 직전의 글로 되돌립니다">↩ 되돌리기</button>
@@ -1298,7 +1375,10 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       </div>
     </div>
     <div class="chk">
-      <div class="col-h"><span class="t">보호자가 집에서 체크해야 될 부분</span><span class="e">Home monitoring</span></div>
+      <div class="col-h"><span class="t">보호자가 집에서 체크해야 될 부분</span><span class="e">Home monitoring</span>
+        <button type="button" class="ckp screen-only no-print" id="btnCareMacros">관리 매크로</button>
+        <button type="button" class="ckp screen-only no-print" id="macroCareUndo" hidden>매크로 취소</button>
+      </div>
       <div class="ruled"><div class="txt h4" contenteditable="plaintext-only" spellcheck="false" data-k="check_points"
         data-ph="예: 수면 중 호흡수(분당 30회 미만), 음수량 및 배뇨 횟수, 식욕과 활력 변화를 체크해 주세요."></div></div>
     </div>
@@ -7189,6 +7269,7 @@ function clearPatientImports(){
   $$('.sc-q button').forEach(function(b){ b.classList.remove('on'); });
 }
 function snipResetState(){
+  checkupMacros.reset();
   clearPatientImports();
   asmBackup=null; qfUsed={}; qfLast=null; phraseLast=null;
   $('#btnAsmUndo').hidden=true; $('#phraseUndo').hidden=true;
@@ -7339,6 +7420,300 @@ $('#examAutoBtn').addEventListener('click',function(){
   $$('.sc-q[data-qg="exam"] button').forEach(function(b){ b.classList.toggle('on', b.id === 'examAutoBtn'); });
   layoutAll(); save(); toast('다음 건강검진 날짜를 자동 계산으로 전환했습니다');
 });
+/* Report macros keep draft edits in this dialog. Only the chosen codes can be pinned. */
+const checkupMacros = (function(){
+// Shared language only. Clinical findings are chosen by the clinician, never inferred.
+const catalog = [];
+function group(section, entries) {
+  entries.forEach(([code, label, op, care, exclusive, aliases]) =>
+    catalog.push({code, label, section, op, care, exclusive, aliases: aliases || ''}));
+}
+const gallCare = '가정에서는 식욕과 활력, 구토 여부를 살펴봐 주세요. 구토가 반복되거나 눈 흰자나 잇몸이 노랗게 보이면 예정된 재검일까지 기다리지 마시고 바로 내원해 주세요.';
+const urinaryCare = '소변을 보는 횟수와 양, 혈뇨 여부를 살펴봐 주세요. 소변을 보려고 계속 힘을 주는데도 소변이 나오지 않으면 즉시 진료를 받으셔야 합니다.';
+const noduleCare = '특별한 증상이 없더라도 안내드린 재검 일정에 맞춰 내원해 주세요. 그 전에 식욕이 떨어지거나 기력이 저하되면 병원으로 연락해 주세요.';
+group('구강 · 치과', [
+  ['치경','치석 경미','구강검진에서 치아에 경미한 치석이 확인되었습니다. 다음 검진 때 치석이 더 쌓이거나 잇몸에 염증이 생기는지 함께 확인하겠습니다.',
+   '평소 양치질을 꾸준히 해주시고, 입 냄새가 심해지거나 잇몸이 붉어지면 구강검진을 받아주세요.', 'teeth','치석 1단계 착색'],
+  ['치염','치석 · 잇몸 염증','치아에 치석이 쌓여 있고 일부 잇몸에 발적과 염증이 관찰됩니다. 스케일링과 함께 치아 및 잇몸 상태를 자세히 평가받는 것을 권장드립니다. 추가적인 치과 처치가 필요한지는 구강검사 결과에 따라 안내드리겠습니다.',
+   '사료를 씹다가 떨어뜨리거나 한쪽으로만 씹는지 살펴봐 주세요. 입을 만질 때 아파한다면 무리하게 양치하지 마시고 내원해 주세요.', 'teeth','치은염 스케일링 치주질환'],
+  ['치후','스케일링 후 양호','스케일링 후 치아와 잇몸 상태는 전반적으로 양호합니다. 추후 정기적인 구강검진을 통해 치석과 잇몸 상태를 함께 확인하겠습니다.',
+   '양치질은 안내드린 시점부터 꾸준히 해주시면 되겠습니다. 잇몸에서 피가 나거나 음식을 잘 씹지 못한다면 연락해 주세요.', 'teeth','치과'],
+  ['치양','구강 양호','이번 구강검진에서 치아와 잇몸은 전반적으로 깨끗하게 잘 관리되고 있습니다.',
+   '지금처럼 꾸준히 양치질을 해주시고, 정기검진 때 치아와 잇몸 상태를 함께 확인해 주세요.', 'teeth','치아 정상']
+]);
+group('담낭 · 복부 초음파', [
+  ['담소','슬러지 소량','복부 초음파 검사에서 담낭 안에 소량의 슬러지(담즙 찌꺼기)가 관찰되었습니다. 다음 초음파 검사 때 슬러지의 양과 형태에 변화가 있는지 함께 확인하겠습니다.',gallCare,'gall','담낭 경미 극소량'],
+  ['담다','슬러지 다량','복부 초음파 검사에서 담낭 안에 슬러지(담즙 찌꺼기)가 비교적 많이 관찰됩니다. 초음파 재검을 통해 슬러지의 양과 움직임, 담낭벽과 담도 상태를 함께 확인하는 것을 권장드립니다.',gallCare,'gall','담낭 많음'],
+  ['담증','이전보다 증가','이전 검사와 비교했을 때 담낭 내 슬러지(담즙 찌꺼기)가 증가한 모습입니다. 추후 복부 초음파로 슬러지의 양과 담낭 상태가 어떻게 달라지는지 비교해 보겠습니다.',gallCare,'gall','담낭 슬러지 증가'],
+  ['간결','간 결절 추적','복부 초음파 검사에서 간에 결절이 확인되었습니다. 초음파 소견만으로 결절의 성격을 단정하기 어려워, 추후 검사에서 크기와 모양, 내부 구조의 변화를 함께 확인하겠습니다.',noduleCare,'liver-nodule'],
+  ['비결','비장 결절 추적','복부 초음파 검사에서 비장에 결절이 관찰되었습니다. 결절의 크기와 모양을 이전 영상과 비교할 수 있도록 초음파 재검을 권장드립니다.',noduleCare,'spleen-nodule','비장 종괴']
+]);
+group('혈액 · 소변', [
+  ['혈양','혈액검사 양호','이번 건강검진에서 시행한 혈액검사상 특별한 이상 소견은 확인되지 않았습니다. 정기검진 때 수치에 변화가 있는지 함께 확인하겠습니다.',
+   '평소 식욕과 활력, 체중에 변화가 있는지 살펴봐 주세요.','blood-normal','정상 CBC 혈정'],
+  ['간상','간 수치 상승','이번 혈액검사에서 간 관련 수치가 상승한 소견이 확인되었습니다. 일시적인 변화인지 계속 높게 유지되는지 확인하기 위해 혈액검사 재검을 권장드립니다.',
+   '평소 식욕과 활력, 구토 여부를 살펴봐 주세요. 식욕이 떨어지거나 구토가 반복된다면 예정된 재검일 전이라도 내원해 주세요.','liver','ALT ALP 간수치'],
+  ['신상','신장 수치 상승','이번 혈액검사에서 신장 관련 수치가 상승한 것으로 확인되었습니다. 한 번의 검사만으로 신장 상태를 단정하기는 어렵습니다. 혈액검사와 소변검사를 함께 진행해 수치의 변화를 확인하는 것을 권장드립니다.',
+   '가정에서는 물을 마시는 양과 소변량, 식욕 및 체중의 변화를 살펴봐 주세요. 구토나 식욕 저하, 갑작스러운 기력 저하가 나타나면 재검일 전이라도 내원해 주세요.','renal','SDMA BUN CREA 크레아티닌 신수치'],
+  ['당상','혈당 재확인','이번 검사에서 혈당이 높게 측정되었습니다. 내원 당시 긴장이나 스트레스의 영향이 있었는지, 평소에도 혈당이 높은지 확인하기 위해 재검을 권장드립니다.',
+   '평소보다 물을 많이 마시거나 소변량이 늘지는 않았는지, 잘 먹는데도 체중이 줄어들지는 않는지 살펴봐 주세요.','glucose','GLU'],
+  ['방침','방광 침전물','복부 초음파에서 방광 바닥에 모래알처럼 밝게 보이는 미세한 침전물이 관찰됩니다. 소변검사 결과와 평소 배뇨 상태를 함께 살펴보겠습니다.',urinaryCare,'bladder','찌꺼기 결석'],
+  ['요결','요결정 확인','소변검사에서 요결정이 관찰되었습니다. 결정의 종류와 소변검사 결과를 살펴보고, 방광 안에 결석이 있는지는 영상검사를 통해 확인하는 것을 권장드립니다.',urinaryCare,'crystal','요검사 소변 결정']
+]);
+group('관절 · 척추 · 체중', [
+  ['관경','관절염 경미','방사선 검사상 경미한 퇴행성 관절염 소견이 관찰됩니다. 평소 보행 상태와 통증 여부를 함께 살펴보면서 관리해 주시면 되겠습니다.',
+   '적정 체중을 유지해 주시고, 다리를 절거나 평소 잘 올라가던 곳을 오르기 어려워한다면 내원해 주세요.','joint','엑스레이 X-ray'],
+  ['척추','척추증','방사선 검사에서 척추의 퇴행성 변화가 관찰됩니다. 현재 불편한 부분이 있는지는 평소 움직임과 통증 여부를 함께 확인해야 합니다.',
+   '높은 곳에서 뛰어내리거나 무리하게 점프하는 행동은 줄여주세요. 허리 통증이나 보행에 변화가 있다면 내원해 주세요.','spine','spondylosis 척추증'],
+  ['슬개','슬개골 불안정','신체검사에서 슬개골이 불안정한 소견이 확인되었습니다. 추후 검진 시 무릎 상태와 함께 통증이나 보행 이상이 있는지 확인하겠습니다.',
+   '뒷다리를 들고 걷거나 몇 걸음씩 건너뛰는 모습이 있는지 살펴봐 주세요. 가능하면 걸음걸이를 영상으로 찍어 내원 시 보여주세요.','patella','슬개골 탈구'],
+  ['체감','체중 감량','현재 체형을 고려했을 때 관절에 부담을 줄여주기 위해 점진적인 체중 감량을 권장드립니다. 추후 체중과 근육량의 변화를 함께 확인하겠습니다.',
+   '사료와 간식을 포함해 하루 동안 먹는 양을 기록해 주세요. 체중은 가급적 같은 조건에서 꾸준히 확인해 주시면 되겠습니다.','weight','과체중 비만']
+]);
+group('심장 · 정기검진', [
+  ['심잡','심잡음 확인','이번 청진에서 심잡음이 확인되었습니다. 심잡음의 원인과 심장의 크기, 판막의 상태를 자세히 살펴보기 위해 심장초음파 검사를 권장드립니다.',
+   '편안하게 잠을 잘 때의 호흡수와 평소 활동량을 살펴봐 주세요. 숨쉬기를 힘들어한다면 즉시 진료를 받으셔야 합니다.','heart','심장 잡음'],
+  ['심추','심장초음파 추적','정기적인 심장초음파 검사를 통해 심장의 크기와 기능에 변화가 있는지 이전 검사와 비교해 보겠습니다.',
+   '잠을 잘 때의 호흡수를 꾸준히 기록해 주세요. 평소보다 호흡이 빨라지면 병원으로 연락해 주시고, 호흡이 힘들어 보이면 즉시 진료를 받으셔야 합니다.','heart','심초음파 재검'],
+  ['양호','전반적으로 양호','이번 건강검진 결과를 종합하면 전반적인 건강 상태는 양호합니다. 지금처럼 잘 관리해 주시고, 특별한 증상이 없더라도 정기적인 건강검진을 받아주시기 바랍니다.',
+   '지금처럼 적정 체중과 근육량을 잘 유지해 주시고, 평소 식욕과 활력에 변화가 있는지 살펴봐 주세요.','closing','정상 마무리'],
+  ['재검','재검 안내','이번 검사에서 확인된 부분은 안내드린 일정에 맞춰 다시 확인하겠습니다. 재검 결과를 이전 검사와 비교해 앞으로의 관리 방향을 함께 정하겠습니다.',
+   '가정에서는 식욕과 활력, 음수량 및 소변량을 살펴봐 주세요. 평소와 다른 증상이 나타나면 예정된 재검일 전이라도 내원해 주시기 바랍니다.','closing','마무리 조기내원']
+]);
+
+const box=$('#macroDialog'), search=$('#macroSearch'), choices=$('#macroChoices');
+const output=$('#macroOutput'), preview=$('#macroPreview'), apply=$('#macroApply');
+const storeButton=$('#macroStore'), loadButton=$('#macroLoad'), undo=$('#macroUndo');
+const groups=Array.from(new Set(catalog.map(it=>it.section)));
+const all=new Map(catalog.map(it=>[it.code,it])), selected=new Map();
+const storeKey='wc.checkup.macro-codes.v1';
+const field={op:'op',care:'check_points'};
+const byPart=part=>snipResolve({kind:'field',key:field[part]});
+const parts=()=>output.value==='both'?['op','care']:[output.value];
+const patient=()=>JSON.stringify([currentName(),currentDateRaw()]);
+let last=null, context=null, pinned=[];
+const hint='검사에서 확인한 소견만 선택하세요. 수정한 문구는 이 보고서에만 반영됩니다.';
+function notice(msg,alert){
+  const node=$('#macroNotice');
+  node.textContent=msg||hint;
+  node.dataset.alert=String(Boolean(alert));
+}
+function syncPinned(){
+  pinned=[];
+  try{
+    const codes=JSON.parse(localStorage.getItem(storeKey)||'[]');
+    if(Array.isArray(codes)) pinned=Array.from(new Set(codes.filter(code=>all.has(code))));
+  }catch(e){}
+  loadButton.hidden=!pinned.length;
+  loadButton.textContent='내 조합 · '+pinned.join(' ');
+  loadButton.title='선택에 추가 · '+pinned.map(code=>all.get(code).label).join(' / ');
+}
+function conflicting(a,b){
+  if(a.code===b.code)return false;
+  if(a.exclusive===b.exclusive)return true;
+  const blood=['간상','신상','당상'];
+  return (a.code==='혈양' && blood.includes(b.code))||(b.code==='혈양' && blood.includes(a.code));
+}
+function select(items,toggle){
+  if(items.some(a=>items.some(b=>conflicting(a,b)))){
+    notice('서로 다른 단계나 상반된 소견이 함께 있습니다. 한 가지씩 선택해 주세요.',true);
+    return false;
+  }
+  const removed=[];
+  items.forEach(item=>{
+    if(toggle&&selected.has(item.code)){selected.delete(item.code);return;}
+    if(selected.has(item.code))return;
+    selected.forEach((draft,code)=>{
+      if(conflicting(item,all.get(code))){
+        removed.push(draft.label);
+        selected.delete(code);
+      }
+    });
+    selected.set(item.code,Object.assign({},item));
+  });
+  renderPreview();
+  mark();
+  preview.scrollTop=items.length===1?preview.scrollHeight:0;
+  notice(removed.length?'다른 단계로 변경되어 선택에서 제외했습니다 · '+removed.join(', '):'',removed.length);
+}
+function mark(){
+  $$('button[data-code]',choices).forEach(btn=>btn.setAttribute('aria-pressed',String(selected.has(btn.dataset.code))));
+}
+function matches(){
+  const words=search.value.split(/[\s,]+/).filter(Boolean).map(phraseNorm);
+  if(words.length && words.every(w=>all.has(w)))return words.map(w=>all.get(w));
+  return catalog.filter(it=>{
+    const text=phraseNorm([it.code,it.section,it.label,it.aliases,it.op,it.care].join(' '));
+    return words.every(w=>text.includes(w));
+  });
+}
+function button(text,click){
+  const btn=doc.createElement('button');
+  btn.type='button';btn.textContent=text;
+  btn.onclick=click;
+  return btn;
+}
+function renderChoices(){
+  const list=matches();
+  choices.textContent='';
+  groups.forEach(section=>{
+    const group=Array.from(new Set(list.filter(it=>it.section===section)));
+    if(!group.length)return;
+    const title=doc.createElement('h3');
+    title.textContent=section;choices.append(title);
+    group.forEach(it=>{
+      const btn=button(it.label,()=>select([it],true)),code=doc.createElement('small');
+      btn.dataset.code=code.textContent=it.code;
+      btn.title=it.op;btn.append(code);choices.append(btn);
+    });
+  });
+  if(!list.length)choices.textContent='해당하는 소견이 없습니다. 소견명이나 단축어를 확인해 주세요.';
+  choices.scrollTop=0;mark();
+}
+function updateCount(){
+  const n=selected.size;
+  $('#macroCount').textContent=n?'선택한 소견 '+n+'개 · 직접 수정 가능':'문구 미리보기';
+  $('#macroClear').disabled=storeButton.disabled=!n;
+  apply.disabled=!Array.from(selected.values()).some(d=>parts().some(p=>d[p].trim()));
+  apply.textContent=n?n+'개 넣기':'문구 넣기';
+}
+function resize(el){
+  el.style.height='auto';
+  el.style.height=Math.min(el.scrollHeight+3,245)+'px';
+}
+function renderPreview(){
+  preview.textContent='';
+  if(!selected.size){
+    const help=doc.createElement('div'),title=doc.createElement('b');
+    help.className='mc-empty';title.textContent='소견을 고르면 문장이 만들어집니다.';
+    help.append(title,'예를 들어 담소 치경을 입력하고 Enter를 누르면 담낭 슬러지 소량과 경미한 치석을 함께 선택합니다. 문구를 확인한 뒤 Ctrl + Enter로 추가하세요.');
+    preview.append(help);
+  }
+  selected.forEach(d=>{
+    const card=doc.createElement('article'),head=doc.createElement('div'),title=doc.createElement('b');
+    head.className='mc-guide';card.dataset.code=d.code;title.textContent=d.label;
+    const remove=button('빼기',()=>select([all.get(d.code)],true));
+    remove.setAttribute('aria-label',d.label+' 빼기');
+    head.append(title,remove);card.append(head);preview.append(card);
+    parts().forEach(part=>{
+      const label=doc.createElement('label'),area=doc.createElement('textarea');
+      label.textContent=SNIP_FIELDS[field[part]];
+      area.dataset.part=part;area.rows=1;area.value=d[part];
+      area.oninput=()=>{d[part]=area.value;resize(area);updateCount();};
+      label.append(area);card.append(label);resize(area);
+    });
+  });
+  updateCount();
+}
+function clearDraft(){
+  selected.clear();search.value='';preview.textContent='';context=null;notice();
+}
+function reset(){
+  if(box.open)box.close();
+  clearDraft();last=null;undo.hidden=true;$('#macroCareUndo').hidden=true;
+}
+function open(mode){
+  if(doc.querySelector('dialog[open],.ocrw:not([hidden])'))return;
+  if(moreIsOpen())moreOpen(false);
+  if(snipPanelOpen())snipToggle(false);
+  if(qfPanelOpen())qfToggle(false);
+  clearDraft();context=patient();output.value=mode;
+  syncPinned();box.showModal();renderChoices();renderPreview();search.focus();
+}
+function insert(){
+  if(!box.open||apply.disabled)return;
+  if(context!==patient()){reset();toast('환자 정보가 변경되어 매크로를 닫았습니다.');return;}
+  const changes=[];
+  for(const part of parts()){
+    const el=byPart(part);
+    if(!el){notice('보고서에서 입력할 칸을 찾지 못했습니다.',true);return;}
+    const before=el.innerText;
+    let next=before;
+    for(const d of selected.values()){
+      const value=d[part].trim();
+      if(!value||phraseHas(next,value))continue;
+      if(part==='op' && catalog.some(it=>conflicting(it,d)&&phraseHas(before,it.op))){
+        notice('기존 종합 소견에 다른 단계의 문구가 있습니다. 기존 내용을 먼저 확인해 주세요.',true);
+        return;
+      }
+      next+=(next&&!next.endsWith('\n')?'\n':'')+value;
+    }
+    if(next!==before)changes.push({el,before,next,part});
+  }
+  if(!changes.length){notice('같은 문구가 이미 들어 있습니다.',true);return;}
+  // Measure with the report's actual page layout before committing either field.
+  const originals=changes.map(c=>Array.from(c.el.childNodes));
+  changes.forEach(c=>{c.el.textContent=c.next;});
+  layoutAll();
+  const tooLong=changes.some(c=>{
+    const page=c.el.closest('.vbody');
+    return page && page.scrollHeight>page.clientHeight+1;
+  });
+  changes.forEach((c,i)=>c.el.replaceChildren(...originals[i]));
+  if(tooLong){
+    layoutAll();
+    notice('한 칸이 인쇄 범위를 넘습니다. 문장을 줄이거나 일부 소견을 사진 설명에 넣어 주세요. 아직 추가하지 않았습니다.',true);
+    return;
+  }
+  box.close();
+  changes.forEach(change=>{
+    setEditableText(change.el,change.next);
+    change.after=change.el.innerText;
+  });
+  last={patient:patient(),changes};
+  undo.hidden=false;
+  $('#macroCareUndo').hidden=!changes.some(c=>c.part==='care');
+  layoutAll();save();snipScrollTo(changes[0].el);
+  toast(changes.map(c=>SNIP_FIELDS[field[c.part]]).join(' · ')+'에 추가했습니다.');
+}
+function revert(){
+  if(!last)return;
+  if(last.patient!==patient()||last.changes.some(c=>c.el!==byPart(c.part)||c.el.innerText!==c.after)){
+    toast('이후 변경된 내용을 보호하기 위해 취소하지 않았습니다.');return;
+  }
+  last.changes.forEach(c=>setEditableText(c.el,c.before));
+  reset();layoutAll();save();toast('매크로를 넣기 전으로 되돌렸습니다.');
+}
+$('#btnMacros').onclick=$('#btnMacroMenu').onclick=()=>open('op');
+$('#btnCareMacros').onclick=()=>open('care');
+$('#macroClose').onclick=()=>box.close();
+$('#macroClear').onclick=()=>{selected.clear();search.value='';renderChoices();renderPreview();notice();search.focus();};
+undo.onclick=$('#macroCareUndo').onclick=revert;
+apply.onclick=insert;
+output.onchange=()=>{renderPreview();notice();};
+box.addEventListener('close',()=>{if(!box.open)clearDraft();});
+storeButton.onclick=()=>{
+  if(!selected.size)return;
+  if(pinned.length&&!confirm('이 기기에서 기억한 조합을 바꿀까요? 수정한 문장은 저장하지 않습니다.'))return;
+  try{localStorage.setItem(storeKey,JSON.stringify(Array.from(selected.keys())));}
+  catch(e){notice('이 브라우저에서 조합을 기억할 수 없습니다.',true);return;}
+  syncPinned();notice('이 브라우저에 단축어 조합만 기억했습니다. 다음에는 ‘내 조합’을 누르세요.');
+};
+loadButton.onclick=()=>select(pinned.map(code=>all.get(code)),false);
+search.oninput=()=>{renderChoices();notice();};
+search.addEventListener('keydown',e=>{
+  if(e.key!=='Enter'||e.isComposing||e.keyCode===229||e.ctrlKey||e.metaKey)return;
+  e.preventDefault();
+  if(!search.value.trim())return;
+  const list=matches();
+  if(!list.length || (list.length>1 && !search.value.trim().split(/[\s,]+/).every(s=>all.has(s)))){
+    notice('소견을 직접 고르거나, 단축어를 띄어쓰기로 구분해 입력해 주세요.',true);return;
+  }
+  if(select(list,false)!==false){search.value='';renderChoices();}
+});
+doc.addEventListener('keydown',e=>{
+  if(!(e.ctrlKey||e.metaKey)||e.repeat||e.isComposing||e.keyCode===229)return;
+  if(e.code==='Period'&&!box.open){
+    e.preventDefault();open(doc.activeElement===byPart('care')?'care':'op');
+  }else if(box.open&&e.key==='Enter'){
+    e.preventDefault();
+    if(search.value.trim()){notice('검색 중인 문구는 Enter로 먼저 선택하거나 검색어를 지워주세요.',true);return;}
+    insert();
+  }
+});
+window.addEventListener('resize',()=>{if(box.open)$$('textarea',preview).forEach(resize);});
+return {reset};
+})();
 /* ---------------- boot ---------------- */
 function boot(){
   var restored = load();
