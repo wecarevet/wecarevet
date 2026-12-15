@@ -234,6 +234,15 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
 </style>
 <link rel="stylesheet" href="clinic.css?v=20261215-3">
 <link rel="stylesheet" href="clinic-nav.css?v=20261215-3">
+
+<style>
+.pet-switch{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:0 0 16px;padding:10px;border-radius:12px;background:#eff6ff}
+.pet-switch select{min-width:115px;width:auto;flex:1;max-width:100%;font-weight:700;color:#174472}
+.pet-switch button{font:inherit;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #c9d8ea;background:white;color:#174472;border-radius:9px;padding:10px}
+#petAdd{background:#185eac;color:white;border-color:#185eac}
+#storeAlert{color:#93291f;background:#fff2ef;padding:10px;margin:0 0 12px;border-radius:8px;font-size:13px}
+#petName[readonly]{background:#f1f5f9}
+</style>
 </head>
 <body class="wc-detail">
 
@@ -272,11 +281,17 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
       <div class="sect-num">1</div>
       <div>
         <div class="sect-title">우리 아이 정보</div>
-        <div class="sect-sub">한 번만 적어두면 매일 기록에 자동으로 붙습니다</div>
+        <div class="sect-sub">아이별로 기록과 7일 요약을 따로 관리합니다</div>
       </div>
     </div>
 
-    <div class="row">
+    <div class="pet-switch">
+        <select id="petPick" aria-label="기록할 아이 선택"></select>
+        <button type="button" id="petAdd">+ 다른 아이</button>
+        <button type="button" id="petRename" hidden>이름 수정</button>
+      </div>
+      <p id="storeAlert" role="alert" hidden></p>
+      <div class="row">
       <div class="field">
         <label for="petName">이름<span class="req">*</span></label>
         <input type="text" id="petName" placeholder="예: 코코" autocomplete="off">
@@ -445,6 +460,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
       <div class="field">
         <label for="meds">투약</label>
         <select id="meds">
+          <option value="">미기록</option>
           <option value="모두 완료">모두 완료</option>
           <option value="일부 누락">일부 누락</option>
           <option value="복용 안 함">복용 안 함</option>
@@ -534,7 +550,7 @@ select{appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='ht
    - localStorage 전용 (서버 전송 없음)
    - 기록은 최근 200건 보관
 ========================================================= */
-var STORE_KEY = 'wecare-homecare-v1';
+var STORE_KEY = 'wecare-homecare-v2';
 var MAX_RECORDS = 200;
 var DAY_NAMES = ['일','월','화','수','목','금','토'];
 
@@ -602,24 +618,103 @@ function dtShort(s){
 }
 
 /* ---------- 저장 / 복원 ---------- */
+var profiles = [state], activePet = 0, lastRaw = null, readBlocked = false;
+function validProfile(p){
+  return p && p.pet && typeof p.pet === 'object' && Array.isArray(p.records)
+    && p.records.every(function(r){ return r && typeof r.at === 'string'; });
+}
+function storeError(message){
+  $('storeAlert').textContent = message;
+  $('storeAlert').hidden = false;
+  $('abHint').textContent = message;
+  return false;
+}
 function load(){
-  var raw = null;
-  try { raw = localStorage.getItem(STORE_KEY); } catch(e){ return; }
-  if (!raw) return;
-  var d;
-  try { d = JSON.parse(raw); } catch(e){ return; }
-  if (!d || typeof d !== 'object') return;
-  if (d.pet) {
-    state.pet.name = d.pet.name || '';
-    state.pet.species = d.pet.species || '강아지';
-    state.pet.weight = d.pet.weight || '';
-    state.pet.conditions = Array.isArray(d.pet.conditions) ? d.pet.conditions : [];
+  try {
+    lastRaw = localStorage.getItem(STORE_KEY);
+    if (lastRaw !== null) {
+      var data = JSON.parse(lastRaw);
+      if (!data || !Array.isArray(data.profiles) || !data.profiles.every(validProfile)
+          || !Number.isInteger(data.active) || !data.profiles[data.active]) throw Error();
+      profiles = data.profiles;
+      activePet = data.active;
+    } else {
+      var old = localStorage.getItem('wecare-homecare-v1');
+      if (old !== null) {
+        var legacy = JSON.parse(old);
+        if (!validProfile(legacy)) throw Error();
+        profiles = [legacy];
+      }
+    }
+    profiles.forEach(function(p){ if (!Array.isArray(p.pet.conditions)) p.pet.conditions=[]; });
+    state = profiles[activePet];
+  } catch(e){
+    readBlocked = true;
+    storeError('기존 기록을 읽지 못해 저장을 중지했습니다. 브라우저 저장 설정을 확인해 주세요.');
   }
-  if (Array.isArray(d.records)) state.records = d.records.filter(function(r){ return r && r.at; });
 }
 function persist(){
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){}
-  $('abHint').textContent = '이 휴대폰에만 저장됨 · ' + new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});
+  if (readBlocked) return storeError('기존 기록을 읽지 못했습니다. 저장하지 않았습니다.');
+  try {
+    if (localStorage.getItem(STORE_KEY) !== lastRaw)
+      return storeError('다른 탭에서 기록이 변경됐습니다. 입력값을 따로 복사하고 새로고침해 주세요.');
+    var raw = JSON.stringify({profiles:profiles, active:activePet});
+    localStorage.setItem(STORE_KEY, raw);
+    lastRaw = raw;
+  } catch(e){ return storeError('저장 실패 · 입력값을 복사한 뒤 저장 공간과 브라우저 설정을 확인해 주세요.'); }
+  $('storeAlert').hidden = true;
+  $('abHint').textContent = lastEditAt ? '오늘 기록은 아직 저장 전입니다' : '이 기기에 저장됨';
+  return true;
+}
+function petMenu(){
+  var pick=$('petPick');
+  pick.textContent='';
+  profiles.forEach(function(p,i){
+    var option=document.createElement('option');
+    option.value=String(i);
+    option.textContent=(i+1)+'. '+(p.pet.name || '이름 입력 전')+' · '+p.records.length+'건';
+    pick.appendChild(option);
+  });
+  pick.value=String(activePet);
+  var locked=!!state.records.length && !!state.pet.name;
+  $('petName').readOnly=locked;
+  $('petRename').hidden=!locked;
+  $('saveBtn').textContent=(state.pet.name ? state.pet.name.slice(0,8) : '오늘')+' 기록 저장';
+}
+function switchPet(next){
+  $('petPick').value=String(activePet);
+  if (next===activePet || readBlocked) return;
+  if ((lastEditAt || srrRunning || !isEmptyRecord(collectRecord())) &&
+      !confirm('작성 중인 오늘 기록을 버리고 다른 아이로 전환할까요?')) return;
+  var prev=activePet, adding=next===profiles.length;
+  if (adding) profiles.push({pet:{name:'',species:'강아지',weight:'',conditions:[]},records:[]});
+  activePet=next;
+  if (!persist()){
+    activePet=prev;
+    if (adding) profiles.pop();
+    return;
+  }
+  state=profiles[next];
+  lastEditAt=0;
+  renderPet(); petMenu(); resetEntryForm(false); renderAll();
+  $('abHint').textContent='선택한 아이 · '+(state.pet.name || '새 프로필');
+  if (adding) $('petName').focus();
+}
+function bindPets(){
+  petMenu();
+  $('petPick').onchange=function(){ switchPet(Number(this.value)); };
+  $('petAdd').onclick=function(){
+    if (!state.pet.name) { $('petName').focus(); toast('현재 아이 이름을 먼저 입력해 주세요.',true); return; }
+    switchPet(profiles.length);
+  };
+  $('petRename').onclick=function(){
+    var name=prompt('현재 아이의 기존 기록 이름도 바뀝니다. 다른 아이는 + 다른 아이로 추가해 주세요.',state.pet.name);
+    if (!name || !name.trim()) return;
+    var old=state.pet.name;
+    state.pet.name=name.trim();
+    if (!persist()) state.pet.name=old;
+    renderPet(); petMenu();
+  };
 }
 
 /* ---------- 프로필 ---------- */
@@ -752,6 +847,7 @@ function updateWaterBadge(){
 var lastEditAt = 0;
 function markEdited(){
   lastEditAt = Date.now();
+  if (!$('storeAlert').hidden) return;
   $('abHint').textContent = '아직 저장 전 · 아래 버튼을 눌러 주세요';
 }
 function collectRecord(){
@@ -776,7 +872,7 @@ function collectRecord(){
 }
 function isEmptyRecord(r){
   return r.srr == null && r.water == null && r.appetite == null && !r.vomit && !r.diarrhea
-    && (!r.cough || r.cough === '0') && (!r.itch || r.itch === '0') && r.weight == null && !r.memo;
+    && (!r.cough || r.cough === '0') && (!r.itch || r.itch === '0') && r.weight == null && !r.memo && !r.meds;
 }
 function saveRecord(){
   if (!val('petName')){
@@ -795,9 +891,11 @@ function saveRecord(){
     return;
   }
   /* 같은 시각(분 단위) 기록이 있으면 교체 */
+  var before = state.records.slice();
   var replaced = false;
   for (var i=0;i<state.records.length;i++){
     if (state.records[i].at === rec.at){
+      if (!confirm('같은 시각의 기존 기록 전체를 새 입력으로 바꿀까요?')) return;
       rec.id = state.records[i].id;
       state.records[i] = rec;
       replaced = true;
@@ -806,8 +904,15 @@ function saveRecord(){
   }
   if (!replaced) state.records.push(rec);
   state.records.sort(function(a,b){ return (b.at || '').localeCompare(a.at || ''); });
-  if (state.records.length > MAX_RECORDS) state.records = state.records.slice(0, MAX_RECORDS);
-  persist();
+  if (state.records.length > MAX_RECORDS) {
+    if (state.records[MAX_RECORDS] === rec) {state.records=before;toast('보관 범위보다 오래된 기록입니다.',true);return;}
+    if (!confirm('최근 200건만 보관됩니다. 가장 오래된 기록을 제외하고 저장할까요?')) { state.records=before; return; }
+    state.records.length=MAX_RECORDS;
+  }
+  if (!persist()) { state.records=before; return; }
+  lastEditAt=0;
+  $('abHint').textContent='이 기기에 저장됨';
+  petMenu();
   resetEntryForm(false);
   renderAll();
   toast(replaced ? '같은 시간 기록을 새 내용으로 바꿨어요.' : '오늘 기록을 저장했어요.');
@@ -820,7 +925,8 @@ function resetEntryForm(keepDate){
   $('diarrhea').value = '';
   $('cough').value = '0';
   $('itch').value = '0';
-  $('meds').value = '모두 완료';
+  $('meds').value = '';
+  $('srrState').value = '안정';
   srrReset();
   updateSrrBadge();
   updateWaterBadge();
@@ -1113,7 +1219,8 @@ function buildSummary(){
     if (itch) parts.push('가려움 ' + itch);
     if (d.weight) parts.push(d.weight + 'kg');
     var mm = d.recs.filter(function(r){ return r.meds === '일부 누락' || r.meds === '복용 안 함'; }).length;
-    parts.push(mm ? '투약 누락' : '투약 완료');
+    if (mm) parts.push('투약 누락');
+    else if (d.recs.some(function(r){return r.meds === '모두 완료';})) parts.push('투약 완료 기록 있음');
     var memoBits = d.recs.map(function(r){ return r.memo; }).filter(Boolean);
     L.push(' ' + ymd(d.date) + ' (' + DAY_NAMES[d.date.getDay()] + ') | ' + parts.join(' | ') + (memoBits.length ? ' | ' + memoBits.join(' / ') : ''));
   });
@@ -1157,7 +1264,6 @@ function copySummary(){
     return;
   }
   collectPet();
-  persist();
   renderAll();
   var text = buildSummary();
   copyText(text, function(){
@@ -1170,6 +1276,7 @@ function copySummary(){
 function init(){
   load();
   renderPet();
+  bindPets();
   $('recAt').value = localNowInput();
   renderAll();
 
@@ -1210,15 +1317,16 @@ function init(){
     for (var i=0;i<state.records.length;i++){ if (state.records[i].id === id){ idx = i; break; } }
     if (idx < 0) return;
     if (!confirm('이 기록을 지울까요?')) return;
-    state.records.splice(idx, 1);
-    persist();
+    var removed=state.records.splice(idx,1)[0];
+    if (!persist()) {state.records.splice(idx,0,removed);return;}
+    petMenu();
     renderAll();
     toast('기록을 지웠습니다.');
   });
 }
 function persistSoft(){
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch(e){}
-  $('abHint').textContent = '자동 저장됨 · 이 휴대폰에만';
+  petMenu();
+  persist();
 }
 init();
 </script>
