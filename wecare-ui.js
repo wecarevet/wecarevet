@@ -165,12 +165,12 @@
     bar.setAttribute('aria-label', '빠른 상담 · 내원 안내');
     bar.innerHTML =
       '<a class="wc-bar-btn call" href="tel:' + PHONE + '">' +
-        '<span class="wc-bar-ico" aria-hidden="true">📞</span><span>전화</span>' +
+        '<span class="wc-bar-ico" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M6.4 3H4a2 2 0 0 0-2 2.3c1 8.8 7.9 15.7 16.7 16.7a2 2 0 0 0 2.3-2v-2.4c0-.9-.6-1.7-1.5-1.9l-3.3-.8a2 2 0 0 0-2 .6l-1.1 1.2a14 14 0 0 1-5.8-5.8l1.2-1.1a2 2 0 0 0 .6-2l-.8-3.3A2 2 0 0 0 6.4 3Z"/></svg></span><span>전화</span>' +
         '<span class="wc-bar-num">' + PHONE + '</span></a>' +
       '<a class="wc-bar-btn kako" href="' + KAKAO + '" target="_blank" rel="noopener">' +
-        '<span class="wc-bar-ico" aria-hidden="true">💬</span><span>카톡 상담</span></a>' +
+        '<span class="wc-bar-ico" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M21 11c0 4.6-4 8-9 8-1.3 0-2.5-.2-3.5-.6L3 21l1.4-5.5A7.3 7.3 0 0 1 3 11c0-4.4 4-8 9-8s9 3.6 9 8Z"/></svg></span><span>카톡 상담</span></a>' +
       '<a class="wc-bar-btn way" href="' + VISIT + '">' +
-        '<span class="wc-bar-ico" aria-hidden="true">📍</span><span>오시는 길</span></a>';
+        '<span class="wc-bar-ico" aria-hidden="true"><svg class="ui-icon" viewBox="0 0 24 24"><path d="M20 10c0 5.7-8 12-8 12S4 15.7 4 10a8 8 0 0 1 16 0ZM15 10a3 3 0 1 0-6 0 3 3 0 0 0 6 0Z"/></svg></span><span>오시는 길</span></a>';
     return bar;
   }
 
@@ -206,6 +206,16 @@
     } else {
       document.body.insertBefore(status, document.body.firstChild);
     }
+    if (!homeStatus) {
+      [[PHONE,'tel:'+PHONE],['카카오톡 상담',KAKAO]].forEach(function(item) {
+        var link = document.createElement('a');
+        link.className = 'wc-service';
+        link.href = item[1];
+        link.textContent = item[0];
+        if(item[1] === KAKAO){link.target = '_blank';link.rel = 'noopener';}
+        status.firstElementChild.appendChild(link);
+      });
+    }
     paint();
     if (window.setInterval) {
       window.setInterval(paint, 60000);
@@ -215,12 +225,6 @@
     }
 
     var bar = buildBar();
-    if (homeStatus) {
-      ['phone','yellow','white'].forEach(function (type,i) {
-        var icon=document.querySelector('.visit-row .'+type+' svg');
-        if (icon) bar.querySelectorAll('.wc-bar-ico')[i].replaceChildren(icon.cloneNode(true));
-      });
-    }
     document.body.appendChild(bar);
     var spacer = document.createElement('div');
     spacer.className = 'wc-spacer';

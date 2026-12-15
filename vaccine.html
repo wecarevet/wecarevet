@@ -18,9 +18,8 @@
 <meta property="og:image" content="https://wecarevet.github.io/wecarevet/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://wecarevet.github.io/wecarevet/og-image.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{
   --navy:#10335E;--navy-dark:#0a2240;--navy-light:#e8eef6;--navy-xlight:#f2f6fb;
@@ -32,18 +31,11 @@
   --green:#166534;--green-bg:#eefaf3;--green-border:#c6e9d5;
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-body{font-family:'Noto Sans KR',sans-serif;background:var(--bg);color:var(--text);line-height:1.7;font-size:15px;min-height:100vh;word-break:keep-all;-webkit-font-smoothing:antialiased}
+body{font-family:var(--font,sans-serif);background:var(--bg);color:var(--text);line-height:1.7;font-size:15px;min-height:100vh;word-break:keep-all;-webkit-font-smoothing:antialiased}
 
 /* TOPBAR */
-.topbar{background:var(--navy);padding:0 1.25rem;position:sticky;top:0;z-index:200}
-.topbar-inner{max-width:760px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;height:56px;gap:.6rem}
-.logo-text{color:#fff;font-size:12.5px;font-weight:500;line-height:1.3;white-space:nowrap}
-.logo-group{display:flex;align-items:center;gap:.5rem;min-width:0;text-decoration:none}
-.logo-mark{width:28px;height:28px;border-radius:8px;background:#fff;object-fit:contain;flex-shrink:0;padding:2px;box-shadow:0 1px 3px rgba(0,0,0,.28)}
 @media(max-width:520px){.logo-mark{width:26px;height:26px;padding:1px;border-radius:7px}}
 @media(max-width:420px){.logo-text{display:none}.logo-mark,.logo-mark img{width:24px;height:24px}.logo-group{gap:0}}
-.logo-text small{display:block;font-size:9.5px;font-weight:300;opacity:.7;letter-spacing:.06em}
-.topbar-btns{display:flex;gap:.35rem;flex-shrink:0}
 .tbtn{display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border-radius:6px;font-size:11.5px;font-weight:500;text-decoration:none;cursor:pointer;transition:all .15s;white-space:nowrap;border:none}
 .tbtn.call{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.25)}
 .tbtn.call:active{background:rgba(255,255,255,.24)}
@@ -239,21 +231,26 @@ input[type=date]{min-height:44px}
   body{background:#fff}
 }
 </style>
+<link rel="stylesheet" href="clinic.css?v=20261215-3">
+<link rel="stylesheet" href="clinic-nav.css?v=20261215-3">
 </head>
-<body>
+<body class="wc-detail">
 
+<a class="skip-to" href="#main">본문으로 이동</a>
 <div class="topbar">
-  <div class="topbar-inner">
-    <a class="logo-group" href="index.html" aria-label="위케어동물의료센터 홈"><img class="logo-mark" src="logo-mark.png" width="28" height="28" alt=""><div class="logo-text">위케어 동물의료센터<small>WECARE Animal Medical Center</small></div></a>
-    <div class="topbar-btns">
-      <a class="tbtn back" href="/wecarevet/index.html">← 전체 안내</a>
-      <a class="tbtn call" href="tel:031-994-6346">📞 <span>031-994-6346</span></a>
-      <a class="tbtn kako" href="http://pf.kakao.com/_lxhxmxnG" target="_blank" rel="noopener">💬 카카오톡</a>
+  <div class="site-head">
+    <a class="brand" href="./" aria-label="위케어동물의료센터 홈">
+      <img src="logo-mark.png" width="46" height="46" alt="">
+      <span>위케어동물의료센터<small>WECARE ANIMAL MEDICAL CENTER</small></span>
+    </a>
+    <div class="head-links wc-fallback">
+      <a href="tel:031-994-6346">전화</a>
+      <a class="nav-book" href="https://pf.kakao.com/_lxhxmxnG">예약 문의</a>
     </div>
   </div>
 </div>
 
-<div class="hero">
+<div class="hero" id="main">
   <div class="hero-inner">
     <div class="hero-eyebrow">WECARE · 예방접종 · 건강검진</div>
     <h1>다음 접종일, 언제인지<br><span>날짜로 바로 확인하세요</span></h1>
@@ -449,7 +446,7 @@ input[type=date]{min-height:44px}
     </div>
 
     <div class="acts">
-      <a class="btn kako" href="http://pf.kakao.com/_lxhxmxnG" target="_blank" rel="noopener">💬 카카오톡 예약·문의</a>
+      <a class="btn kako" href="https://pf.kakao.com/_lxhxmxnG" target="_blank" rel="noopener">💬 카카오톡 예약·문의</a>
       <a class="btn primary" href="intake.html">📝 사전 문진표 작성</a>
       <a class="btn light" href="/wecarevet/index.html">← 전체 안내</a>
     </div>
@@ -470,7 +467,7 @@ input[type=date]{min-height:44px}
     </p>
     <div class="foot-btns">
       <a class="tbtn call" href="tel:031-994-6346">📞 031-994-6346</a>
-      <a class="tbtn kako" href="http://pf.kakao.com/_lxhxmxnG" target="_blank" rel="noopener">💬 카카오톡 문의</a>
+      <a class="tbtn kako" href="https://pf.kakao.com/_lxhxmxnG" target="_blank" rel="noopener">💬 카카오톡 문의</a>
     </div>
     <p class="foot-ref">WECARE Animal Medical Center · wecarevet.github.io/wecarevet</p>
   </div>
@@ -769,7 +766,7 @@ var WECARE_VAC = (function(){
 
     /* actions */
     h+='<div class="acts">'
-      + '<a class="btn kako" href="http://pf.kakao.com/_lxhxmxnG" target="_blank" rel="noopener">💬 카카오톡 예약</a>'
+      + '<a class="btn kako" href="https://pf.kakao.com/_lxhxmxnG" target="_blank" rel="noopener">💬 카카오톡 예약</a>'
       + '<a class="btn light" href="intake.html">📝 사전 문진표</a>'
       + '<button type="button" class="btn light" onclick="WECARE_VAC.copySummary()">📋 요약 복사</button>'
       + '</div>';
@@ -850,6 +847,7 @@ var WECARE_VAC = (function(){
 })();
 </script>
 
-<script src="wecare-ui.js" defer></script>
+<script src="wecare-ui.js?v=20261215-3" defer></script>
+<script src="home.js?v=20261215-3" defer></script>
 </body>
 </html>

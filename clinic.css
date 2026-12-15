@@ -1,0 +1,139 @@
+/* Shared screen styles for the public clinic homepage and guardian guides.
+   Keep report/print layouts and clinical warning colors under page control. */
+@media screen {
+  :root {
+    --font:"Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont,
+           "Apple SD Gothic Neo", "Malgun Gothic", system-ui, "Segoe UI", Roboto, sans-serif;
+    --font-head:var(--font);
+    --navy:#10335e;
+    --navy-deep:#0a2240;
+    --navy-dark:var(--navy-deep);
+    --navy-light:#e8eef6;
+    --navy-xlight:#f2f6fb;
+    --accent:#2d6cc0;
+    --accent-light:#dde9f8;
+    --text:#1a2a3a;
+    --text-mid:#4a5a6a;
+    --text-muted:#556b82;
+    --border:#d0dae6;
+    --bg:#f5f8fc;
+    --white:#fff;
+    --wc-head-height:79px;
+    --wc-reading-width:900px;
+    --wc-gutter:clamp(17px,4vw,30px);
+  }
+  body:is(.wc-home,.wc-detail) {
+    font:400 15px/1.72 var(--font);
+    color:var(--text);
+    background:var(--bg);
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+  }
+  :is(.wc-detail,.wc-home) :where(button,input,select,textarea) {font-family:inherit}
+  .wc-detail :is(.hero,.main,.doctor,.foot,.sect,.sec) {word-break:keep-all;overflow-wrap:anywhere}
+  .wc-detail :is(.main,.wrap,.hero,.foot) :focus-visible {outline:3px solid #408edb;outline-offset:3px}
+  .wc-detail :is(.hero,.foot,.sel-bar,.selector-bar) :focus-visible {outline-color:#c0ddff}
+  .wc-detail :is(.main,.wrap,.hero,.foot) a {text-underline-offset:3px}
+  .wc-detail :is(.main,.wrap) a:not([class]) {color:var(--accent)}
+  .wc-detail :is(.main,.wrap) a:not([class]):hover {text-decoration:underline}
+  .wc-detail :is(.main,.wrap) table {word-break:normal;font-variant-numeric:tabular-nums}
+  .wc-detail :is(.main,.wrap) :is(img,video) {max-width:100%}
+  .wc-detail :is(.main,.wrap) :is(input,select,textarea) {min-width:0}
+  .wc-detail :is(.hero,.doctor,.sel-bar,.selector-bar,.foot) {padding-inline:0}
+  .wc-detail :is(.hero-inner,.sel-inner,.selector-inner,.doctor-inner,.foot-inner,.jump-inner,.controls-inner),
+  .wc-detail > :is(.main,.wrap) {
+    width:100%;
+    max-width:var(--wc-reading-width);
+    margin-inline:auto;
+    padding-inline:var(--wc-gutter);
+  }
+  .wc-detail .main > .wrap {padding-inline:0;max-width:none}
+  .wc-detail .hero {
+    background:radial-gradient(75% 90% at 8% -12%,#78afeb42,transparent 65%),
+               linear-gradient(158deg,#14406f,var(--navy) 48%,var(--navy-deep));
+    padding-block:clamp(32px,4vw,56px);
+    text-align:left;
+    color:var(--white);
+  }
+  .wc-detail .hero-inner {text-align:left}
+  .wc-detail .hero :is(.hero-eyebrow,.hero-badge) {
+    display:block;line-height:1.6;font-size:14px;letter-spacing:.035em;font-weight:560;
+    color:#bfdcff;margin:0 0 13px;border:0;background:none;padding:0;
+  }
+  .wc-detail .hero h1 {
+    font:740 clamp(27px,4vw,42px)/1.32 var(--font-head);
+    letter-spacing:-.053em;color:white;margin:0 0 14px;text-wrap:balance;
+  }
+  .wc-detail .hero h1 span {color:#9ecaf8}
+  .wc-detail .hero-desc {font-size:16px;line-height:1.8;letter-spacing:-.02em;color:#d8e6f5;margin:0}
+  .wc-detail .hero-actions {
+    display:flex;justify-content:flex-start;align-items:center;gap:10px;flex-wrap:wrap;margin-top:20px;
+  }
+  .wc-detail :is(.hero-actions .pill,.foot .tbtn,.btn) {
+    min-height:42px;border-radius:11px;font-size:14px;font-weight:650;letter-spacing:-.02em;
+    text-decoration:none;
+  }
+  .wc-detail :is(.sel-bar,.selector-bar) {background:var(--navy-deep);padding-block:17px}
+  /* The atopy guide used inline styles for its single non-interactive note. */
+  .wc-detail .sel-bar .sel-inner[style] {
+    padding-inline:var(--wc-gutter) !important;
+    color:#c6d9f1 !important;
+    font-size:14px !important;
+  }
+  .wc-detail :is(.sel-lbl,.sel-hint) {color:#c6d9f1;font-size:13px;letter-spacing:0}
+  .wc-detail :is(.sel-bar,.selector-bar) :is(.pill,.stab) {
+    min-height:40px;border-radius:11px;padding:8px 15px;color:#e2efff;
+    font-size:14px;font-weight:630;line-height:1.45;letter-spacing:-.02em;
+    background:#ffffff08;border:1px solid #ffffff45;
+  }
+  .wc-detail :is(.sel-bar,.selector-bar) :is(.pill,.stab):hover {background:#ffffff24;border-color:#9ecaf8}
+  .wc-detail :is(.sel-bar,.selector-bar) :is(.pill,.stab).active {background:white;color:var(--navy);border-color:white}
+  .wc-detail :is(.jump,.controls,.sel-bar) {top:var(--wc-head-height)}
+  .wc-detail .jump a,.wc-detail .strip :is(button,.chip),.wc-detail .qt {font-size:13px;min-height:36px}
+  .wc-detail :is(.sec,.sect)[id] {scroll-margin-top:calc(var(--wc-head-height) + 16px)}
+  .wc-detail .jump ~ .wrap [id] {scroll-margin-top:calc(var(--wc-head-height) + 68px)}
+  .wc-detail :is(.sec-title,.sect-title) {
+    font:740 clamp(19px,2.3vw,23px)/1.42 var(--font-head);letter-spacing:-.038em;color:var(--navy);
+  }
+  .wc-detail :is(.sec-num,.sect-num) {width:27px;height:27px;font-size:12px;background:var(--navy)}
+  .wc-detail :is(.sec-tag,.sec-label) {font-size:12px;font-weight:630;letter-spacing:.035em}
+  .wc-detail :is(.sec-sub,.sect-sub,.sect-note,.pnote,.hint,.flabel,.field > label) {font-size:14px;line-height:1.72}
+  .wc-detail :is(.ov-text,.callout,.doctor-bio,.bb-desc,.alertcard li) {font-size:15px;line-height:1.8;letter-spacing:-.014em}
+  .wc-detail :is(.dc-name,.drug-name,.emerg-name,.sym-name,.fb-title,.hr-name,.bb-title) {font-size:16px;font-weight:700;letter-spacing:-.025em}
+  .wc-detail :is(.dc-desc,.drug-desc,.emerg-desc,.sym-desc,.prog-desc,.hr-desc,.bb-step,.bb-alert,.fb-lead,.fb-when-card,.fb-caution) {font-size:14px;line-height:1.7}
+  .wc-detail :is(.bb-desc,.bb-step,.doctor-bio,.foot-disc) {color:#cfdef1}
+  .wc-detail :is(.doctor,.foot) {background:var(--navy);padding-block:34px}
+  .wc-detail .doctor {border-bottom:1px solid #ffffff2e}
+  .wc-detail .doctor-quote {font-size:19px;letter-spacing:-.025em}
+  .wc-detail .doctor-quote em {color:#9ecaf8}
+  .wc-detail :is(.dtag,.foot-sub,.foot-ref) {font-size:12px;color:#bcd1ea}
+  .wc-detail .foot-disc {font-size:13px;line-height:1.85}
+  .wc-detail .foot-disc strong {color:white}
+  .wc-detail .foot .tbtn {display:inline-flex;align-items:center;justify-content:center;padding:8px 13px}
+}
+@media screen and (max-width:980px) { :root {--wc-head-height:69px} }
+@media screen and (max-width:660px) {
+  :root {--wc-head-height:65px}
+  .wc-detail .hero h1 {font-size:clamp(23px,7vw,33px)}
+  .wc-detail .hero :is(.hero-eyebrow,.hero-badge) {font-size:13px}
+  .wc-detail .hero h1:has(.hl) {font-size:clamp(20px,6.2vw,33px)}
+  .wc-detail .hero-desc {font-size:14px;line-height:1.75;text-wrap:pretty}
+  .wc-detail :is(.sel-bar,.selector-bar) :is(.pill,.stab) {padding:7px 11px;font-size:13px}
+  .wc-detail .sel-row {gap:9px}
+  .wc-detail :is(.sec-head,.foot-btns) {flex-wrap:wrap}
+  .wc-detail .sec-tag {font-size:11px}
+  .wc-detail :is(.sec-num,.sect-num) {width:24px;height:24px}
+  .wc-detail :is(.ov-text,.callout,.doctor-bio) {font-size:14px}
+  .wc-detail :is(.dc-name,.drug-name,.emerg-name,.sym-name,.hr-name) {font-size:15px}
+  .wc-detail :is(.doctor,.foot) {padding-block:26px}
+  .wc-detail .foot .tbtn {font-size:13px;padding-inline:10px}
+}
+@media screen and (max-width:480px) {
+  /* A pair of native date fields needs enough space for both the date and its calendar icon. */
+  .wc-detail .row:has(#lastVax) {grid-template-columns:minmax(0,1fr)}
+  .wc-detail .cup-box {padding:18px 12px}
+  .wc-detail .cup-visual {gap:6px}
+  .wc-detail .cup-wrap {flex:1;min-width:0;text-align:center}
+  .wc-detail .cup {width:min(100%,72px)}
+  .wc-detail .cup-arrow {font-size:16px}
+}

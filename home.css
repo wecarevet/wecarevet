@@ -1,25 +1,9 @@
-/* Homepage navigation and appointment inquiry */
 :root{--max:1160px;--text-muted:#556b82}
 html{scroll-padding-top:90px}
-:focus-visible{outline:3px solid #2470b8;outline-offset:4px}
-.skip-to{position:fixed;top:-90px;left:12px;z-index:1000;padding:12px;background:white}
-.skip-to:focus{top:10px}
-.ui-icon{width:1.2em;height:1.2em;flex:none;vertical-align:middle;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.85;fill:none}
-.topbar{position:sticky;top:0;z-index:310;background:var(--white);border-bottom:1px solid var(--border)}
-.site-head,.brand,.head-links,#siteMenu,.contact,.nav-book,.head-button,.hello-info,.prep,.prep a,.hours-heading,.way-link,.visit-row,.see-more,.call-direct{display:flex;align-items:center}
-.site-head{min-height:78px;justify-content:space-between;gap:18px}
-.site-head a,.welcome a,.timetable a,.focus a,.contact,.call-direct{text-decoration:none}
-.brand{gap:9px;font-size:19px;line-height:1.28;letter-spacing:-.055em;font-weight:800;color:var(--navy);flex-shrink:0}
-.brand img{object-fit:contain}
-.brand small{display:block;margin-top:4px;font-size:9px;font-weight:650;letter-spacing:.113em}
-#siteMenu{gap:clamp(18px,2.3vw,33px);justify-content:center}
-#siteMenu a{color:var(--navy-deep);padding:12px 0;font-weight:600;letter-spacing:-.035em;font-size:15px}
-#siteMenu a:hover,.see-more:hover,.call-direct:hover{color:var(--accent)}
-.head-links{gap:10px}
-.head-button,.contact,.nav-book{cursor:pointer;justify-content:center;font-family:inherit;font-size:15px;font-weight:650;letter-spacing:-.025em;line-height:1.2;gap:8px;border-radius:12px;border:1px solid transparent;background:white;color:var(--navy);transition:background .2s,box-shadow .2s;white-space:nowrap}
-.head-button{border-radius:50%;padding:0;width:44px;height:44px;border-color:var(--border);font-size:17px}
-.nav-book{padding:0 20px;height:45px}
-.menu-open,.mobile-link{display:none}
+.hello-info,.prep,.prep a,.hours-heading,.way-link,.visit-row,.see-more{display:flex;align-items:center}
+.welcome a,.timetable a,.focus a{text-decoration:none}
+.see-more:hover{color:var(--accent)}
+.focus-heading,.comfort{display:flex;align-items:center;justify-content:space-between;gap:10px}
 /* Use the original clinic palette defined in index.html. */
 .welcome{
   color:white;
@@ -41,20 +25,13 @@ html{scroll-padding-top:90px}
 .hello p{font-size:17px;line-height:1.85;letter-spacing:-.022em;color:#d8e6f5}
 .contacts{margin-top:30px}
 .visit-row{gap:10px}
-.contact{padding:0 18px;min-height:51px}
-.nav-book,.ink{background:var(--navy);color:white}
 .phone,.white{background:white;color:var(--navy)}
 .white{border-color:var(--border)}
 .visit-row .ink{background:var(--accent);border-color:#ffffff26}
 .visit-row .white{color:white;border-color:#ffffff59;background:#ffffff0a}
-.yellow{background:#fee500;color:#251f17}
-.yellow .ui-icon{fill:currentColor}
-.contact:hover,.nav-book:hover,.head-button:hover{box-shadow:0 5px 14px #10335e22}
-.nav-book:hover,.ink:hover{background:var(--navy-deep)}
 .visit-row .ink:hover{background:#22589d}
 .phone:hover,.white:hover{background:var(--accent-light)}
 .visit-row .white:hover{background:#ffffff20}
-.yellow:hover{background:#f0d800}
 .prep{margin-top:19px;gap:18px;color:#d8e8fb;font-weight:540;letter-spacing:-.025em;font-size:14px}
 .prep a{gap:7px}
 .prep a:hover{color:white;text-decoration:underline;text-underline-offset:4px}
@@ -132,23 +109,6 @@ html{scroll-padding-top:90px}
   .way-link{font-size:12px;gap:8px}
   .hello p{font-size:13px}
 }
-#booking{margin:auto;width:min(94vw,472px);max-width:94vw;overflow:auto;max-height:90vh;max-height:90dvh;border:none;border-radius:24px;background:var(--white);color:var(--navy);padding:25px;box-shadow:0 20px 80px #0c233643}
-#booking::backdrop{background:#16273773}
-body:has(#booking[open]){overflow:hidden}
-.book-heading,.book-actions,.focus-heading,.comfort{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.book-heading h2{font-size:23px;letter-spacing:-.045em}
-#booking p{font-size:14px;margin:10px 0 16px;line-height:1.65;color:#455668}
-#booking b{font-weight:700;color:var(--navy)}
-.book-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.book-options label{font-size:13px;font-weight:650}
-.book-options :is(input,select){display:block;font:inherit;margin-top:4px;color:inherit;background:white;border:1px solid var(--border);border-radius:10px;width:100%;min-width:0;height:44px;padding:6px;font-size:16px}
-#booking #calendarNote,#booking #copyState{font-size:13px}
-#booking #calendarNote[data-error=true]{color:#a72f25;font-weight:680}
-#bookingText{background:var(--navy-xlight);border-radius:12px;padding:15px;user-select:all}
-#bookingText:empty{display:none}
-.book-actions>*{flex:1;padding:0 6px;font-size:14px;gap:6px}
-#copyRequest:disabled{background:#637587;color:#fff;cursor:not-allowed;box-shadow:none}
-.call-direct{font-size:15px;justify-content:center;gap:8px;font-weight:650}
 /* Core services and guardian resources */
 .ask{background:var(--bg);margin:0;border:none;padding:50px 0}
 .ask-grid{align-items:center;grid-template-columns:.84fr 1.16fr;gap:5%}
@@ -188,19 +148,11 @@ body:has(#booking[open]){overflow:hidden}
 .tabs .tab{min-height:42px;font-size:14px}
 .tbtn{font-size:14px;min-height:43px}
 .foot-disc{font-size:13px}
-@media(max-width:1100px){
-}
 @media(max-width:980px){
- .menu-open{display:flex}
- .site-head{min-height:68px}
- #siteMenu{display:none;position:absolute;top:100%;left:0;right:0;background:var(--white);border-top:1px solid var(--border);box-shadow:0 32px 45px #10335e24;padding:14px 22px 24px;max-height:calc(100dvh - 144px);overflow-y:auto}
- #siteMenu[data-open=true]{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
- #siteMenu a{display:block;border-bottom:1px solid var(--border)}
  .focus-grid article{padding-inline:20px}
  .ask-card{padding:17px}
 }
 @media(max-width:820px){
- body.wc-has-bar .visit-row{display:none}
  .focus-grid{grid-template-columns:1fr;padding:0}
  .focus-grid article{padding:21px 0;display:grid;grid-template-columns:36px 1fr;gap:0 14px;align-items:center}
  .focus-grid article+article{border:0;border-top:1px solid var(--border)}
@@ -211,23 +163,8 @@ body:has(#booking[open]){overflow:hidden}
  .ask-grid{grid-template-columns:1fr;gap:22px}
  .ask{padding:36px 0}
  .ask-quick{margin-top:12px}
- body .wc-bar-btn{font-weight:650;font-size:13px}
- body .wc-bar-ico{font-size:16px}
- body .wc-bar-btn.kako{background:#fffbe0}
- .brand{font-size:17px}
- .brand small{font-size:8px}
- .brand img{width:40px;height:40px}
 }
 @media(max-width:660px){
- .site-head{min-height:64px;gap:7px;padding-inline:14px}
- .brand{font-size:15.5px;gap:6px}
- .brand small{font-size:7px;letter-spacing:.1em;margin-top:3px}
- .brand img{width:34px;height:34px}
- .head-links{gap:6px}
- .head-button,.nav-book{height:39px}
- .head-button{width:39px;font-size:15px}
- .nav-book{padding-inline:14px;font-size:13px;gap:5px}
- .head-links>a.head-button{display:none}
  .focus-heading{flex-direction:column;align-items:flex-start;gap:7px;margin-bottom:17px}
  .focus h3{font-size:19px}
  .focus-grid article{grid-template-columns:28px 1fr}
@@ -237,17 +174,7 @@ body:has(#booking[open]){overflow:hidden}
  .ask-card{padding:14px}
  .ask-chip{font-size:12.5px;padding-inline:9px}
  .ask-label{display:none}
- #booking{padding:18px}
- .book-options{gap:10px}
- .book-options :is(select,input){font-size:14px}
- .book-actions{gap:6px}
- .book-actions>*{font-size:13px}
 }
 @media(max-width:370px){
- .nav-book svg{display:none}
- .nav-book{padding-inline:11px}
- .brand{font-size:14px}
- .brand img{width:31px;height:31px}
  .wrap{padding-inline:15px}
 }
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
