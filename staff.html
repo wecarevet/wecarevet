@@ -11,9 +11,10 @@
 <meta name="theme-color" content="#10335E">
 <meta name="application-name" content="위케어 스태프">
 <meta name="apple-mobile-web-app-title" content="위케어 스태프">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+
+
+
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{
   --navy:#10335E;--navy-dark:#0a2240;--navy-light:#e8eef6;--navy-xlight:#f2f6fb;
@@ -128,6 +129,21 @@ a{color:inherit}
 
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media print{.topbar,.hero,.tip,.foot-btns,.cbtn,.copen{display:none !important}body{background:#fff}}
+
+body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
+.hero{padding:2rem 1.25rem 2.25rem;background:linear-gradient(125deg,#154577,#10335e 51%,#0a2341)}
+.hero h1{font-size:27px;font-weight:750;letter-spacing:-.04em}
+.primary-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin-top:20px}
+.primary-tools a{display:grid;grid-template-columns:1fr auto;gap:17px;color:#10335e;background:white;padding:21px;border-radius:16px;box-shadow:0 6px 14px #04162f18;text-decoration:none;align-items:center}
+.primary-tools a:hover,.primary-tools a:focus-visible{background:#e7f2ff;outline:3px solid #6fb1ff}
+.primary-tools svg{fill:none;stroke:#2d6cc0;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.primary-tools span{grid-column:1/-1}.primary-tools i{grid-area:1/2;font-style:normal;font-size:21px}
+.primary-tools b{font-size:21px;letter-spacing:-.04em}.primary-tools small{display:block;font-size:14px;color:#506681}
+.more{background:#fff;border:1px solid #d7e2f0;border-radius:12px;margin-top:13px;padding:0 18px}
+.more summary{cursor:pointer;padding:16px 0;color:#10335e;font-weight:650}
+.more[open]{padding-bottom:18px}
+@media(max-width:710px){.hero{padding:18px 16px 22px}.primary-tools{grid-template-columns:1fr;gap:10px;margin-top:12px}.primary-tools a{grid-template-columns:30px 1fr auto;padding:14px;gap:10px}.primary-tools i{grid-area:1/3}.primary-tools span{grid-column:2}.primary-tools b{font-size:19px}.hero h1{font-size:22px}}
+@media(max-width:375px){.topbar-inner{padding:0 9px;gap:6px}.topbar-btns{gap:4px}.topbar .tbtn{padding:7px 6px;font-size:11px}.logo-text{display:none}}
 </style>
 </head>
 <body>
@@ -143,27 +159,16 @@ a{color:inherit}
   </div>
 </div>
 
-<header class="hero">
-  <div class="hero-inner">
-    <span class="hero-badge">WECARE STAFF</span>
-    <h1>위케어 <span>스태프</span></h1>
-    <p class="hero-desc">
-      접수부터 퇴원까지, 오늘 필요한 업무를 선택하세요.<br>
-      보호자에게는 아래 보호자 안내 링크만 전달하세요.
-    </p>
-  </div>
-</header>
-
+<header class="hero"><div class="hero-inner">
+  <h1>위케어 <span>스태프</span></h1>
+  <nav class="primary-tools" aria-label="주요 원내 도구">
+    <a href="https://wecare-emr-app.vercel.app/"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14 M5 2h14q3 0 3 3v14q0 3-3 3H5q-3 0-3-3V5q0-3 3-3"/></svg><span><b>위케어 EMR</b><small>접수 · 진료 · 수납</small></span><i aria-hidden="true">→</i></a>
+    <a href="checkup.html"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h10l5 5v15H5z M14 2v6h6M9 12h7M9 16h5"/></svg><span><b>건강검진 보고서</b><small>결과 입력 · 보고서 작성</small></span><i aria-hidden="true">→</i></a>
+    <a href="https://wecare-intelligence.vercel.app/inventory"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l10 5v10l-10 5-10-5V7zM2 7l10 5 10-5M12 12v10M7 5l10 5"/></svg><span><b>용품 재고</b><small>입출고 · 발주 · 자동 저장</small></span><i aria-hidden="true">→</i></a>
+  </nav>
+</div></header>
 <main class="wrap">
-
-  <!-- ══════════ 원내 도구 ══════════ -->
-  <section class="sec" id="tools" aria-labelledby="tools-title">
-    <div class="sec-head">
-      <span class="kicker">원내 도구</span>
-      <h2 class="sec-title" id="tools-title">한 번에 열기</h2>
-      <p class="sec-sub">카드를 누르면 해당 도구가 열립니다. 바른복약만 새 창에서 열립니다.</p>
-    </div>
-
+  <details class="more" id="tools"><summary>기타 원내 도구</summary>
     <div class="tools">
 
       <a class="tool" href="checklist.html">
@@ -175,8 +180,8 @@ a{color:inherit}
         </span>
         <span class="tool-go" aria-hidden="true">열기 →</span>
       </a>
-      <a class="tool" href="https://wecare-emr-app.vercel.app/"><span class="tool-icon" aria-hidden="true">EMR</span><span class="tool-body"><span class="tool-name">위케어 EMR</span><span class="tool-desc">예약·접수와 진료 기록을 확인합니다.</span></span><span class="tool-go" aria-hidden="true">열기 →</span></a>
-      <a class="tool" href="checkup.html"><span class="tool-icon" aria-hidden="true">검진</span><span class="tool-body"><span class="tool-name">건강검진 보고서</span><span class="tool-desc">검사 자료와 사진을 준비하고 원장 검토 후 결과지를 전달합니다.</span></span><span class="tool-go" aria-hidden="true">열기 →</span></a>
+
+
       <a class="tool" href="remind.html">
         <span class="tool-icon" aria-hidden="true">🔔</span>
         <span class="tool-body">
@@ -250,10 +255,10 @@ a{color:inherit}
       
 
     </div>
-  </section>
+  </details>
 
   <!-- ══════════ 보호자 링크 복사 ══════════ -->
-  <section class="sec" id="guardian" aria-labelledby="guardian-title">
+  <details class="more" id="guardian"><summary>보호자 안내 링크</summary>
     <div class="sec-head">
       <span class="kicker">보호자 안내</span>
       <h2 class="sec-title" id="guardian-title">보호자 페이지 링크 복사</h2>
@@ -310,10 +315,10 @@ a{color:inherit}
         <button type="button" class="cbtn" data-copy="homecare.html">링크 복사</button>
       </div>
     </div>
-  </section>
+  </details>
 
   <!-- ══════════ 즐겨찾기 팁 ══════════ -->
-  <section class="sec" aria-labelledby="tip-title">
+  <details class="more"><summary>기기별 바로가기 설정</summary>
     <div class="sec-head">
       <span class="kicker">한 번만 설정</span>
       <h2 class="sec-title" id="tip-title">이 페이지를 즐겨찾기에 고정하세요</h2>
@@ -338,7 +343,7 @@ a{color:inherit}
         <button type="button" class="cbtn" data-copy="staff.html" data-label="이 페이지 주소 복사">이 페이지 주소 복사</button>
       </div>
     </div>
-  </section>
+  </details>
 
 </main>
 
@@ -430,3 +435,4 @@ a{color:inherit}
 </script>
 </body>
 </html>
+
