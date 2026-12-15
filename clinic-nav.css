@@ -1,0 +1,98 @@
+/* Shared clinic masthead, contact and appointment controls */
+:focus-visible{outline:3px solid #2470b8;outline-offset:4px}
+.skip-to{position:fixed;top:-90px;left:12px;z-index:1000;padding:12px;background:white}
+.skip-to:focus{top:10px}
+.ui-icon{width:1.2em;height:1.2em;flex:none;vertical-align:middle;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.85;fill:none}
+.topbar{padding:0;position:sticky;top:0;z-index:310;background:var(--white);border-bottom:1px solid var(--border)}
+.site-head,.brand,.head-links,#siteMenu,.contact,.nav-book,.head-button,.call-direct{display:flex;align-items:center}
+.site-head{max-width:1160px;margin:auto;padding:0 1.35rem;min-height:78px;justify-content:space-between;gap:18px}
+.site-head a,.contact,.call-direct{text-decoration:none}
+.brand{gap:9px;font-size:19px;line-height:1.28;letter-spacing:-.055em;font-weight:800;color:var(--navy);flex-shrink:0}
+.brand img{object-fit:contain}
+.brand small{display:block;margin-top:4px;font-size:9px;font-weight:650;letter-spacing:.113em}
+#siteMenu{gap:clamp(18px,2.3vw,33px);justify-content:center}
+#siteMenu a{color:var(--navy-deep);padding:12px 0;font-weight:600;letter-spacing:-.035em;font-size:15px}
+#siteMenu a:hover,.call-direct:hover{color:var(--accent)}
+.head-links{gap:10px}
+.head-button,.contact,.nav-book{cursor:pointer;justify-content:center;font-family:inherit;font-size:15px;font-weight:650;letter-spacing:-.025em;line-height:1.2;gap:8px;border-radius:12px;border:1px solid transparent;background:white;color:var(--navy);transition:background .2s,box-shadow .2s;white-space:nowrap}
+.head-button{border-radius:50%;padding:0;width:44px;height:44px;border-color:var(--border);font-size:17px}
+.nav-book{padding:0 20px;height:45px}
+.menu-open,.mobile-link{display:none}
+.contact{padding:0 18px;min-height:51px}
+.nav-book,.ink{background:var(--navy);color:white}
+.yellow{background:#fee500;color:#251f17}
+.yellow .ui-icon{fill:currentColor}
+.contact:hover,.nav-book:hover,.head-button:hover{box-shadow:0 5px 14px #10335e22}
+.nav-book:hover,.ink:hover{background:var(--navy-deep)}
+.yellow:hover{background:#f0d800}
+#booking{margin:auto;width:min(94vw,472px);max-width:94vw;overflow:auto;max-height:90vh;max-height:90dvh;border:none;border-radius:24px;background:var(--white);color:var(--navy);padding:25px;box-shadow:0 20px 80px #0c233643}
+#booking::backdrop{background:#16273773}
+body:has(#booking[open]){overflow:hidden}
+.book-heading,.book-actions{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.book-heading h2{font-size:23px;letter-spacing:-.045em}
+#booking p{font-size:14px;margin:10px 0 16px;line-height:1.65;color:#455668}
+#booking b{font-weight:700;color:var(--navy)}
+.book-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.book-options label{font-size:13px;font-weight:650}
+.book-options :is(input,select){display:block;font:inherit;margin-top:4px;color:inherit;background:white;border:1px solid var(--border);border-radius:10px;width:100%;min-width:0;height:44px;padding:6px;font-size:16px}
+#booking #calendarNote,#booking #copyState{font-size:13px}
+#booking #calendarNote[data-error=true]{color:#a72f25;font-weight:680}
+#bookingText{background:var(--navy-xlight);border-radius:12px;padding:15px;user-select:all}
+#bookingText:empty{display:none}
+.book-actions>*{flex:1;padding:0 6px;font-size:14px;gap:6px}
+#copyRequest:disabled{background:#637587;color:#fff;cursor:not-allowed;box-shadow:none}
+.call-direct{color:var(--navy);font-size:15px;justify-content:center;gap:8px;font-weight:650}
+@media(max-width:980px){
+ .menu-open{display:flex}
+ .site-head{min-height:68px}
+ #siteMenu{display:none;position:absolute;top:100%;left:0;right:0;background:var(--white);border-top:1px solid var(--border);box-shadow:0 32px 45px #10335e24;padding:14px 22px 24px;max-height:calc(100dvh - 144px);overflow-y:auto}
+ #siteMenu[data-open=true]{display:grid;grid-template-columns:1fr 1fr;gap:0 24px}
+ #siteMenu a{display:block;border-bottom:1px solid var(--border)}
+}
+@media(max-width:820px){
+ body .wc-bar-btn{font-weight:650;font-size:13px}
+ body .wc-bar-ico{font-size:16px}
+ body .wc-bar-btn.kako{background:#fffbe0}
+ .brand{font-size:17px}
+ .brand small{font-size:8px}
+ .brand img{width:40px;height:40px}
+}
+@media(max-width:660px){
+ .site-head{min-height:64px;gap:7px;padding-inline:14px}
+ .brand{font-size:15.5px;gap:6px}
+ .brand small{font-size:7px;letter-spacing:.1em;margin-top:3px}
+ .brand img{width:34px;height:34px}
+ .head-links{gap:6px}
+ .head-button,.nav-book{height:39px}
+ .head-button{width:39px;font-size:15px}
+ .nav-book{padding-inline:14px;font-size:13px;gap:5px}
+ .head-links>a.head-button{display:none}
+ #booking{padding:18px}
+ .book-options{gap:10px}
+ .book-options :is(select,input){font-size:14px}
+ .book-actions{gap:6px}
+ .book-actions>*{font-size:13px}
+}
+@media(max-width:370px){
+ .nav-book svg{display:none}
+ .nav-book{padding-inline:11px}
+ .brand{font-size:14px}
+ .brand img{width:31px;height:31px}
+ .site-head{padding-inline:12px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+#booking{font-family:var(--font);word-break:keep-all}
+.wc-fallback a{font-size:13px;font-weight:650}
+.wc-detail .wc-status-in{max-width:1160px;min-height:36px}
+.wc-detail .wc-status-main{display:inline-flex;align-items:center;gap:8px;font-size:13px}
+.wc-detail .wc-status-main span{display:none}
+.wc-detail .wc-status-main:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.wc-detail .wc-status-sub{color:#49657e;font-size:12px}
+.wc-detail .wc-status[data-state="cutoff"] .wc-status-main{color:#924c1e}
+.wc-detail .wc-bar-num,.wc-home .wc-bar-num{color:#526d85}
+.wc-detail .wc-status-link,.wc-detail .wc-service{font:600 13px/1.55 var(--font);color:var(--navy);text-decoration:none}
+.wc-service{margin-left:14px}
+.wc-detail .wc-service:hover{color:var(--accent)}
+@media(max-width:820px){.wc-service{display:none}}
+@media(max-width:460px){.wc-detail .wc-status-in{padding-inline:15px}.wc-detail .wc-status-link{font-size:12px}}
+@media print{.topbar,.wc-status,#booking,.wc-bar,.wc-spacer,.skip-to{display:none!important}}
