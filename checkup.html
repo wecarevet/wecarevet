@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261215-5';
+window.CHECKUP_BUILD_VERSION = '20261216-1';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -845,7 +845,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><span id="cloudBarText">☁️ 클라우드 미연결</span></button>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261215-5</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261216-1</span></div>
 </div>
 
 <dialog class="wc-compose screen-only no-print" id="macroDialog" aria-labelledby="macroTitle">
@@ -1007,8 +1007,8 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     <div class="cloud-state" id="cloudState">아직 연결하지 않았습니다</div>
     <div class="cloud-form">
       <div class="cloud-preset-row">
-        <button type="button" class="ocr-btn" id="cloudPreset" title="위케어 EMR 과 같은 Supabase 주소·공개 키·이메일을 채웁니다 (비밀번호는 직접 입력)">🏥 위케어 EMR 기본값 채우기</button>
-        <span class="mini">누르면 주소·공개 키·이메일이 채워집니다 — 비밀번호만 입력하면 됩니다</span>
+        <button type="button" class="ocr-btn" id="cloudPreset" title="위케어 EMR 과 같은 Supabase 주소·공개 키를 채웁니다 (로그인은 직접 입력)">🏥 위케어 EMR 기본값 채우기</button>
+        <span class="mini">누르면 주소·공개 키가 채워집니다 — 이메일과 비밀번호를 입력하면 됩니다</span>
       </div>
       <label for="cloudUrl">Supabase URL</label>
       <input id="cloudUrl" type="url" placeholder="https://프로젝트id.supabase.co" autocomplete="off" spellcheck="false">
@@ -3187,7 +3187,12 @@ $('#btnExample').addEventListener('click', function(){
   toast('예시 데이터를 불러왔습니다');
 });
 
-var TESS_CDN = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
+// HTTPS 배포본은 지연 로드할 때도 동일 출처의 검증된 버전을 쓴다.
+var LAB_VENDOR = location.protocol === 'file:' ? '' : new URL('./vendor/checkup/', location.href).href;
+function labWorkerPaths(){
+  return LAB_VENDOR ? {workerPath:LAB_VENDOR+'worker.min.js',corePath:LAB_VENDOR,langPath:LAB_VENDOR} : {};
+}
+var TESS_CDN = LAB_VENDOR ? LAB_VENDOR+'tesseract.min.js' : 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 var tessPromise = null;
 function loadTesseract(){
   if(window.Tesseract) return Promise.resolve(window.Tesseract);
@@ -3555,8 +3560,6 @@ var LAB_ALIAS = {
 };
 /* 이상 수치 → 05 보호자 체크사항 자동 문구는 쓰지 않는다 — 05는 원장님이 직접 쓰는 칸 */
 var LAB_MARK = { high:'▲', low:'▼', critical:'▲▲', normal:'' };
-/* 소수 한 자리로 인쇄되는데 OCR 이 소수점을 자주 놓치는 항목 — 범위를 벗어났을 때만 10으로 나눠 본다 */
-var LAB_DEC_FIX = { WBC:1, HCT:1, HGB:1, MCV:1, MCH:1, MCHC:1, NEU:1, LYM:1, CREA:1, TP:1, ALB:1, GLOB:1, CA:1, PHOS:1, K:1, TCO2:1, T4:1, LAC:1, MG:1 };
 function labStatusText(st){
   return st === 'high' ? '▲ 높음' : st === 'low' ? '▼ 낮음' : st === 'critical' ? '▲▲ 위험' : st === 'normal' ? '정상' : '판정불가';
 }
@@ -3618,6 +3621,8 @@ function labPctPick(key, unit, evidence, value, species){
   var pct = LAB_PCT_OF[key];
   if(!pct || !LAB_REFS[pct]) return key;
   if(/%/.test(String(unit || ''))) return pct;                 /* 단위가 %로 찍혀 있으면 비율 */
+  if(/^(?:K|10(?:\^?3|³))\s*\/\s*[uµμ]L/i.test(String(unit || '')) ||
+     /^\s*[:=：]?\s*[-\d.,]+\s*(?:K|10(?:\^?3|³))\s*\/\s*[uµμ]L/i.test(evidence)) return key;
   var pair = labRangePair(evidence);
   if(pair){
     var sp = species === 'cat' ? 'cat' : 'dog';
@@ -3626,8 +3631,7 @@ function labPctPick(key, unit, evidence, value, species){
     if(sb != null && (sa == null || sb < sa)) return pct;      /* 인쇄된 참고범위가 비율 쪽에 더 가깝다 */
     return key;
   }
-  /* 단위·범위가 없을 때 — 망상적혈구는 2.5 이하 수치면 비율(0~1.5 %)로 본다 */
-  if(key === 'RETIC' && isFinite(value) && value <= 2.5) return pct;
+  // 수치의 크기로 절대값과 비율을 바꾸지 않는다. 원본 단위가 없으면 검토 대상으로 표시한다.
   return key;
 }
 function labJudge(key, value, species, flag){
@@ -3653,6 +3657,7 @@ function labFindAll(line){
       var re = new RegExp('(^|[^a-z0-9])' + labReEsc(a) + '(?![a-z0-9])', 'ig'), m;
       while((m = re.exec(line))){
         var at = m.index + m[1].length;
+        if(key === 'K' && /^K\s*\/\s*[uµμ]L/i.test(line.slice(at))) continue;
         hits.push({ key:key, at:at, len:a.length });
         re.lastIndex = at + a.length;
       }
@@ -3671,7 +3676,7 @@ function labFindAll(line){
 function labMakeItem(key, rawNum, unit, flag, species){
   var numText = String(rawNum == null ? '' : rawNum).trim();
   /* 12,400 처럼 천 단위 쉼표로 인쇄된 수치 → 12400 (1,2 같은 소수 쉼표는 소수로) */
-  if(/^\d{1,3}(,\d{3})+$/.test(numText)) numText = numText.replace(/,/g, '');
+  if(key !== 'USG' && /^\d{1,3}(,\d{3})+$/.test(numText)) numText = numText.replace(/,/g, '');
   else numText = numText.replace(',', '.');
   var value = parseFloat(numText);
   if(!isFinite(value)) return null;
@@ -3682,16 +3687,8 @@ function labMakeItem(key, rawNum, unit, flag, species){
   if(/10\^?3|10³/.test(uCanon) && unit && !/10\^?3|10³|^10/.test(unit) && value >= 1000){
     value = Math.round(value) / 1000; fixed = '단위';
   }
-  /* 소수점이 날아간 작은 수치(1.2 → 12, 44.0 → 440) — 소수 한 자리로 쓰는 항목만,
-     참고 범위를 한참 벗어난 값일 때만 /10 해서 다시 본다 */
-  if(!fixed && LAB_DEC_FIX[key] && numText.indexOf('.') < 0 &&
-     value >= 10 && ((ref0.hi != null && value > ref0.hi) || (ref0.lo != null && value < ref0.lo))){
-    var v1 = value / 10;
-    var lo1 = ref0.lo != null ? ref0.lo * 0.3 : 0;
-    var hi1 = ref0.hi != null ? ref0.hi * 1.2 : v1;
-    if(v1 >= lo1 && v1 <= hi1){ value = v1; fixed = '소수점'; }
-  }
-  if(key === 'USG' && value > 2){ value = value / 1000; fixed = '소수점'; }
+  // 수치가 참고범위를 벗어나도 원본을 유지한다. OCR 오독은 표에서 직접 수정한다.
+  if(key === 'USG' && /^1[0-1]\d{2}$/.test(numText)){ value /= 1000; fixed = '소수점'; }
   var ref = labRefOf(key, species) || { lo:null, hi:null };
   return {
     key:key, name:LAB_REFS[key].n, unit:uCanon || LAB_REFS[key].u,
@@ -3703,6 +3700,17 @@ function labMakeItem(key, rawNum, unit, flag, species){
    · 항목명과 수치가 다른 줄에 놓인 PDF 표는 대기(pending)로 이어 붙인다 */
 function labParseText(text, species){
   var out = [], seen = {};
+  function addItem(item, evidence){
+    if(!item) return;
+    if(seen[item.key]){
+      var first = out[seen[item.key]-1];
+      if(first.value !== item.value) first.review = '중복 수치 ' + first.value + ' / ' + item.value + ' · 날짜와 원본 확인';
+      return;
+    }
+    if(item.key === 'RETIC' && !labRangePair(evidence) && !/(K|10(?:\^?3|³))\s*\/\s*[uµμ]L/i.test(evidence))
+      item.review = 'RETIC 단위 확인 · 절대값으로 표시';
+    seen[item.key] = out.push(item);
+  }
   var pending = null;      /* {key, life} — 다음 줄에서 수치를 기다리는 항목 */
   var LINE_MAX = 120;      /* PDF 표 한 줄은 OCR 한 줄보다 길다 */
   String(text == null ? '' : text).split(/\r?\n/).forEach(function(line){
@@ -3718,7 +3726,7 @@ function labParseText(text, species){
         var ev0 = t + ' ' + (pending.ev || '');
         var k0 = labPctPick(pending.key, bu, ev0, parseFloat(String(bm[2]).replace(',', '.')), species);
         var made0 = labMakeItem(k0, bm[2], bu, bm[1] || '', species);
-        if(made0 && !seen[made0.key]){ seen[made0.key] = 1; out.push(made0); }
+        addItem(made0,ev0);
         pending = null;
         t = t.slice(bm[0].length).trim();
         if(!t) return;
@@ -3739,6 +3747,7 @@ function labParseText(text, species){
       var fm = rest.match(/^\s*[\(\[:]?\s*(HH|LL|H|L|HIGH|LOW)\b/i);
       if(fm){ flag = fm[1].toUpperCase(); rest = rest.slice(fm[0].length); }
       rest = rest.replace(/^\s*[\)\]]\s*/, '');
+      if(/^\s*[:：=]?\s*\d+(?:[.,]\d+)?\s*[-–~]\s*\d/.test(rest)) return;
       var vm = rest.match(/[:：=]?\s*(-?\d+(?:[.,]\d+)?)/);
       if(!vm) return;
       var tail = rest.slice(vm.index + vm[0].length);
@@ -3748,8 +3757,8 @@ function labParseText(text, species){
       if(!flag && i === hits.length - 1) flag = lineFlag;
       var key1 = labPctPick(hit.key, unit, rest, parseFloat(String(vm[1]).replace(',', '.')), species);
       var made = labMakeItem(key1, vm[1], unit, flag, species);
-      if(!made || seen[made.key]) return;
-      seen[made.key] = 1; got++; out.push(made);
+      if(!made) return;
+      got++; addItem(made,rest);
     });
     if(!got){
       /* 항목명이 "ALT (GPT)" 처럼 별칭이 둘 붙어도 같은 항목이면 수치를 기다린다 */
@@ -4008,7 +4017,7 @@ function labRefText(it){
   return it.lo + '–' + it.hi;
 }
 function labValText(it){
-  return trimNum(it.value) + (it.unit ? ' ' + it.unit : '');
+  return String(it.value) + (it.unit ? ' ' + it.unit : '');
 }
 /* "[혈액검사 주요 소견]
      ▲ 상승: BUN 29.2 mg/dL (참고 7~27) · ALT 137 U/L (참고 10~100)
@@ -4177,6 +4186,12 @@ function labRenderSum(){
   var s2 = doc.createElement('span'); s2.className = 'badge';
   s2.textContent = '넣을 항목 ' + picked + '개';
   labSumEl.appendChild(s2);
+  var reviewCount = labItems.filter(function(it){return it.pick && it.review;}).length;
+  if(reviewCount){
+    var badge = doc.createElement('span'); badge.className = 'badge amber';
+    badge.textContent = '원본 확인 ' + reviewCount + '개';
+    labSumEl.appendChild(badge);
+  }
   if(labApplyBtn) labApplyBtn.disabled = !picked && !labPatWanted();
 }
 function labRenderTable(){
@@ -4206,6 +4221,12 @@ function labRenderTable(){
     td1.appendChild(bn); td1.appendChild(sn);
     var dsc = labDescOf(it.key);
     if(dsc && labDescOn()){ var de = doc.createElement('em'); de.className = 'd'; de.textContent = dsc; td1.appendChild(de); }
+    if(it.review){
+      var warn = doc.createElement('strong');
+      warn.style.cssText = 'display:block;color:#ab4214;font-size:8pt';
+      warn.textContent = it.review;
+      td1.appendChild(warn);
+    }
     if(it.fixed){
       var fixi = doc.createElement('em');
       fixi.style.cssText = 'font-style:normal;font-size:6.8pt;font-weight:700;color:#1f6b9e;margin-left:1.2mm';
@@ -4214,7 +4235,7 @@ function labRenderTable(){
     }
     var td2 = doc.createElement('td'); td2.className = 'v';
     var inp = doc.createElement('input'); inp.type = 'text'; inp.setAttribute('data-lab-val', String(i));
-    inp.value = trimNum(it.value); inp.style.width = '18mm'; inp.style.font = 'inherit'; inp.style.fontWeight = '700';
+    inp.value = String(it.value); inp.style.width = '18mm'; inp.style.font = 'inherit'; inp.style.fontWeight = '700';
     inp.style.border = '1px solid transparent'; inp.style.background = 'transparent'; inp.style.color = 'inherit';
     inp.style.padding = '0.4mm 1mm'; inp.style.borderRadius = '1mm';
     td2.appendChild(inp);
@@ -4256,7 +4277,12 @@ function labHandleVal(e){
   if(i == null) return;
   var it = labItems[Number(i)];
   var v = parseFloat(String(e.target.value || '').replace(',', '.').replace(/[^0-9.\-]/g, ''));
-  if(!isFinite(v)) return;
+  if(!isFinite(v)){
+    it.value = NaN;
+    it.st = 'unknown';
+    labUpdateRow(Number(i));
+    return;
+  }
   it.value = v;
   labRejudge(it, labSpecies());
   labUpdateRow(Number(i));
@@ -4289,8 +4315,8 @@ function labParseAndRender(text){
    · pdf.js 로 글자를 그대로 뽑는다 — 표의 칸을 좌표로 묶어 한 줄씩 만든다.
    · 글자가 거의 없는 스캔본이면 앞 1~2쪽을 그림으로 그려 Tesseract 로 읽는다.
    · PDF 도 이 PC 안에서만 열린다(엔진만 CDN 에서 한 번 받는다). */
-var PDFJS_CDN = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.min.js';
-var PDFJS_WORKER = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.worker.min.js';
+var PDFJS_CDN = LAB_VENDOR ? LAB_VENDOR+'pdf.min.js' : 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.min.js';
+var PDFJS_WORKER = LAB_VENDOR ? LAB_VENDOR+'pdf.worker.min.js' : 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/legacy/build/pdf.worker.min.js';
 var PDF_MAX_PAGES = 5, PDF_OCR_PAGES = 2;
 var pdfjsPromise = null;
 
@@ -4401,7 +4427,7 @@ function pdfOcrPages(pdfDoc, pages, baseText){
   function progress(msg,tone){ if(epoch === importEpoch) labSay(msg,tone); }
   var worker = null, text = '';
   return loadTesseract().then(function(Tess){
-    return Tess.createWorker('kor+eng', 1, { logger:function(msg){
+    return Tess.createWorker('kor+eng', 1, { ...labWorkerPaths(), logger:function(msg){
       if(msg && msg.status === 'recognizing text') progress('인식 중… ' + Math.round((msg.progress || 0) * 100) + '%');
     } });
   }).then(function(w){
@@ -4488,7 +4514,7 @@ function labImageFile(file){
         progress('인식 중… 이미지를 보정하는 중');
         return ocrPreprocess(dataUrl).then(function(big){
           progress('인식 중… 글자를 읽는 중');
-          return Tess.createWorker('kor+eng', 1, { logger:function(msg){
+          return Tess.createWorker('kor+eng', 1, { ...labWorkerPaths(), logger:function(msg){
             if(!msg) return;
             if(msg.status === 'recognizing text') progress('인식 중… ' + Math.round((msg.progress || 0) * 100) + '%');
           } }).then(function(w){ worker = w; return w.recognize(big); });
@@ -4586,7 +4612,7 @@ function labDocTableHtml(rows){
     html += '<tr class="' + labDocEsc(st) + '" data-labdoc-key="' + labDocEsc(it.key) + '">'
       + '<td class="n"><b>' + labDocEsc(labKeyLabel(it.key)) + '</b>' + (name ? '<span>' + labDocEsc(name) + '</span>' : '')
       + (dsc ? '<em class="d">' + labDocEsc(dsc) + '</em>' : '') + '</td>'
-      + '<td class="v">' + labDocEsc(trimNum(it.value)) + '</td>'
+      + '<td class="v">' + labDocEsc(String(it.value)) + '</td>'
       + '<td>' + labDocEsc(it.unit || '') + '</td>'
       + '<td class="r">' + labDocEsc(labRefText({ lo:ref.lo, hi:ref.hi })) + '</td>'
       + '<td><span class="st ' + labDocEsc(st) + '">' + labDocEsc(labStatusText(st)) + '</span></td>'
@@ -4766,7 +4792,7 @@ function labNoteText(){
     list.forEach(function(it){
       var ref = labDocRef(it);
       var name = (LAB_REFS[it.key] && LAB_REFS[it.key].n) || '';
-      lines.push('· ' + labKeyLabel(it.key) + (name ? ' (' + name + ')' : '') + ' ' + trimNum(it.value) + (it.unit ? ' ' + it.unit : '')
+      lines.push('· ' + labKeyLabel(it.key) + (name ? ' (' + name + ')' : '') + ' ' + String(it.value) + (it.unit ? ' ' + it.unit : '')
         + ' · 참고 ' + labRefText({ lo:ref.lo, hi:ref.hi })
         + ' — ' + labRowExplain(it));
     });
@@ -4825,7 +4851,7 @@ function labPromptText(){
     abn.forEach(function(it){
       var ref = labDocRef(it);
       var name2 = (LAB_REFS[it.key] && LAB_REFS[it.key].n) || '';
-      lines.push('- ' + labKeyLabel(it.key) + (name2 ? ' (' + name2 + ')' : '') + ' ' + trimNum(it.value) + (it.unit ? ' ' + it.unit : '')
+      lines.push('- ' + labKeyLabel(it.key) + (name2 ? ' (' + name2 + ')' : '') + ' ' + String(it.value) + (it.unit ? ' ' + it.unit : '')
         + ' · 참고 ' + labRefText({ lo:ref.lo, hi:ref.hi }) + ' · ' + labStatusText(it.st));
     });
     var normal = rows.filter(function(l){ return abn.indexOf(l) < 0; });
@@ -4878,6 +4904,12 @@ function labDocClearAll(){
 /* 04에 혈액검사 결과 표를 넣는다 (환자 기본정보도 체크되어 있으면 함께)
    · 05 보호자 체크사항은 어떤 경우에도 건드리지 않는다 — 원장님이 직접 쓰는 칸 */
 function labApply(){
+  if(labItems.some(function(it){ return it.pick && !isFinite(it.value); })){
+    toast('빈 검사 수치를 입력하거나 선택을 해제해 주세요');
+    return;
+  }
+  var reviewList = labItems.filter(function(it){ return it.pick && it.review; });
+  if(reviewList.length && !window.confirm(reviewList.map(function(it){return labKeyLabel(it.key) + ' · ' + it.review;}).join('\n') + '\n현재 표의 값과 단위를 원본에서 확인하셨나요?')) return;
   var picked = labItems.filter(function(it){ return it.pick && isFinite(it.value); });
   var wantPat = labPatWanted();
   if(!picked.length && !wantPat){ toast('넣을 항목을 골라 주세요'); return; }
@@ -6041,21 +6073,20 @@ function cloudApplyJson(){
   }
 }
 
-/* 🏥 위케어 EMR 기본값 — Supabase 주소·공개(publishable) 키·EMR 로그인 이메일을 한 번에 채운다.
+/* 🏥 위케어 EMR 기본값 — Supabase 주소·공개(publishable) 키를 한 번에 채운다.
    · 공개 키는 브라우저에서 쓰도록 만든 키(anon/publishable)이고, 비밀번호는 저장하지 않는다 */
 var CLOUD_PRESET = {
   url: 'https://jalkyairkabcnkovpgrb.supabase.co',
-  key: 'sb_publishable_00zqXFG2mlFW2sJJBhDxuA_s0l_BQLN',
-  email: 'doctor@wecare.vet'
+  key: 'sb_publishable_00zqXFG2mlFW2sJJBhDxuA_s0l_BQLN'
 };
 function cloudFillPreset(){
   var u = $('#cloudUrl'), k = $('#cloudKey'), e = $('#cloudEmail');
   if(!u || !k || !e) return;
   u.value = CLOUD_PRESET.url;
   k.value = CLOUD_PRESET.key;
-  e.value = CLOUD_PRESET.email;
-  var p = $('#cloudPw'); if(p){ p.value = ''; p.focus(); }
-  cloudNote('위케어 EMR 기본값을 넣었습니다 — 비밀번호만 입력하고 ☁️ 연결하기를 누르세요');
+
+  var p = $('#cloudPw'); if(p){ p.value = ''; (e.value ? p : e).focus(); }
+  cloudNote('위케어 EMR 기본값을 넣었습니다 — 이메일과 비밀번호를 입력하고 ☁️ 연결하기를 누르세요');
 }
 
 function cloudTestConn(){
@@ -6136,6 +6167,8 @@ function preparePrint(){
   numberPages();
 }
 $('#btnPrint').addEventListener('click', function(){
+  if((asmField('temp') === '39' || asmField('bp') === '125' || !asmField('hr') || !asmField('rr')) &&
+     !window.confirm('기본값(체온 39℃, 혈압 125) 또는 빈 심박수·호흡수가 있습니다. 실제 측정값과 정상 판정을 확인하셨나요?')) return;
   preparePrint();
   setTimeout(function(){ window.print(); }, 80);
 });
