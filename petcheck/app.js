@@ -321,6 +321,8 @@
   }
 
   /* ══════════════════════ 칼로리 탭 ══════════════════════ */
+  function num(v) { return v >= 1000 ? v.toLocaleString('ko-KR') : String(v); }
+
   function renderCal() {
     var c = C.calories({
       species: S.cal.species, weightKg: S.cal.weight, neutered: S.cal.neutered,
@@ -329,12 +331,12 @@
     });
     var box = $('#calOut');
     box.innerHTML =
-      '<div class="metric hero-m"><div class="k">하루 필요 열량 (DER)</div><div class="v">' + c.der + '<small>kcal</small></div>' +
-      '<div class="u">' + c.derRange[0] + '~' + c.derRange[1] + ' kcal · ' + esc(c.formula) + '</div></div>' +
-      '<div class="metric"><div class="k">기초 대사량 (RER)</div><div class="v">' + c.rer + '<small>kcal</small></div><div class="u">가만히 있어도 쓰는 열량</div></div>' +
-      '<div class="metric"><div class="k">하루 물 섭취 목표</div><div class="v">' + c.water + '<small>mL</small></div><div class="u">' + c.waterRange[0] + '~' + c.waterRange[1] + 'mL · 체중 1kg당 ' + (c.species === 'cat' ? 50 : 55) + 'mL</div></div>' +
-      '<div class="metric"><div class="k">간식 허용량 (10%)</div><div class="v">' + c.treatKcal + '<small>kcal</small></div><div class="u">사료 ' + c.foodKcal + 'kcal/100g 기준 약 ' + c.treatGrams + 'g</div></div>' +
-      '<div class="metric"><div class="k">하루 사료량</div><div class="v">' + c.foodGrams + '<small>g</small></div><div class="u">' + c.foodKcal + 'kcal/100g 사료 기준 · 하루 2~3회 나눠서</div></div>' +
+      '<div class="metric hero-m"><div class="k">하루 필요 열량 (DER)</div><div class="v">' + num(c.der) + '<small>kcal</small></div>' +
+      '<div class="u">' + num(c.derRange[0]) + '~' + num(c.derRange[1]) + ' kcal · ' + esc(c.formula) + '</div></div>' +
+      '<div class="metric"><div class="k">기초 대사량 (RER)</div><div class="v">' + num(c.rer) + '<small>kcal</small></div><div class="u">가만히 있어도 쓰는 열량</div></div>' +
+      '<div class="metric"><div class="k">하루 물 섭취 목표</div><div class="v">' + num(c.water) + '<small>mL</small></div><div class="u">' + num(c.waterRange[0]) + '~' + num(c.waterRange[1]) + 'mL · 체중 1kg당 ' + (c.species === 'cat' ? 50 : 55) + 'mL</div></div>' +
+      '<div class="metric"><div class="k">간식 허용량 (10%)</div><div class="v">' + num(c.treatKcal) + '<small>kcal</small></div><div class="u">사료 ' + c.foodKcal + 'kcal/100g 기준 약 ' + num(c.treatGrams) + 'g</div></div>' +
+      '<div class="metric"><div class="k">하루 사료량</div><div class="v">' + num(c.foodGrams) + '<small>g</small></div><div class="u">' + c.foodKcal + 'kcal/100g 사료 기준 · 하루 2~3회 나눠서</div></div>' +
       '<div class="metric"><div class="k">적용 계수</div><div class="v">×' + c.factor + '</div><div class="u">BCS 보정 ×' + c.bcsMult + ' · ' + (c.stage === 'puppy' ? '성장기' : c.stage === 'junior' ? '성장 후기' : c.stage === 'senior' ? '노령' : '성체') + '</div></div>';
     $('#calNotes').innerHTML = c.notes.map(function (n) { return '<li>' + esc(n) + '</li>'; }).join('');
     window.__lastCal = c;
