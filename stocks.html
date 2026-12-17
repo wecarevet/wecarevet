@@ -615,6 +615,24 @@ body.pkopen{overflow:hidden}
   <!-- ── 2. 내 포트폴리오 ── -->
   <section id="tab-port" class="hide">
     <div id="portSummary"></div>
+    <div class="card pad" style="margin-bottom:12px" id="portTaxCard">
+      <div class="h2">배당 · 양도세 · 금융소득 자동 계산</div>
+      <div class="frm" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <div>
+          <label for="cgRealized">올해 이미 실현한 해외주식 양도차익</label>
+          <input id="cgRealized" type="number" inputmode="numeric" min="0" step="10" value="0" placeholder="예: 500 (만원)">
+        </div>
+        <div>
+          <label for="finInterest">올해 이자소득</label>
+          <input id="finInterest" type="number" inputmode="numeric" min="0" step="10" value="0" placeholder="예: 120 (만원)">
+        </div>
+      </div>
+      <label class="note" style="display:flex;gap:8px;align-items:center;margin:10px 0 0;cursor:pointer">
+        <input type="checkbox" id="cgSellAll" checked style="width:auto;margin:0">
+        <span>보유 중인 <b>해외주식</b>을 전부 매도했다고 가정 (평가손익 기준)</span>
+      </label>
+      <div id="portTaxBox"></div>
+    </div>
     <div class="card pad" style="margin-bottom:12px">
       <div class="h2">보유 종목</div>
       <div id="holdList"></div>
@@ -1415,12 +1433,12 @@ body.pkopen{overflow:hidden}
   }
 
   /* ── 렌더 ── */
-  function renderAll(){ renderBoard(); renderSummary(); renderPort(); }
+  function renderAll(){ renderBoard(); renderSummary(); renderPort(); try{ if(window.PORT_TAX) window.PORT_TAX.render(); }catch(e){} }
 
   /* ── 허브 연동 ── */
   window.STOCKS_BOARD = {
     items: ITEMS, bySym: BY, fx: FX,
-    open: openSheet, render: renderAll,
+    open: openSheet, render: renderAll, rows: holdRows,
     has: sym => !!BY[sym]
   };
   function etfOf(sym){
@@ -2914,6 +2932,7 @@ window.ETF_API = {
     requestAnimationFrame(function(){
       try{
         if(name === 'port' && window.STOCKS_BOARD) window.STOCKS_BOARD.render();
+        if(name === 'port' && window.PORT_TAX) window.PORT_TAX.render();
         if(name === 'backtest'){
           if(typeof renderCharts === 'function') renderCharts();
           if(typeof renderCmpChart === 'function') renderCmpChart();
@@ -3045,6 +3064,169 @@ window.ETF_API = {
   /* ── 첫 진입 ── */
   var h0 = ALIAS[(location.hash || '').replace('#','')] || (location.hash || '').replace('#','');
   if(TABS.includes(h0) && h0 !== 'board') setTab(h0, {silent:true});
+})();
+</script>
+<script>
+/* ============================================================================
+   포트폴리오 자동 계산 (2026-12-17)
+   ----------------------------------------------------------------------------
+   · 보유 수량·평단(localStorage) + stocks.json 시세·환율 → 원화 평가손익
+   · 1~12월 월별 배당: 종목별 실제 배당 월(백테스트 ETF 데이터 d[])이 있으면 그대로,
+     없으면(개별 주식 등) 연 배당을 12개월 균등 추정으로 표시
+   · 해외주식 양도소득세: 연 250만원 기본공제 → 22%(소득세 20% + 지방세 2%)
+   · 금융소득 2,000만원 게이지: 배당 + 이자
+   개인 입력값은 전부 이 기기 localStorage 에만 저장된다.
+   ========================================================================== */
+(function(){
+  var KEY = 'wcv.stocks.tax.v1';
+  function load(){
+    var o = {realized:0, interest:0, sellAll:true};
+    try{ var raw = localStorage.getItem(KEY); if(raw) o = Object.assign(o, JSON.parse(raw)||{}); }catch(e){}
+    return o;
+  }
+  function save(){ try{ localStorage.setItem(KEY, JSON.stringify(ST)); }catch(e){} }
+  var ST = load();
+
+  function rows(){ try{ return (window.STOCKS_BOARD && window.STOCKS_BOARD.rows) ? window.STOCKS_BOARD.rows() : []; }catch(e){ return []; } }
+  function fxOf(it){ return (it && it.cur === 'KRW') ? 1 : ((window.STOCKS_BOARD && window.STOCKS_BOARD.fx) || 1350); }
+  function calmOf(sym){
+    try{ if(typeof CALM !== 'undefined' && CALM && CALM[sym]) return CALM[sym]; }catch(e){}
+    return null;
+  }
+  /* 12개월치 1주당 배당 (종목 통화) */
+  function monthPlan(r){
+    var cm = calmOf(r.sym);
+    if(cm){
+      var a = cm.slice(1);
+      if(a.some(function(v){ return v > 0; })) return {arr:a, src:'실적' };
+    }
+    var d = (r.it && r.it.divAmt) ? +r.it.divAmt : 0;
+    if(d > 0) return {arr:new Array(12).fill(d/12), src:'균등 추정'};
+    return {arr:new Array(12).fill(0), src:'배당 없음'};
+  }
+  function fmtKRW(v){
+    if(v == null || !isFinite(v)) return '–';
+    var neg = v < 0, a = Math.abs(v), body;
+    if(a >= 1e8) body = (a/1e8).toFixed(2) + '억';
+    else if(a >= 1e4) body = Math.round(a/1e4).toLocaleString('ko-KR') + '만';
+    else body = Math.round(a).toLocaleString('ko-KR');
+    return (neg?'-':'') + '₩' + body;
+  }
+  function fmtSigned(v){ return (v>0?'+':'') + fmtKRW(v); }
+
+  function render(){
+    var box = document.getElementById('portTaxBox');
+    if(!box) return;
+    bindOnce();
+    var rs = rows();
+    if(!rs.length){
+      box.innerHTML = '<p class="note" style="margin:12px 0 0">보유 종목을 넣으면 월별 배당·양도세·금융소득이 여기에 자동으로 계산됩니다.</p>';
+      return;
+    }
+    /* ── 1) 월별 배당 ── */
+    var m = new Array(12).fill(0);
+    var per = rs.map(function(r){
+      var fx = fxOf(r.it), plan = monthPlan(r);
+      var arr = plan.arr.map(function(x){ return x * r.qty * fx; });
+      arr.forEach(function(v,i){ m[i] += v; });
+      return {r:r, arr:arr, annual:arr.reduce(function(a,b){return a+b;},0), src:plan.src};
+    });
+    var annual = m.reduce(function(a,b){ return a+b; }, 0);
+    var maxM = Math.max.apply(null, m.concat([1]));
+    var peak = m.indexOf(maxM) + 1;
+    var nowMo = new Date().getMonth() + 1;
+    var taxRate = 0.154;                       /* 배당소득세 15.4% (소득세 14% + 지방 1.4%) */
+
+    var calHtml = '<div class="cal" style="margin-top:12px">' + m.map(function(v,i){
+      var mo = i+1, h = v > 0 ? 3 + (v/maxM)*66 : 2;
+      return '<div class="col ' + (v>0.5?'':'zero') + ' ' + (mo===nowMo?'now':'') + '" title="' + mo + '월 · ' + fmtKRW(v) + '">'
+        + '<div class="vv">' + (v >= 10000 ? fmtKRW(v).replace('₩','') : '') + '</div>'
+        + '<div class="bar" style="height:' + h.toFixed(1) + '%"></div>'
+        + '<div class="lb">' + mo + '월</div></div>';
+    }).join('') + '</div>';
+
+    var tableHtml = '<div class="tw" style="margin-top:14px"><table><thead><tr><th>종목</th><th>수량</th><th>연 배당(세전)</th><th>월별</th><th>배당 월</th></tr></thead><tbody>'
+      + per.map(function(x){
+        var r = x.r;
+        var ms = x.arr.map(function(v,i){ return v>0.5 ? i+1 : 0; }).filter(Boolean);
+        var badges = x.arr.map(function(v){ return '<i class="' + (v>0.5?'on':'') + '"></i>'; }).join('');
+        var mtxt = !ms.length ? '–' : (ms.length === 12 ? '매월' : ms.join('·'));
+        return '<tr><td><b>' + (r.it ? r.it.kr : r.sym) + '</b><div class="sub">' + r.sym + ' · ' + x.src + '</div></td>'
+          + '<td>' + (Math.round(r.qty*100)/100).toLocaleString('ko-KR') + '주</td>'
+          + '<td>' + fmtKRW(x.annual) + '</td>'
+          + '<td><span class="mbs">' + badges + '</span></td>'
+          + '<td>' + mtxt + '</td></tr>';
+      }).join('') + '</tbody></table></div>'
+      + '<p class="fine" style="margin:10px 0 0">배당 월은 백테스트 ETF 데이터의 최근 12개월 실제 지급월을 그대로 씁니다. 개별 주식처럼 월별 실적이 없으면 연 배당을 12개월 균등 추정으로 표시합니다(실제 지급월과 다를 수 있음).</p>';
+
+    /* ── 2) 해외주식 양도소득세 ── */
+    var us = rs.filter(function(r){ return r.it && r.it.mkt === 'US'; });
+    var usPnl = us.reduce(function(s,r){ return s + (r.pnl != null ? r.pnl : 0); }, 0);
+    var usVal = us.reduce(function(s,r){ return s + (r.value || 0); }, 0);
+    var realized = (+ST.realized || 0) * 1e4;
+    var base = realized + (ST.sellAll ? usPnl : 0);
+    var DEDUCT = 2500000, CR = 0.22;
+    var taxable = Math.max(0, base - DEDUCT);
+    var tax = Math.round(taxable * CR);
+    var eff = base > 0 ? tax / base * 100 : 0;
+    var krPnl = rs.filter(function(r){ return r.it && r.it.mkt !== 'US'; }).reduce(function(s,r){ return s + (r.pnl||0); }, 0);
+
+    var cgHtml = '<div class="h2" style="margin-top:20px">해외주식 양도소득세 (2026년 귀속)</div>'
+      + '<div class="mgrid" style="margin-top:10px">' + [
+        {k:'해외주식 평가손익', v:fmtSigned(usPnl), cls: usPnl>0?'up':'dn', s:'보유 ' + us.length + '종목 · ' + fmtKRW(usVal)},
+        {k:'올해 실현 손익', v:fmtSigned(realized), cls: realized>0?'up':'', s: ST.sellAll?'+ 보유분 전부 매도 가정':'보유분 미실현'},
+        {k:'과세표준', v:fmtKRW(taxable), s:'기본공제 250만원 차감 후'},
+        {k:'예상 세액 (22%)', v:fmtKRW(tax), cls:'hl', s: base>0 ? ('세전 이익 대비 ' + eff.toFixed(1) + '%') : '과세 대상 없음'}
+      ].map(function(t){
+        return '<div class="mtile ' + (t.cls||'') + '"><div class="k">' + t.k + '</div><div class="v">' + t.v + '</div><div class="s">' + t.s + '</div></div>';
+      }).join('') + '</div>'
+      + '<p class="fine" style="margin:10px 0 0">연 <b>250만원</b> 기본공제 후 <b>22%</b>(소득세 20% + 지방소득세 2%)가 과세됩니다. 손실 종목은 이익과 <b>통산</b>되고, 집계는 매매 체결일이 아니라 <b>결제일</b> 기준입니다. 국내 상장 주식·ETF 양도차익은 대주주 요건이 아니면 과세 대상이 아닙니다'
+      + (Math.abs(krPnl)>0 ? ' (현재 국내분 평가손익 ' + fmtSigned(krPnl) + ')' : '') + '.</p>';
+
+    /* ── 3) 금융소득 2,000만 게이지 ── */
+    var interest = (+ST.interest || 0) * 1e4;
+    var fin = annual + interest;
+    var CAP = 20000000;
+    var pin = Math.max(0, Math.min(100, fin / CAP * 100));
+    var gauge = '<div class="h2" style="margin-top:20px">금융소득 2,000만원 체크</div>'
+      + '<div class="gauge" style="margin-top:10px">'
+      + '<div class="hd"><span>배당 ' + fmtKRW(annual) + ' + 이자 ' + fmtKRW(interest) + '</span><b style="color:' + (fin>CAP?'#ff8fa3':'#8fe3c0') + '">' + fmtKRW(fin) + ' / 2,000만</b></div>'
+      + '<div class="track"><div class="fill" style="width:' + pin.toFixed(1) + '%;background:linear-gradient(90deg,#37e0b266,' + (fin>CAP?'#ff8fa3':'#37e0b2') + ')"></div>'
+      + '<span class="mk" style="left:calc(50% - 1px)"></span><span class="mk" style="left:calc(100% - 1px)"></span></div>'
+      + '<div class="scale"><i style="left:50%">1,000만</i><i style="left:100%">2,000만</i></div></div>'
+      + '<p class="fine" style="margin:10px 0 0">' + (fin>CAP
+          ? '이자·배당 합계가 <b>2,000만원을 넘습니다</b> — 초과분은 근로·사업소득과 합산해 <b>종합과세</b>되고, 다음 해 건강보험료(소득 기준)도 오릅니다.'
+          : '이자·배당 합계가 2,000만원 이하면 배당소득세 <b>15.4%</b> 원천징수로 끝나고 종합과세 대상이 아닙니다.')
+        + ' 배당은 세전(총액) 기준입니다.</p>';
+
+    box.innerHTML = '<div class="mgrid" style="margin-top:12px">' + [
+      {k:'연 배당 (세전)', v:fmtKRW(annual), cls:'hl', s:'월 평균 ' + fmtKRW(annual/12)},
+      {k:'세후 연 배당', v:fmtKRW(annual*(1-taxRate)), s:'배당소득세 15.4% 차감'},
+      {k:'가장 큰 달', v: peak + '월', s: fmtKRW(maxM)},
+      {k:'월평균 수령', v:fmtKRW(annual*(1-taxRate)/12), s:'세후 · 12개월 환산'}
+    ].map(function(t){
+      return '<div class="mtile ' + (t.cls||'') + '"><div class="k">' + t.k + '</div><div class="v">' + t.v + '</div><div class="s">' + t.s + '</div></div>';
+    }).join('') + '</div>' + calHtml + tableHtml + cgHtml + gauge;
+  }
+
+  var bound = false;
+  function bindOnce(){
+    if(bound) return;
+    var rz = document.getElementById('cgRealized'), fi = document.getElementById('finInterest'), ck = document.getElementById('cgSellAll');
+    if(!rz || !fi || !ck) return;
+    bound = true;
+    rz.value = ST.realized || '';
+    fi.value = ST.interest || '';
+    ck.checked = !!ST.sellAll;
+    function upd(){ ST.realized = +rz.value || 0; ST.interest = +fi.value || 0; ST.sellAll = !!ck.checked; save(); render(); }
+    rz.addEventListener('input', upd);
+    fi.addEventListener('input', upd);
+    ck.addEventListener('change', upd);
+  }
+
+  window.PORT_TAX = {render: render, state: function(){ return ST; }};
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', render);
+  else setTimeout(render, 0);
 })();
 </script>
 </body>

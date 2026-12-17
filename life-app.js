@@ -271,6 +271,30 @@
     $('rEff').textContent = '매출 대비 ' + (num(S.clinic.rev) > 0 ? (c.all / num(S.clinic.rev) * 100).toFixed(1) : '0') + '%';
     var rest = c.all - Math.round(c.det * 0.5);
     $('rRest').textContent = (S.clinic.faithful ? '6/30' : '5/31') + ' 납부 ≈ ' + won(rest);
+    /* 기납부세액 차액 — 신고 때 더 낼 돈인지 돌려받을 돈인지 한 줄로 */
+    var paidNow = num(S.clinic.interim);
+    var diff = c.all - paidNow;
+    var dEl = $('rDiff'), dNote = $('rDiffNote');
+    if (dEl) {
+      if (!c.all && !paidNow) {
+        dEl.textContent = '—';
+        dEl.style.color = '';
+        if (dNote) dNote.textContent = '매출·경비를 넣으면 계산됩니다';
+      } else if (diff > 0) {
+        dEl.textContent = '추가 ' + won(diff);
+        dEl.style.color = 'var(--warn)';
+        if (dNote) dNote.textContent = (S.clinic.faithful ? '6/30' : '5/31') + '까지 납부 · 기납부 ' + won(paidNow);
+      } else if (diff < 0) {
+        dEl.textContent = '환급 ' + won(-diff);
+        dEl.style.color = 'var(--up)';
+        if (dNote) dNote.textContent = '기납부가 더 많습니다 · 경정청구·환급 대상';
+      } else {
+        dEl.textContent = '0원';
+        dEl.style.color = '';
+        if (dNote) dNote.textContent = '기납부와 결정세액이 같습니다';
+      }
+      var pEl = $('rPaid'); if (pEl) pEl.textContent = paidNow ? won(paidNow) : '0원';
+    }
     $('faithBadge').textContent = S.clinic.faithful ? '성실신고' : '일반신고';
     $('faithBadge').className = 'badge' + (S.clinic.faithful ? '' : ' ghost');
 
@@ -418,7 +442,54 @@
     if (it.mo && rec.d) { out.dueDate = plusMonths(rec.d, it.mo); out.dayLeft = daysTo(out.dueDate); }
     return out;
   }
+  /* 차량 D-day 요약 — 보험 만기 + 가장 임박한 정비·소모품 3건 */
+  function renderCarDday() {
+    var box = $('carDday');
+    if (!box) return;
+    var rows = [];
+    var c = S.car;
+    if (c.insDue) {
+      var d1 = daysTo(c.insDue);
+      rows.push({ t: '자동차보험 만기', d: dotDate(c.insDue), left: d1, s: d1 < 0 ? (-d1) + '일 지남' : (d1 === 0 ? '오늘 만기' : ddText(d1)), hot: d1 <= 30, note: c.name || '' });
+    } else {
+      rows.push({ t: '자동차보험 만기', d: '미입력', left: null, s: '만기일을 넣어주세요', hot: false, note: '' });
+    }
+    var items = maintItems(), list = [];
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i], st = maintState(it);
+      if (st.dayLeft === null && st.kmLeft === null) continue;
+      var score = 1e9;
+      if (st.dayLeft !== null) score = Math.min(score, st.dayLeft);
+      if (st.kmLeft !== null) score = Math.min(score, st.kmLeft / 40);   /* 하루 40km 가정 */
+      list.push({ it: it, st: st, score: score });
+    }
+    list.sort(function (a, b) { return a.score - b.score; });
+    if (!list.length) {
+      /* 기록이 없으면 자주 챙기는 항목 3개를 '기록 없음'으로 보여 준다 */
+      for (var z = 0; z < Math.min(3, items.length); z++) {
+        rows.push({ t: items[z].n, d: '', left: null, s: '기록 없음', hot: false, note: items[z].sp || '' });
+      }
+    }
+    for (var j = 0; j < Math.min(3, list.length); j++) {
+      var x = list[j], ss = [];
+      if (x.st.dayLeft !== null) ss.push(x.st.dayLeft < 0 ? (-x.st.dayLeft) + '일 지남' : ddText(x.st.dayLeft));
+      if (x.st.kmLeft !== null) ss.push(Math.round(x.st.kmLeft).toLocaleString('ko-KR') + 'km 남음');
+      rows.push({
+        t: x.it.n, d: x.st.dueDate ? dotDate(x.st.dueDate) : '', left: x.st.dayLeft,
+        s: ss.join(' · ') || '기록 없음', hot: (x.st.dayLeft !== null && x.st.dayLeft <= 30) || (x.st.kmLeft !== null && x.st.kmLeft <= 500),
+        note: x.it.sp || ''
+      });
+    }
+    box.innerHTML = rows.map(function (r) {
+      var cls = r.hot ? ' style="border-color:rgba(255,180,80,.45);background:rgba(255,180,80,.07)"' : '';
+      return '<div style="display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:6px"' + cls + '>'
+        + '<div style="flex:1;min-width:0"><b style="font-size:13px">' + r.t + '</b>'
+        + '<div class="sub" style="font-size:11px">' + (r.note ? r.note + ' · ' : '') + (r.d || '') + '</div></div>'
+        + '<div style="text-align:right;flex:0 0 auto"><b style="font-size:14px;color:' + (r.hot ? 'var(--warn)' : 'var(--txt)') + '">' + r.s + '</b></div></div>';
+    }).join('');
+  }
   function renderCar() {
+    try { renderCarDday(); } catch (e) {}
     var c = S.car;
     $('carTitle').textContent = c.name || '내 차';
     $('carFuelShow').textContent = FUEL[c.fuel] || '—';

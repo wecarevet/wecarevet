@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <meta name="theme-color" content="#0a0b0e">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<title>LoL 매니저 34 · LoL Esports Manager</title>
+<title>LoL 매니저 35 · LoL Esports Manager</title>
 <style>
 /* ===== LCK Manager — esports dark UI ===== */
 :root{
@@ -5848,6 +5848,15 @@ function b4ItemPlan(side,role){
   }
   return plan.slice(0,6);
 }
+/* CS 1개당 골드 — 실제 값(위키 V26.01): 라인 웨이브 평균 18.7~19.2G/CS,
+   정글 캠프 1개 = 4CS · 90~130G → 27G/CS
+   V35 — 정글러가 1코어를 16분 넘게 늦게 사던 원인: 캠프를 라인 미니언과 같은 25G 로 계산해
+   정글 골드를 약 25% 적게 줬다. */
+function b4CsGold(role){ return role==='JGL'?27:19; }
+/* 패시브 골드 — 실제 값: 1:05 부터 10초당 20.4G (2.04G/초) */
+function b4PassiveGold(sec){ return 20.4/10*Math.max(0,(Number(sec)||0)-65); }
+/* 서폿템 수입 — 서폿은 CS 대신 서폿 아이템으로 골드를 번다 (상한 1,000G) */
+function b4SupShare(){ return 0.7; }
 /* 챔피언이 벌어들인 골드 (CS·킬·어시스트·시간) — 소비한 골드는 빼고 계산 */
 function b4Gold(side,role){
   let cs=0,k=0,a=0;
@@ -5857,8 +5866,15 @@ function b4Gold(side,role){
   }catch(e){}
   let sec=0;
   try{ sec=(typeof mmGameSec==='function')?mmGameSec():((M&&M.sec)||0); }catch(e){ sec=(M&&M.sec)||0; }
-  const passive=500+Math.max(0,sec)*2.9;
-  return Math.round(passive+cs*25+k*320+a*150);
+  const passive=500+b4PassiveGold(sec);
+  /* 포탑 방패 채굴 골드 — 캔 챔피언 몫 (V3416P.byRole) */
+  let plate=0;
+  try{ plate=((typeof V3416P!=='undefined'&&V3416P.byRole&&V3416P.byRole[side])||{})[role]||0; }catch(e){ plate=0; }
+  let sup=0;
+  if(role==='SUP'){
+    try{ sup=Math.round(((M&&M.supGold&&M.supGold[side])||0)*b4SupShare()); }catch(e){ sup=0; }
+  }
+  return Math.round(passive+cs*b4CsGold(role)+k*320+a*150+sup+plate);
 }
 function b4ItemState(){
   if(!M) return null;
@@ -5871,20 +5887,46 @@ function b4ItemOf(side,role){
   if(!st[side][role]) st[side][role]={bought:[],spent:0,pow:1,at:null};
   return st[side][role];
 }
+/* 구매 순서 — V35: 1코어를 신발보다 먼저 산다.
+   실제 프로 빌드도 1코어(전설 아이템)를 먼저 완성하고 그 뒤에 2티어 신발을 올린다.
+   예전엔 신발(900~1,200G)을 먼저 사느라 1코어가 4분 가까이 늦었다. */
+function b4ItemOrder(side,role){
+  const plan=b4ItemPlan(side,role)||[];
+  const idx=plan.map(function(_,i){ return i; });
+  const core1=idx.filter(function(i){ return plan[i].kind==='core1'; })[0];
+  const boots=idx.filter(function(i){ return plan[i].kind==='boots'; })[0];
+  const rest=idx.filter(function(i){ return i!==core1&&i!==boots; });
+  const out=[];
+  if(core1!=null) out.push(core1);          /* 1코어 먼저 */
+  if(boots!=null) out.push(boots);          /* 그다음 신발 */
+  return out.concat(rest);
+}
+function b4BoughtOf(st,kind){
+  const a=(st&&st.bought)||[];
+  for(let i=0;i<a.length;i++){ if(a[i]&&a[i].kind===kind) return a[i]; }
+  return null;
+}
 /* 아직 안 산 다음 코어템 — 살 수 있는지·언제쯤인지 함께 돌려준다 */
 function b4ItemNext(side,role){
   const st=b4ItemOf(side,role); if(!st) return null;
   const plan=b4ItemPlan(side,role);
-  if(st.bought.length>=plan.length) return null;
-  const next=plan[st.bought.length];
+  const order=b4ItemOrder(side,role);
+  let next=null;
+  for(let i=0;i<order.length;i++){
+    const p=plan[order[i]];
+    if(p&&!b4BoughtOf(st,p.kind)){ next=p; break; }
+  }
+  if(!next) return null;
   const gold=b4Gold(side,role)-(st.spent||0);
   return {item:next,gold:gold,afford:gold>=next.price,left:Math.max(0,next.price-gold)};
 }
 /* 골드 스파이크 귀환 판단 — 피가 멀쩡해도 템 살 돈이 모이면 본진에 다녀온다
-   · 신발 04:00~ / 코어1 09:00~ / 코어2 14:00~ / 코어3 19:00~ 이후 구매 가능 */
+   · 신발 05:00~ / 코어1 10:00~ / 코어2 15:00~ / 코어3 19:00~ 이후 구매 가능
+   V35 — 1코어 10분: 실제 프로 경기 1코어 완성 타이밍(10~13분)에 맞춘다.
+   (9분 게이트에서는 골드가 먼저 모여 9분대에 사버려 상단이 9.3분까지 내려갔다) */
 const B4_SPIKE_MIN_CS={boots:0,core1:0,core2:0,core3:0};
 function b4ItemSpikeMin(role,kind){
-  const at={boots:4,core1:9,core2:14,core3:19,core4:21,core5:24};
+  const at={boots:5,core1:10,core2:15,core3:19,core4:21,core5:24};
   return (at[kind]==null?27:at[kind])*60;
 }
 function b4ItemRecallWant(side,role,sec){
@@ -5920,8 +5962,14 @@ function b4ItemBuy(side,role,force){
   if(!M) return null;
   const st=b4ItemOf(side,role); if(!st) return null;
   const plan=b4ItemPlan(side,role);
+  const order=b4ItemOrder(side,role);
+  let next=null;
+  for(let i=0;i<order.length;i++){
+    const p=plan[order[i]];
+    if(p&&!b4BoughtOf(st,p.kind)){ next=p; break; }
+  }
+  if(!next) return null;
   if(st.bought.length>=plan.length) return null;
-  const next=plan[st.bought.length];
   const gold=b4Gold(side,role)-(st.spent||0);
   if(!force&&gold<next.price) return null;
   const rec={id:next.id,kind:next.kind,price:next.price,name:b4ItemName(next.id),
@@ -6021,7 +6069,7 @@ function b4ItemPanelHTML(side,role){
     <div class="tiny" style="font-weight:800">🛒 코어템 빌드 · 보유 골드 ${gold.toLocaleString()}G</div>
     <div class="stack" style="gap:3px;margin-top:4px">
       ${plan.map((p,i)=>{
-        const b=have[i];
+        const b=(have||[]).filter(function(x){ return x&&x.kind===p.kind; })[0];
         return `<div class="b4row ${b?'on':''}">
           <span class="b4k">${p.kind==='boots'?'신발':('코어'+(i+1))}</span>
           <b>${esc(b?b.name:b4ItemName(p.id))}</b>
@@ -22982,7 +23030,10 @@ function mmMinionCombatStep(sec,dsec){
         const p=pathPt(b);
         const d=Math.hypot(p[0]+b.off-u.x,p[1]+b.off-u.y);
         /* 정글러는 지나가면서 가끔만 라인 미니언을 먹는다 (라인 세금 과다 방지) */
-        const atkR=(role==='JGL')?0.045:(mmUnitRanged(u)?0.058:0.038);
+        /* V35 — 막타 사거리: 라인에 서 있는 챔피언은 웨이브 전체(0.085)를 정리한다.
+           예전 0.058/0.038 은 웨이브 한가운데 선 챔피언도 대부분 막타를 놓쳐
+           프로 선수 CS 가 분당 2~4개(실제 9~10개)로 찍혔다 → 골드·코어템이 4분 가까이 늦었다. */
+        const atkR=(role==='JGL')?0.070:(mmUnitRanged(u)?0.085:0.075);
         if(d>atkR) continue;
         if(b.hp<bestHp-0.01||(Math.abs(b.hp-bestHp)<=0.01&&d<bd)){ bestHp=b.hp; bd=d; best=b; }
       }
@@ -32421,7 +32472,11 @@ function v6RecallCtx(side,role,u){
     });
   }catch(e){}
   const fightNow=!!(M.fightAt&&(m-M.fightAt.min)<=1);
-  const objFightNow=!!(M.objMacro&&Math.abs((M.objMacro.at||-9)-m)<=1);
+  /* V35 — '오브젝트 한타 중'은 스폰 시각 ±40초로 좁힌다.
+     예전엔 분 단위 ±1분(사실상 3분)이라 9~13분 내내 objFightNow 가 켜져 있었고,
+     템 살 돈이 모여도 골드 스파이크 귀환이 매 프레임 4초씩 미뤄져
+     13분 오브젝트 콜까지 아무도 정비하러 가지 못했다. */
+  const objFightNow=!!(M.objMacro&&Math.abs(((M.objMacro.at||-9)*60)-sec)<=40);
   let greedy=false;
   try{
     const p=S.players[(lineupAt(side,role)||{}).name];
@@ -32505,7 +32560,7 @@ function v6RecallLogic(now){
         const sp=u.recallSpot||[u.x,u.y];
         const atSpot=Math.hypot(u.x-sp[0],u.y-sp[1])<0.045;
         MM.tgt[k]={x:sp[0],y:sp[1]};
-        if(c.enemyDist<0.22||pct<=0.04||!atSpot){
+        if(c.enemyDist<0.11||pct<=0.04||!atSpot){
           u.recallT=null; u.recallCd=t+2500; u.mode='recallWalk';
           if(typeof mmAddFx==='function') mmAddFx({type:'burst',x:u.x,y:u.y,col:'#ff6b84',life:520,label:'CANCEL'});
           return;
@@ -32536,7 +32591,9 @@ function v6RecallLogic(now){
         const spike=(pct>0.30&&m>=2&&typeof b4ItemRecallWant==='function')?b4ItemRecallWant(side,role,gsec):null;
         if(!spike){ u.recallWalk=false; u.recallSpot=null; return; }
         /* 라인·로테이션·정글 동선 중인 유닛만 골드 스파이크 귀환 (스플릿·오브젝트 대기는 그대로 둔다) */
-        const okMode=(u.mode==='lane'||u.mode==='rotate'||u.mode==='jungle'||u.mode==='defend');
+        /* V35 — 스플릿·공성·후퇴 중에도 템 살 돈이 모이면 정비하러 간다.
+           (교전·다이브 중에만 미룬다) */
+        const okMode=(u.mode!=='fight'&&u.mode!=='dive'&&u.mode!=='recall'&&u.mode!=='recallWalk'&&u.mode!=='gank'&&u.mode!=='obj'&&u.mode!=='backdoor');
         if(!okMode){ return; }
         /* 웨이브를 밀어넣었거나, 라인에 웨이브가 있고 우리 타워로 몰리지 않을 때 귀환 */
         let waveOk=c.wavePushed;
@@ -32551,12 +32608,18 @@ function v6RecallLogic(now){
             waveOk=(lm>=2);
           }catch(e){ waveOk=false; }
         }
-        if(!waveOk&&!(c.objIn>0&&c.objIn<=35)){ u.recallWalk=false; u.recallSpot=null; return; }
+        /* V35 — 골드 스파이크 귀환은 웨이브가 우리 쪽으로 몰릴 때만 미룬다.
+           (예전엔 '라인 한복판에 우리 미니언 2기'까지 요구해, 템 살 돈이 모여도
+            귀환 창을 몇 분씩 놓쳤다 → 1코어가 13~14분으로 밀렸다) */
+        if(c.waveAtMyTower&&!(c.objIn>0&&c.objIn<=35)){ u.recallWalk=false; u.recallSpot=null; return; }
         if((u.recallCd||0)>t) return;
         if(c.objFightNow||(c.objIn>0&&c.objIn<=25)){ u.recallCd=t+4000; return; }
-        /* 이미 아군 진영 + 주변에 적이 없으면 그 자리에서 바로 B (라인에 서서 정비) */
+        /* 이미 아군 진영 + 주변에 적이 없으면 그 자리에서 바로 B (라인에 서서 정비)
+           V35 — 적 챔피언이 바로 붙어 있을 때만(0.12) 귀환을 미룬다.
+           예전 0.22 는 라인전 중인 상대(정상 0.1~0.2)까지 '위험'으로 봐서,
+           템 살 돈이 모여도 10~13분 내내 귀환을 못 하고 13분 오브젝트 콜 때나 다녀왔다. */
         const ownHalf=(typeof v6OwnSafeHalf==='function')?v6OwnSafeHalf(side,u.x,u.y):true;
-        if(ownHalf&&c.enemyDist>=0.22){
+        if(ownHalf&&c.enemyDist>=0.12){
           u.itemSpike=spike.item.kind;
           u.recallT={end:t+3600,total:3600};
           u.recallSpot=[u.x,u.y]; u.recallWalk=false; u.mode='recall';
@@ -32564,14 +32627,14 @@ function v6RecallLogic(now){
           return;
         }
         const ispot=v6SafeRecallPoint(side,role);
-        const isafe=!v6EnemyNearPoint(side,ispot[0],ispot[1],0.22)&&v6OwnSafeHalf(side,ispot[0],ispot[1]);
+        const isafe=!v6EnemyNearPoint(side,ispot[0],ispot[1],0.16)&&v6OwnSafeHalf(side,ispot[0],ispot[1]);
         if(Math.hypot(u.x-ispot[0],u.y-ispot[1])>0.035||!isafe){
           const dest=isafe?ispot:MM_NEXUS[side];
           u.recallSpot=dest; u.recallWalk=true; u.mode='recallWalk';
           MM.tgt[k]={x:dest[0],y:dest[1]};
           return;
         }
-        if(c.enemyDist<0.22){ u.recallCd=t+1500; return; }
+        if(c.enemyDist<0.12){ u.recallCd=t+1500; return; }
         u.itemSpike=spike.item.kind;
         u.recallT={end:t+3600,total:3600};
         u.recallSpot=ispot; u.recallWalk=false;
@@ -38914,7 +38977,16 @@ function cloudErrMsg(err){
   if(l.indexOf('email not confirmed')>=0) return '이메일 인증이 필요합니다 (관리자 설정 확인)';
   if(l.indexOf('invalid email')>=0||l.indexOf('unable to validate email')>=0) return '아이디 형식이 올바르지 않습니다';
   if(l.indexOf('rate limit')>=0||l.indexOf('too many')>=0) return '요청이 너무 많습니다 — 잠시 후 다시 시도해 주세요';
-  if(l.indexOf('failed to fetch')>=0||l.indexOf('network')>=0) return '네트워크 오류 — 연결을 확인하고 다시 시도해 주세요';
+  if(l.indexOf('failed to fetch')>=0||l.indexOf('load failed')>=0||l.indexOf('network')>=0||l.indexOf('connection')>=0||l.indexOf('resolve')>=0)
+    return '클라우드 서버에 연결하지 못했습니다 — 서버가 일시정지·삭제되었거나 네트워크가 끊겼을 수 있습니다 (로컬 저장·플레이는 그대로 동작합니다)';
+  /* V35 — Supabase 프로젝트가 일시정지(paused)면 로그인·세이브가 전부 실패한다.
+     원인을 알 수 없는 오류로 보이지 않게, 무엇을 하면 되는지 그대로 알려준다. */
+  if(l.indexOf('paused')>=0||l.indexOf('project is paused')>=0||l.indexOf('is paused')>=0)
+    return '클라우드 서버가 일시정지 상태입니다 — Supabase 대시보드에서 Resume 후 다시 시도해 주세요 (로컬 저장·플레이는 그대로 동작합니다)';
+  if(l.indexOf('service unavailable')>=0||l.indexOf('temporarily unavailable')>=0)
+    return '클라우드 서버가 잠시 응답하지 않습니다 — 잠시 후 다시 시도해 주세요 (로컬 저장은 그대로 동작합니다)';
+  if(String((err&&err.status)||'')==='540'||String((err&&err.status)||'')==='503')
+    return '클라우드 서버가 일시정지·점검 상태입니다 — 잠시 후 다시 시도해 주세요 (로컬 저장은 그대로 동작합니다)';
   if(l.indexOf('row-level security')>=0||l.indexOf('permission')>=0) return '권한 오류 — 다시 로그인해 주세요';
   if(l.indexOf('jwt')>=0||l.indexOf('token')>=0) return '로그인 세션이 만료되었습니다 — 다시 로그인해 주세요';
   return raw.length>120?raw.slice(0,120)+'…':raw;
@@ -38934,7 +39006,12 @@ function cloudFetch(path,opts){
   if(typeof fetch!=='function') return Promise.reject(new Error('이 브라우저에서는 클라우드 기능을 쓸 수 없습니다'));
   const url=CLOUD.url+path;
   const conf={method:opts.method||'GET',headers:opts.headers||cloudAuthHeaders(),body:opts.body?JSON.stringify(opts.body):undefined};
-  return fetch(url,conf).then(function(res){
+  return fetch(url,conf).catch(function(e){
+    /* 네트워크 단절·DNS 실패는 TypeError 로 떨어진다 — 그대로 두면 화면에 'Failed to fetch' 만 뜬다 */
+    const err=new Error((e&&e.message)||'failed to fetch');
+    err.status=0; err.network=true;
+    throw err;
+  }).then(function(res){
     return res.text().then(function(txt){
       let data=null;
       try{ data=txt?JSON.parse(txt):null; }catch(e){ data=txt; }
@@ -39110,6 +39187,25 @@ function cloudAfterLogin(interactive){
   });
 }
 
+/* ---------- 서버 상태 확인 (V35) ----------
+   일시정지·점검·오프라인을 로그인 시도 전에 먼저 알려준다. 실패해도 로컬 플레이는 그대로. */
+function cloudHealth(){
+  if(typeof fetch!=='function') return Promise.resolve({ok:false,msg:'이 브라우저에서는 클라우드 기능을 쓸 수 없습니다'});
+  return fetch(CLOUD.url+'/auth/v1/health',{headers:{'apikey':CLOUD.key},cache:'no-store'})
+    .then(function(res){
+      if(res.ok) return {ok:true,msg:''};
+      return {ok:false,status:res.status,msg:cloudErrMsg({status:res.status,message:'HTTP '+res.status})};
+    })
+    .catch(function(){ return {ok:false,network:true,msg:cloudErrMsg({message:'failed to fetch'})}; });
+}
+let CLOUD_HEALTH={ok:null,msg:'',at:0};
+function cloudHealthRefresh(){
+  return cloudHealth().then(function(h){
+    CLOUD_HEALTH={ok:h.ok,msg:h.msg||'',at:Date.now()};
+    try{ cloudRenderPanel(); }catch(e){}
+    return h;
+  });
+}
 /* ---------- UI 패널 ---------- */
 function cloudStatusText(){
   if(cloudHasSession()){
@@ -39124,6 +39220,7 @@ function cloudPanelHTML(){
     <div class="grab"></div>
     <h3 style="font-size:18px;margin-bottom:4px">☁️ 클라우드 세이브</h3>
     <div class="tiny" style="line-height:1.5;margin-bottom:10px">아이디·비밀번호만 있으면 다른 기기에서도 같은 구단을 이어서 운영할 수 있습니다. 비로그인 로컬 플레이는 그대로 됩니다.</div>
+    ${CLOUD_HEALTH.ok===false?`<div class="cloud-warn" id=\"clHealth\" style="margin:0 0 10px;padding:8px 10px;border-radius:8px;background:rgba(255,120,140,.12);border:1px solid rgba(255,120,140,.35);color:#ffb3c0;font-size:12px;line-height:1.5">⚠️ ${esc(CLOUD_HEALTH.msg||'클라우드 서버에 연결하지 못했습니다')}</div>`:(CLOUD_HEALTH.ok===true?`<div class="tiny" id="clHealth" style="color:#8fd6a8;margin:0 0 10px">🟢 클라우드 서버 정상</div>`:'')}
     ${on?`
       <div class="cloud-box">
         <div class="cloud-who"><b>${esc(cloudName())}</b><span class="tiny">${esc((CLOUD.session&&CLOUD.session.user&&CLOUD.session.user.email)||'')}</span></div>
@@ -39242,8 +39339,17 @@ function cloudUpdateChip(){
 function cloudBoot(){
   cloudLoad();
   if(cloudHasSession()&&cloudSessionExpiring()){
-    cloudRefresh().catch(function(){ cloudClear(); });
+    cloudRefresh().catch(function(err){
+      /* V35 — 서버가 일시정지·오프라인이면 세션을 지우지 않고 이유만 남긴다.
+         (예전엔 조용히 로그아웃돼 '왜 로그인이 풀렸지'가 됐다) */
+      CLOUD.lastErr=cloudErrMsg(err);
+      const net=!!(err&&(err.network||String(err.status||'')==='0'));
+      if(!net&&CLOUD.lastErr.indexOf('일시정지')<0&&CLOUD.lastErr.indexOf('연결하지 못')<0) cloudClear();
+      try{ cloudRenderPanel(); }catch(e){}
+    });
   }
+  /* 패널을 열 때 상태를 먼저 보여주려고 미리 한 번 확인한다 (실패해도 조용히) */
+  try{ cloudHealthRefresh(); }catch(e){}
 }
 
 /* ============================================================================
@@ -46110,10 +46216,10 @@ function v3416Pill(ctx,cx,cy,tw,hgt,bg,border,text,col,font){
 /* ============================================================================
    2. 포탑 방패 (14분 전 1차 포탑 · 5칸 · 칸당 125G)
    ========================================================================== */
-const V3416P={max:5, until:840, gold:125, plates:{}, golds:{me:0,opp:0}, log:[], init:false};
+const V3416P={max:5, until:840, gold:125, plates:{}, golds:{me:0,opp:0}, byRole:{me:{},opp:{}}, log:[], init:false};
 function v3416PKey(side,lane){ return side+'|'+lane; }
 function v3416PlatesReset(){
-  V3416P.plates={}; V3416P.golds={me:0,opp:0}; V3416P.log=[];
+  V3416P.plates={}; V3416P.golds={me:0,opp:0}; V3416P.byRole={me:{},opp:{}}; V3416P.log=[];
   ['me','opp'].forEach(function(side){
     ['TOP','MID','BOT'].forEach(function(l){ V3416P.plates[v3416PKey(side,l)]=V3416P.max; });
   });
@@ -46151,6 +46257,15 @@ function v3416PlateAward(owner,lane,n,left,s){
       });
     }
   }catch(e){}
+  /* V35 — 방패 골드를 캔 챔피언의 개인 골드로 기록한다.
+     (예전엔 팀 골드에만 더해져서 라이너가 방패 3~4칸(375~500G)을 캐도
+      코어템 살 돈 계산에는 한 푼도 안 잡혔다 → 1코어가 그만큼 늦었다) */
+  if(who){
+    try{
+      if(!V3416P.byRole[atk]) V3416P.byRole[atk]={};
+      V3416P.byRole[atk][who]=(V3416P.byRole[atk][who]||0)+gold;
+    }catch(e){}
+  }
   const m=Math.floor((Number(s)||0)/60);
   try{
     if(typeof logEvent==='function'){

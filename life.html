@@ -313,6 +313,10 @@ details.steps[open] summary::before{content:"▾ "}
         <div class="tile gold"><div class="k">지방소득세</div><div class="v sm num" id="rLocal">—</div><div class="d">국세의 10%</div></div>
       </div>
       <div class="sumrow" style="margin-top:10px"><span>총 세금 부담 (국세+지방)</span><b class="num" id="rAll">—</b></div>
+      <div class="tiles" style="margin-top:10px">
+        <div class="tile"><div class="k">기납부세액 (중간예납 등)</div><div class="v sm num" id="rPaid">—</div><div class="d">아래 적립 통장에 입력</div></div>
+        <div class="tile gold"><div class="k">신고 때 차액</div><div class="v sm num" id="rDiff">—</div><div class="d" id="rDiffNote">5/31까지 납부</div></div>
+      </div>
       <div class="row" style="margin-top:4px;justify-content:space-between">
         <span class="sub" id="rEff">매출 대비 —</span>
         <span class="sub" id="rRest">잔액 —</span>
@@ -354,6 +358,15 @@ details.steps[open] summary::before{content:"▾ "}
 
   <!-- ══════════ TAB 2 : 내 차 ══════════ -->
   <section class="pane" id="pane-car">
+
+    <div class="card" id="carDdayCard">
+      <div class="card-h">
+        <span class="ic">⏳</span>
+        <h3>차량 D-day <span class="sub" style="font-weight:600">보험 · 정비 · 소모품</span></h3>
+      </div>
+      <div id="carDday"></div>
+      <p class="hintline">보험 만기일과 정비 기록(마지막 교체 km·날짜)에서 자동으로 계산합니다. 기간과 주행거리 중 먼저 오는 쪽을 보여 줍니다.</p>
+    </div>
 
     <div class="card">
       <div class="card-h">

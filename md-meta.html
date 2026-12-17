@@ -357,6 +357,27 @@ footer .grow{flex:1;line-height:1.3}
       콤보 확률도 카드군별 필요 장수를 정하면 <b>조합 전수 열거</b>로 정확히 나옵니다. 아래 <b>덱 레시피</b>에 카드를 담아 두면 태그(초동·패트랩·관통·호감) 장수가 이 계산기로 한 번에 넘어갑니다.
     </div>
 
+    <div class="sec-h"><h2>📋 덱 리스트 붙여넣기 분석</h2><span class="hint">텍스트 그대로 → 초동·패트랩·호감 자동 분류 → 확률</span></div>
+    <div class="card">
+      <p class="small" style="margin:0 0 8px">덱 리스트를 그대로 붙여넣으세요. <code>3x 증식의 G</code> · <code>하루 우라라 x3</code> · <code>스네이크아이 엑셀 3</code> · <code>2 애쉬 블로섬</code> 같은 형식을 모두 읽습니다. 카드명은 이 페이지가 모은 한글·영문 카드에서 찾습니다.</p>
+      <textarea id="dlText" rows="7" placeholder="3x 증식의 G
+하루 우라라 x3
+스네이크아이 엑셀 3
+1 이펙트 뷰러
+2 멀챠미 푸와로스
+증식의 G 3장"></textarea>
+      <div class="rowline" style="margin-top:8px">
+        <button class="btn gold" id="dlRun" type="button">🔍 분석</button>
+        <button class="btn ghost" id="dlSample" type="button">예시 넣기</button>
+        <button class="btn ghost" id="dlToDeck" type="button">🃏 덱 레시피로 보내기</button>
+        <span class="small" id="dlHint"></span>
+      </div>
+      <div id="dlResult"></div>
+    </div>
+
+    <div class="sec-h"><h2>🛡 티어 덱별 카운터 포인트</h2><span class="hint">언제 어떤 패트랩을 쓰는가 · MDM 티어표 기준</span></div>
+    <div class="card"><div id="chokeBox"></div></div>
+
     <div class="sec-h"><h2>⚙️ 덱 설정</h2><span class="hint" id="calcHint"></span></div>
     <div class="card">
       <div class="rowline">
@@ -1388,6 +1409,293 @@ buildCalcControls();
 renderCalc();
 renderMdmPick();
 renderDeck();
+</script>
+<script>
+/* ============================================================================
+   덱 리스트 붙여넣기 분석기 · 티어 덱 카운터 포인트 (2026-12-17)
+   ----------------------------------------------------------------------------
+   · 여러 형식의 덱 리스트 텍스트를 파싱: "3x 이름" · "이름 x3" · "이름 3" · "3 이름" · "이름 3장"
+   · 카드를 초동 / 패트랩 / 관통 / 호감(말림패)으로 자동 분류하고, 칩을 눌러 직접 수정
+   · 선공 5장 · 후공 6장 기준 다변수 초기하 분포로
+     초동 성공률 · 패트랩 포착률 · 호감패 말림률 · '초동 있고 호감패 없는' 실질 성공률을 계산
+   · 티어표(D.tiers)의 choke 문장을 덱별 카운터 포인트로 정리
+   ========================================================================== */
+(function(){
+  const TAGK = ['초동','패트랩','관통','호감','기타'];
+  const LS_TEXT = 'mdm_dl_v1', LS_TAG = 'mdm_dl_tags_v1';
+  let tagsOv = {};
+  try{ tagsOv = JSON.parse(localStorage.getItem(LS_TAG) || '{}') || {}; }catch(e){ tagsOv = {}; }
+
+  const $id = function(id){ return document.getElementById(id); };
+
+  /* ---------- 파싱 ---------- */
+  function cleanName(s){
+    return String(s||'')
+      .replace(/^\(\d+\)\s*/, '')
+      .replace(/\((?:UR|SR|R|N|ur|sr|r|n)\)/g, '')
+      .replace(/\s+/g, function(m){ return ' '; })
+      .trim();
+  }
+  function splitLine(raw){
+    let s = String(raw||'').trim();
+    if(!s) return null;
+    if(/^(#|\/\/)/.test(s)) return null;
+    s = s.replace(/^[-*•·]\s*/, '').replace(/^\d+[.)]\s+/, function(m){ return m; });
+    let n = null, name = s, m = null;
+    if((m = s.match(/^(\d+)\s*[xX×]\s*(.+)$/))){ n = +m[1]; name = m[2]; }
+    else if((m = s.match(/^[xX×]\s*(\d+)\s*(.+)$/))){ n = +m[1]; name = m[2]; }
+    else if((m = s.match(/^(\d+)\s+(.+)$/))){ n = +m[1]; name = m[2]; }
+    else if((m = s.match(/^(.+?)\s*[xX×]\s*(\d+)$/))){ n = +m[2]; name = m[1]; }
+    else if((m = s.match(/^(.+?)\s+(\d+)\s*장$/))){ n = +m[2]; name = m[1]; }
+    else if((m = s.match(/^(.+?)\s+(\d+)$/))){ n = +m[2]; name = m[1]; }
+    if(n == null){ n = 1; name = s; }
+    name = cleanName(name);
+    if(!name) return null;
+    return {n: Math.max(1, Math.min(3, n)), raw: raw.trim(), name: name};
+  }
+  function resolve(name){
+    const exact = (typeof cardByName === 'function') ? cardByName(name) : null;
+    if(exact) return exact;
+    const low = name.toLowerCase();
+    let best = null, bestScore = 1e9;
+    (D.cards || []).forEach(function(c){
+      const en = String(c.en||'').toLowerCase(), ko = String(c.ko||'').toLowerCase();
+      if(!en && !ko) return;
+      if(ko && (ko === low)){ if(bestScore > 0){ best = c; bestScore = 0; } return; }
+      const hit = (ko && (ko.indexOf(low) >= 0 || low.indexOf(ko) >= 0)) || (en && (en.indexOf(low) >= 0 || low.indexOf(en) >= 0));
+      if(!hit) return;
+      const score = Math.abs((ko || en).length - low.length) + 100;
+      if(score < bestScore){ best = c; bestScore = score; }
+    });
+    return best;
+  }
+
+  /* ---------- 다변수 초기하 — 카드군별 장수 분포를 한 번에 열거 ---------- */
+  function mhStats(N, n, Ks){
+    const den = nCk(N, n);
+    const rest = N - Ks.reduce(function(a,b){ return a+b; }, 0);
+    const out = {pAny:[0,0,0,0], pTwo:[0,0,0,0], coreNoDead:0, anyCore:0, ok:!!den && rest >= 0};
+    if(!out.ok) return out;
+    const m = Ks.length, acc = new Array(m).fill(0), hits = new Array(m).fill(0), two = new Array(m).fill(0);
+    let coreNoDead = 0, anyCore = 0;
+    const walk = function(i, used, w){
+      if(i === m){
+        const left = n - used;
+        if(left < 0 || left > rest) return;
+        const p = w * nCk(rest, left) / den;
+        for(let j = 0; j < m; j++){ if(acc[j] >= 1) hits[j] += p; if(acc[j] >= 2) two[j] += p; }
+        if(acc[0] >= 1) anyCore += p;
+        if(acc[0] >= 1 && acc[3] === 0) coreNoDead += p;
+        return;
+      }
+      const hi = Math.min(Ks[i], n - used);
+      for(let k = 0; k <= hi; k++){ acc[i] = k; walk(i + 1, used + k, w * nCk(Ks[i], k)); }
+      acc[i] = 0;
+    };
+    walk(0, 0, 1);
+    out.pAny = hits; out.pTwo = two; out.coreNoDead = coreNoDead; out.anyCore = anyCore;
+    return out;
+  }
+
+  /* ---------- 렌더 ---------- */
+  let parsed = [];
+  /* 한글 카드명 키워드 사전 — 카드 DB 에 한글명이 없는 카드도 패트랩·관통·호감으로 분류한다.
+     (정식 발매명이 확인된 범용 카드 위주. 엔진 카드는 아래 '같은 테마 단어' 규칙이 잡는다) */
+  const KO_HAND = /(우라라|증식|뷰러|드롤|푸와로스|푸룰리아|멀챠미|니비루|디멘션 시프터|무한 포영|도미너스|고스트|유령|프시|아티팩트|랜스아|토큰 컬렉터|디디크로우|리탈리에이팅)/;
+  const KO_BREAK = /(초융합|삼전|금지된|라이트닝 스톰|번개|태풍|블랙홀|이븐리|카이주|용암 마인|구체 형태|마인드 컨트롤|정신 제어|사이클론)/;
+  const KO_NICE = /(욕망|도박|성배|죽은 자의|죽은자의|성유물|테라포밍|원 포 원|원.포.원|몬스터 리본|카드 트루퍼|치킨 게임)/;
+  function koTag(name){
+    const s = String(name||'');
+    if(!s) return null;
+    if(KO_HAND.test(s)) return 1;
+    if(KO_BREAK.test(s)) return 2;
+    if(KO_NICE.test(s)) return 3;
+    return null;
+  }
+  function tagOf(card, name){
+    const key = card ? card.en : name;
+    if(tagsOv.hasOwnProperty(key)) return clampInt(tagsOv[key], 0, 4, 4);
+    if(card && typeof autoTag === 'function'){
+      const t = autoTag(card.en, guessArch());
+      if(t !== 4) return t;
+    }
+    const k = koTag(card ? (card.ko || name) : name);
+    if(k != null) return k;
+    /* 같은 테마 단어(스네이크아이·엘프노트…)가 이름에 들어 있으면 엔진 = 초동 */
+    const arch = guessArch();
+    if(arch.length >= 2 && String(card ? (card.ko || card.en) : name).indexOf(arch) >= 0) return 0;
+    return 4;
+  }
+  function guessArch(){
+    const cnt = {};
+    parsed.forEach(function(p){
+      String((p.card ? p.card.ko : p.name) || '').split(/\s+/).forEach(function(w){
+        if(w.length < 2) return;
+        cnt[w] = (cnt[w] || 0) + 1;
+      });
+    });
+    let best = '', n = 0;
+    Object.keys(cnt).forEach(function(k){ if(cnt[k] > n){ n = cnt[k]; best = k; } });
+    return best;
+  }
+  function pctStr(p){
+    const v = p * 100;
+    if(v > 0 && v < 0.1) return '<0.1%';
+    return v.toFixed(1) + '%';
+  }
+  function render(){
+    const box = $id('dlResult');
+    if(!box) return;
+    if(!parsed.length){
+      box.innerHTML = '<p class="small" style="margin:10px 0 0">덱 리스트를 붙여넣고 <b>분석</b>을 누르면 초동·패트랩·호감 분류와 확률이 나옵니다.</p>';
+      return;
+    }
+    const mains = parsed.filter(function(p){ return p.zone === 'main'; });
+    const extras = parsed.filter(function(p){ return p.zone === 'extra'; });
+    const N = mains.reduce(function(a,p){ return a + p.n; }, 0);
+    const Ks = [0,0,0,0];
+    mains.forEach(function(p){ const t = p.tag; if(t >= 0 && t <= 3) Ks[t] += p.n; });
+    const matched = mains.filter(function(p){ return !!p.card; }).length;
+
+    const rows = parsed.map(function(p, i){
+      const t = p.tag, nm = p.card ? (p.card.ko || p.card.en) : p.name;
+      const en = p.card ? p.card.en : null;
+      const chips = TAGK.map(function(k, j){
+        return '<button type="button" class="tagb ' + (j === t ? 't' + j : '') + '" data-dl-tag="' + i + '" data-v="' + j + '" style="' + (j === t ? '' : 'opacity:.45') + '">' + k + '</button>';
+      }).join('');
+      return '<div class="dlrow" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid var(--line)">'
+        + '<b style="min-width:26px;text-align:right;color:var(--gold)">' + p.n + '</b>'
+        + '<span style="flex:1 1 160px;min-width:120px">' + esc(nm)
+        + (en && p.card && p.card.ko ? ' <span class="small">' + esc(en) + '</span>' : '')
+        + (p.card ? '' : ' <span class="small" style="color:var(--sr)">· 카드 DB에 없음</span>')
+        + (p.zone === 'extra' ? ' <span class="small">· 엑스트라</span>' : '') + '</span>'
+        + '<span style="display:flex;gap:3px;flex-wrap:wrap">' + chips + '</span></div>';
+    }).join('');
+
+    function statBlock(hand){
+      const s = mhStats(N, hand, Ks);
+      const tile = function(k, v, sub, cls){
+        return '<div class="mtile ' + (cls||'') + '" style="border:1px solid var(--line);border-radius:10px;padding:8px 10px">'
+          + '<div class="small">' + k + '</div><div style="font-size:17px;font-weight:800;margin-top:2px">' + v + '</div>'
+          + '<div class="small">' + sub + '</div></div>';
+      };
+      return '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px;margin-top:8px">'
+        + tile('초동 성공률', pctStr(s.pAny[0]), '초동 ' + Ks[0] + '장 중 1장+', 'hl')
+        + tile('패트랩 포착률', pctStr(s.pAny[1]), '패트랩 ' + Ks[1] + '장 중 1장+')
+        + tile('호감패 말림률', pctStr(s.pAny[3]), '호감 ' + Ks[3] + '장 중 1장+')
+        + tile('실질 초동 성공', pctStr(s.coreNoDead), '초동 있고 호감패 없음', 'hl')
+        + '</div>'
+        + '<div class="small" style="margin-top:6px">' + (hand === 5 ? '선공 5장' : '후공 6장') + ' · 덱 ' + N + '장 기준 · '
+        + '초동 2장+: ' + pctStr(s.pTwo[0]) + ' · 패트랩 2장+: ' + pctStr(s.pTwo[1]) + ' · 관통 1장+: ' + pctStr(s.pAny[2]) + '</div>';
+    }
+
+    box.innerHTML = '<div class="small" style="margin-top:10px">메인 <b>' + N + '장</b> · 엑스트라 ' + extras.reduce(function(a,p){ return a+p.n; },0)
+      + '장 · 카드 DB 매칭 ' + matched + '/' + mains.length
+      + ' · 초동 ' + Ks[0] + ' · 패트랩 ' + Ks[1] + ' · 관통 ' + Ks[2] + ' · 호감 ' + Ks[3] + '</div>'
+      + rows
+      + '<div class="sec-h" style="margin-top:12px"><h2 style="font-size:13px">📊 선공 · 후공 확률</h2></div>'
+      + statBlock(5) + '<div style="height:8px"></div>' + statBlock(6)
+      + '<p class="small" style="margin-top:8px">다변수 초기하 분포(전수 열거)로 계산합니다. 카드 줄의 태그 칩을 누르면 그 카드의 분류가 바뀌고 확률이 바로 다시 계산됩니다.</p>';
+
+    box.querySelectorAll('[data-dl-tag]').forEach(function(b){
+      b.onclick = function(){
+        const i = +b.getAttribute('data-dl-tag'), v = +b.getAttribute('data-v');
+        const p = parsed[i]; if(!p) return;
+        p.tag = v;
+        tagsOv[p.card ? p.card.en : p.name] = v;
+        try{ localStorage.setItem(LS_TAG, JSON.stringify(tagsOv)); }catch(e){}
+        render();
+      };
+    });
+  }
+
+  function analyze(){
+    const el = $id('dlText');
+    if(!el) return;
+    const txt = el.value || '';
+    try{ localStorage.setItem(LS_TEXT, txt); }catch(e){}
+    const lines = txt.split(/\r?\n/);
+    parsed = [];
+    let zone = 'main';
+    lines.forEach(function(raw){
+      const head = String(raw||'').trim().toLowerCase();
+      if(/^(엑스트라|extra)/i.test(head) && head.length < 24){ zone = 'extra'; return; }
+      if(/^(메인|main)/i.test(head) && head.length < 24){ zone = 'main'; return; }
+      const p = splitLine(raw);
+      if(!p) return;
+      p.zone = zone;
+      const card = resolve(p.name);
+      p.card = card || null;
+      parsed.push(p);
+    });
+    /* 태그는 목록 전체를 읽은 뒤에 정한다 (테마 단어 빈도가 필요) */
+    parsed.forEach(function(p){ p.tag = tagOf(p.card, p.name); });
+    /* 같은 카드는 합친다 */
+    const merged = [], seen = {};
+    parsed.forEach(function(p){
+      const key = (p.zone + '|' + (p.card ? p.card.en : p.name.toLowerCase()));
+      if(seen[key]){ seen[key].n = Math.min(3, seen[key].n + p.n); return; }
+      seen[key] = p; merged.push(p);
+    });
+    parsed = merged;
+    const hint = $id('dlHint');
+    if(hint) hint.textContent = parsed.length ? ('카드 ' + parsed.length + '종 · ' + parsed.reduce(function(a,p){return a+p.n;},0) + '장 읽음') : '읽은 카드가 없습니다 — 형식을 확인해 주세요';
+    render();
+  }
+
+  const run = $id('dlRun'); if(run) run.onclick = analyze;
+  const sample = $id('dlSample');
+  if(sample) sample.onclick = function(){
+    const el = $id('dlText'); if(!el) return;
+    el.value = ['3x 증식의 G','하루 우라라 x3','2 이펙트 뷰러','1 드롤 & 로크 버드','3 멀챠미 푸와로스','2 멀챠미 푸룰리아',
+      '스네이크아이 엑셀 3','스네이크아이 오크 2','1 스네이크아이 와일드','2 스네이크아이 포이즌','3 프로히비티드 파워 패트런 포털 - 테르미누스',
+      '1 금지된 성배','2 초융합','1 삼전의 재','엑스트라','1 S:P 리틀나이트','1 액세스코드 토커'].join('\n');
+    analyze();
+  };
+  const toDeck = $id('dlToDeck');
+  if(toDeck) toDeck.onclick = function(){
+    if(!parsed.length){ analyze(); }
+    if(!parsed.length) return;
+    curDeck.main = parsed.filter(function(p){ return p.zone === 'main'; })
+      .map(function(p){
+        return {en: p.card ? p.card.en : p.name, ko: p.card ? (p.card.ko || '') : p.name, n: p.n, tag: p.tag};
+      });
+    if(!curDeck.name) curDeck.name = '붙여넣기 덱';
+    saveDraft(); renderDeck();
+    const h = $id('dlHint'); if(h) h.textContent = '덱 레시피로 보냈습니다 — 메인 ' + curDeck.main.reduce(function(a,c){return a+c.n;},0) + '장 ✓';
+  };
+  const ta = $id('dlText');
+  if(ta){
+    try{ ta.value = localStorage.getItem(LS_TEXT) || ''; }catch(e){}
+    if(ta.value) analyze();
+  }
+
+  /* ---------- 티어 덱 카운터 포인트 ---------- */
+  function renderChoke(){
+    const box = $id('chokeBox');
+    if(!box) return;
+    const list = (D.tiers || []).filter(function(t){ return t.kind === 'deck' && t.choke; })
+      .sort(function(a,b){ return (b.power||0) - (a.power||0); });
+    if(!list.length){ box.innerHTML = '<p class="small" style="margin:0">카운터 문장이 있는 티어 덱이 아직 없습니다.</p>'; return; }
+    box.innerHTML = list.map(function(t){
+      const nm = t.ko || t.en;
+      const band = (BAND[t.band] || {}).lab || t.band || '';
+      const cards = (t.topCards || []).slice(0, 4).map(function(c){
+        const cc = cardByName(c);
+        return '<span class="chip">' + esc(cc && cc.ko ? cc.ko : c) + '</span>';
+      }).join('');
+      return '<details style="border-bottom:1px solid var(--line);padding:8px 0">'
+        + '<summary style="cursor:pointer;font-weight:700;font-size:13px">' + esc(nm)
+        + ' <span class="small">' + esc(band) + ' · Power ' + (t.power==null?'—':t.power) + '</span></summary>'
+        + '<div class="small" style="margin-top:6px;line-height:1.65">' + esc(t.choke) + '</div>'
+        + (cards ? '<div class="chips" style="margin-top:6px">' + cards + '</div>' : '')
+        + '</details>';
+    }).join('');
+  }
+  renderChoke();
+  /* 진단용 (테스트에서만 씀) */
+  window.__DL = {get parsed(){ return parsed; }, get tags(){ return tagsOv; }, render: render};
+})();
 </script>
 </body>
 </html>
