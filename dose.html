@@ -203,7 +203,12 @@ table.sh-tbl tr.blank td{height:19px}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .toast.warn{background:#b3261e}
 </style>
-</head>
+<style>
+.layout>*,.row>*,.field{min-width:0}
+#sheetAlert{margin:.5rem 0;background:#fff3da;color:#763906;border:1px solid #f1cb86;padding:12px;border-radius:10px;font-size:14px}
+@media screen and (max-width:640px){.layout{padding-inline:12px;grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:repeat(2,minmax(0,1fr))}.field select,.field input{max-width:100%}}
+@media print{body.sheet-stale .sheet-scroll{display:none!important}}
+</style></head>
 <body>
 
 <div class="topbar">
@@ -259,7 +264,7 @@ table.sh-tbl tr.blank td{height:19px}
           </div>
           <div class="field">
             <label for="pWeight">체중 (kg)</label>
-            <input type="number" id="pWeight" value="5" min="0.3" max="90" step="0.1" inputmode="decimal">
+            <input type="number" id="pWeight" placeholder="실측 체중" min="0.3" max="90" step="0.1" inputmode="decimal">
           </div>
         </div>
         <div class="row">
@@ -319,7 +324,7 @@ table.sh-tbl tr.blank td{height:19px}
           </div>
           <div class="field">
             <label for="freqSel">투여 간격</label>
-            <select id="freqSel">
+            <select id="freqSel"><option value="">간격 선택</option><option value="2">1일 12회 (q2h)</option>
               <option value="24">1일 1회 (q24h)</option>
               <option value="12" selected>1일 2회 (q12h)</option>
               <option value="8">1일 3회 (q8h)</option>
@@ -414,6 +419,7 @@ table.sh-tbl tr.blank td{height:19px}
 
   <!-- ══════════ 시트 ══════════ -->
   <div class="sheet-col">
+    <div role="alert" id="sheetAlert" hidden>환자 정보나 체중이 변경됐습니다. 기존 시트는 잠겼습니다. 원래 정보를 복원하거나 시트를 비운 뒤 다시 계산해 주세요.</div>
     <div class="sheet-bar">
       <span class="lbl">A4 · 입원 1일 투약·바이탈 처치 시트</span>
       <button type="button" class="btn ghost" id="clearRxBtn">시트 비우기</button>
@@ -553,7 +559,8 @@ table.sh-tbl tr.blank td{height:19px}
   function num(el, dflt){ var v = parseFloat(el.value); return isFinite(v) ? v : dflt; }
   function perDayVal(){
     var hrs = parseFloat($('freqSel').value);
-    if(!hrs || hrs <= 0) return 0;
+    if(!isFinite(hrs)) return NaN;
+    if(hrs <= 0) return 0;
     return 24 / hrs;
   }
   function fmt(v, d){
@@ -630,11 +637,15 @@ table.sh-tbl tr.blank td{height:19px}
     else if(f.indexOf('q8–12') >= 0) $('freqSel').value = '12';
     else if(f.indexOf('q12') >= 0) $('freqSel').value = '12';
     else if(f.indexOf('q8') >= 0) $('freqSel').value = '8';
-    else if(f.indexOf('q6') >= 0) $('freqSel').value = '8';
+    else if(f.indexOf('q6') >= 0) $('freqSel').value = '';
     else if(f.indexOf('q24') >= 0) $('freqSel').value = '24';
-    else if(f.indexOf('q2–4') >= 0) $('freqSel').value = '6';
+    else $('freqSel').value = '';
+    if(!d.concs.length) $('concVal').value = '';
+    if(d.grp === '직접'){
+      ['doseLow','doseHigh','doseUse','freqSel'].forEach(function(k){ $(k).value = ''; });
+    }
 
-    $('drugInfo').innerHTML = '<b>' + d.kr + '</b> · ' + d.en + ' · 경로 ' + d.route + ' · 참고 간격 ' + d.freq
+    $('drugInfo').innerHTML = '<b>' + esc(d.kr) + '</b> · ' + d.en + ' · 경로 ' + d.route + ' · 참고 간격 ' + d.freq
       + (d.note ? '<br>' + d.note : '')
       + (state.species === 'cat' && !d.cat ? '<br><b style="color:#b3261e">고양이 용량 자료 없음 — 사용 전 수의사 확인</b>' : '');
     recompute();
@@ -656,7 +667,7 @@ table.sh-tbl tr.blank td{height:19px}
     var perDay = perDayVal();
     var d = state.drug;
 
-    var mg = (isFinite(use) && w > 0) ? use * w : NaN;
+    var mg = (isFinite(use) && use > 0 && w > 0) ? use * w : NaN;
     var isLiquid = (unit === 'mg/mL');
 
     $('resName').textContent = d ? d.kr + (d.en ? ' · ' + d.en : '') : '—';
@@ -765,7 +776,7 @@ table.sh-tbl tr.blank td{height:19px}
     var unit = $('concUnit').value;
     var perDay = perDayVal();
     var d = state.drug;
-    if(!d || !isFinite(use) || w <= 0) return '';
+    if(!d || !isFinite(use) || use <= 0 || w <= 0 || conc <= 0 || !isFinite(perDay) || !isFinite(use*w/conc)) return '';
     var mg = use * w;
     var doseTxt;
     if(unit === 'mg/mL'){
@@ -777,8 +788,9 @@ table.sh-tbl tr.blank td{height:19px}
   }
 
   function addRx(){
+    if(syncSheet() === false){ toast('처치 시트의 환자와 체중을 확인하세요', true); return; }
     var t = rxText();
-    if(!t){ toast('체중과 적용 용량을 먼저 입력하세요', true); return; }
+    if(!t){ toast('체중·용량·농도와 투여 간격을 확인하세요', true); return; }
     if(state.rx.length >= 10){ toast('시트에는 10개까지 담을 수 있습니다', true); return; }
     var d = state.drug;
     var w = num($('pWeight'), 0);
@@ -787,6 +799,7 @@ table.sh-tbl tr.blank td{height:19px}
     var unit = $('concUnit').value;
     var mg = use * w;
     var perDay = perDayVal();
+    if(!state.rx.length) sheetKey = patientKey();
     state.rx.push({
       name: d.kr + (d.en ? ' (' + d.en + ')' : ''),
       dose: fmt(mg, mg < 10 ? 2 : 1) + ' mg',
@@ -805,6 +818,7 @@ table.sh-tbl tr.blank td{height:19px}
     if(perDay === 3) return 'q8h';
     if(perDay === 4) return 'q6h';
     if(perDay === 6) return 'q4h';
+    if(perDay === 12) return 'q2h';
     return perDay + '/일';
   }
 
@@ -829,7 +843,16 @@ table.sh-tbl tr.blank td{height:19px}
     $('vtBody').innerHTML = html;
   }
 
+  var sheetKey = '';
+  function patientKey(){
+    return JSON.stringify([state.species,$('pName').value.trim(),$('pId').value.trim(),
+      num($('pWeight'),0),$('admDate').value]);
+  }
   function syncSheet(){
+    var stale = state.rx.length > 0 && sheetKey !== patientKey();
+    document.body.classList.toggle('sheet-stale',stale);
+    $('sheetAlert').hidden = !stale;
+    if(stale) return false;
     $('shName').textContent = $('pName').value || '';
     $('shKind').textContent = (state.species === 'dog' ? 'Canine' : 'Feline');
     $('shWeight').textContent = $('pWeight').value ? $('pWeight').value + ' kg' : '';
@@ -904,8 +927,9 @@ table.sh-tbl tr.blank td{height:19px}
     });
     $('customBtn').addEventListener('click', function(){
       var kr = prompt('약물 이름(성분명)을 입력하세요', '직접 입력');
-      if(!kr) return;
-      DRUGS.push({id:'custom' + DRUGS.length, grp:'직접', kr:kr, en:'', dog:[0,0], cat:[0,0], route:'PO', freq:'q12h', note:'직접 입력 약물', concs:[]});
+      if(!kr || !kr.trim()) return;
+      ['doseLow','doseHigh','doseUse','concVal','freqSel'].forEach(function(k){ $(k).value = ''; });
+      DRUGS.push({id:'custom' + DRUGS.length, grp:'직접', kr:kr, en:'', dog:[0,0], cat:[0,0], route:'직접 확인', freq:'선택', note:'직접 입력 약물', concs:[]});
       buildDrugSelect();
       $('drugSel').value = 'custom' + (DRUGS.length - 1);
       state.drug = DRUGS[DRUGS.length - 1];
@@ -926,10 +950,13 @@ table.sh-tbl tr.blank td{height:19px}
 
     $('addRxBtn').addEventListener('click', addRx);
     $('clearRxBtn').addEventListener('click', function(){
-      state.rx = []; renderRx(); toast('시트 처방을 비웠습니다');
+      if(state.rx.length && !confirm('시트의 처방을 모두 비울까요?')) return;
+      state.rx = []; sheetKey = ''; renderRx(); syncSheet(); toast('시트 처방을 비웠습니다');
     });
-    $('printBtn').addEventListener('click', function(){ window.print(); });
-    $('printBtn2').addEventListener('click', function(){ window.print(); });
+    window.addEventListener('beforeprint',syncSheet);
+    $('admDate').addEventListener('input',syncSheet);
+    $('printBtn').addEventListener('click', function(){ if(syncSheet() !== false) window.print(); else toast('환자 정보가 달라 인쇄를 중단했습니다',true); });
+    $('printBtn2').addEventListener('click', function(){ if(syncSheet() !== false) window.print(); else toast('환자 정보가 달라 인쇄를 중단했습니다',true); });
     $('copyBtn').addEventListener('click', function(){
       var t = rxText();
       if(!t){ toast('계산 결과가 없습니다', true); return; }
