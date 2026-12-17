@@ -186,7 +186,16 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
 .primary-tools>a.handout:hover,.primary-tools>a.handout:focus-visible{background:#09534f}
 .primary-tools>a.handout svg,.primary-tools>a.handout small{color:#cef6ed;stroke:#cef6ed}
 </style>
-</head>
+<style>
+.day-check{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:15px 0}
+.day-check>div{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.day-check small{font-size:12px;color:#516882}
+.day-check a{background:white;border:1px solid #d4e1ee;border-radius:12px;padding:14px;display:grid;gap:7px;text-decoration:none;color:#14385d;font-size:14px}
+.day-check a:focus-visible,.day-check a:hover{border-color:#117d73}
+.day-check a span{font-size:13px;color:#365573;font-variant-numeric:tabular-nums}
+.day-check progress{width:100%;height:8px;accent-color:#087567;display:block}
+.day-check a[data-full=true]{background:#edf9f6;border-color:#b5e3d8}
+</style></head>
 <body>
 
 <div class="topbar">
@@ -204,7 +213,7 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
   <h1>위케어 <span>스태프</span></h1>
   <nav class="primary-tools" aria-label="주요 원내 도구">
     <div class="shelf inventory"><a href="https://wecare-intelligence.vercel.app/inventory"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l10 5v10l-10 5-10-5V7zM2 7l10 5 10-5M12 12v10M7 5l10 5"/></svg><span><b>용품 재고</b><small>출고 · 입고 · 원내소진</small></span><i aria-hidden="true">→</i></a>
-      <div class="tasks"><a href="https://wecare-intelligence.vercel.app/inventory?task=empty">품절 확인</a><a href="https://wecare-intelligence.vercel.app/inventory?task=orders">발주 목록</a></div>
+      <div class="tasks"><a href="https://wecare-intelligence.vercel.app/inventory?task=empty">품절 확인</a><a href="https://wecare-intelligence.vercel.app/inventory?task=orders">발주 · 소진 예상</a></div>
     </div>
     <div class="shelf heartworm"><a href="https://wecare-intelligence.vercel.app/heartworm"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C8 17.5 2 13.4 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 5.4-6 9.5-10 13Z"/><path d="M6 11h3l2-4 2 8 2-4h3"/></svg><span><b>심장사상충 재고</b><small>예방약 잔량 · 입출고</small></span><i aria-hidden="true">→</i></a>
       <div class="tasks"><a href="https://wecare-intelligence.vercel.app/heartworm?task=count">마감 실사</a><a href="https://wecare-intelligence.vercel.app/heartworm?task=issues">차이 확인</a></div>
@@ -215,6 +224,11 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
   </nav>
 </div></header>
 <main class="wrap">
+  <section class="day-check" aria-label="오늘의 점검">
+    <div><b id="checkDay">오늘 점검</b><small>이 브라우저에 저장된 기록</small></div>
+    <a id="openTask" href="checklist.html?task=open"><b>오픈 점검</b><span>목록 보기</span><progress max="14" value="0" aria-label="오픈 진행률"></progress></a>
+    <a id="closeTask" href="checklist.html?task=close"><b>마감 점검</b><span>목록 보기</span><progress max="14" value="0" aria-label="마감 진행률"></progress></a>
+  </section>
   <details class="more" id="tools"><summary>기타 원내 도구</summary>
     <div class="tools">
 
@@ -414,6 +428,27 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
 
 <script>
 (function(){
+  function checkToday(){
+    var day=new Date(Date.now()+32400000).toISOString().slice(0,10);
+    document.getElementById('checkDay').textContent=day.slice(5).replace('-','월 ')+'일 점검';
+    var stored,failed=false;
+    try{stored=JSON.parse(localStorage.getItem('wc_chk_v1_'+day)||'null')}
+    catch(e){failed=true}
+    ['open','close'].forEach(function(k){
+      var card=document.getElementById(k+'Task'),bar=card.querySelector('progress');
+      var done=stored&&stored.sets&&stored.sets[k]&&stored.sets[k].done;
+      var n=0;
+      for(var i=1;i<=bar.max;i++)if(done&&done[k[0]+i]===true)n++;
+      bar.value=n;
+      card.dataset.full=String(n===bar.max);
+      card.querySelector('span').textContent=failed?'저장 상태 확인 필요':n+' / '+bar.max+' 완료 · '+(n===bar.max?'모두 확인':(bar.max-n)+'개 남음');
+    });
+  }
+  checkToday();
+  window.addEventListener('storage',checkToday);
+  window.addEventListener('pageshow',checkToday);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)checkToday()});
+  setInterval(function(){if(!document.hidden)checkToday()},60000);
   var BASE = (location.protocol === 'http:' || location.protocol === 'https:')
     ? new URL('.', location.href).href
     : 'https://wecarevet.github.io/wecarevet/';

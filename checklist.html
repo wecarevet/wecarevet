@@ -140,7 +140,16 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
   .card-head,.progress,.card-foot{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
-</head>
+<style>
+.chk-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 12px;font-size:13px}
+.chk-tools [aria-pressed=true]{background:#153b64;color:white}
+.chk-tools #dateNote,.chk-tools #syncNote{color:#8b401d;font-weight:600}
+#syncNote{flex-basis:100%}
+#remaining{font-size:13px;color:#315977}
+#remaining b{color:#934313}
+#setArea[data-filter=left] .item.done,#setArea[data-filter=critical] .item.done,#setArea[data-filter=critical] .item:not(.crit){display:none}
+@media print{.chk-tools{display:none!important}}
+</style></head>
 <body>
 
 <div class="topbar">
@@ -190,6 +199,14 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
 
   <div class="tabs" id="tabs" role="tablist" aria-label="체크리스트 종류"></div>
 
+  <div class="chk-tools">
+    <button type="button" class="btn sm" data-view="all" aria-pressed="true">전체</button>
+    <button type="button" class="btn sm" data-view="left" aria-pressed="false">미완료</button>
+    <button type="button" class="btn sm" data-view="critical" aria-pressed="false">필수 미완료</button>
+    <span id="remaining" role="status"></span>
+    <span id="dateNote"></span><button class="btn sm" type="button" id="todayTask" hidden>오늘 보기</button>
+    <span id="syncNote" role="alert"></span><button type="button" class="btn sm" id="syncTask" hidden>저장본 다시 열기</button>
+  </div>
   <div id="setArea"></div>
 
   <div class="note" style="margin-top:.9rem">
@@ -218,8 +235,7 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
   function $(id){ return document.getElementById(id); }
   function pad(n){ return n < 10 ? '0' + n : '' + n; }
   function todayIso(){
-    var t = new Date();
-    return t.getFullYear() + '-' + pad(t.getMonth()+1) + '-' + pad(t.getDate());
+    return new Date(Date.now()+32400000).toISOString().slice(0,10);
   }
   function kdate(iso){
     if(!iso) return '';
@@ -294,7 +310,31 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
   ];
 
   var KEY_PREFIX = 'wc_chk_v1_';
-  var active = 'open';
+  var task = new URLSearchParams(location.search).get('task');
+  var active = ['open','close','sop'].includes(task)?task:'open';
+  var snapshot=null, loadedDay='',unsaved=false;
+  function dateNote(){
+    var old=loadedDay!==todayIso();
+    $('dateNote').textContent=old?loadedDay+' 점검표를 보고 있습니다.':'';
+    $('todayTask').hidden=!old;
+  }
+  function progress(){
+    var left=findSet(active).items.filter(function(it){return !store.sets[active].done[it.id]});
+    var critical=left.filter(function(it){return it.crit}).length;
+    $('remaining').innerHTML=left.length?'남은 항목 '+left.length+'개 · <b>필수 '+critical+'개</b>':'모두 확인했습니다.';
+    dateNote();
+  }
+  function syncError(message){
+    unsaved=true;
+    $('savedWhen').textContent='저장 보류';
+    $('syncNote').textContent=message;
+    $('syncTask').hidden=false;
+  }
+  function switchDate(day){
+    if(!day||(unsaved&&!confirm('저장되지 않은 변경을 버리고 점검표를 다시 열까요?'))){$('cdate').value=loadedDay;return}
+    $('cdate').value=day;
+    load(day);renderAll();
+  }
   var store = null;
 
   function keyFor(date){ return KEY_PREFIX + date; }
@@ -309,26 +349,38 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
 
   function load(date){
     var s = null;
+    loadedDay=date;snapshot=null;unsaved=false;
+    $('syncNote').textContent='';$('syncTask').hidden=true;dateNote();
     try{
       var raw = localStorage.getItem(keyFor(date));
       if(raw) s = JSON.parse(raw);
-    }catch(e){ s = null; }
+      if(s&&(!s.sets||typeof s.sets!=='object'||Object.values(s.sets).some(x=>!x||!x.done||typeof x.done!=='object')))throw Error();
+      snapshot=raw;
+    }catch(e){ s = null;syncError('저장 기록을 읽을 수 없습니다. 원본을 확인해 주세요.'); }
     if(!s || !s.sets) s = blank();
     for(var i=0;i<SETS.length;i++){
       if(!s.sets[SETS[i].id]) s.sets[SETS[i].id] = {done:{}, memo:''};
     }
     store = s;
     $('who').value = s.who || '';
-    renderSaved(s.saved);
+    if(!unsaved)renderSaved(s.saved);
   }
 
   function save(){
     store.who = $('who').value;
-    var t = new Date();
-    store.saved = pad(t.getHours()) + ':' + pad(t.getMinutes());
-    try{ localStorage.setItem(keyFor($('cdate').value), JSON.stringify(store)); }
-    catch(e){ toast('저장 공간을 쓸 수 없습니다 (시크릿 모드?)'); }
-    renderSaved(store.saved);
+    var now=new Date(Date.now()+32400000);
+    try{
+      if(localStorage.getItem(keyFor(loadedDay))!==snapshot){
+        syncError('다른 탭에서 변경됐습니다. 현재 내용을 확인한 후 저장본을 다시 열어 주세요.');
+        return false;
+      }
+      store.saved=pad(now.getUTCHours())+':'+pad(now.getUTCMinutes());
+      var raw=JSON.stringify(store);
+      localStorage.setItem(keyFor(loadedDay),raw);
+      snapshot=raw;unsaved=false;$('syncNote').textContent='';$('syncTask').hidden=true;
+      renderSaved(store.saved);
+      return true;
+    }catch(e){syncError('브라우저에 저장하지 못했습니다. 저장 공간을 확인하세요.');return false;}
   }
 
   function renderSaved(hhmm){
@@ -377,7 +429,7 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
       '</div>' +
       '<div class="progress">' +
         '<div class="pbar' + (c.done === c.total ? ' done' : '') + '"><i style="width:' + Math.round(c.done / c.total * 100) + '%"></i></div>' +
-        '<span class="pnum">' + c.done + ' / ' + c.total + ' <small>' + (c.done === c.total ? '완료' : '남음') + '</small></span>' +
+        '<span class="pnum">' + c.done + ' / ' + c.total + ' <small>' + (c.done === c.total ? '완료' : '확인') + '</small></span>' +
       '</div>' +
       '<div class="items">';
 
@@ -403,7 +455,7 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
 
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 
-  function renderAll(){ renderTabs(); renderSet(); }
+  function renderAll(){ renderTabs(); renderSet(); progress(); }
 
   /* 인쇄용: 세 세트 전체 */
   function buildPrint(){
@@ -439,9 +491,29 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
 
   function bind(){
     $('cdate').addEventListener('change', function(){
-      load(this.value);
-      renderAll();
+      switchDate(this.value);
     });
+    $('todayTask').onclick=function(){switchDate(todayIso())};
+    $('syncTask').onclick=function(){switchDate(loadedDay)};
+    document.querySelectorAll('[data-view]').forEach(function(button){
+      button.onclick=function(){
+        $('setArea').dataset.filter=button.dataset.view;
+        document.querySelectorAll('[data-view]').forEach(function(b){b.setAttribute('aria-pressed',String(b===button))});
+      };
+    });
+    function reconcile(){
+      dateNote();
+      try{
+        if(localStorage.getItem(keyFor(loadedDay))===snapshot)return;
+        if(unsaved||document.activeElement.matches('#who,textarea')){syncError('다른 탭에 새 기록이 있습니다. 저장본을 다시 열어 주세요.');return;}
+        switchDate(loadedDay);
+      }catch(e){syncError('저장 기록을 확인할 수 없습니다.')}
+    }
+    window.addEventListener('storage',reconcile);
+    window.addEventListener('pageshow',reconcile);
+    window.addEventListener('beforeunload',function(e){if(unsaved){e.preventDefault();e.returnValue=''}});
+    document.addEventListener('visibilitychange',function(){if(!document.hidden)reconcile()});
+    setInterval(dateNote,20000);
     $('who').addEventListener('input', function(){
       store.who = this.value;
       save();
@@ -463,13 +535,13 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
         var row = cb.closest('.item');
         if(row) row.classList.toggle('done', cb.checked);
         save();
-        renderTabs();
+        renderTabs();progress();
         var c = counts(active);
         var pb = $('setArea').querySelector('.pbar');
         var pn = $('setArea').querySelector('.pnum');
         if(pb){ var bar = pb.firstElementChild; if(bar) bar.style.width = Math.round(c.done / c.total * 100) + '%'; pb.classList.toggle('done', c.done === c.total); }
-        if(pn){ pn.innerHTML = c.done + ' / ' + c.total + ' <small>' + (c.done === c.total ? '완료' : '남음') + '</small>'; }
-        if(c.done === c.total) toast('✅ ' + findSet(active).title + ' 완료!');
+        if(pn){ pn.innerHTML = c.done + ' / ' + c.total + ' <small>' + (c.done === c.total ? '완료' : '확인') + '</small>'; }
+        if(!unsaved && c.done === c.total) toast('✅ ' + findSet(active).title + ' 완료!');
       }
       var ta = e.target.closest('textarea[data-memo]');
       if(ta){
@@ -490,18 +562,19 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
       var b = e.target.closest('button[data-reset]');
       if(!b) return;
       var id = b.getAttribute('data-reset');
+      if(!confirm(kdate(loadedDay)+' '+findSet(id).title+' 체크와 메모를 지울까요?'))return;
       store.sets[id] = {done:{}, memo:''};
-      save();
+      var ok=save();
       renderAll();
-      toast(findSet(id).title + ' 목록을 비웠습니다');
+      if(ok)toast(findSet(id).title + ' 목록을 비웠습니다');
     });
 
     $('resetAllBtn').addEventListener('click', function(){
-      if(!confirm('오늘(' + kdate($('cdate').value) + ') 체크 내용을 모두 지울까요?')) return;
+      if(!confirm(kdate(loadedDay) + ' 체크와 메모를 모두 지울까요?')) return;
       var date = $('cdate').value, who = store.who;
       store = blank(); store.who = who;
-      save(); renderAll();
-      toast('오늘 체크를 모두 지웠습니다');
+      var ok=save(); renderAll();
+      if(ok)toast('선택한 날짜의 체크를 모두 지웠습니다');
     });
 
     $('printBtn').addEventListener('click', function(){
