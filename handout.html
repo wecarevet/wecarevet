@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>보호자 안내문 PDF · 위케어 스태프</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#eff3f7;color:#173458;font:15px/1.55 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+*{box-sizing:border-box}body{margin:0;background:#eff3f7;color:#173458;font:15px/1.55 "WeCare Noto KR","Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
 header,.actions,.row,.between{display:flex;align-items:center;gap:10px}header,.between{justify-content:space-between}header{padding:14px 4vw;background:#10335e;color:white}header a{color:white;text-decoration:none;font-weight:700}
 button,input,select,textarea{font:inherit;color:inherit;border:1px solid #cbd7e3;background:white;border-radius:9px;padding:9px 12px;min-width:0}
 button{font-weight:700;cursor:pointer}button:hover{filter:brightness(.94)}button:disabled{opacity:.6;cursor:default}button.main{background:#116b61;color:white;border-color:#116b61}header button{color:#10335e}header button.main{background:#b2eee0;color:#083e42;border:none}
@@ -22,12 +22,12 @@ h1{margin:0;font-size:23px;letter-spacing:-.8px}label,.label{font-weight:700;dis
 </style>
 <style id="paperCSS">
 .paper,.paper *{box-sizing:border-box}
-.paper{position:relative;width:793px;height:1122px;background:white;color:#20364d;font:16px/1.66 "Malgun Gothic","Apple SD Gothic Neo","Noto Sans CJK KR",sans-serif;letter-spacing:-.28px;word-break:keep-all;overflow-wrap:anywhere;padding:45px 60px 0;border-top:8px solid #10335e}
+.paper{position:relative;width:793px;height:1122px;background:white;color:#20364d;font:16px/1.7 "WeCare Noto KR","Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.32px;word-break:keep-all;overflow-wrap:anywhere;padding:45px 60px 0;border-top:8px solid #10335e}
 .paper .letter,.paper .foot,.paper .identity{display:flex;align-items:center;justify-content:space-between}
 .paper .letter{font-size:15px;color:#10335e;border-bottom:1px solid #bccddd;padding-bottom:17px;margin-bottom:23px}
 .paper .identity{font-weight:bold;font-size:17px;gap:10px;line-height:1.35}.paper .identity img{width:40px;height:40px;object-fit:contain}.paper .identity small{display:block;font-size:10px;letter-spacing:1.3px;color:#52708f}
 .paper .date{color:#48607a;font-size:14px;text-align:right;max-width:330px}
-.paper .title{font-weight:bold;font-size:30px;line-height:1.36;letter-spacing:-1px;color:#10335e;margin-bottom:20px}
+.paper .title{font-weight:750;font-size:30px;line-height:1.36;letter-spacing:-1.05px;color:#10335e;margin-bottom:20px}
 .paper .cont{font-size:17px;color:#47688b;margin-bottom:14px;font-weight:bold}
 .paper .flow{display:flex;flex-direction:column;align-items:stretch}
 .paper .part{display:block;flex:none;white-space:pre-wrap;margin:0 0 .46em}
@@ -38,11 +38,12 @@ h1{margin:0;font-size:23px;letter-spacing:-.8px}label,.label{font-weight:700;dis
 .paper .bullet:before{content:"";position:absolute;top:.65em;left:.25em;width:.35em;height:.35em;border-radius:50%;background:#128077}
 .paper strong{font-weight:700;color:#103961}
 .paper .note{background:#eaf6f3;color:#114e4d;border-radius:8px;padding:.75em 1em;margin:.38em 0 .6em}
-.paper .tr{display:grid;margin:0;font-size:.94em;line-height:1.45;border-bottom:1px solid #d9e4ee;word-break:normal}
+.paper .tr{display:grid;margin:0;font-size:.94em;line-height:1.45;border-bottom:1px solid #d9e4ee;word-break:keep-all}
 .paper .tr span{padding:.42em .65em}.paper .tr span:first-child{font-weight:bold}
 .paper .th{background:#eaf1f9;color:#10335e;font-weight:bold;margin-top:.35em}
 .paper .tr+.part:not(.tr){margin-top:.8em}
 .paper .foot{position:absolute;bottom:34px;left:60px;right:60px;border-top:1px solid #c8d7e4;padding-top:13px;color:#536c86;font-size:13px}
+.paper .para,.paper .bullet,.paper .note{text-wrap:pretty}
 .paper .foot b{color:#10335e;letter-spacing:.8px}
 </style>
 </head>
@@ -119,7 +120,27 @@ function scale(){
  const k=Math.min(1,pages.clientWidth/793);
  for(const e of pages.children){e.style.width=793*k+'px';e.style.height=1122*k+'px';e.firstChild.style.transform='scale('+k+')'}
 }
-let timer,valid=false;
+let timer,valid=false,fontCSS='';
+async function loadPrintFont(){
+ // Keep the font on our origin. SVG image documents need a self-contained font.
+ const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),15000);
+ try{
+  const res=await fetch('fonts/NotoSansKR.woff2',{signal:abort.signal});
+  if(!res.ok)throw Error('font unavailable');
+  const data=new Uint8Array(await res.arrayBuffer());
+  let raw='';
+  for(let i=0;i<data.length;i+=32768)raw+=String.fromCharCode(...data.subarray(i,i+32768));
+  const source='url(data:font/woff2;base64,'+btoa(raw)+') format("woff2")';
+  const face=new FontFace('WeCare Noto KR',source,{weight:'100 900'});
+  await face.load();
+  document.fonts.add(face);
+  fontCSS='@font-face{font-family:"WeCare Noto KR";font-weight:100 900;src:'+source+'}';
+ }catch{
+  const notice=element('small','전용 글꼴을 불러오지 못해 기기 기본 글꼴을 사용합니다. 새로고침하면 다시 시도합니다.');
+  $('msg').after(notice)
+ }finally{clearTimeout(timeout);draw()}
+}
+const typographyReady=loadPrintFont();
 function draw(){
  clearTimeout(timer);
  let {title,blocks}=parse(), flow, sheet;
@@ -178,7 +199,7 @@ function draw(){
 document.querySelector('aside').addEventListener('input',()=>{clearTimeout(timer);timer=setTimeout(draw,120)});
 window.addEventListener('resize',scale);
 window.addEventListener('beforeprint',draw);
-$('print').onclick=()=>{draw();if(valid)window.print()};
+$('print').onclick=async()=>{await typographyReady;draw();if(valid)window.print()};
 $('reset').onclick=()=>{
  if((body.value||$('pet').value||$('title').value)&&!confirm('입력 내용을 모두 지울까요?'))return;
  for(const id of ['pet','title','body'])$(id).value='';
@@ -229,7 +250,7 @@ async function exportPages(){
  const imgs=[];
  for(const sheet of list){
   const e=sheet.cloneNode(true);e.removeAttribute('style');e.querySelector('img').src=logo;
-  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="2379" height="3366" viewBox="0 0 793 1122"><foreignObject width="793" height="1122"><div xmlns="http://www.w3.org/1999/xhtml"><style>'+$('paperCSS').textContent+'</style>'+new XMLSerializer().serializeToString(e)+'</div></foreignObject></svg>';
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="2379" height="3366" viewBox="0 0 793 1122"><foreignObject width="793" height="1122"><div xmlns="http://www.w3.org/1999/xhtml"><style>'+fontCSS+$('paperCSS').textContent+'</style>'+new XMLSerializer().serializeToString(e)+'</div></foreignObject></svg>';
   const image=new Image();image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);await image.decode();
   ctx.fillStyle='#fff';ctx.fillRect(0,0,2379,3366);ctx.drawImage(image,0,0);
   if(ctx.getImageData(50,10,1,1).data[0]>150)throw Error();
@@ -240,7 +261,7 @@ async function exportPages(){
  document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
 }
 $('save').onclick=async()=>{
- draw();if(!valid)return;
+ await typographyReady;draw();if(!valid)return;
  $('save').disabled=true;$('save').textContent='만드는 중';
  try{if(!/Chrome|Chromium|Edg\//.test(navigator.userAgent))throw Error();await exportPages();statusText('PDF 다운로드를 요청했습니다.')}
  catch{window.print();statusText('인쇄 창에서 ‘PDF로 저장’을 선택하세요.')}
