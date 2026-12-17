@@ -1501,12 +1501,14 @@ renderDeck();
   let parsed = [];
   /* 한글 카드명 키워드 사전 — 카드 DB 에 한글명이 없는 카드도 패트랩·관통·호감으로 분류한다.
      (정식 발매명이 확인된 범용 카드 위주. 엔진 카드는 아래 '같은 테마 단어' 규칙이 잡는다) */
+  const KO_STARTER = /(터미누스|프로히비티드 파워 패트런)/;   /* 이번 메타 1장 초동 */
   const KO_HAND = /(우라라|증식|뷰러|드롤|푸와로스|푸룰리아|멀챠미|니비루|디멘션 시프터|무한 포영|도미너스|고스트|유령|프시|아티팩트|랜스아|토큰 컬렉터|디디크로우|리탈리에이팅)/;
   const KO_BREAK = /(초융합|삼전|금지된|라이트닝 스톰|번개|태풍|블랙홀|이븐리|카이주|용암 마인|구체 형태|마인드 컨트롤|정신 제어|사이클론)/;
   const KO_NICE = /(욕망|도박|성배|죽은 자의|죽은자의|성유물|테라포밍|원 포 원|원.포.원|몬스터 리본|카드 트루퍼|치킨 게임)/;
   function koTag(name){
     const s = String(name||'');
     if(!s) return null;
+    if(KO_STARTER.test(s)) return 0;
     if(KO_HAND.test(s)) return 1;
     if(KO_BREAK.test(s)) return 2;
     if(KO_NICE.test(s)) return 3;
