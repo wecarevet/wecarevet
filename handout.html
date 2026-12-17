@@ -46,7 +46,12 @@ h1{margin:0;font-size:23px;letter-spacing:-.8px}label,.label{font-weight:700;dis
 .paper .para,.paper .bullet,.paper .note{text-wrap:pretty}
 .paper .foot b{color:#10335e;letter-spacing:.8px}
 </style>
-</head>
+<style>
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin:5px 0 9px}
+.presets button{width:auto;padding:7px 10px;background:#f0f7f6;border-color:#cfdfdc;color:#075954;font-size:13px;line-height:1.4}
+.presets button:last-child{background:white;color:#345b85;border-color:#d7e3ef}
+@media print{body.incomplete main{display:none!important}body.incomplete::before{content:"작성하지 않은 항목이 있습니다. 내용을 채운 뒤 다시 인쇄해 주세요."}}
+</style></head>
 <body>
 <header><a href="staff.html">‹ 위케어 스태프</a><div class="actions"><button id="print">인쇄</button><button class="main" id="save">PDF 다운로드</button></div></header>
 <main>
@@ -55,6 +60,9 @@ h1{margin:0;font-size:23px;letter-spacing:-.8px}label,.label{font-weight:700;dis
 <div class="row"><label>아이 이름<input id="pet" maxlength="32" autocomplete="off" placeholder="선택 입력"></label><label>진료일<input id="date" type="date"></label></div>
 <label for="title">제목</label><input id="title" maxlength="90" autocomplete="off" placeholder="비워 두면 첫 제목을 사용합니다">
 <div class="between"><label for="body">안내 내용</label><button class="link" id="paste">클립보드 붙여넣기</button></div>
+<div class="presets" aria-label="안내문 양식 추가">
+<button data-preset="visit">진료 요약</button><button data-preset="tests">검사 결과표</button><button data-preset="med">복약표</button><button data-preset="return">재진 안내</button><button id="nextField" hidden>빈칸 찾기</button>
+</div>
 <textarea id="body" autocomplete="off" spellcheck="false" placeholder="보호자에게 전달할 내용을 여기에 붙여넣으세요.&#10;제목, 목록, 표를 자동으로 정리합니다."></textarea>
 <div class="row"><label>본문 크기<select id="size"><option value="15">작게</option><option selected value="16">기본</option><option value="19">크게</option></select></label><label>페이지 구성<select id="breaks"><option value="auto">자동 나눔</option><option value="manual">구분선에서 나눔</option></select></label></div>
 <details><summary>문단 서식과 PDF 저장 방법</summary><div class="small"># 제목, ## 소제목, - 목록, **강조**, &gt; 강조문, 표를 지원합니다. --- 를 한 줄에 입력하고 ‘구분선에서 나눔’을 선택하면 다음 쪽으로 넘어갑니다. 본문 안에서 글자를 선택할 수 있는 PDF는 인쇄에서 ‘PDF로 저장’을 선택하세요.</div></details>
@@ -140,6 +148,28 @@ async function loadPrintFont(){
   $('msg').after(notice)
  }finally{clearTimeout(timeout);draw()}
 }
+const forms={
+ visit:'## 오늘 확인한 내용\n【진료 소견】\n## 치료 계획\n【치료 내용】\n## 집에서 확인할 점\n- 【관찰할 사항】',
+ tests:'## 검사 결과\n| 검사 항목 | 결과 | 참고 범위 | 설명 |\n| --- | --- | --- | --- |\n| 【검사명】 | 【결과와 단위】 | 【참고 범위】 | 【설명】 |',
+ med:'## 복약 안내\n| 약 이름 | 한 번에 먹일 양 | 시간과 횟수 | 기간 |\n| --- | --- | --- | --- |\n| 【약 이름】 | 【투약량과 단위】 | 【복용 시간과 횟수】 | 【기간】 |\n> 【주의사항】',
+ return:'## 다음 진료\n- 내원 예정일  【날짜와 시간】\n- 확인할 내용  【재진 목적】\n- 준비 사항  【준비할 사항】'
+};
+const templateFields=new Set(Object.values(forms).join('\n').match(/【[^】\n]+】/g));
+function slots(){return Array.from(body.value.matchAll(/【[^】\n]+】/g)).filter(m=>templateFields.has(m[0]))}
+function nextSlot(start){
+ const fields=slots(), field=fields.find(f=>f.index>=start)||fields[0];
+ if(!field)return;
+ body.focus();body.setSelectionRange(field.index,field.index+field[0].length)
+}
+$('nextField').onclick=()=>nextSlot(body.selectionEnd);
+document.querySelectorAll('[data-preset]').forEach(button=>button.onclick=()=>{
+ const offset=body.value.length;
+ body.setRangeText((body.value.trim()?'\n\n':'')+forms[button.dataset.preset],offset,offset,'end');
+ draw();nextSlot(offset)
+});
+body.addEventListener('keydown',e=>{
+ if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&slots().length){e.preventDefault();nextSlot(body.selectionEnd)}
+});
 const typographyReady=loadPrintFont();
 function draw(){
  clearTimeout(timer);
@@ -191,6 +221,12 @@ function draw(){
  }
  const total=pages.children.length;
  Array.from(pages.children).forEach((w,i)=>w.querySelector('.foot b').textContent=(i+1)+' / '+total);
+ const missing=slots().length;
+ $('nextField').hidden=!missing;
+ $('nextField').textContent='빈칸 찾기 · '+missing;
+ document.body.classList.toggle('incomplete',!!missing);
+ if(missing){valid=false;statusText('작성할 항목이 '+missing+'개 남았습니다. 빈칸 찾기 또는 Ctrl+Enter로 이동하세요.',true)}
+ else if(blank)statusText('본문을 붙여넣거나 위 양식을 눌러 시작하세요.');
  $('count').textContent=total+'쪽';$('save').disabled=$('print').disabled=$('copy').disabled=!valid;
  document.title=([name,title].filter(Boolean).join('_')).replace(/[\\/:*?"<>|]/g,'_');
  if(valid)statusText(/원장님 참고|원내 전용|내부 메모/.test(body.value)?'내부용 문구가 포함되어 있습니다. 전달 전 확인해 주세요.':'입력 내용은 이 기기에서만 처리됩니다. 저장 전 전체 내용을 확인하세요.',/원장님 참고|원내 전용|내부 메모/.test(body.value));
@@ -215,7 +251,7 @@ $('paste').onclick=async()=>{
  catch{body.focus();statusText('본문 입력란에 Ctrl+V 또는 길게 눌러 붙여넣기를 사용하세요.',true)}
 };
 $('copy').onclick=async()=>{
- draw();const {title,blocks}=parse();
+ draw();if(!valid)return;const {title,blocks}=parse();
  const s=[title,...blocks.map(b=>b.cells?b.cells.join('  '):(b.kind==='bullet'?'• ':'')+(b.s||''))].join('\n').replaceAll('**','');
  try{await navigator.clipboard.writeText(s);statusText('안내문을 복사했습니다.')}catch{body.select();statusText('선택된 원문을 Ctrl+C로 복사하세요.',true)}
 };

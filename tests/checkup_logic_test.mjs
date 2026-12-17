@@ -1,5 +1,5 @@
 // DOM 없이 파서·자동소견 로직만 뽑아 검증하는 임시 하네스
-// 검진서 작성기(checkup.html)의 체중 파서·종합소견 자동 작성 로직 회귀 테스트
+// 검진서 작성기(checkup.html)의 검사 결과지 파서·종합소견 자동 작성 로직 회귀 테스트
 // 실행: node tests/checkup_logic_test.mjs
 import fs from 'node:fs';
 const src = fs.readFileSync(new URL('../checkup.html', import.meta.url), 'utf8');
@@ -11,10 +11,7 @@ function slice(startMark, endMark) {
   return src.slice(a, b);
 }
 
-const parsePart = slice('/* ---- OCR 텍스트 → 환자정보 ---- */', 'var OCR_FIELDS');
 const asmPart = slice('var ASM_METRICS', 'function opRawText');
-const sexPart = slice('function parseSexCode', 'function fileToDataUrl');
-
 // DOM 스텁 — 테스트에서 넘긴 필드 맵을 그대로 읽는다
 const DOM = { fields: {}, chips: {}, state: { pd: [] } };
 function el(k) {
@@ -43,8 +40,8 @@ function layoutAll() {}
 function save() {}
 function confirmFn() { return true; }
 
-const code = [sexPart, parsePart, asmPart].join('\n') + '\nreturn {parsePlusVet,buildAssessmentText};';
-const { parsePlusVet, buildAssessmentText } = new Function(
+const code = [asmPart].join('\n') + '\nreturn {buildAssessmentText};';
+const {  buildAssessmentText } = new Function(
   '$', 'state', 'toast', 'syncPid', 'layoutAll', 'save', 'confirm', code,
 )($, state, toast, syncPid, layoutAll, save, confirmFn);
 
@@ -55,41 +52,12 @@ function check(label, got, want) {
   console.log((ok ? 'PASS ' : 'FAIL ') + label + ' → ' + JSON.stringify(got) + (ok ? '' : ' (want ' + JSON.stringify(want) + ')'));
 }
 
-// --- 체중 파서 ---
-const cases = [
-  ['체중/체표면적 3.2kg(0.219)', '3.2'],
-  ['체중/체표면적 3.2(0.219)', '3.2'],
-  ['체중 / 체표면적 3.2kg (0.219)', '3.2'],
-  ['체중/체표면적 32(0.219)', '3.2'],
-  ['체중 3.2 kq', '3.2'],
-  ['체중3.2k9', '3.2'],
-  ['체중 3.2kq(0.219)', '3.2'],
-  ['3.2kg(0.219)', '3.2'],
-  ['체중 3.2', '3.2'],
-  ['체중/체표면적 12.4(0.52)', '12.4'],
-  ['체중/체표면적 32', '32'],
-  ['체중 표시 없음', ''],
-];
-for (const [txt, want] of cases) check('체중 "' + txt + '"', parsePlusVet(txt).weight, want);
-
-const full = '위케어동물의료센터 통합검색 이세희(9703) 010-3006-4880 루이(2389) 접수 종/품종 개/포메라니안 성별 CM 나이 7세2개월 체중/체표면적 3.2kg(0.219) 2026.12.14(월) 박성수';
-const pv = parsePlusVet(full);
-check('실캡처 보호자', pv.guardian, '이세희');
-check('실캡처 환자', pv.patient, '루이');
-check('실캡처 품종', pv.species + '/' + pv.breed, '개/포메라니안');
-check('실캡처 성별', pv.sex, '중성화 수컷(CM)');
-check('실캡처 나이', pv.age, '7세 2개월');
-check('실캡처 체중', pv.weight, '3.2');
-check('실캡처 날짜', pv.date, '2026. 12. 14.');
-
-const fullNoKg = '이세희(9703) 010-3006-4880 루이(2389) 종/품종 개/포메라니안 성별 CM 나이 7세2개월 체중/체표면적 3.2(0.219) 2026.12.14(월)';
-check('kg 흐린 캡처 체중', parsePlusVet(fullNoKg).weight, '3.2');
-
+// 환자 메타데이터는 현재 지원하는 검사 결과지 형식으로 아래에서 검증한다.
 // --- 자동 소견 ---
 function reset(fields, chips, pd) {
   DOM.fields = fields; DOM.chips = chips || {}; state.pd = pd || [];
   for (const g of ['wt', 'temp', 'hr', 'rr', 'bp', 'bcs', 'heart', 'lung']) {
-    if (!(g in DOM.chips)) DOM.chips[g] = '0';
+    if (!(g in DOM.chips)) DOM.chips[g] = '';
   }
 }
 // 1) 정상 + 사진 설명
@@ -98,16 +66,16 @@ reset({
   memo: '', ck0: 1, ck1: 1, ck2: 1, ck3: 1, ck4: 1, op: '',
   next_y: '2027', next_m: '03', next_d: '12', exam_y: '2027', exam_m: '06', exam_d: '12',
   check_points: '식욕 및 음수량 변화\n수면 중 호흡수(분당 30회 미만)\n체중 변화(2주 간격)',
-}, {}, [
+}, {heart:'0',lung:'0'}, [
   { desc: '흉부 방사선에서 폐야 음영은 균일하고 심장 실루엣은 정상 크기입니다. 흉부 방사선에서 폐야 음영은 균일하고 심장 실루엣은 정상 크기입니다.' },
   { desc: '복부 초음파에서 간 실질 에코는 정상입니다.' },
 ]);
 const t1 = buildAssessmentText();
 console.log('\n[정상 케이스]\n' + t1 + '\n');
 check('검진 항목 문장', /신체검사 · 혈액검사 · 요검사 · 방사선 검사 · 복부 초음파를 실시하였습니다/.test(t1), true);
-check('전반적 양호 문장', t1.includes('전반적으로 양호합니다'), true);
+check('전반적 양호 문장', t1.includes('전반적으로 양호합니다'), false);
 check('수치 문장', t1.includes('체중 5.4kg, 체온 38.7℃'), true);
-check('청진 정상', t1.includes('심음과 폐음에서도 특이 소견은 확인되지 않았습니다'), true);
+check('청진 정상', t1.includes('심음과 폐음에서 특이 소견은 확인되지 않았습니다'), true);
 check('사진 설명 중복 제거', (t1.match(/폐야 음영은 균일/g) || []).length, 1);
 check('사진 설명 순서', t1.indexOf('폐야 음영') < t1.indexOf('간 실질 에코'), true);
 check('다음 내원일 반영', t1.includes('다음 내원일은 2027년 3월 12일이며'), true);
@@ -121,13 +89,16 @@ reset({
 }, { wt: '1', temp: '1', bcs: '1', heart: '1' }, []);
 const t2 = buildAssessmentText();
 console.log('\n[주의 케이스]\n' + t2 + '\n');
-check('주의 — 과체중 언급', t2.includes('과체중'), true);
-check('주의 — 체온 높음', t2.includes('다소 높게 측정'), true);
-check('주의 — BCS', t2.includes('BCS 6/9로 과체중'), true);
+check('주의 — 수치 방향', t2.includes('체온 측정값이 참고 범위보다 높습니다'), true);
+check('주의 — BCS', t2.includes('BCS 측정값이 참고 범위보다 높습니다'), true);
 check('주의 — 심음 잡음', t2.includes('심음 잡음이 의심'), true);
-check('주의 — 기타 소견', t2.includes('기타 소견으로 치석, 우측 외이도 홍조 등이 확인되었습니다'), true);
-check('주의 — 없음 문장 분리', t2.includes('그 외 피부 발진·긁음 없었습니다'), true);
-check('주의 — 기본 권고', t2.includes('3개월 후 재검사'), true);
+check('주의 — 메모 원문', t2.includes('치석. 우측 외이도 홍조. 피부 발진·긁음 없음'), true);
+check('검사 일정 임의 추가 방지', t2.includes('3개월 후 재검사'), false);
+reset({temp:'36',bp:'80',hr:'40',rr:'5',bcs:'9',memo:'비정상 소견'}, {bp:'2',temp:'0',bcs:'2'});
+const low=buildAssessmentText();
+check('낮은 값 4건', (low.match(/낮습니다/g)||[]).length,4);
+check('BCS 방향 보존',low.includes('BCS 측정값이 참고 범위보다 높습니다'),true);
+check('비정상 원문 유지',low.includes('비정상 소견'),true);
 check('주의 — 양호 문장 없음', t2.includes('전반적으로 양호'), false);
 
 // 3) 전부 비어 있음
@@ -156,7 +127,7 @@ const labPart = slice('var LAB_REFS', '/* ---- 검토 표 · 모달 ---- */');
 const datePart = slice('function isoParts', 'function quickDateApply');
 const kakaoPart = slice('function buildKakaoText', 'function kakaoOpen');
 const helper = 'function trimNum(n){ return String(Math.round(n * 100) / 100).replace(/\\.0+$/, ""); }\n';
-const labCode = helper + parsePart + labPart + datePart + kakaoPart +
+const labCode = slice('var BREEDS =', 'function trimNum') + helper + labPart + datePart + kakaoPart +
   '\nreturn { labParseText, labSummaryText, labJudge, isoAddDays, isoAddMonths, buildKakaoText, labParsePatientMeta };';
 const LAB = new Function('$', 'state', 'toast', 'syncPid', 'layoutAll', 'save', 'asmSentences',
   labCode)($, state, toast, syncPid, layoutAll, save, (s) => {
@@ -195,7 +166,7 @@ check('검사지 — 항목 11개', li.length, 11);
 check('검사지 — ALT 높음', byKey('ALT').st, 'high');
 check('검사지 — ALKP→ALP 높음', byKey('ALP').st, 'high');
 check('검사지 — BUN 높음', byKey('BUN').st, 'high');
-check('검사지 — CREA 소수점 보정', [byKey('CREA').value, byKey('CREA').st, byKey('CREA').fixed], [1.2, 'normal', '소수점']);
+check('검사지 — CREA 원수치 유지', [byKey('CREA').value, byKey('CREA').st, byKey('CREA').fixed], [12, 'critical', '']);
 check('검사지 — SDMA 정상(11 유지)', [byKey('SDMA').value, byKey('SDMA').st], [11, 'normal']);
 check('검사지 — WBC 단위 보정(12400→12.4)', [byKey('WBC').value, byKey('WBC').unit], [12.4, '10³/µL']);
 check('검사지 — PLT 정상', byKey('PLT').st, 'normal');
@@ -319,16 +290,16 @@ const metaA = LAB.labParsePatientMeta(
 check('머리말 — 한 줄에 라벨 여러 개', [metaA.patient, metaA.species, metaA.age, metaA.date],
   ['RUI', '개', '2세', '2026. 12. 14.']);
 const metaB = LAB.labParsePatientMeta([
-  'IDEXX Catalyst One', 'Patient Name  LUIGI', 'Client Name   LEE SEHEE', 'Species       Canine',
+  'IDEXX Catalyst One', 'Patient Name  LUIGI', 'Client Name   KIM SAMPLE', 'Species       Canine',
   'Breed         POMERANIAN', 'Sex           CM', 'Age           7Y', 'Test Date     12/14/2026',
   'ALT 142 U/L']
   .join('\n'));
 check('머리말 — 라벨/값 다음 줄 배치', [metaB.patient, metaB.guardian, metaB.species, metaB.breed, metaB.sex, metaB.age, metaB.date],
-  ['LUIGI', 'LEE SEHEE', '개', 'Pomeranian', '중성화 수컷', '7세', '2026. 12. 14.']);
-const metaC = LAB.labParsePatientMeta('이원의료재단\n수진자명: 루이\n보호자명: 이세희\n종/품종: 개 / 포메라니안\n성별: CM\n나이: 7세 3개월\n검사일: 2026.12.14');
+  ['LUIGI', 'KIM SAMPLE', '개', 'Pomeranian', '중성화 수컷', '7세', '2026. 12. 14.']);
+const metaC = LAB.labParsePatientMeta('이원의료재단\n수진자명: 루이\n보호자명: 김예시\n종/품종: 개 / 포메라니안\n성별: CM\n나이: 7세 3개월\n검사일: 2026.12.14');
 check('머리말 — 한글 외주 랩', [metaC.patient, metaC.guardian, metaC.species, metaC.breed, metaC.sex, metaC.age, metaC.date],
-  ['루이', '이세희', '개', '포메라니안', '중성화 수컷', '7세 3개월', '2026. 12. 14.']);
-const metaD = LAB.labParsePatientMeta('Patient\nLUIGI\nOwner\nLEE SEHEE\nSpecies\nFeline\nBreed\nRUSSIAN BLUE\nSex\nSF\nAge\n84 mo\nCollected Date\n2026-12-14\nBUN 20');
+  ['루이', '김예시', '개', '포메라니안', '중성화 수컷', '7세 3개월', '2026. 12. 14.']);
+const metaD = LAB.labParsePatientMeta('Patient\nLUIGI\nOwner\nKIM SAMPLE\nSpecies\nFeline\nBreed\nRUSSIAN BLUE\nSex\nSF\nAge\n84 mo\nCollected Date\n2026-12-14\nBUN 20');
 check('머리말 — 고양이 · 개월 나이', [metaD.patient, metaD.species, metaD.breed, metaD.sex, metaD.age],
   ['LUIGI', '고양이', 'Russian Blue', '중성화 암컷', '7세']);
 check('머리말 — 성별 코드 표시용', [metaB.sexCode, metaD.sexCode], ['CM', 'SF']);
