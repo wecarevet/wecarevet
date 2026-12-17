@@ -177,7 +177,8 @@ details.ai summary .opt{font-size:10px;font-weight:600;color:var(--text-muted);b
   .out{border:none;box-shadow:none}
 }
 </style>
-</head>
+<script defer src="handout-bridge.js"></script>
+<style>.kakao-card .out-head{flex-wrap:wrap}.kakao-card .out-head>div{flex-wrap:wrap}</style></head>
 <body>
 
 <div class="topbar">
@@ -311,6 +312,7 @@ details.ai summary .opt{font-size:10px;font-weight:600;color:var(--text-muted);b
         <div class="out-head">
           <div class="out-title">② 보호자 카톡 안내문 <span class="badge">박성수 톤</span></div>
           <div style="display:flex;align-items:center;gap:.45rem">
+            <button class="btn mini" type="button" id="handoutPdf" onclick="openHandoutDraft({title:'진료 안내',pet:$('pName').value,date:$('pDate').value,body:$('kakaoOut').value},toast)">PDF 편집</button>
             <span class="meta" id="kakaoMeta">0자</span>
             <button type="button" class="btn mini primary" onclick="copyOut('kakaoOut','카톡 안내문')">복사</button>
           </div>
@@ -1107,6 +1109,7 @@ function runAI(){
   }
   var c = ctx();
   if(!c.memo){ toast('진료 메모를 먼저 입력해 주세요', true); return; }
+  var before = JSON.stringify([c, $('soapOut').value, $('kakaoOut').value]);
   var btn = $('aiRun');
   btn.disabled = true;
   btn.textContent = 'AI 변환 중…';
@@ -1137,6 +1140,10 @@ function runAI(){
       return JSON.parse(txt);
     });
   }).then(function(data){
+    if (before !== JSON.stringify([ctx(), $('soapOut').value, $('kakaoOut').value])) {
+      toast('변환 중 환자 정보나 문구가 바뀌어 이전 결과를 적용하지 않았습니다.', true);
+      return;
+    }
     var text = (data.content || []).map(function(b){ return b.text || ''; }).join('').trim();
     text = text.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
     var out = null;

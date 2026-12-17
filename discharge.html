@@ -210,6 +210,7 @@ body.guardian .gcard{box-shadow:0 10px 40px rgba(16,51,94,.1)}
   .gc-emerg,.gc-foot{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 </style>
+<script defer src="handout-bridge.js"></script>
 </head>
 <body>
 
@@ -457,6 +458,7 @@ body.guardian .gcard{box-shadow:0 10px 40px rgba(16,51,94,.1)}
 <div class="actionbar">
   <div class="actionbar-inner">
     <button type="button" class="btn primary" onclick="generateLink()">🔗 보호자용 안내문 생성 / 링크 복사</button>
+    <button type="button" id="handoutPdf" class="btn secondary" onclick="copyTextVersion(true)">안내문 PDF 편집</button>
     <button type="button" class="btn secondary" onclick="copyTextVersion()">📋 텍스트로 복사</button>
     <button type="button" class="btn secondary" onclick="window.print()">🖨 인쇄</button>
     <button type="button" class="btn ghost" onclick="resetAll()">초기화</button>
@@ -914,7 +916,7 @@ function buildText(p){
   return L.join('\n');
 }
 
-function copyTextVersion(){
+function copyTextVersion(pdf){
   var p = buildPayload();
   if (!val('petName')){
     toast('아이 이름을 먼저 입력해 주세요.', true);
@@ -923,6 +925,13 @@ function copyTextVersion(){
   }
   if (!(p.b || []).length){
     toast('안내 항목을 하나 이상 선택해 주세요.', true);
+    return;
+  }
+  if(pdf===true){
+    var lines = buildText(p).split('\n').slice(2);
+    lines[0] = p.s ? '담당 ' + p.s : '';
+    var text = lines.join('\n').replace(/^(▶|■) /gm, '## ').replace(/^· /gm, '- ');
+    openHandoutDraft({title:p.ti,pet:p.n,date:p.d,body:text},toast);
     return;
   }
   copyText(buildText(p), function(){

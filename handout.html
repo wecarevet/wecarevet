@@ -257,6 +257,27 @@ $('copy').onclick=async()=>{
 };
 draw();
 
+// An explicit action in one of the staff tools opens a new, empty editor.
+(function receiveDraft(){
+ const token=location.hash.match(/^#draft-([0-9a-f]{48})$/);
+ if(!token||!window.BroadcastChannel)return;
+ history.replaceState(null,'',location.pathname);
+ const channel=new BroadcastChannel('wc-handout-'+token[1]);
+ const timer=setTimeout(()=>{channel.close();if(!body.value)statusText('연결 시간이 지났습니다. 원래 화면에서 PDF 편집을 다시 눌러 주세요.',true)},20000);
+ channel.onmessage=e=>{
+  const d=e.data?.draft;
+  if(e.data?.type!=='draft'||!d||typeof d.body!=='string'||!d.body.trim())return;
+  if(body.value||$('pet').value||$('title').value)return;
+  clearTimeout(timer);
+  body.value=d.body;
+  $('pet').value=String(d.pet||'');
+  $('title').value=String(d.title||'');
+  if(/^\d{4}-\d\d-\d\d$/.test(d.date))$('date').value=d.date;
+  draw();channel.postMessage('received');channel.close();
+ };
+ channel.postMessage('ready');
+})();
+
 // Keep patient data local. Rasterize a self-contained page for a one-click PDF.
 // Native printing remains available for searchable text and unsupported browsers.
 function jpegPdf(images){

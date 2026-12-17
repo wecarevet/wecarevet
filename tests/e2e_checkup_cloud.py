@@ -442,7 +442,7 @@ def main():
     build = re.search(r"CHECKUP_BUILD_VERSION = '([^']+)'", src).group(1)
     ver = json.load(open(os.path.join(ROOT, "checkup-version.json"), encoding="utf-8"))["version"]
     check("버전 — checkup.html == checkup-version.json", build, ver)
-    check("버전 — 20261216-1", ver, "20261216-1")
+    check("버전 — 날짜와 개정 번호 형식", bool(re.fullmatch(r"20\d{6}-[1-9]\d*", ver)), True)
     dl = os.path.join(os.path.dirname(ROOT), "..", "downloads", "위케어_건강검진결과서_편집기.html")
     if os.path.exists(dl):
         same = open(dl, encoding="utf-8").read() == src

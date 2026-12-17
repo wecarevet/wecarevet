@@ -67,3 +67,40 @@ with sync_playwright() as pl:
     assert not errors, errors
     browser.close()
     print('Staff safety checks passed')
+
+with sync_playwright() as pl:
+    browser = pl.chromium.launch(executable_path=os.getenv('CHROMIUM_PATH'), args=['--disable-gpu'])
+    ctx = browser.new_context(viewport={'width': 390, 'height': 844})
+    ctx.route('**/*', local)
+    ctx.set_default_timeout(6500)
+    page = ctx.new_page()
+    for name in ['soap','discharge','remind']:
+        page.goto('http://localhost/' + name + '.html')
+        button = page.locator('#handoutPdf')
+        if name == 'soap':
+            page.fill('#pName', 'TESTPET')
+            page.fill('#soapOut', 'INTERNAL_PRIVATE')
+            page.fill('#kakaoOut', 'OWNER_TEXT')
+        elif name == 'discharge':
+            page.fill('#petName', 'TESTPET')
+            page.fill('#medNote', 'OWNER_TEXT')
+        else:
+            button = page.locator('[data-pdf]:visible').first
+            page.fill('#vPet', 'TESTPET')
+            page.locator('[id^=ta-]:visible').first.fill('OWNER_TEXT')
+            page.fill('#vPet', 'DIFFERENT')
+            assert button.is_disabled()
+            page.fill('#vPet', 'TESTPET')
+        with ctx.expect_page() as opened:
+            button.click()
+        draft = opened.value
+        draft.wait_for_function("document.querySelector('#body')?.value.includes('OWNER_TEXT')")
+        assert draft.input_value('#pet') == 'TESTPET'
+        assert 'INTERNAL_PRIVATE' not in draft.input_value('#body')
+        assert draft.url == 'http://localhost/handout.html'
+        assert draft.evaluate('window.opener === null')
+        draft.reload()
+        assert not draft.input_value('#body')
+        draft.close()
+    browser.close()
+    print('Owner handout transfer passed')

@@ -109,6 +109,7 @@ textarea{resize:vertical;line-height:1.7}
 .toast.warn{background:#b3261e}
 @media print{.topbar,.staffnav,.hero,.editor,.foot,.msg-foot,.toast{display:none!important}body{background:#fff}.layout{display:block;padding:0}.msgcard{break-inside:avoid;box-shadow:none}textarea{border:none;background:#fff}}
 </style>
+<script defer src="handout-bridge.js"></script>
 </head>
 <body>
 
@@ -410,6 +411,7 @@ textarea{resize:vertical;line-height:1.7}
           '<textarea id="ta-' + t.id + '" aria-label="' + t.title + ' 문구" spellcheck="false"></textarea>' +
           '<div class="msg-foot">' +
             '<button type="button" class="btn primary sm" data-copy="' + t.id + '">복사</button>' +
+            '<button type="button" class="btn sm" data-pdf="' + t.id + '">PDF 편집</button>' +
             '<button type="button" class="btn sm" data-reset="' + t.id + '">문구 초기화</button>' +
             '<span class="cnt" id="cnt-' + t.id + '"></span>' +
           '</div>' +
@@ -422,7 +424,7 @@ textarea{resize:vertical;line-height:1.7}
       (function(t){
         var ta = $('ta-' + t.id);
         ta.addEventListener('input', function(){
-          dirty[t.id] = true;
+          dirty[t.id] = JSON.stringify(vars());
           updateCount(t.id);
         });
       })(TEMPLATES[i]);
@@ -432,6 +434,14 @@ textarea{resize:vertical;line-height:1.7}
   function updateCount(id){
     var ta = $('ta-' + id);
     if(!ta) return;
+    var changed = dirty[id] && dirty[id] !== JSON.stringify(vars());
+    var foot = ta.closest('.msg-body').querySelector('.msg-foot');
+    foot.querySelector('[data-copy]').disabled = !!changed;
+    foot.querySelector('[data-pdf]').disabled = !!changed;
+    if(changed) {
+      $('cnt-' + id).textContent = '입력 정보 변경됨 · 문구를 수정하거나 초기화해 주세요.';
+      return;
+    }
     var n = ta.value.length;
     $('cnt-' + id).textContent = n + '자 · 카톡 ' + Math.ceil(n / 90) + '줄';
   }
@@ -482,6 +492,13 @@ textarea{resize:vertical;line-height:1.7}
     });
 
     $('msgList').addEventListener('click', function(e){
+      var pdf = e.target.closest('[data-pdf]');
+      if(pdf){
+        var draft = $('ta-' + pdf.dataset.pdf).value;
+        if(/○○|__/.test(draft)){ toast('안내문에 비어 있는 항목을 먼저 채워 주세요.',true); return; }
+        openHandoutDraft({title:'진료 일정 안내',pet:$('vPet').value,date:$('vDate').value,body:draft},toast);
+        return;
+      }
       var c = e.target.closest('[data-copy]');
       if(c){
         var id = c.getAttribute('data-copy');
@@ -502,6 +519,7 @@ textarea{resize:vertical;line-height:1.7}
       var r = e.target.closest('[data-reset]');
       if(r){
         var rid = r.getAttribute('data-reset');
+        if(dirty[rid]&&!confirm('직접 작성한 문구를 현재 정보로 다시 만들까요?'))return;
         dirty[rid] = false;
         fill(false);
         toast('기본 문구로 되돌렸습니다');
@@ -509,6 +527,7 @@ textarea{resize:vertical;line-height:1.7}
     });
 
     $('clearBtn').addEventListener('click', function(){
+      if(Object.values(dirty).some(Boolean)&&!confirm('수정한 문구를 포함해 입력 내용을 지울까요?'))return;
       ['vGuardian','vPet','vNext','vDrug','vWeight','vDays'].forEach(function(id){ $(id).value = ''; });
       $('vDate').value = today();
       $('vDose').value = '1일 2회';
