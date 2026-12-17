@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#12355c">
+<title>강아지·고양이 먹어도 되나요? 독성·응급·칼로리 체커 | 펫체크</title>
+<meta name="description" content="초콜릿·포도·자일리톨·양파를 먹었을 때 체중과 양으로 위험도를 4단계로 계산합니다. 응급 증상 트리아지와 하루 칼로리·음수량·간식량 계산까지 한 화면에서. 수의사 검수 기준.">
+<link rel="canonical" href="https://wecarevet.github.io/wecarevet/petcheck/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="펫체크">
+<meta property="og:title" content="강아지·고양이 먹어도 되나요? 독성·응급·칼로리 체커 | 펫체크">
+<meta property="og:description" content="먹은 양으로 독성 위험도를, 증상으로 응급도를 3초에 확인하세요. 초콜릿·포도·자일리톨·양파·타이레놀·백합 등 50개 항목.">
+<meta property="og:url" content="https://wecarevet.github.io/wecarevet/petcheck/">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2312355c'/%3E%3Cg fill='%237fe0cd'%3E%3Cellipse cx='32' cy='42' rx='13' ry='10'/%3E%3Cellipse cx='17' cy='26' rx='6' ry='8'/%3E%3Cellipse cx='27' cy='20' rx='5.5' ry='8'/%3E%3Cellipse cx='38' cy='20' rx='5.5' ry='8'/%3E%3Cellipse cx='48' cy='27' rx='6' ry='8'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebApplication",
+      "name": "펫체크 — 반려동물 독성·응급·칼로리 체커",
+      "url": "https://wecarevet.github.io/wecarevet/petcheck/",
+      "applicationCategory": "HealthApplication",
+      "operatingSystem": "Web",
+      "inLanguage": "ko-KR",
+      "description": "강아지·고양이가 먹은 음식·약·식물의 양과 체중으로 독성 위험도를 4단계로 계산하고, 응급 증상 트리아지와 하루 필요 열량·음수량·간식량을 계산합니다.",
+      "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "강아지가 초콜릿을 먹었을 때 얼마나 위험한가요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "초콜릿 위험도는 종류와 체중, 먹은 양으로 결정됩니다. 테오브로민+카페인이 체중 1kg당 20mg이면 구토·설사 같은 경미한 증상, 40mg이면 심장 독성, 60mg 이상이면 발작이 보고됩니다. 다크초콜릿은 5.5mg/g, 밀크초콜릿은 2.3mg/g, 화이트초콜릿은 0.04mg/g입니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "포도를 한 알만 먹어도 병원에 가야 하나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "포도·건포도 중독은 개체에 따라 적은 양으로도 급성 신부전이 올 수 있어 안전한 양이 정해져 있지 않습니다. 기준은 체중 4.5kg당 1알을 넘는지이며, 넘으면 위험 구간으로 봅니다. 증상이 없어도 병원에 전화해 구토 유도 여부를 상의하는 것이 원칙입니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "강아지 하루 칼로리는 어떻게 계산하나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "RER(안정 시 필요 열량) = 70 × 체중(kg)^0.75 로 구한 뒤, 중성화·활동량·성장 단계·BCS 계수를 곱해 DER(하루 필요 열량)을 계산합니다. 예를 들어 중성화한 성견 10kg은 RER 394kcal × 1.6 = 약 630kcal입니다."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "이 결과만 믿고 집에서 기다려도 되나요?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "아닙니다. 이 체커는 보호자가 상황을 빠르게 판단하도록 돕는 참고 도구이며 진단을 대체하지 않습니다. 임의로 구토를 유도하거나 사람 약을 먹이는 것은 위험합니다. 증상이 있거나 걱정되면 동물병원에 전화하세요."
+          }
+        }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <a class="brand" href="./index.html"><span class="brand-paw">🐾</span> 펫체크 <em>PetCheck</em></a>
+    <nav class="top-nav" aria-label="주요 메뉴">
+      <a href="#tox" data-jump="tox">독성</a>
+      <a href="#triage" data-jump="triage">응급</a>
+      <a href="#cal" data-jump="cal">칼로리</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-in">
+    <h1>먹은 양으로 <span>위험도</span>를,<br>증상으로 <span>응급도</span>를 3초에.</h1>
+    <p>초콜릿·포도·자일리톨·양파·타이레놀·백합까지 50개 항목. 체중과 먹은 양을 넣으면 수의독성학 기준으로 4단계 판정과 지금 할 일을 알려드립니다.</p>
+    <div class="hero-badges">
+      <span class="hb">🩺 수의사 검수 기준</span>
+      <span class="hb">📚 MSD · ASPCA 데이터</span>
+      <span class="hb">💸 로그인·결제 없음</span>
+    </div>
+  </div>
+</section>
+
+<div class="wrap">
+  <div class="tabs">
+    <div class="tabbar" role="tablist" aria-label="도구 선택">
+      <button class="tab" role="tab" data-tab="tox" aria-selected="true" aria-controls="panel-tox"><span class="ti">🍫</span>섭취 독성 체커</button>
+      <button class="tab" role="tab" data-tab="triage" aria-selected="false" aria-controls="panel-triage" tabindex="-1"><span class="ti">🚨</span>응급 증상</button>
+      <button class="tab" role="tab" data-tab="cal" aria-selected="false" aria-controls="panel-cal" tabindex="-1"><span class="ti">🥣</span>칼로리·물</button>
+    </div>
+  </div>
+
+  <!-- ───────────── 탭 1: 독성 ───────────── -->
+  <section class="panel panel-tox" id="panel-tox" data-panel="tox" role="tabpanel" aria-label="섭취 독성 체커">
+    <div class="tox-cols">
+      <div class="col">
+        <div class="card">
+          <div class="field">
+            <div class="label">우리 아이 <span class="req">필수</span></div>
+            <div class="chips">
+              <button type="button" class="chip" data-species="dog" aria-pressed="true">🐶 강아지</button>
+              <button type="button" class="chip" data-species="cat" aria-pressed="false">🐱 고양이</button>
+            </div>
+          </div>
+          <div class="field">
+            <div class="label">체중 <span class="req">필수</span></div>
+            <div class="input-row">
+              <input class="inp" id="wInput" type="number" inputmode="decimal" min="0.3" max="90" step="0.1" value="5" aria-label="체중(kg)">
+              <span class="suffix">kg</span>
+            </div>
+            <div class="chips" style="margin-top:8px">
+              <button type="button" class="chip sm" data-w="2">2kg</button>
+              <button type="button" class="chip sm" data-w="3">3kg</button>
+              <button type="button" class="chip sm" data-w="5">5kg</button>
+              <button type="button" class="chip sm" data-w="10">10kg</button>
+              <button type="button" class="chip sm" data-w="20">20kg</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <div class="field">
+            <div class="label">무엇을 먹었나요? <span class="req">필수</span></div>
+            <div class="search">
+              <span class="sic" aria-hidden="true">🔍</span>
+              <input class="inp" id="q" type="search" placeholder="초콜릿, 포도, 타이레놀…" autocomplete="off" aria-label="항목 검색">
+            </div>
+          </div>
+          <div class="cats" id="cats" role="group" aria-label="분류">
+            <button type="button" class="chip sm on" data-cat="all">전체</button>
+            <button type="button" class="chip sm" data-cat="food">음식</button>
+            <button type="button" class="chip sm" data-cat="med">사람 약</button>
+            <button type="button" class="chip sm" data-cat="plant">식물</button>
+            <button type="button" class="chip sm" data-cat="object">사물</button>
+            <button type="button" class="chip sm" data-cat="safe">안전 음식</button>
+          </div>
+          <div class="items" id="items" role="list"></div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="card" id="amountCard"></div>
+        <div id="result" aria-live="polite"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ───────────── 탭 2: 응급 ───────────── -->
+  <section class="panel" id="panel-triage" data-panel="triage" role="tabpanel" aria-label="응급 증상 트리아지" hidden>
+    <div class="card">
+      <div class="label">증상이 있는 부위·계통을 고르세요</div>
+      <div class="chips" id="triageSystems">
+        <button type="button" class="chip on" data-sys="all">전체</button>
+        <button type="button" class="chip" data-sys="resp">호흡·순환</button>
+        <button type="button" class="chip" data-sys="gi">소화기</button>
+        <button type="button" class="chip" data-sys="uro">비뇨기</button>
+        <button type="button" class="chip" data-sys="neuro">신경·행동</button>
+        <button type="button" class="chip" data-sys="trauma">외상·이물</button>
+        <button type="button" class="chip" data-sys="other">기타</button>
+      </div>
+      <div class="hint">🔴 즉시 응급 · 🟠 오늘 안에 진료 · 🟡 관찰. 카드를 누르면 지금 할 일과 병원에 알릴 것이 나옵니다.</div>
+    </div>
+    <div class="triage-grid" id="triageCards" style="margin-top:12px"></div>
+    <div class="triage-detail" id="triageDetail" aria-live="polite"></div>
+  </section>
+
+  <!-- ───────────── 탭 3: 칼로리 ───────────── -->
+  <section class="panel" id="panel-cal" data-panel="cal" role="tabpanel" aria-label="칼로리·음수량 계산기" hidden>
+    <div class="two-col">
+      <div class="card">
+        <div class="field">
+          <div class="label">종</div>
+          <div class="chips">
+            <button type="button" class="chip" data-species="dog" aria-pressed="true">🐶 강아지</button>
+            <button type="button" class="chip" data-species="cat" aria-pressed="false">🐱 고양이</button>
+          </div>
+        </div>
+        <div class="field">
+          <div class="label">체중</div>
+          <div class="input-row">
+            <input class="inp" id="calWeight" type="number" inputmode="decimal" min="0.3" max="90" step="0.1" value="5" aria-label="체중(kg)">
+            <span class="suffix">kg</span>
+          </div>
+        </div>
+        <div class="field">
+          <div class="label">중성화</div>
+          <div class="chips">
+            <button type="button" class="chip on" data-cal="neutered" data-val="true">했음</button>
+            <button type="button" class="chip" data-cal="neutered" data-val="false">안 했음</button>
+          </div>
+        </div>
+        <div class="field">
+          <div class="label">성장 단계</div>
+          <div class="chips">
+            <button type="button" class="chip" data-cal="stage" data-val="puppy">성장기(~4개월)</button>
+            <button type="button" class="chip" data-cal="stage" data-val="junior">성장 후기</button>
+            <button type="button" class="chip on" data-cal="stage" data-val="adult">성체</button>
+            <button type="button" class="chip" data-cal="stage" data-val="senior">노령(8세+)</button>
+          </div>
+        </div>
+        <div class="field">
+          <div class="label">활동량</div>
+          <div class="chips">
+            <button type="button" class="chip" data-cal="activity" data-val="low">적음</button>
+            <button type="button" class="chip on" data-cal="activity" data-val="normal">보통</button>
+            <button type="button" class="chip" data-cal="activity" data-val="high">많음</button>
+          </div>
+        </div>
+        <div class="field">
+          <div class="label">목표</div>
+          <div class="chips">
+            <button type="button" class="chip on" data-cal="goal" data-val="maintain">유지</button>
+            <button type="button" class="chip" data-cal="goal" data-val="loss">감량</button>
+            <button type="button" class="chip" data-cal="goal" data-val="gain">증량</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="field">
+          <div class="label">체형 점수(BCS)</div>
+          <select class="inp" id="bcsSel" aria-label="체형 점수">
+            <option value="1">1 — 매우 마름</option>
+            <option value="2">2 — 마름</option>
+            <option value="3">3 — 약간 마름</option>
+            <option value="4">4 — 이상적(약간 마름)</option>
+            <option value="5" selected>5 — 이상적</option>
+            <option value="6">6 — 약간 과체중</option>
+            <option value="7">7 — 과체중</option>
+            <option value="8">8 — 비만</option>
+            <option value="9">9 — 심한 비만</option>
+          </select>
+          <div class="hint">갈비뼈가 만져지되 보이지 않고, 위에서 보면 허리 잘록함이 보이면 4~5입니다.</div>
+        </div>
+        <div class="field">
+          <div class="label">먹이는 사료 열량</div>
+          <div class="input-row">
+            <input class="inp" id="foodKcal" type="number" inputmode="numeric" min="200" max="600" step="5" value="350" aria-label="사료 100g당 열량">
+            <span class="suffix">kcal/100g</span>
+          </div>
+          <div class="hint">사료 봉투의 「조단백·조지방」 옆 열량 표기를 보세요. 모르면 350으로 두세요.</div>
+        </div>
+        <div class="r-sec" style="margin-top:16px">
+          <h3>📋 계산 근거</h3>
+          <ul>
+            <li>RER = 70 × 체중(kg)<sup>0.75</sup></li>
+            <li>DER = RER × 계수(중성화·활동·성장·목표) × BCS 보정</li>
+            <li>물 = 체중 × 50~55mL, 간식 = 하루 열량의 10%</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="calout" id="calOut" style="margin-top:14px"></div>
+
+    <div class="card" style="margin-top:12px">
+      <div class="r-sec" style="margin-top:0"><h3>💡 꼭 기억하세요</h3><ul id="calNotes"></ul></div>
+      <div class="r-actions" style="padding:14px 0 0"><button type="button" class="btn primary" id="copyCal">결과 복사</button></div>
+    </div>
+  </section>
+
+  <div class="ad-zone" data-ad="main" hidden></div>
+
+  <section aria-labelledby="guidesTitle" style="margin-top:24px">
+    <div class="section-head"><h2 id="guidesTitle">상황별 상세 가이드</h2><span class="sub">검색으로 바로 오는 분들을 위한 정리</span></div>
+    <div class="guide-grid">
+      <a class="gcard" href="dog-chocolate.html"><span class="ge">🍫</span><span><span class="gt">강아지 초콜릿 중독</span><span class="gs">종류별 테오브로민 기준과 대처</span></span><span class="ga">→</span></a>
+      <a class="gcard" href="dog-grape.html"><span class="ge">🍇</span><span><span class="gt">강아지 포도·건포도</span><span class="gs">한 알도 안전하지 않은 이유</span></span><span class="ga">→</span></a>
+      <a class="gcard" href="dog-xylitol.html"><span class="ge">🍬</span><span><span class="gt">강아지 자일리톨</span><span class="gs">껌·민트·무설탕 제품</span></span><span class="ga">→</span></a>
+      <a class="gcard" href="dog-onion.html"><span class="ge">🧅</span><span><span class="gt">강아지 양파·마늘</span><span class="gs">3~5일 뒤 빈혈이 옵니다</span></span><span class="ga">→</span></a>
+      <a class="gcard" href="dog-tylenol.html"><span class="ge">💊</span><span><span class="gt">강아지 타이레놀</span><span class="gs">아세트아미노펜 중독</span></span><span class="ga">→</span></a>
+      <a class="gcard" href="cat-lily.html"><span class="ge">🌸</span><span><span class="gt">고양이 백합</span><span class="gs">꽃가루만 묻어도 응급</span></span><span class="ga">→</span></a>
+    </div>
+  </section>
+
+  <div class="ad-zone" data-partners hidden></div>
+</div>
+
+<footer class="foot">
+  <div class="foot-in">
+    <p><strong>펫체크</strong> — 반려동물 독성·응급·칼로리 체커 · 수의사 검수 기준으로 정리한 참고 도구입니다.</p>
+    <div class="disc">
+      이 서비스는 보호자가 상황을 빠르게 판단하도록 돕는 <b>참고 도구</b>이며, 수의사의 진찰·진단을 대체하지 않습니다.
+      판정은 체중·먹은 양·제품에 따라 달라지고, 개체 차이와 기저 질환까지 반영하지 못합니다.
+      <b>임의로 구토를 유도하거나 사람 약을 먹이지 마세요.</b> 증상이 있거나 조금이라도 걱정되면 동물병원에 전화하거나 바로 내원하세요.
+    </div>
+    <nav aria-label="안내">
+      <a href="dog-chocolate.html">초콜릿</a>
+      <a href="dog-grape.html">포도</a>
+      <a href="dog-xylitol.html">자일리톨</a>
+      <a href="dog-onion.html">양파</a>
+      <a href="dog-tylenol.html">타이레놀</a>
+      <a href="cat-lily.html">백합</a>
+      <a href="sitemap.xml">사이트맵</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="core.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
