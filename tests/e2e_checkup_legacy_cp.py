@@ -114,7 +114,12 @@ def seed(page, data=None, raw=None):
                   [KEY, raw if raw is not None else json.dumps(data, ensure_ascii=False)])
     page.reload(wait_until="load")
     page.wait_for_selector("#btnPrint", timeout=20000)
-    page.wait_for_timeout(600)          # boot → save() 까지
+    # 새 문서는 빈 상태로 열리고 이전 자동저장본은 임시저장 목록에 보관된다.
+    page.wait_for_function("k=>!localStorage.getItem(k)",arg=KEY,timeout=5000)
+    assert not cp_of(page).strip()
+    page.click("#btnTempList")
+    page.locator("#tmpPanel [data-tmp^='auto-'] [data-act=load]").first.click()
+    page.wait_for_timeout(250)
 
 
 def run(p):
@@ -159,7 +164,7 @@ def run(p):
     clean_raw = json.dumps(payload(USER_LINE), ensure_ascii=False)
     seed(page, raw=clean_raw)
     check("C 화면 — 그대로", cp_of(page).strip(), USER_LINE)
-    check("C 저장본 — 글자까지 그대로", page.evaluate("k => localStorage.getItem(k)", KEY), clean_raw)
+    check("C 복원한 체크사항 원문 유지", stored_cp(page), USER_LINE)
 
     # ================= D) 보관함에서 불러오기 =================
     rec = {"id": "a1", "name": "곰순이", "dateRaw": "2026. 12. 08.", "dateKey": "2026-12-08",

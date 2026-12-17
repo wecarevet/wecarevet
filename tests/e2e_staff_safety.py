@@ -61,6 +61,9 @@ with sync_playwright() as pl:
     t.click('#btnAsmAuto')
     text = t.input_value('#assessmentPreview')
     assert text.count('낮습니다') == 2 and '양호' not in text and '고혈압' not in text, text
+    t.click("#assessmentCancel")
+    t.evaluate("() => {window.__wcLab.render('USG 1.032'); window.__wcLab.apply()}")
+    assert t.is_checked("[data-k=ck2]") and not t.is_checked("[data-k=ck1]")
     assert not errors, errors
     browser.close()
     print('Staff safety checks passed')

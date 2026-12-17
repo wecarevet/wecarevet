@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261217-2';
+window.CHECKUP_BUILD_VERSION = '20261217-3';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -852,7 +852,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><span id="cloudBarText">☁️ 클라우드 미연결</span></button>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261217-2</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261217-3</span></div>
 </div>
 
 <dialog class="wc-compose screen-only no-print" id="macroDialog" aria-labelledby="macroTitle">
@@ -2790,11 +2790,12 @@ function setOpText(v){
 var asmBackup = null;
 function asmGenerate(){
   var text = buildAssessmentText();
-  if(!text){ toast('먼저 검진 항목이나 신체검사를 입력해 주세요'); return; }
+  if(!text){ toast('입력된 검진 소견이 없습니다. 직접 작성하실 수 있습니다.'); }
   var cur = opRawText().trim();
   $('#assessmentReplace').hidden=!cur;
   $('#assessmentAppend').textContent=cur?'기존 글 뒤에 추가':'종합 소견에 넣기';
   $('#assessmentPreview').value=text;
+  $('#assessmentPreview').placeholder='자동으로 작성할 내용이 없습니다. 직접 소견을 입력하거나 취소한 뒤 측정값을 넣어 주세요.';
   $('#assessmentDialog').showModal();
 }
 $('#assessmentCancel').onclick=function(){ $('#assessmentDialog').close(); };
@@ -4926,6 +4927,9 @@ function labApply(){
   var wantPat = labPatWanted();
   if(!picked.length && !wantPat){ toast('넣을 항목을 골라 주세요'); return; }
   if(picked.length){
+    // 검토 후 직접 반영한 검사만 체크한다. 요비중 단독 결과는 혈액검사로 세지 않는다.
+    if(picked.some(function(it){return it.key==='USG'})) $('[data-k="ck2"]').checked=true;
+    if(picked.some(function(it){return it.key!=='USG' && Object.prototype.hasOwnProperty.call(LAB_REFS,it.key)})) $('[data-k="ck1"]').checked=true;
     state.labs = labItems.map(function(it){
       return { key:it.key, value:it.value, unit:it.unit, lo:it.lo, hi:it.hi, st:it.st, pick:!!it.pick };
     });

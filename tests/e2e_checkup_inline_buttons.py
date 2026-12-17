@@ -1,16 +1,4 @@
-#!/usr/bin/env python3
-"""검진서 작성기(checkup.html) — 섹션 안으로 옮긴 불러오기 버튼 검증.
-
-실행: python3 tests/e2e_checkup_inline_buttons.py
-필요: playwright(python) + chromium. 작업 폴더를 http 로 띄워 검사한다.
-
-검사 항목
- 1) 환자 기본정보 카드의 '📷 플러스벳 캡처 불러오기' — 보임 · 클릭 → 플러스벳 OCR 창
- 2) 03 검진 항목 헤더의 '🧪 검사지 불러오기' — 보임 · 클릭 → 검사지 OCR 창
- 3) 03 헤더가 넘치지 않음(버튼·안내문이 헤더 상자 안에 들어옴)
- 4) 인쇄(print) — 두 버튼 모두 숨김 · 지면 넘침 없음 · 쪽수 그대로
- 5) 모바일 360px — 두 버튼이 문서 안에 있고 클릭으로 창이 열림
-"""
+"""검진서 실측 확인 및 검사지 불러오기 버튼을 PC, 휴대폰과 인쇄 화면에서 확인한다."""
 import json
 import os
 import sys
@@ -55,6 +43,7 @@ def tap_center(page, sel, tries=8):
     for _ in range(tries):
         page.evaluate("""sel => {
             const el = document.querySelector(sel);
+            el.scrollIntoView({block:'center', inline:'center'});
             const r = el.getBoundingClientRect();
             window.scrollBy(r.left + r.width / 2 - innerWidth / 2,
                             r.top + r.height / 2 - innerHeight * 0.45);
@@ -67,7 +56,7 @@ def tap_center(page, sel, tries=8):
             if (!e) return null;
             return {id: e.id || '', cls: String(e.className || ''), tag: e.tagName};
         }""", [cx, cy])
-        if hit and (hit["id"] in ("pcardOcr", "ckLabLoad") or "pcard-tools" in hit["cls"]):
+        if hit and (hit["id"] in ("confirmVitals", "ckLabLoad") or "pcard-tools" in hit["cls"]):
             page.touchscreen.tap(cx, cy)
             return True, hit
         page.evaluate("window.scrollBy(0, 90)")
@@ -90,22 +79,10 @@ def main():
             page.wait_for_selector("#btnPrint", timeout=15000)
             page.wait_for_timeout(600)
 
-            check_true("PC — 카드 안 불러오기 버튼 보임", page.is_visible("#pcardOcr"))
+            check_true("PC — 실측 확인 버튼 보임", page.is_visible("#confirmVitals"))
             check_true("PC — 03 헤더 불러오기 버튼 보임", page.is_visible("#ckLabLoad"))
 
-            # 카드 버튼 위치 — 카드 오른쪽 아래 모서리(카드 상자 안/바로 아래)
-            geo = page.evaluate("""() => {
-                const card = document.querySelector('.pcard').getBoundingClientRect();
-                const btn = document.querySelector('#pcardOcr').getBoundingClientRect();
-                const h1 = document.querySelector('.body .sec').getBoundingClientRect();
-                return {cardR: card.right, cardB: card.bottom, bR: btn.right, bB: btn.bottom, bT: btn.top,
-                        secT: h1.top, vw: innerWidth, docW: document.documentElement.scrollWidth};
-            }""")
-            check_true("카드 버튼 — 카드 오른쪽 모서리에 붙음(≤12mm)", 0 <= (geo["cardR"] - geo["bR"]) <= 45, str(geo))
-            check_true("카드 버튼 — 카드 아래 0~9mm", 0 <= (geo["bB"] - geo["cardB"]) <= 36, str(geo))
-            check_true("카드 버튼 — 01 신체검사 머리글과 겹치지 않음", geo["bB"] <= geo["secT"] + 1, str(geo))
-            check_true("PC — 가로 스크롤 없음", geo["docW"] <= geo["vw"] + 1,
-                       "doc %d vs view %d" % (geo["docW"], geo["vw"]))
+            check_true("PC — 가로 스크롤 없음", page.evaluate("document.documentElement.scrollWidth <= innerWidth+1"))
 
             # 03 헤더 — 버튼들이 헤더 상자 안에 들어오는지
             hdr = page.evaluate("""() => {
@@ -137,14 +114,11 @@ def main():
                             clip={"x": max(sec_box["x"] - 20, 0), "y": max(sec_box["y"] - 20, 0),
                                   "width": sec_box["width"] + 40, "height": sec_box["height"] + 60})
 
-            # 클릭 → 플러스벳 OCR 창
-            page.click("#pcardOcr")
-            page.wait_for_timeout(400)
-            check("카드 버튼 → 플러스벳 OCR 창 열림", page.eval_on_selector("#ocrWrap", "el => el.hidden"), False)
-            page.screenshot(path=os.path.join(SHOTS, "inline_pc_ocr_modal.png"))
-            page.click("#ocrClose")
-            page.wait_for_timeout(300)
-            check("플러스벳 OCR 창 닫힘", page.eval_on_selector("#ocrWrap", "el => el.hidden"), True)
+            page.click("#confirmVitals")
+            check("기본 수치 적용",page.input_value('[data-k=temp]'),"39")
+            page.fill('[data-k=temp]',"38.6")
+            page.click("#confirmVitals")
+            check("실측 수치 보존",page.input_value('[data-k=temp]'),"38.6")
 
             # 클릭 → 검사지 OCR 창
             page.click("#ckLabLoad")
@@ -168,11 +142,11 @@ def main():
             # ---------- 인쇄 ----------
             page.emulate_media(media="print")
             page.wait_for_timeout(300)
-            check("인쇄에서 숨김 — 카드 불러오기 버튼",
-                  page.eval_on_selector(".pcard-tools", "el => getComputedStyle(el).display"), "none")
+            check("인쇄에서 숨김 — 실측 확인 버튼",
+                  page.eval_on_selector("#confirmVitals", "el => getComputedStyle(el).display"), "none")
             check("인쇄에서 숨김 — 03 헤더 불러오기 줄",
                   page.eval_on_selector("#ckLabLoad", "el => el.getClientRects().length"), 0)
-            drawn = page.evaluate("""() => ['#pcardOcr', '#ckLabLoad']
+            drawn = page.evaluate("""() => ['#confirmVitals', '#ckLabLoad']
                 .filter(s => document.querySelector(s).getClientRects().length > 0)""")
             check("인쇄 — 두 버튼 실제로 그려지지 않음", drawn, [])
             overflow = page.evaluate("""() => {
@@ -225,20 +199,17 @@ def main():
             mpage.goto("http://127.0.0.1:%d/checkup.html" % PORT, wait_until="load")
             mpage.wait_for_selector("#btnPrint", timeout=15000)
             mpage.wait_for_timeout(600)
-            check_true("360 — 카드 버튼 존재·보임", mpage.is_visible("#pcardOcr"))
+            check_true("360 — 실측 확인 버튼 존재·보임", mpage.is_visible("#confirmVitals"))
             check_true("360 — 03 버튼 존재·보임", mpage.is_visible("#ckLabLoad"))
-            sizing = mpage.evaluate("""() => ['#pcardOcr', '#ckLabLoad'].map(s => {
+            sizing = mpage.evaluate("""() => ['#confirmVitals', '#ckLabLoad'].map(s => {
                 const r = document.querySelector(s).getBoundingClientRect();
                 return [Math.round(r.width), Math.round(r.height)];
             })""")
             check_true("360 — 두 버튼 터치 크기(높이 16px 이상)", all(h >= 16 for _, h in sizing), str(sizing))
             mpage.screenshot(path=os.path.join(SHOTS, "inline_m_360_card.png"), full_page=False)
-            mpage.evaluate("() => document.querySelector('#pcardOcr').click()")
+            mpage.evaluate("() => document.querySelector('#confirmVitals').click()")
             mpage.wait_for_timeout(400)
-            check("360 — 카드 버튼 클릭 → 플러스벳 창", mpage.eval_on_selector("#ocrWrap", "el => el.hidden"), False)
-            mpage.screenshot(path=os.path.join(SHOTS, "inline_m_360_ocr.png"))
-            mpage.keyboard.press("Escape")
-            mpage.wait_for_timeout(300)
+            check("360 — 실측 확인", mpage.input_value('[data-k=bp]'), "125")
             mpage.evaluate("() => document.querySelector('#ckLabLoad').click()")
             mpage.wait_for_timeout(400)
             check("360 — 03 버튼 클릭 → 검사지 창", mpage.eval_on_selector("#labWrap", "el => el.hidden"), False)
@@ -257,12 +228,10 @@ def main():
             fpage.goto("http://127.0.0.1:%d/checkup.html" % PORT, wait_until="load")
             fpage.wait_for_selector("#btnPrint", timeout=15000)
             fpage.wait_for_timeout(600)
-            ok1, hit1 = tap_center(fpage, "#pcardOcr")
+            ok1, hit1 = tap_center(fpage, "#confirmVitals")
             fpage.wait_for_timeout(500)
-            check_true("폴드 — 카드 버튼 탭 지점 확보", ok1, str(hit1))
-            check("폴드 — 카드 버튼 탭 → 플러스벳 창", fpage.eval_on_selector("#ocrWrap", "el => el.hidden"), False)
-            fpage.keyboard.press("Escape")
-            fpage.wait_for_timeout(300)
+            check_true("폴드 — 실측 확인 버튼 탭 지점 확보", ok1, str(hit1))
+            check("폴드 — 실측 확인", fpage.input_value('[data-k=temp]'), "39")
             ok2, hit2 = tap_center(fpage, "#ckLabLoad")
             fpage.wait_for_timeout(500)
             check_true("폴드 — 03 버튼 탭 지점 확보", ok2, str(hit2))
