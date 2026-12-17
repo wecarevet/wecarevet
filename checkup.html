@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261216-1';
+window.CHECKUP_BUILD_VERSION = '20261217-2';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -787,7 +787,14 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   #macroLoad{max-width:37%}
 }
 </style>
-</head>
+<style>
+@media screen and (max-width:830px) {
+ #doc{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+ #doc .page{margin-left:0}
+ #doc input{scroll-margin-inline:20px}
+}
+@media print{#confirmVitals{display:none!important}}
+</style></head>
 <body>
 
 <div class="toolbar" id="toolbar">
@@ -845,7 +852,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><span id="cloudBarText">☁️ 클라우드 미연결</span></button>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261216-1</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261217-2</span></div>
 </div>
 
 <dialog class="wc-compose screen-only no-print" id="macroDialog" aria-labelledby="macroTitle">
@@ -1080,7 +1087,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
         <span class="sec-t">신체검사</span>
         <span class="sec-en">Physical Examination</span>
         <span class="sec-rule"></span>
-        <span class="sec-side">정상 · 주의 · 이상 중 해당 항목에 표시</span>
+        <button type="button" class="ckp screen-only" id="confirmVitals" title="실측값이 일치할 때 빈 항목만 채웁니다">실측 확인 · 39℃ / 125 mmHg</button>
       </div>
 
       <div class="metrics">
@@ -1088,8 +1095,8 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
           <div class="m-top"><span class="m-l">체중</span><span class="m-u">kg</span></div>
           <div class="m-v"><input type="text" data-k="wt"></div>
           <div class="m-ref">참고 · 품종·체형 기준 (BCS 4–5/9)</div>
-          <div class="chips" data-group="wt" data-sel="0">
-            <label class="chip n"><input type="checkbox" data-chip="0" checked><span>정상</span></label>
+          <div class="chips" data-group="wt" data-sel="">
+            <label class="chip n"><input type="checkbox" data-chip="0"><span>정상</span></label>
             <label class="chip w"><input type="checkbox" data-chip="1"><span>주의</span></label>
             <label class="chip b"><input type="checkbox" data-chip="2"><span>이상</span></label>
           </div>
@@ -1098,8 +1105,8 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
           <div class="m-top"><span class="m-l">체온</span><span class="m-u">℃</span></div>
           <div class="m-v"><input type="text" data-k="temp"></div>
           <div class="m-ref">참고 · 개 38.0–39.0 · 고양이 38.0–39.2</div>
-          <div class="chips" data-group="temp" data-sel="0">
-            <label class="chip n"><input type="checkbox" data-chip="0" checked><span>정상</span></label>
+          <div class="chips" data-group="temp" data-sel="">
+            <label class="chip n"><input type="checkbox" data-chip="0"><span>정상</span></label>
             <label class="chip w"><input type="checkbox" data-chip="1"><span>주의</span></label>
             <label class="chip b"><input type="checkbox" data-chip="2"><span>이상</span></label>
           </div>
@@ -1108,8 +1115,8 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
           <div class="m-top"><span class="m-l">심박수</span><span class="m-u">회/분</span></div>
           <div class="m-v"><input type="text" data-k="hr"></div>
           <div class="m-ref">참고 · 개 60–160 · 고양이 140–220</div>
-          <div class="chips" data-group="hr" data-sel="0">
-            <label class="chip n"><input type="checkbox" data-chip="0" checked><span>정상</span></label>
+          <div class="chips" data-group="hr" data-sel="">
+            <label class="chip n"><input type="checkbox" data-chip="0"><span>정상</span></label>
             <label class="chip w"><input type="checkbox" data-chip="1"><span>주의</span></label>
             <label class="chip b"><input type="checkbox" data-chip="2"><span>이상</span></label>
           </div>
@@ -1118,8 +1125,8 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
           <div class="m-top"><span class="m-l">호흡수</span><span class="m-u">회/분</span></div>
           <div class="m-v"><input type="text" data-k="rr"></div>
           <div class="m-ref">참고 · 개 10–30 · 고양이 20–30</div>
-          <div class="chips" data-group="rr" data-sel="0">
-            <label class="chip n"><input type="checkbox" data-chip="0" checked><span>정상</span></label>
+          <div class="chips" data-group="rr" data-sel="">
+            <label class="chip n"><input type="checkbox" data-chip="0"><span>정상</span></label>
             <label class="chip w"><input type="checkbox" data-chip="1"><span>주의</span></label>
             <label class="chip b"><input type="checkbox" data-chip="2"><span>이상</span></label>
           </div>
@@ -1128,8 +1135,8 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
           <div class="m-top"><span class="m-l">혈압<i>수축기</i></span><span class="m-u">mmHg</span></div>
           <div class="m-v"><input type="text" data-k="bp"></div>
           <div class="m-ref">참고 · 110–159 · 160 이상 고혈압 의심</div>
-          <div class="chips" data-group="bp" data-sel="0">
-            <label class="chip n"><input type="checkbox" data-chip="0" checked><span>정상</span></label>
+          <div class="chips" data-group="bp" data-sel="">
+            <label class="chip n"><input type="checkbox" data-chip="0"><span>정상</span></label>
             <label class="chip w"><input type="checkbox" data-chip="1"><span>주의</span></label>
             <label class="chip b"><input type="checkbox" data-chip="2"><span>이상</span></label>
           </div>
@@ -1138,8 +1145,8 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
           <div class="m-top"><span class="m-l">비만도<i>BCS</i></span><span class="m-u">/ 9</span></div>
           <div class="m-v"><input type="text" data-k="bcs"></div>
           <div class="m-ref">참고 · 4–5 적정 · 6 이상 과체중</div>
-          <div class="chips" data-group="bcs" data-sel="0">
-            <label class="chip n"><input type="checkbox" data-chip="0" checked><span>적정</span></label>
+          <div class="chips" data-group="bcs" data-sel="">
+            <label class="chip n"><input type="checkbox" data-chip="0"><span>적정</span></label>
             <label class="chip w"><input type="checkbox" data-chip="1"><span>과체중</span></label>
             <label class="chip b"><input type="checkbox" data-chip="2"><span>저체중</span></label>
           </div>
@@ -1156,16 +1163,16 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       <div class="aus">
         <div class="aus-c">
           <div class="aus-top"><span class="aus-l">심음<i>Heart</i></span></div>
-          <div class="chips" data-group="heart" data-sel="0">
-            <label class="chip n"><input type="checkbox" data-chip="0" checked><span>정상</span></label>
+          <div class="chips" data-group="heart" data-sel="">
+            <label class="chip n"><input type="checkbox" data-chip="0"><span>정상</span></label>
             <label class="chip w"><input type="checkbox" data-chip="1"><span>잡음 의심</span></label>
             <label class="chip b"><input type="checkbox" data-chip="2"><span>이상</span></label>
           </div>
         </div>
         <div class="aus-c">
           <div class="aus-top"><span class="aus-l">폐음<i>Lung</i></span></div>
-          <div class="chips" data-group="lung" data-sel="0">
-            <label class="chip n"><input type="checkbox" data-chip="0" checked><span>정상</span></label>
+          <div class="chips" data-group="lung" data-sel="">
+            <label class="chip n"><input type="checkbox" data-chip="0"><span>정상</span></label>
             <label class="chip w"><input type="checkbox" data-chip="1"><span>이상음 의심</span></label>
             <label class="chip b"><input type="checkbox" data-chip="2"><span>이상</span></label>
           </div>
@@ -1482,9 +1489,7 @@ var state = { fields:{}, photos:[], photoVisible:true, pd:[], labs:[],
 var blocks = null;
 var migrated = false;
 
-/* 기본 선택값 — 신체검사 6항목·청진 2항목은 '정상'(비만도는 '적정')이 켜진 채로 시작한다.
-   클릭하면 다른 칩으로 바뀌고, 다시 클릭하면 선택이 해제된다. */
-var CHIP_DEFAULTS = { wt:'0', temp:'0', hr:'0', rr:'0', bp:'0', bcs:'0', heart:'0', lung:'0' };
+var CHIP_DEFAULTS = {};
 function chipDefault(group){
   return Object.prototype.hasOwnProperty.call(CHIP_DEFAULTS, group) ? CHIP_DEFAULTS[group] : '';
 }
@@ -1495,9 +1500,7 @@ function applyChipDefaults(onlyEmpty){
   });
 }
 
-/* 수치 기본값 — 체온 39℃·혈압 수축기 125mmHg 를 기본으로 깔고 판정은 '정상'에서 시작한다.
-   심박수·호흡수는 수치를 비워 두어도 되고(입력은 언제든 가능) 판정만 '정상'으로 둔다. */
-var FIELD_DEFAULTS = { temp:'39', bp:'125' };
+var FIELD_DEFAULTS = {};
 function fieldDefault(k){
   return Object.prototype.hasOwnProperty.call(FIELD_DEFAULTS, k) ? FIELD_DEFAULTS[k] : '';
 }
@@ -1512,7 +1515,7 @@ var CK_PRESETS = {
   cardio:  ['ck0','ck1','ck2','ck3','ck4','ck5','ck6'],
   none:    []
 };
-var CK_DEFAULT = CK_PRESETS.premium;
+var CK_DEFAULT = [];
 function ckOnDefault(k){ return CK_DEFAULT.indexOf(k) >= 0; }
 function applyCheckKeys(keys){
   CK_KEYS.forEach(function(k){
@@ -2691,18 +2694,26 @@ function asmSentences(s){
 }
 function asmPeriod(s){ var t = String(s || '').trim(); return t ? (/[.!?]$/.test(t) ? t : t + '.') : ''; }
 function asmNoPeriod(s){ return String(s || '').trim().replace(/[.\s]+$/, ''); }
-function asmAbnLine(a){
-  var v = a.v, u = a.unit, warns = a.tone === '1';
-  if(a.k === 'wt')   return '체중 ' + v + u + (warns ? '으로 다소 과체중 경향이 확인됩니다.' : '으로 저체중 경향이 확인됩니다.');
-  if(a.k === 'temp') return '체온 ' + v + u + (warns ? '로 정상 범위보다 다소 높게 측정되었습니다.' : '로 발열 범위에 해당합니다.');
-  if(a.k === 'hr')   return '심박수 ' + v + u + (warns ? '로 정상 범위보다 다소 빠른 편입니다.' : '로 빠른 상태입니다.');
-  if(a.k === 'rr')   return '호흡수 ' + v + u + (warns ? '로 정상 범위보다 다소 빠른 편입니다.' : '로 호흡수가 증가한 상태입니다.');
-  if(a.k === 'bp')   return '혈압 ' + v + u + (warns ? '로 정상 범위보다 다소 높은 편입니다.' : '로 고혈압 의심 범위에 해당합니다.');
-  if(a.k === 'bcs')  return 'BCS ' + v + '/9로 ' + (warns ? '과체중' : '저체중') + ' 경향이 확인됩니다.';
-  return '';
+function metricDirection(key, value, refs) {
+  const raw = String(value ?? '').trim().replace(',', '.');
+  if (!/^\d+(\.\d+)?$/.test(raw) || !refs[key]) return '';
+  const [lo, hi] = refs[key];
+  return Number(raw) < lo ? '낮습니다' : Number(raw) > hi ? '높습니다' : '';
+}
+
+function metricSentence(name, direction, flagged) {
+  if (direction) return name + ' 측정값이 참고 범위보다 ' + direction + '.';
+  return flagged ? name + ' 항목은 담당 수의사의 소견을 확인해 주세요.' : '';
+}
+
+function asmRefs(){
+  var breed = asmField('pt_breed');
+  var cat = /고양이|feline|\bcat\b/i.test(breed), dog = /강아지|개|canine|\bdog\b/i.test(breed);
+  return {temp:[38,cat || !dog ? 39.2 : 39], hr:[cat ? 140 : 60,dog && !cat ? 160 : 220],
+    rr:[cat ? 20 : 10,30],bp:[110,159],bcs:[4,5]};
 }
 function buildAssessmentText(){
-  var parts = [], items = [], vals = [], abn = [], allOk = true;
+  var parts = [], items = [], vals = [], abn = [], refs = asmRefs();
   [['ck0','신체검사'],['ck1','혈액검사'],['ck2','요검사'],['ck3','방사선 검사'],['ck4','복부 초음파'],
    ['ck5','심초음파'],['ck6','심전도'],['ck7','안과 검사']].forEach(function(p){
     var el = $('[data-k="' + p[0] + '"]');
@@ -2713,40 +2724,27 @@ function buildAssessmentText(){
 
   ASM_METRICS.forEach(function(mt){
     var v = asmField(mt.k), tone = asmChip(mt.k);
-    if(tone === '1' || tone === '2') allOk = false;
     if(!v) return;
     vals.push(mt.bcs ? ('BCS ' + v + '/9') : (mt.name + ' ' + v + mt.unit));
-    if(tone === '1' || tone === '2') abn.push({ k:mt.k, v:v, unit:mt.unit, tone:tone });
+    var line = metricSentence(mt.name, metricDirection(mt.k,v,refs), tone === '1' || tone === '2');
+    if(line) abn.push({k:mt.k,line:line});
   });
   /* 체중과 BCS가 같은 방향으로 표시되면 BCS 문장 하나로 합친다 */
   if(abn.length > 1 && abn.some(function(a){ return a.k === 'bcs'; })){
     abn = abn.filter(function(a){ return a.k !== 'wt'; });
   }
   var heart = asmChip('heart'), lung = asmChip('lung'), memo = asmField('memo');
-  if(heart === '1' || heart === '2' || lung === '1' || lung === '2' || memo) allOk = false;
 
   var date = asmField('pt_date');
   if(items.length) parts.push((date ? date + ' ' : '') + '건강검진에서 ' + items.join(' · ') + '를 실시하였습니다.');
-  if(allOk && (vals.length || heart || lung)) parts.push('신체검사 및 청진 소견은 전반적으로 양호합니다.');
   if(vals.length) parts.push('신체검사에서 ' + vals.join(', ') + '로 측정되었습니다.');
-  abn.forEach(function(a){ var line = asmAbnLine(a); if(line) parts.push(line); });
+  abn.forEach(function(a){ var line = a.line; if(line) parts.push(line); });
   if(heart === '1') parts.push('청진에서 심음 잡음이 의심되는 소견이 확인되었습니다.');
   else if(heart === '2') parts.push('청진에서 심음 이상 소견이 확인되었습니다.');
   if(lung === '1') parts.push('폐음에서 이상음이 의심되는 소견이 확인되었습니다.');
   else if(lung === '2') parts.push('폐음 이상 소견이 확인되었습니다.');
-  if(allOk && (heart || lung)) parts.push('심음과 폐음에서도 특이 소견은 확인되지 않았습니다.');
-  if(memo){
-    /* 기타 소견 — 발견된 것과 '없음' 문장을 나눠 각각 한 문장으로 */
-    var memoSents = asmSentences(memo).map(asmNoPeriod).filter(Boolean);
-    var found = memoSents.filter(function(s){ return !/없|정상|특이\s*사항/.test(s); });
-    var clear = memoSents.filter(function(s){ return /없|정상|특이\s*사항/.test(s); });
-    if(found.length) parts.push('기타 소견으로 ' + found.join(', ') + ' 등이 확인되었습니다.');
-    if(clear.length){
-      parts.push(found.length
-        ? '그 외 ' + clear.join(', ').replace(/없음$/, '없었습니다') + '.'
-        : '기타 소견에서는 유의한 이상이 확인되지 않았습니다.');
-    }
-  }
+  if(heart === '0' && lung === '0' && !memo) parts.push('심음과 폐음에서 특이 소견은 확인되지 않았습니다.');
+  if(memo) parts.push(asmPeriod(memo));
 
   /* 사진·설명 블록 — 원장님이 직접 쓴 설명을 화면 순서대로, 같은 문장은 한 번만 */
   var descs = [], seen = {};
@@ -2765,7 +2763,6 @@ function buildAssessmentText(){
   var chkSents = asmSentences(asmField('check_points')).map(asmStripBullet).filter(Boolean);
   var chk = chkSents.map(asmNoPeriod).join(', ');
   var chkWhole = chkSents.join(' ');
-  var needRetest = abn.length > 0 || heart === '1' || heart === '2' || lung === '1' || lung === '2' || !!memo;
   if(chk && (nextDate || examDate)){
     var when = nextDate ? ('다음 내원일은 ' + nextDate + '이며') : ('다음 정기 건강검진은 ' + examDate + '에 예정되어 있으며');
     parts.push(when + (asmIsSentence(chkWhole)
@@ -2775,9 +2772,8 @@ function buildAssessmentText(){
   else if(chk) parts.push(asmIsSentence(chkWhole) ? asmPeriod(chkWhole) : '집에서 ' + chk + asmParticle(chk, '을', '를') + ' 체크해 주시기 바랍니다.');
   else if(nextDate) parts.push('다음 내원일은 ' + nextDate + '입니다. 그때까지 컨디션 변화가 있으면 언제든 연락해 주시기 바랍니다.');
   else if(examDate) parts.push('다음 정기 건강검진은 ' + examDate + '에 예정되어 있습니다.');
-  else parts.push(needRetest ? '주의 소견에 대해서는 3개월 후 재검사로 경과를 확인하시길 권장드립니다.' : '현재 상태를 유지하시고 1년 후 정기 건강검진으로 다시 확인하시길 권장드립니다.');
 
-  var hasInput = items.length || vals.length || memo || descs.length || chk || nextDate || examDate;
+  var hasInput = items.length || vals.length || heart || lung || memo || descs.length || chk || nextDate || examDate;
   return hasInput ? parts.filter(Boolean).join('\n') : '';
 }
 function opRawText(){
@@ -2901,6 +2897,19 @@ doc.addEventListener('click', function(e){
   scheduleSave();
 });
 
+$('#confirmVitals').addEventListener('click',function(){
+  var added = 0;
+  [['temp','39'],['bp','125']].forEach(function(pair){
+    var key = pair[0], tone = asmChip(key);
+    if(asmField(key) || (tone && tone !== '0')) return;
+    setField(key,pair[1]);
+    chipSelect($('.chips[data-group="'+key+'"]'),'0');
+    added++;
+  });
+  if(added) { syncMetricBlank(); scheduleSave(); }
+  toast(added ? '빈 항목에 실측값을 적용했습니다.' : '기존 수치와 판정을 유지했습니다.');
+});
+
 /* ---------------- generic input handling ---------------- */
 function needsRelayout(){
   return $$('.vbody').some(function(b){ return b.scrollHeight > b.clientHeight + 1; });
@@ -2924,7 +2933,10 @@ doc.addEventListener('input', function(e){
     scheduleSave();
     var fk = el.getAttribute('data-k');
     if(fk.indexOf('pt_') === 0) syncPid();
-    if(METRIC_KEYS.indexOf(fk) >= 0) syncMetricBlank();
+    if(METRIC_KEYS.indexOf(fk) >= 0){
+      if(asmChip(fk) === '0' && (!el.value.trim() || metricDirection(fk,el.value,asmRefs()))) setChip(fk,'');
+      syncMetricBlank();
+    }
     if(fk.indexOf('exam_') === 0 && !examAutoBusy){
       examDateLocked = true;
       $$('.sc-q[data-qg="exam"] button').forEach(function(b){ b.classList.remove('on'); });
@@ -6167,6 +6179,11 @@ function preparePrint(){
   numberPages();
 }
 $('#btnPrint').addEventListener('click', function(){
+  var review = ASM_METRICS.filter(function(m){
+    var v = asmField(m.k), t = asmChip(m.k), d = metricDirection(m.k,v,asmRefs());
+    return (t === '0' && d) || (m.k === 'bcs' && ((t === '2' && +v >= 4) || (t === '1' && +v <= 5)));
+  }).map(function(m){return m.name;});
+  if(review.length && !window.confirm(review.join(', ') + ' 수치와 판정이 일치하는지 확인하셨나요?')) return;
   if((asmField('temp') === '39' || asmField('bp') === '125' || !asmField('hr') || !asmField('rr')) &&
      !window.confirm('기본값(체온 39℃, 혈압 125) 또는 빈 심박수·호흡수가 있습니다. 실제 측정값과 정상 판정을 확인하셨나요?')) return;
   preparePrint();
