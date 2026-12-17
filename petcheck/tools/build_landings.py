@@ -29,7 +29,11 @@ HEAD = """<!DOCTYPE html>
 <meta property="og:description" content="{desc}">
 <meta property="og:url" content="{url}">
 <meta property="og:locale" content="ko_KR">
-<meta name="twitter:card" content="summary">
+<meta property="og:image" content="{og_image}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="{og_image}">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2312355c'/%3E%3Cg fill='%237fe0cd'%3E%3Cellipse cx='32' cy='42' rx='13' ry='10'/%3E%3Cellipse cx='17' cy='26' rx='6' ry='8'/%3E%3Cellipse cx='27' cy='20' rx='5.5' ry='8'/%3E%3Cellipse cx='38' cy='20' rx='5.5' ry='8'/%3E%3Cellipse cx='48' cy='27' rx='6' ry='8'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -151,6 +155,7 @@ PAGES = []
 # ─────────────────────────── 1. 초콜릿 ───────────────────────────
 PAGES.append({
     "slug": "dog-chocolate.html",
+    "og": "og-chocolate.png",
     "crumb": "강아지 초콜릿 중독",
     "title": "강아지 초콜릿 중독 — 종류별 위험량 계산과 대처 | 펫체크",
     "desc": "다크·밀크·화이트 초콜릿별 테오브로민 함량과 체중별 위험 기준(20/40/60mg/kg). 먹은 양으로 위험도를 계산하고 증상·대처·병원 신호를 확인하세요.",
@@ -237,6 +242,7 @@ PAGES.append({
 # ─────────────────────────── 2. 포도 ───────────────────────────
 PAGES.append({
     "slug": "dog-grape.html",
+    "og": "og-grape.png",
     "crumb": "강아지 포도·건포도",
     "title": "강아지 포도·건포도 중독 — 한 알도 안전하지 않은 이유 | 펫체크",
     "desc": "포도·건포도는 섭취량과 무관하게 급성 신부전이 올 수 있습니다. 체중 4.5kg당 1알 기준, 증상 시간표, 지금 할 일과 절대 하지 말 것을 정리했습니다.",
@@ -315,6 +321,7 @@ PAGES.append({
 # ─────────────────────────── 3. 자일리톨 ───────────────────────────
 PAGES.append({
     "slug": "dog-xylitol.html",
+    "og": "og-xylitol.png",
     "crumb": "강아지 자일리톨",
     "title": "강아지 자일리톨 중독 — 0.1g/kg 저혈당, 0.5g/kg 간부전 | 펫체크",
     "desc": "자일리톨은 개에서 0.1g/kg부터 저혈당, 0.5g/kg부터 급성 간부전이 보고됩니다. 껌·민트·땅콩버터·시럽별 함량 확인법과 대처를 정리했습니다.",
@@ -391,6 +398,7 @@ PAGES.append({
 # ─────────────────────────── 4. 양파 ───────────────────────────
 PAGES.append({
     "slug": "dog-onion.html",
+    "og": "og-onion.png",
     "crumb": "강아지 양파·마늘",
     "title": "강아지 양파·마늘 중독 — 3~5일 뒤 빈혈이 옵니다 | 펫체크",
     "desc": "양파는 개 15~30g/kg, 고양이 5g/kg에서 용혈성 빈혈이 보고됩니다. 마늘은 양파의 3~5배 독성. 체중별 위험량과 증상 시간표, 대처를 정리했습니다.",
@@ -468,6 +476,7 @@ PAGES.append({
 # ─────────────────────────── 5. 타이레놀 ───────────────────────────
 PAGES.append({
     "slug": "dog-tylenol.html",
+    "og": "og-tylenol.png",
     "crumb": "강아지 타이레놀",
     "title": "강아지 타이레놀(아세트아미노펜) 중독 — 고양이는 한 알도 치명적 | 펫체크",
     "desc": "아세트아미노펜은 개 100mg/kg 이상, 고양이는 10mg/kg에서도 증상이 보고됩니다. 메트헤모글로빈혈증·간손상 증상과 정 수별 위험량, 해독제 치료 시점을 정리했습니다.",
@@ -549,6 +558,7 @@ PAGES.append({
 # ─────────────────────────── 6. 고양이 백합 ───────────────────────────
 PAGES.append({
     "slug": "cat-lily.html",
+    "og": "og-lily.png",
     "crumb": "고양이 백합",
     "title": "고양이 백합 중독 — 꽃가루만 묻어도 급성 신부전 | 펫체크",
     "desc": "진짜 백합(Lilium·Hemerocallis)은 고양이에게 잎·꽃가루·꽃병 물만으로도 치명적입니다. 6~24시간 증상과 즉시 해야 할 일, 백합이 아닌 식물 구분법을 정리했습니다.",
@@ -642,6 +652,7 @@ def build():
             title=html.escape(pg["title"]),
             desc=html.escape(pg["desc"]),
             url=SITE + pg["slug"],
+            og_image=SITE + pg["og"],
             schema=schema(pg),
             body=body,
         )

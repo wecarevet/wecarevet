@@ -19,6 +19,8 @@
 | `dog-chocolate.html` 등 6개 | SEO 랜딩 (JSON-LD FAQ 포함) |
 | `sitemap.xml` | 펫체크 사이트맵 |
 | `tools/build_landings.py` | 랜딩 6개 생성기 (내용 수정 후 재실행) |
+| `tools/build_og.py` | 공유 카드 이미지(1200×630) 생성기 |
+| `og.png`, `og-*.png` | OpenGraph·트위터 카드 이미지 |
 | `tests/core.test.mjs` | 용량·칼로리 계산 회귀 90건 |
 | `tests/e2e_petcheck.py` | Playwright E2E 108건 (390px·1440px) |
 
