@@ -195,6 +195,7 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
 .day-check a span{font-size:13px;color:#365573;font-variant-numeric:tabular-nums}
 .day-check progress{width:100%;height:8px;accent-color:#087567;display:block}
 .day-check a[data-full=true]{background:#edf9f6;border-color:#b5e3d8}
+.staff-search{margin:16px 0 12px;padding:16px;background:#fff;border:1px solid #d4e1ee;border-radius:14px}.staff-search label{display:block;font-size:15px;font-weight:750;color:#14385d;margin-bottom:8px}.staff-search-controls{display:flex;gap:8px}.staff-search input{min-width:0;flex:1;border:1px solid #b8cadd;border-radius:9px;padding:10px 12px;font:inherit;font-size:16px;background:#f8fbfd;color:#14385d}.staff-search input:focus{outline:2px solid #117d73;outline-offset:2px}.staff-search button{border:1px solid #b8cadd;border-radius:9px;background:#fff;color:#14385d;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}.staff-search [hidden]{display:none!important}.staff-results{list-style:none;padding:0;margin:8px 0 0}.staff-results li{display:flex;align-items:center;gap:8px;border-top:1px solid #e4edf5;padding:9px 0}.staff-results a{flex:1;min-width:0;color:#14385d;text-decoration:none;font-weight:700;overflow-wrap:anywhere}.staff-results a:hover{text-decoration:underline}.staff-results small{display:block;font-size:12px;color:#516882;font-weight:400;margin-top:2px}.staff-result-status{font-size:13px;color:#516882;margin:8px 0 0}.staff-search button[data-copy]{color:#0b605b;font-weight:700;flex-shrink:0}@media(max-width:420px){.staff-search{padding:13px}.staff-search-controls button{padding:8px}}
 </style></head>
 <body>
 
@@ -224,6 +225,12 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
   </nav>
 </div></header>
 <main class="wrap">
+  <section class="staff-search" aria-label="원내 도구 검색" hidden>
+    <label for="staffSearch">원내 도구 빠른 검색</label>
+    <div class="staff-search-controls"><input id="staffSearch" type="search" placeholder="예: 수액, 동의서, 재고, 퇴원, 카톡" autocomplete="off"><button id="staffSearchClear" type="button" hidden>초기화</button></div>
+    <p id="staffResultStatus" class="staff-result-status" role="status" aria-live="polite">숨겨진 원내 도구와 보호자 링크를 한 번에 찾습니다.</p>
+    <ul id="staffResults" class="staff-results" aria-label="검색 결과" hidden></ul>
+  </section>
   <section class="day-check" aria-label="오늘의 점검">
     <div><b id="checkDay">오늘 점검</b><small>이 브라우저에 저장된 기록</small></div>
     <a id="openTask" href="checklist.html?task=open"><b>오픈 점검</b><span>목록 보기</span><progress max="14" value="0" aria-label="오픈 진행률"></progress></a>
@@ -444,6 +451,42 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
       card.querySelector('span').textContent=failed?'저장 상태 확인 필요':n+' / '+bar.max+' 완료 · '+(n===bar.max?'모두 확인':(bar.max-n)+'개 남음');
     });
   }
+  // 검색은 기존 도구/링크를 그대로 사용하고 어떤 환자 정보도 수집하지 않는다.
+  var searchSection=document.querySelector('.staff-search');
+  var staffSearch=document.getElementById('staffSearch'),staffResults=document.getElementById('staffResults');
+  var staffClear=document.getElementById('staffSearchClear'),staffStatus=document.getElementById('staffResultStatus');
+  var normalizeSearch=function(s){return String(s||'').normalize('NFKC').toLowerCase().replace(/[\s·,]/g,'')};
+  var searchable=[];
+  function addSearch(link,title,group,desc,copy){
+    if(!link||!title)return;
+    searchable.push({href:link.getAttribute('href'),title:title.trim(),group:group,desc:(desc||'').trim(),target:link.getAttribute('target'),copy:copy,hay:normalizeSearch(title+' '+group+' '+(desc||'')+' '+link.getAttribute('href'))});
+  }
+  document.querySelectorAll('.primary-tools .shelf>a,.primary-tools>a').forEach(function(a){
+    addSearch(a,a.querySelector('b')?.textContent,'주요 원내 도구',a.querySelector('small')?.textContent);
+  });
+  document.querySelectorAll('.primary-tools .tasks>a,.day-check>a').forEach(function(a){addSearch(a,a.querySelector('b')?.textContent||a.textContent,'오늘 업무','')});
+  document.querySelectorAll('#tools .tool').forEach(function(a){addSearch(a,a.querySelector('.tool-name')?.textContent,'원내 도구',a.querySelector('.tool-desc')?.textContent)});
+  document.querySelectorAll('#guardian .copyrow').forEach(function(row){addSearch(row.querySelector('.copen'),row.querySelector('.cname')?.textContent,'보호자 안내 링크','',row.querySelector('[data-copy]')?.dataset.copy)});
+  function renderStaffSearch(){
+    var query=staffSearch.value.trim(),key=normalizeSearch(query);
+    var terms=query.split(/\s+/).map(normalizeSearch).filter(Boolean);
+    staffClear.hidden=!query;
+    staffResults.replaceChildren();
+    if(!key){staffResults.hidden=true;staffStatus.textContent='숨겨진 원내 도구와 보호자 링크를 한 번에 찾습니다.';return}
+    var matches=searchable.filter(function(r){return r.hay.includes(key)||terms.every(function(term){return r.hay.includes(term)})});
+    matches.sort(function(a,b){return Number(!normalizeSearch(a.title).includes(key))-Number(!normalizeSearch(b.title).includes(key))});
+    staffResults.hidden=false;
+    staffStatus.textContent=matches.length?matches.length+'개 도구를 찾았습니다.':'일치하는 도구가 없습니다. 다른 검색어를 입력해 주세요.';
+    matches.forEach(function(r){
+      var li=document.createElement('li'),a=document.createElement('a'),sub=document.createElement('small');
+      a.href=r.href;a.textContent=r.title;sub.textContent=r.group;a.appendChild(sub);
+      if(r.target){a.target=r.target;a.rel='noopener'}
+      li.appendChild(a);
+      if(r.copy){var b=document.createElement('button');b.type='button';b.textContent='링크 복사';b.dataset.copy=r.copy;li.appendChild(b)}
+      staffResults.appendChild(li);
+    });
+  }
+  if(searchSection){searchSection.hidden=false;staffSearch.addEventListener('input',renderStaffSearch);staffClear.addEventListener('click',function(){staffSearch.value='';renderStaffSearch();staffSearch.focus()});staffSearch.addEventListener('keydown',function(e){if(e.key==='Escape'){staffSearch.value='';renderStaffSearch()}else if(e.key==='Enter'&&!e.isComposing){var first=staffResults.querySelector('a');if(first){e.preventDefault();first.focus()}}})}
   checkToday();
   window.addEventListener('storage',checkToday);
   window.addEventListener('pageshow',checkToday);
@@ -517,5 +560,3 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
 </script>
 </body>
 </html>
-
-
