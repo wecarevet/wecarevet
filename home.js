@@ -23,7 +23,7 @@
       <button class="head-button menu-open" type="button" aria-expanded="false" aria-controls="siteMenu" aria-label="전체 메뉴"><svg aria-hidden="true" class="ui-icon" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>
     </div>
   `;
-  header.querySelector('.wc-fallback').remove();
+  header.querySelector('.wc-fallback')?.remove();
   header.insertAdjacentHTML('beforeend',onHome?nav:nav.replaceAll('href="#','href="index.html#'));
   document.body.insertAdjacentHTML('beforeend',`
 <dialog id="booking" aria-labelledby="bookingTitle">
@@ -31,10 +31,11 @@
   <p>희망 일정을 고르면 문의 문구가 완성됩니다. 카카오톡 채널에 붙여넣어 보내 주세요. <b>병원의 답변을 받아야 예약이 확정됩니다.</b></p>
   <div class="book-options">
     <label>방문 구분<select id="kind"><option>첫 방문</option><option>재진</option></select></label>
-    <label>진료 분야<select id="reason"><option>일반 진료</option><option>심장초음파</option><option>신장 진료</option><option>내과 진료</option><option>건강검진</option><option>예방접종</option><option>기타 상담</option></select></label>
+    <label>진료 분야<select id="reason"><option>일반 진료</option><option>심장초음파</option><option>신장 진료</option><option>내과 진료</option><option>피부·귀 진료</option><option>건강검진</option><option>예방접종</option><option>기타 상담</option></select></label>
     <label>희망일<input id="date" type="date" aria-describedby="calendarNote"></label>
     <label>희망 시간대<select id="slot"><option value="">시간 협의</option><option value="오전">오전</option><option value="오후">오후</option></select></label>
   </div>
+  <div class="book-quick" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 4px"><button type="button" class="contact white" id="bookNextDate">가장 가까운 진료일 선택</button><button type="button" class="contact white" id="bookClearDate">날짜 미정</button></div>
   <p id="calendarNote" role="status"></p>
   <p id="bookingText"></p>
   <div class="book-actions">
@@ -109,6 +110,19 @@
     const when = [chosen,slot.value].filter(Boolean).join(' ');
     text.textContent=error?'':'안녕하세요. '+kind.value+'입니다. '+reason.value+' 예약을 문의드립니다. '+(when?when+'에 진료 가능한 시간이 있을까요?':'예약 가능한 날짜와 시간을 알려주세요.');
   }
+  byId('bookNextDate').addEventListener('click',()=>{
+    const now = new Date(Date.now()+9*3600000);
+    const mins=now.getUTCHours()*60+now.getUTCMinutes();
+    for(let offset=0;offset<=7;offset++){
+      const candidate=new Date(now.getTime()+offset*86400000);
+      const cutoff=clinic.lastCheckIn(candidate.getUTCDay());
+      if(cutoff===null||(offset===0&&mins>=cutoff))continue;
+      date.value=candidate.toISOString().slice(0,10);
+      if(offset===0&&mins>=clinic.lunchStart&&slot.value==='오전')slot.value='';
+      update();return;
+    }
+  });
+  byId('bookClearDate').addEventListener('click',()=>{date.value='';update()});
   document.querySelectorAll('[data-book]').forEach(el=>el.addEventListener('click',e=>{
     if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
     e.preventDefault();
