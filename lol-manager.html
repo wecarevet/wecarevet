@@ -39100,7 +39100,8 @@ function cloudFetchSave(){
       '&select=id,save_json,created_at&order=id.desc&limit=1',{headers:cloudAuthHeaders()});
   }).then(function(rows){
     const row=(rows&&rows[0])||null;
-    if(row&&row.id) CLOUD.rowId=row.id;
+    if(row&&row.id){ CLOUD.rowId=row.id; }
+    else { CLOUD.rowId=null; }   /* V35.1 — 새 프로젝트에 세이브가 없거나 지워졌으면 옛 rowId 를 버린다 */
     cloudPersist();
     CLOUD.pullCount++;
     return row;
@@ -39113,25 +39114,28 @@ function cloudPushSave(force){
   const rowId=CLOUD.rowId||null;          /* 호출 시점의 row 를 고정 (비동기 중 로그아웃 대비) */
   return cloudReady().then(function(){
     const body={save_json:local||{},user_id:cloudUserId()};
+    const postNew=function(){
+      return cloudFetch('/rest/v1/lol_saves',{method:'POST',headers:cloudRestHeaders(),body:body})
+        .then(function(rows){
+          const row=(rows&&rows[0])||null;
+          if(row&&row.id){ CLOUD.rowId=row.id; cloudPersist(); }
+          CLOUD.saveAt=Date.now(); CLOUD.pushCount++;
+          cloudMarkSynced();
+          return row;
+        });
+    };
     if(rowId){
       return cloudFetch('/rest/v1/lol_saves?id=eq.'+encodeURIComponent(rowId),{
         method:'PATCH',headers:cloudRestHeaders(),body:{save_json:local||{}}
       }).then(function(rows){
         const row=(rows&&rows[0])||null;
-        if(row&&row.id) CLOUD.rowId=row.id;
-        CLOUD.saveAt=Date.now(); CLOUD.pushCount++;
-        cloudMarkSynced();
-        return row;
+        if(row&&row.id){ CLOUD.rowId=row.id; CLOUD.saveAt=Date.now(); CLOUD.pushCount++; cloudMarkSynced(); return row; }
+        /* V35.1 — PATCH 가 0건(행이 사라짐·다른 프로젝트의 옛 rowId)이면 조용히 성공한 척하지 않고 새 행으로 저장한다 */
+        CLOUD.rowId=null; cloudPersist();
+        return postNew();
       });
     }
-    return cloudFetch('/rest/v1/lol_saves',{method:'POST',headers:cloudRestHeaders(),body:body})
-      .then(function(rows){
-        const row=(rows&&rows[0])||null;
-        if(row&&row.id){ CLOUD.rowId=row.id; cloudPersist(); }
-        CLOUD.saveAt=Date.now(); CLOUD.pushCount++;
-        cloudMarkSynced();
-        return row;
-      });
+    return postNew();
   });
 }
 function cloudMarkSynced(){
@@ -39344,7 +39348,11 @@ function cloudBoot(){
          (예전엔 조용히 로그아웃돼 '왜 로그인이 풀렸지'가 됐다) */
       CLOUD.lastErr=cloudErrMsg(err);
       const net=!!(err&&(err.network||String(err.status||'')==='0'));
-      if(!net&&CLOUD.lastErr.indexOf('일시정지')<0&&CLOUD.lastErr.indexOf('연결하지 못')<0) cloudClear();
+      if(!net&&CLOUD.lastErr.indexOf('일시정지')<0&&CLOUD.lastErr.indexOf('연결하지 못')<0){
+        cloudClear();
+        /* V35.1 — 다른(사라진) 프로젝트의 옛 세션이라 로그아웃되면 타이틀 칩도 새로 그린다 */
+        try{ cloudUpdateChip(); }catch(e){}
+      }
       try{ cloudRenderPanel(); }catch(e){}
     });
   }
