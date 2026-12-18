@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
 <meta name="theme-color" content="#0a0b0e">
 <meta name="robots" content="noindex,nofollow,noarchive">
-<title>LoL 매니저 35 · LoL Esports Manager</title>
+<title>LoL 매니저 35.1 · LoL Esports Manager</title>
 <style>
 /* ===== LCK Manager — esports dark UI ===== */
 :root{
@@ -38909,15 +38909,15 @@ function stoveBjHTML(){
 /* ============================================================================
    CLOUD v1 — Supabase 클라우드 로그인 · 세이브 동기화 (외부 CDN 없이 fetch 직접 호출)
    ----------------------------------------------------------------------------
-   · Project: https://llzlpxtmnsrhklgbuxbi.supabase.co  (publishable key)
+   · Project: https://jalkyairkabcnkovpgrb.supabase.co  (publishable key — V35.1 에서 이전, 기존 lol-manager-saves 는 소멸)
    · Auth: Email/Password (Confirm email OFF → signUp 즉시 세션 발급)
-   · Save: public.lol_saves (id, user_id, save_json, created_at) — RLS(authenticated)
+   · Save: public.lol_saves (id, user_id, save_json, created_at) — RLS(authenticated, (select auth.uid()) = user_id)
    · 아이디 감각: '@' 가 없으면 내부적으로 @lolmanager.app 을 붙여 이메일로 처리.
    · 비로그인 상태에서도 로컬 플레이/저장은 그대로 동작한다 (클라우드는 보조).
    ========================================================================== */
 const CLOUD={
-  url:'https://llzlpxtmnsrhklgbuxbi.supabase.co',
-  key:'sb_publishable_IowZQvaYz5M-T3t8gpfIFw_pcNNivK-',
+  url:'https://jalkyairkabcnkovpgrb.supabase.co',
+  key:'sb_publishable_00zqXFG2mlFW2sJJBhDxuA_s0l_BQLN',
   session:null, rowId:null, timer:null, busy:false, lastErr:'', lastSync:'',
   saveAt:0, pushCount:0, pullCount:0, domain:'lolmanager.app'
 };
