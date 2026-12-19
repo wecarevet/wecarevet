@@ -39,24 +39,45 @@ button,a{font-family:inherit}
 button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
 .num{font-variant-numeric:tabular-nums}
 
+/* ── night dim overlay ── */
+.dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:50;transition:opacity .2s}
+html.night .dim{opacity:.34}
+
 /* ── top bar ── */
 .topbar{
-  flex:0 0 auto;min-height:68px;
-  display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;
-  grid-template-areas:"brand clock net home";
-  align-items:center;gap:12px;
+  flex:0 0 auto;min-height:64px;
+  display:flex;align-items:center;gap:10px;
 }
-.brand{grid-area:brand;display:flex;align-items:center;gap:12px;min-width:0}
+.brand{flex:1 1 120px;display:flex;align-items:center;gap:12px;min-width:0}
 .brand>div{min-width:0}
-.brand .logo{font-size:36px;line-height:1;flex:0 0 auto}
+.brand .logo{font-size:34px;line-height:1;flex:0 0 auto}
 .brand .b1{display:block;font-size:clamp(18px,1.8vw,23px);font-weight:800;letter-spacing:-.03em;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand .b2{display:block;font-size:11.5px;color:var(--mut);letter-spacing:.1em;text-transform:uppercase;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.clock{grid-area:clock;display:flex;align-items:baseline;gap:12px;text-align:right;white-space:nowrap}
+.clock{flex:0 0 auto;display:flex;align-items:baseline;gap:12px;text-align:right;white-space:nowrap}
 .clock #clock{font-size:clamp(32px,3.4vw,44px);font-weight:800;letter-spacing:-.02em;line-height:1;color:#fff}
 .clock #date{font-size:clamp(13px,1.15vw,16px);color:var(--sub);font-weight:700}
+.topctl{flex:0 0 auto;display:flex;align-items:center;gap:8px;min-width:0}
+.chip{
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  min-height:56px;padding:0 13px;border-radius:16px;cursor:pointer;white-space:nowrap;
+  border:1.5px solid var(--line2);background:linear-gradient(180deg,#141e2a,#0d141c);
+  color:var(--txt2);font-size:14px;font-weight:800;letter-spacing:-.01em;
+  font-variant-numeric:tabular-nums;touch-action:manipulation;
+  transition:border-color .15s,background .15s,color .15s,transform .1s;
+}
+.chip:hover{border-color:var(--blue)}
+.chip:active{transform:scale(.97)}
+.chip.wx{color:#ffe9b8;border-color:rgba(245,196,81,.34)}
+.chip.wx.upd{border-color:rgba(245,196,81,.8)}
+.chip.tm{color:#c9ffec;border-color:rgba(52,226,164,.3)}
+.chip.active{border-color:rgba(76,201,255,.72);background:linear-gradient(180deg,#153a55,#0e2639);color:#eef9ff}
+.chip.night.active{border-color:rgba(167,139,250,.72);background:linear-gradient(180deg,#2c2250,#1b1533);color:#eadfff}
+#btnWake .wake-on,#btnWake .wake-short{display:none}
+#btnWake.active .wake-on{display:inline}
+#btnWake.active .wake-off{display:none}
 .net{
-  grid-area:net;justify-self:end;
-  display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 15px;border-radius:999px;
+  flex:0 0 auto;
+  display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 15px;border-radius:999px;
   border:1px solid var(--line2);background:#0d141c;font-size:14px;font-weight:800;white-space:nowrap;color:var(--txt2);
 }
 .net i{width:10px;height:10px;border-radius:50%;background:var(--mut);display:block}
@@ -65,7 +86,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
 .net.off{border-color:rgba(255,93,108,.55);color:#ffd6da;background:rgba(255,93,108,.11)}
 .net.off i{background:var(--red);box-shadow:0 0 10px var(--red)}
 .homebtn{
-  grid-area:home;justify-self:end;
+  flex:0 0 auto;
   display:inline-flex;align-items:center;justify-content:center;gap:8px;
   min-height:64px;padding:0 22px;border-radius:18px;text-decoration:none;white-space:nowrap;
   border:1.5px solid rgba(245,196,81,.45);background:linear-gradient(180deg,#2b2415,#1a160d);
@@ -78,12 +99,29 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
 /* ── cockpit layout ── */
 .cockpit{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);gap:14px}
 .launch{min-height:0;display:flex;flex-direction:column}
-.sec-h{display:flex;align-items:center;gap:10px;margin:0 2px 9px;min-height:24px}
-.sec-h h2{margin:0;font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--blue);font-weight:800}
-.sec-h .ln{flex:1;height:1px;background:linear-gradient(90deg,var(--line2),transparent)}
-.sec-h .cnt{font-size:12px;color:var(--mut);font-weight:700}
+.sec-h{display:flex;align-items:center;gap:10px;margin:0 2px 9px;min-height:56px}
+.sec-h h2{margin:0;font-size:12.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--blue);font-weight:800;white-space:nowrap;flex:0 0 auto}
+.sec-h .ln{flex:1 1 12px;min-width:12px;height:1px;background:linear-gradient(90deg,var(--line2),transparent)}
+.sec-h .cnt{font-size:12px;color:var(--mut);font-weight:700;white-space:nowrap;flex:0 0 auto}
+
+/* ── quick-launch tabs ── */
+.tabs{display:flex;gap:8px;min-width:0;flex:0 0 auto}
+.tab{
+  min-height:56px;padding:0 15px;border-radius:16px;cursor:pointer;white-space:nowrap;
+  border:1.5px solid var(--line2);background:linear-gradient(180deg,#131c27,#0c131b);
+  color:var(--sub);font-size:15px;font-weight:800;letter-spacing:-.01em;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+  touch-action:manipulation;transition:border-color .15s,background .15s,color .15s,transform .1s;
+}
+.tab:hover{border-color:var(--blue);color:var(--txt)}
+.tab:active{transform:scale(.97)}
+.tab[aria-selected="true"]{
+  border-color:rgba(76,201,255,.72);background:linear-gradient(180deg,#153a55,#0e2639);color:#eef9ff;
+  box-shadow:0 6px 18px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.08);
+}
 
 .lgrid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:11px}
+.lgrid[hidden]{display:none !important}
 .tile{
   --a:var(--blue);
   position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:8px;
@@ -161,18 +199,38 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
 .interim.live{color:#dff4ff;font-weight:700}
 .interim.note{color:var(--gold);font-weight:700;white-space:normal}
 
-.actions{flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+/* ── memo tag chips ── */
+.tagrow{flex:0 0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.tag{
+  min-height:56px;padding:0 8px;border-radius:15px;cursor:pointer;white-space:nowrap;
+  border:1.5px solid var(--line);background:#0e151e;color:var(--sub);
+  font-size:15px;font-weight:800;letter-spacing:-.01em;
+  display:inline-flex;align-items:center;justify-content:center;gap:5px;
+  touch-action:manipulation;transition:border-color .15s,background .15s,color .15s,transform .1s;
+}
+.tag:hover{border-color:var(--line2);color:var(--txt2)}
+.tag:active{transform:scale(.97)}
+.tag[aria-pressed="true"]{
+  border-color:rgba(52,226,164,.62);background:linear-gradient(180deg,#123c30,#0c2821);color:#d9fff2;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+}
+
+.actions{flex:0 0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .abtn{
-  min-height:66px;border-radius:16px;cursor:pointer;
+  min-height:64px;border-radius:16px;cursor:pointer;padding:0 8px;
   border:1.5px solid var(--line2);background:linear-gradient(180deg,#192330,#111923);color:var(--txt);
-  font-size:clamp(17px,1.55vw,21px);font-weight:800;letter-spacing:-.02em;
-  display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;
+  font-size:clamp(15px,1.22vw,19px);font-weight:800;letter-spacing:-.02em;
+  display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;
   transition:transform .1s,border-color .15s;touch-action:manipulation;
 }
 .abtn:active{transform:scale(.98)}
 .abtn.primary{border-color:rgba(52,226,164,.5);background:linear-gradient(180deg,#123c30,#0c2821);color:#d9fff2}
+.abtn.gpt{border-color:rgba(45,212,191,.46);background:linear-gradient(180deg,#0f3330,#0a211f);color:#d5fff8}
+.abtn.gem{border-color:rgba(167,139,250,.46);background:linear-gradient(180deg,#251d42,#161128);color:#ece4ff}
 .abtn:hover{border-color:var(--blue)}
 .abtn.primary:hover{border-color:var(--green)}
+.abtn.gpt:hover{border-color:var(--teal)}
+.abtn.gem:hover{border-color:var(--violet)}
 
 .listwrap{flex:1.45 1 0;min-height:0;display:flex;flex-direction:column;gap:6px}
 .listhead{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--sub);font-weight:800;letter-spacing:.04em}
@@ -183,15 +241,20 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
 .mitem{background:linear-gradient(160deg,#111a25,#0b1119);border:1px solid var(--line);border-radius:16px;padding:10px 12px;display:flex;flex-direction:column;gap:7px}
 .mtop{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .mtime{font-size:12.5px;color:var(--sub);font-weight:700;white-space:nowrap}
-.mbtns{display:flex;gap:6px;margin-left:auto}
+.mtag{font-size:12px;font-weight:800;padding:4px 9px;border-radius:999px;border:1px solid var(--line2);color:var(--sub);background:#121a24;white-space:nowrap}
+.mtag.t-clinic{border-color:rgba(76,201,255,.42);color:#bfeaff;background:rgba(76,201,255,.09)}
+.mtag.t-idea{border-color:rgba(245,196,81,.42);color:#ffe6a8;background:rgba(245,196,81,.09)}
+.mtag.t-todo{border-color:rgba(255,122,168,.42);color:#ffd0e0;background:rgba(255,122,168,.09)}
+.mbtns{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
 .mbtn{
-  min-height:64px;padding:0 14px;border-radius:13px;cursor:pointer;
+  min-height:56px;padding:0 12px;border-radius:13px;cursor:pointer;
   border:1px solid var(--line2);background:#172230;color:var(--txt2);
-  font-size:14.5px;font-weight:800;white-space:nowrap;touch-action:manipulation;
-  transition:border-color .15s,transform .1s;
+  font-size:14px;font-weight:800;white-space:nowrap;touch-action:manipulation;
+  transition:border-color .15s,transform .1s,background .15s,color .15s;
 }
 .mbtn:active{transform:scale(.97)}
 .mbtn:hover{border-color:var(--blue)}
+.mbtn.speak[aria-pressed="true"]{border-color:rgba(245,196,81,.75);background:rgba(245,196,81,.14);color:#ffe6a8}
 .mbtn.danger{color:#ffc9cf;border-color:rgba(255,93,108,.34);background:rgba(255,93,108,.08)}
 .mbtn.danger:hover{border-color:rgba(255,93,108,.7)}
 .mtext{margin:0;font-size:16px;line-height:1.5;color:#eef3f9;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -211,9 +274,29 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
   border:1px solid rgba(76,201,255,.55);background:rgba(76,201,255,.16);color:#d8f3ff;font-size:14px;font-weight:800;white-space:nowrap}
 .toast #toastAct[hidden]{display:none}
 
+/* ── tablet: keep topbar controls from overflowing ── */
+@media(max-width:1180px){
+  .brand .b2l{display:none}
+  .clock #clock{font-size:clamp(28px,3.2vw,38px)}
+  .chip{padding:0 10px;font-size:13px;gap:5px}
+  .homebtn{padding:0 15px;font-size:15px}
+  .net{padding:0 12px;font-size:13px}
+  .sec-h .cnt{display:none}
+}
+
 /* ── narrow screens ── */
 @media(max-width:979px){
   body{display:block;padding-left:calc(14px + env(safe-area-inset-left));padding-right:calc(14px + env(safe-area-inset-right))}
+  .topbar{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"brand home" "clock net" "ctl ctl";
+    row-gap:8px;column-gap:10px;min-height:0;
+  }
+  .brand{grid-area:brand}
+  .clock{grid-area:clock;text-align:left;justify-self:start}
+  .topctl{grid-area:ctl;flex-wrap:wrap;justify-content:flex-start}
+  .net{grid-area:net;justify-self:end}
+  .homebtn{grid-area:home;justify-self:end}
   .cockpit{display:flex;flex-direction:column;gap:14px}
   .lgrid{flex:none;grid-template-rows:none;grid-auto-rows:minmax(108px,auto)}
   .tile{padding:15px 14px;min-height:108px}
@@ -224,13 +307,23 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
   .mtext{font-size:16.5px}
 }
 @media(max-width:760px){
-  .topbar{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand home" "clock net";row-gap:10px;column-gap:10px;min-height:0}
   .brand .logo{font-size:32px}
   .brand .b2l{display:none}
-  .clock{text-align:left;justify-self:start}
   .homebtn{min-height:64px;padding:0 16px;font-size:16px}
+  .chip{padding:0 11px;font-size:13px;gap:5px}
+  #btnWake:not(.active) .wake-long{display:none}
+  #btnWake:not(.active) .wake-short{display:inline}
+  .sec-h h2,.sec-h .ln,.sec-h .cnt{display:none}
+  .sec-h{min-height:0;margin-bottom:9px}
+  .tabs{flex:1 1 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .tab{padding:0 6px;font-size:14px}
   #memoText{font-size:18px}
-  .abtn{min-height:66px}
+  .tag{font-size:14px;padding:0 6px}
+  .abtn{min-height:64px;font-size:16px}
+}
+@media(max-width:560px){
+  .tagrow{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .actions{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:380px){
   .brand .b2{display:none}
@@ -257,14 +350,30 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
     <span id="clock" class="num">--:--:--</span>
     <time id="date">—</time>
   </div>
+  <div class="topctl">
+    <button type="button" id="btnWeather" class="chip wx" aria-label="현재 날씨 불러오는 중">🌡 —°</button>
+    <button type="button" id="btnTimer" class="chip tm" aria-label="주행 타이머, 누르면 0으로 초기화">⏱ 00:00</button>
+    <button type="button" id="btnWake" class="chip" aria-pressed="false" aria-label="화면 유지 켜기">🔆 <span class="wake-on">유지 중</span><span class="wake-off wake-long">화면 유지</span><span class="wake-off wake-short">유지</span></button>
+    <button type="button" id="btnNight" class="chip night" aria-pressed="false" aria-label="야간 디밍 켜기">🌙 야간</button>
+  </div>
   <span id="net" class="net" role="status" aria-live="polite"><i></i>Online</span>
   <a class="homebtn" href="my.html" aria-label="내 런처로 돌아가기">🏠 내 런처</a>
 </header>
 
 <main class="cockpit">
   <section class="launch" aria-labelledby="launchTitle">
-    <div class="sec-h"><h2 id="launchTitle">빠른 실행</h2><span class="ln"></span><span class="cnt">새 탭으로 열림</span></div>
-    <div class="lgrid">
+    <div class="sec-h">
+      <h2 id="launchTitle">빠른 실행</h2>
+      <div class="tabs" role="tablist" aria-label="빠른 실행 분류">
+        <button type="button" class="tab" role="tab" id="tab-base" data-cat="base" aria-selected="true" aria-controls="grid-base">⚡ 기본</button>
+        <button type="button" class="tab" role="tab" id="tab-clinic" data-cat="clinic" aria-selected="false" aria-controls="grid-clinic" tabindex="-1">🏥 병원</button>
+        <button type="button" class="tab" role="tab" id="tab-media" data-cat="media" aria-selected="false" aria-controls="grid-media" tabindex="-1">🎮 개인·미디어</button>
+      </div>
+      <span class="ln"></span>
+      <span class="cnt">새 탭으로 열림</span>
+    </div>
+
+    <div class="lgrid" id="grid-base" role="tabpanel" aria-labelledby="tab-base" data-cat="base">
       <a class="tile a-blue" href="https://wecare-emr-app.vercel.app" target="_blank" rel="noopener">
         <span class="tarrow" aria-hidden="true">↗</span>
         <span class="tic" aria-hidden="true">🩺</span>
@@ -281,20 +390,20 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
           <span class="ts">경영 · 지출 · 원가 분석</span>
         </span>
       </a>
-      <a class="tile a-green" href="./stocks.html" target="_blank" rel="noopener">
+      <a class="tile a-pink" href="https://www.youtube.com" target="_blank" rel="noopener">
         <span class="tarrow" aria-hidden="true">↗</span>
-        <span class="tic" aria-hidden="true">💹</span>
+        <span class="tic" aria-hidden="true">📺</span>
         <span class="tbody">
-          <span class="tt">주식 허브</span>
-          <span class="ts">시세 · 손익 · ETF 비교</span>
+          <span class="tt">YouTube</span>
+          <span class="ts">동영상 시청</span>
         </span>
       </a>
-      <a class="tile a-gold" href="./md-meta.html" target="_blank" rel="noopener">
+      <a class="tile a-gold" href="https://music.youtube.com" target="_blank" rel="noopener">
         <span class="tarrow" aria-hidden="true">↗</span>
-        <span class="tic" aria-hidden="true">🃏</span>
+        <span class="tic" aria-hidden="true">🎵</span>
         <span class="tbody">
-          <span class="tt">마듀 메타</span>
-          <span class="ts">티어표 · 덱 분석</span>
+          <span class="tt">YouTube Music</span>
+          <span class="ts">음악 · 플레이리스트</span>
         </span>
       </a>
       <a class="tile a-teal" href="https://chatgpt.com" target="_blank" rel="noopener">
@@ -305,12 +414,114 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
           <span class="ts">AI 대화</span>
         </span>
       </a>
-      <a class="tile a-pink" href="https://gemini.google.com" target="_blank" rel="noopener">
+      <a class="tile a-green" href="https://gemini.google.com" target="_blank" rel="noopener">
         <span class="tarrow" aria-hidden="true">↗</span>
         <span class="tic" aria-hidden="true">✨</span>
         <span class="tbody">
           <span class="tt">Gemini</span>
           <span class="ts">AI 대화</span>
+        </span>
+      </a>
+    </div>
+
+    <div class="lgrid" id="grid-clinic" role="tabpanel" aria-labelledby="tab-clinic" data-cat="clinic" hidden>
+      <a class="tile a-blue" href="https://wecare-emr-app.vercel.app" target="_blank" rel="noopener">
+        <span class="tarrow" aria-hidden="true">↗</span>
+        <span class="tic" aria-hidden="true">🩺</span>
+        <span class="tbody">
+          <span class="tt">WeCare EMR</span>
+          <span class="ts">예약 · 접수 · 진료 기록</span>
+        </span>
+      </a>
+      <a class="tile a-violet" href="https://wecare-intelligence.vercel.app" target="_blank" rel="noopener">
+        <span class="tarrow" aria-hidden="true">↗</span>
+        <span class="tic" aria-hidden="true">📊</span>
+        <span class="tbody">
+          <span class="tt">WeCare Intelligence</span>
+          <span class="ts">경영 · 지출 · 원가 분석</span>
+        </span>
+      </a>
+      <a class="tile a-green" href="./checkup.html" target="_blank" rel="noopener">
+        <span class="tarrow" aria-hidden="true">↗</span>
+        <span class="tic" aria-hidden="true">📋</span>
+        <span class="tbody">
+          <span class="tt">건강검진 편집기</span>
+          <span class="ts">검진 결과서 · 문구 편집</span>
+        </span>
+      </a>
+      <a class="tile a-gold" href="./life.html" target="_blank" rel="noopener">
+        <span class="tarrow" aria-hidden="true">↗</span>
+        <span class="tic" aria-hidden="true">💼</span>
+        <span class="tbody">
+          <span class="tt">생활·세무 보드</span>
+          <span class="ts">생활 · 세무 · 일정 관리</span>
+        </span>
+      </a>
+      <a class="tile a-teal" href="https://map.naver.com" target="_blank" rel="noopener">
+        <span class="tarrow" aria-hidden="true">↗</span>
+        <span class="tic" aria-hidden="true">🗺️</span>
+        <span class="tbody">
+          <span class="tt">네이버 지도</span>
+          <span class="ts">길찾기 · 주변 검색</span>
+        </span>
+      </a>
+      <a class="tile a-pink" href="./my.html" target="_blank" rel="noopener">
+        <span class="tarrow" aria-hidden="true">↗</span>
+        <span class="tic" aria-hidden="true">🏠</span>
+        <span class="tbody">
+          <span class="tt">내 런처</span>
+          <span class="ts">내 도구 모음</span>
+        </span>
+      </a>
+    </div>
+
+    <div class="lgrid" id="grid-media" role="tabpanel" aria-labelledby="tab-media" data-cat="media" hidden>
+      <a class="tile a-green" href="./stocks.html" target="_blank" rel="noopener">
+        <span class="tarrow" aria-hidden="true">↗</span>
+        <span class="tic" aria-hidden="true">💹</span>
+        <span class="tbody">
+          <span class="tt">주식 허브</span>
+          <span class="ts">시세 · 손익 · ETF 비교</span>
+        </span>
+      </a>
+      <a class="tile a-gold" href="./lol-manager.html?v=35.1" target="_blank" rel="noopener">
+        <span class="tarrow" aria-hidden="true">↗</span>
+        <span class="tic" aria-hidden="true">🎮</span>
+        <span class="tbody">
+          <span class="tt">LoL 매니저</span>
+          <span class="ts">구단 운영 · 밴픽 시뮬</span>
+        </span>
+      </a>
+      <a class="tile a-violet" href="./md-meta.html" target="_blank" rel="noopener">
+        <span class="tarrow" aria-hidden="true">↗</span>
+        <span class="tic" aria-hidden="true">🃏</span>
+        <span class="tbody">
+          <span class="tt">마듀 메타</span>
+          <span class="ts">티어표 · 덱 분석</span>
+        </span>
+      </a>
+      <a class="tile a-teal" href="./life.html" target="_blank" rel="noopener">
+        <span class="tarrow" aria-hidden="true">↗</span>
+        <span class="tic" aria-hidden="true">💼</span>
+        <span class="tbody">
+          <span class="tt">생활·세무 보드</span>
+          <span class="ts">생활 · 세무 · 일정 관리</span>
+        </span>
+      </a>
+      <a class="tile a-pink" href="https://www.youtube.com" target="_blank" rel="noopener">
+        <span class="tarrow" aria-hidden="true">↗</span>
+        <span class="tic" aria-hidden="true">📺</span>
+        <span class="tbody">
+          <span class="tt">YouTube</span>
+          <span class="ts">동영상 시청</span>
+        </span>
+      </a>
+      <a class="tile a-blue" href="https://music.youtube.com" target="_blank" rel="noopener">
+        <span class="tarrow" aria-hidden="true">↗</span>
+        <span class="tic" aria-hidden="true">🎵</span>
+        <span class="tbody">
+          <span class="tt">YouTube Music</span>
+          <span class="ts">음악 · 플레이리스트</span>
         </span>
       </a>
     </div>
@@ -328,9 +539,18 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
 
     <div id="interim" class="interim" aria-live="polite"></div>
 
+    <div class="tagrow" role="group" aria-label="메모 분류 태그">
+      <button type="button" class="tag" data-tag="general" aria-pressed="true">일반</button>
+      <button type="button" class="tag" data-tag="clinic" aria-pressed="false">🏥 병원</button>
+      <button type="button" class="tag" data-tag="idea" aria-pressed="false">💡 아이디어</button>
+      <button type="button" class="tag" data-tag="todo" aria-pressed="false">📌 할 일</button>
+    </div>
+
     <div class="actions">
-      <button type="button" id="btnCopy" class="abtn">📋 전체 복사</button>
-      <button type="button" id="btnSave" class="abtn primary">💾 메모 저장</button>
+      <button type="button" id="btnCopy" class="abtn" aria-label="전체 복사">📋 복사</button>
+      <button type="button" id="btnSave" class="abtn primary">💾 저장</button>
+      <button type="button" id="btnAskGpt" class="abtn gpt" aria-label="ChatGPT에게 바로 질문">🤖 ChatGPT</button>
+      <button type="button" id="btnAskGem" class="abtn gem" aria-label="Gemini에게 바로 질문">✨ Gemini</button>
     </div>
 
     <div class="listwrap">
@@ -340,6 +560,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
   </section>
 </main>
 
+<div id="dim" class="dim" aria-hidden="true"></div>
 <div id="toast" class="toast" role="status" aria-live="polite">
   <span id="toastMsg"></span>
   <button type="button" id="toastAct" hidden></button>
@@ -351,24 +572,52 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
   var WD = ["일","월","화","수","목","금","토"];
   var MEMO_KEY = "car.memos.v1";
   var DRAFT_KEY = "car.draft.v1";
+  var WEATHER_KEY = "car.weather.v1";
+  var NIGHT_KEY = "car.night.v1";
+  var TAB_KEY = "car.tab.v1";
+  var TAG_KEY = "car.tag.v1";
+  var DEF_LAT = 37.615, DEF_LON = 126.715;
+  var WEATHER_TTL = 15 * 60 * 1000;
+  var TAG_KEYS = ["general", "clinic", "idea", "todo"];
+  var TAGS = {
+    general: { label: "일반" },
+    clinic: { label: "🏥 병원" },
+    idea: { label: "💡 아이디어" },
+    todo: { label: "📌 할 일" }
+  };
 
   function $(id){ return document.getElementById(id); }
   function pad(n){ return (n < 10 ? "0" : "") + n; }
   function store(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
   function read(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
 
-  /* ── clock & date ── */
-  var clockEl = $("clock"), dateEl = $("date");
+  /* ── clock, date & drive timer ── */
+  var clockEl = $("clock"), dateEl = $("date"), timerEl = $("btnTimer");
+  var driveStart = Date.now();
+  function fmtElapsed(ms){
+    var s = Math.max(0, Math.floor(ms / 1000));
+    var h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    return (h ? h + ":" + pad(m) : pad(m)) + ":" + pad(sec);
+  }
+  function tickTimer(){ timerEl.textContent = "⏱ " + fmtElapsed(Date.now() - driveStart); }
   function tick(){
     var d = new Date();
     var y = d.getFullYear(), mo = d.getMonth() + 1, da = d.getDate(), wd = d.getDay();
     clockEl.textContent = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
     dateEl.textContent = mo + "월 " + da + "일 (" + WD[wd] + ")";
     dateEl.setAttribute("datetime", y + "-" + pad(mo) + "-" + pad(da));
+    tickTimer();
   }
   tick();
   setInterval(tick, 1000);
   document.addEventListener("visibilitychange", function(){ if(!document.hidden) tick(); });
+
+  timerEl.addEventListener("click", function(){
+    var prev = driveStart;
+    driveStart = Date.now();
+    tickTimer();
+    toast("⏱ 주행 타이머 초기화", { label: "↩ 되돌리기", fn: function(){ driveStart = prev; tickTimer(); } });
+  });
 
   /* ── online / offline badge ── */
   var netEl = $("net");
@@ -457,6 +706,199 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
     });
   }
 
+  /* ── night dim toggle ── */
+  var nightBtn = $("btnNight");
+  function applyNight(on){
+    document.documentElement.classList.toggle("night", on);
+    nightBtn.classList.toggle("active", on);
+    nightBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    nightBtn.setAttribute("aria-label", on ? "야간 디밍 끄기" : "야간 디밍 켜기");
+  }
+  applyNight(read(NIGHT_KEY) === "1");
+  nightBtn.addEventListener("click", function(){
+    var on = !document.documentElement.classList.contains("night");
+    applyNight(on);
+    store(NIGHT_KEY, on ? "1" : "0");
+    toast(on ? "🌙 야간 디밍 켜짐" : "🌙 야간 디밍 꺼짐");
+  });
+
+  /* ── screen wake lock toggle ── */
+  var wakeBtn = $("btnWake");
+  var wakeSentinel = null, wantWake = false;
+  function wakeUI(){
+    var on = !!wakeSentinel;
+    wakeBtn.classList.toggle("active", on);
+    wakeBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    wakeBtn.setAttribute("aria-label", on ? "화면 유지 끄기" : "화면 유지 켜기");
+  }
+  function enableWake(silent){
+    if(!(navigator.wakeLock && typeof navigator.wakeLock.request === "function")){
+      wakeUI();
+      if(!silent) toast("🔆 이 브라우저는 화면 유지를 지원하지 않아요");
+      return;
+    }
+    wantWake = true;
+    try{
+      navigator.wakeLock.request("screen").then(function(s){
+        if(!wantWake){ try{ s.release(); }catch(e){} return; }
+        wakeSentinel = s;
+        wakeUI();
+        try{
+          s.addEventListener("release", function(){
+            if(wakeSentinel === s){ wakeSentinel = null; wakeUI(); }
+          });
+        }catch(e){}
+        if(!silent) toast("🔆 화면 유지 켜짐");
+      }, function(){
+        wantWake = false; wakeSentinel = null; wakeUI();
+        if(!silent) toast("🔆 화면 유지를 켤 수 없어요");
+      });
+    }catch(e){
+      wantWake = false; wakeSentinel = null; wakeUI();
+      if(!silent) toast("🔆 화면 유지를 켤 수 없어요");
+    }
+  }
+  function disableWake(){
+    wantWake = false;
+    var s = wakeSentinel;
+    wakeSentinel = null;
+    wakeUI();
+    if(s){ try{ var p = s.release(); if(p && p.catch) p.catch(function(){}); }catch(e){} }
+    toast("🔆 화면 유지 꺼짐");
+  }
+  wakeBtn.addEventListener("click", function(){
+    if(wakeSentinel || wantWake) disableWake();
+    else enableWake(false);
+  });
+  document.addEventListener("visibilitychange", function(){
+    if(!document.hidden && wantWake && !wakeSentinel) enableWake(true);
+  });
+
+  /* ── weather badge (Open-Meteo, no API key) ── */
+  var wxBtn = $("btnWeather");
+  function wxInfo(code){
+    if(code === 0) return ["☀️", "맑음"];
+    if(code === 1 || code === 2) return ["🌤️", "구름 조금"];
+    if(code === 3) return ["☁️", "흐림"];
+    if(code === 45 || code === 48) return ["🌫️", "안개"];
+    if(code >= 51 && code <= 57) return ["🌦️", "이슬비"];
+    if(code === 66 || code === 67) return ["🌧️", "어는 비"];
+    if(code >= 61 && code <= 65) return ["🌧️", "비"];
+    if(code >= 80 && code <= 82) return ["🌧️", "소나기"];
+    if(code >= 71 && code <= 77) return ["❄️", "눈"];
+    if(code === 85 || code === 86) return ["🌨️", "소낙눈"];
+    if(code >= 95) return ["⛈️", "뇌우"];
+    return ["🌡️", "날씨"];
+  }
+  function renderWeather(w){
+    var inf = wxInfo(w.code);
+    var t = Math.round(w.temp);
+    wxBtn.textContent = inf[0] + " " + t + "°";
+    wxBtn.title = inf[1] + " · " + t + "°C";
+    wxBtn.setAttribute("aria-label", "현재 날씨 " + inf[1] + " " + t + "도. 누르면 현 위치로 갱신");
+  }
+  function readWeatherCache(){
+    var raw = read(WEATHER_KEY);
+    if(!raw) return null;
+    try{
+      var c = JSON.parse(raw);
+      if(!c || typeof c.temp !== "number" || typeof c.code !== "number") return null;
+      return c;
+    }catch(e){ return null; }
+  }
+  function fetchWeather(lat, lon){
+    if(navigator.onLine === false) return;
+    var url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat.toFixed(3) + "&longitude=" + lon.toFixed(3) + "&current=temperature_2m,weather_code&timezone=auto";
+    wxBtn.classList.add("upd");
+    var done = false;
+    function fin(){ if(done) return; done = true; wxBtn.classList.remove("upd"); }
+    try{
+      fetch(url).then(function(r){
+        if(!r.ok) throw new Error("wx " + r.status);
+        return r.json();
+      }).then(function(j){
+        var cur = j && j.current;
+        if(!cur || typeof cur.temperature_2m !== "number" || typeof cur.weather_code !== "number") throw new Error("wx shape");
+        var w = { lat: lat, lon: lon, ts: Date.now(), temp: cur.temperature_2m, code: cur.weather_code };
+        store(WEATHER_KEY, JSON.stringify(w));
+        renderWeather(w);
+        fin();
+      }).catch(function(){
+        fin();
+      });
+    }catch(e){ fin(); }
+  }
+  function initWeather(){
+    var c = readWeatherCache();
+    var lat = (c && typeof c.lat === "number") ? c.lat : DEF_LAT;
+    var lon = (c && typeof c.lon === "number") ? c.lon : DEF_LON;
+    if(c && (Date.now() - Number(c.ts || 0)) < WEATHER_TTL){
+      renderWeather(c);
+      return;
+    }
+    fetchWeather(lat, lon);
+  }
+  wxBtn.addEventListener("click", function(){
+    if(!navigator.geolocation){
+      readWeatherCache();
+      fetchWeather(DEF_LAT, DEF_LON);
+      return;
+    }
+    wxBtn.classList.add("upd");
+    toast("📍 현 위치로 날씨를 갱신하는 중…");
+    try{
+      navigator.geolocation.getCurrentPosition(function(pos){
+        wxBtn.classList.remove("upd");
+        var c = pos && pos.coords;
+        if(c && typeof c.latitude === "number" && typeof c.longitude === "number"){
+          fetchWeather(c.latitude, c.longitude);
+        } else {
+          fetchWeather(DEF_LAT, DEF_LON);
+        }
+      }, function(){
+        wxBtn.classList.remove("upd");
+        fetchWeather(DEF_LAT, DEF_LON);
+        toast("📍 위치 권한이 없어 기본 위치 날씨로 갱신했어요");
+      }, { timeout: 8000, maximumAge: 600000 });
+    }catch(e){
+      wxBtn.classList.remove("upd");
+      fetchWeather(DEF_LAT, DEF_LON);
+    }
+  });
+  window.addEventListener("online", function(){ initWeather(); });
+  document.addEventListener("visibilitychange", function(){ if(!document.hidden) initWeather(); });
+  initWeather();
+
+  /* ── quick-launch tabs ── */
+  var tabBtns = Array.prototype.slice.call(document.querySelectorAll(".tab"));
+  var panels = Array.prototype.slice.call(document.querySelectorAll(".lgrid[data-cat]"));
+  function selectTab(cat, save){
+    var valid = panels.some(function(p){ return p.getAttribute("data-cat") === cat; });
+    if(!valid) cat = "base";
+    panels.forEach(function(p){ p.hidden = (p.getAttribute("data-cat") !== cat); });
+    tabBtns.forEach(function(b){
+      var on = b.getAttribute("data-cat") === cat;
+      b.setAttribute("aria-selected", on ? "true" : "false");
+      b.tabIndex = on ? 0 : -1;
+    });
+    if(save) store(TAB_KEY, cat);
+  }
+  tabBtns.forEach(function(b, i){
+    b.addEventListener("click", function(){ selectTab(b.getAttribute("data-cat"), true); });
+    b.addEventListener("keydown", function(ev){
+      var n = -1;
+      if(ev.key === "ArrowRight") n = (i + 1) % tabBtns.length;
+      else if(ev.key === "ArrowLeft") n = (i + tabBtns.length - 1) % tabBtns.length;
+      else if(ev.key === "Home") n = 0;
+      else if(ev.key === "End") n = tabBtns.length - 1;
+      else return;
+      ev.preventDefault();
+      tabBtns[n].focus();
+      selectTab(tabBtns[n].getAttribute("data-cat"), true);
+    });
+  });
+  selectTab(read(TAB_KEY) || "base", false);
+
   /* ── saved memos ── */
   var memos = loadMemos();
   var memoText = $("memoText"), memoList = $("memoList"), memoCount = $("memoCount");
@@ -473,7 +915,8 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
         out.push({
           id: typeof m.id === "string" && m.id ? m.id : ("m" + Math.random().toString(36).slice(2, 9)),
           ts: Number(m.ts) || Date.now(),
-          text: m.text.trim()
+          text: m.text.trim(),
+          tag: TAG_KEYS.indexOf(m.tag) >= 0 ? m.tag : "general"
         });
       });
       out.sort(function(a, b){ return b.ts - a.ts; });
@@ -485,6 +928,56 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
     var d = new Date(ts);
     return (d.getMonth() + 1) + "월 " + d.getDate() + "일 (" + WD[d.getDay()] + ") " + pad(d.getHours()) + ":" + pad(d.getMinutes());
   }
+
+  /* ── memo tag selection ── */
+  var tagBtns = Array.prototype.slice.call(document.querySelectorAll(".tag"));
+  var curTag = read(TAG_KEY);
+  if(TAG_KEYS.indexOf(curTag) < 0) curTag = "general";
+  function selectTag(tag, save){
+    if(TAG_KEYS.indexOf(tag) < 0) tag = "general";
+    curTag = tag;
+    tagBtns.forEach(function(b){
+      b.setAttribute("aria-pressed", b.getAttribute("data-tag") === tag ? "true" : "false");
+    });
+    if(save) store(TAG_KEY, tag);
+  }
+  tagBtns.forEach(function(b){
+    b.addEventListener("click", function(){ selectTag(b.getAttribute("data-tag"), true); });
+  });
+  selectTag(curTag, false);
+
+  /* ── TTS (read memo aloud) ── */
+  var TTS_OK = ("speechSynthesis" in window) && (typeof SpeechSynthesisUtterance !== "undefined");
+  var speakingId = null;
+  function refreshSpeakBtns(){
+    var els = memoList.querySelectorAll(".mbtn.speak");
+    for(var i = 0; i < els.length; i++){
+      var el = els[i];
+      var on = el.getAttribute("data-speak") === speakingId;
+      el.textContent = on ? "⏹ 멈추기" : "🔊 듣기";
+      el.setAttribute("aria-pressed", on ? "true" : "false");
+      el.setAttribute("aria-label", on ? "읽어주기 멈추기" : "이 메모 읽어주기");
+    }
+  }
+  function stopSpeak(){
+    speakingId = null;
+    try{ if(TTS_OK) window.speechSynthesis.cancel(); }catch(e){}
+    refreshSpeakBtns();
+  }
+  function toggleSpeak(m){
+    if(!TTS_OK){ toast("🔊 이 브라우저는 읽어주기를 지원하지 않아요"); return; }
+    if(speakingId === m.id){ stopSpeak(); return; }
+    try{ window.speechSynthesis.cancel(); }catch(e){}
+    var u = new SpeechSynthesisUtterance(m.text);
+    u.lang = "ko-KR";
+    u.rate = 1;
+    u.onend = function(){ if(speakingId === m.id){ speakingId = null; refreshSpeakBtns(); } };
+    u.onerror = function(){ if(speakingId === m.id){ speakingId = null; refreshSpeakBtns(); } };
+    speakingId = m.id;
+    try{ window.speechSynthesis.speak(u); }catch(e){ speakingId = null; }
+    refreshSpeakBtns();
+  }
+
   function renderMemos(){
     memoList.textContent = "";
     memoCount.textContent = memos.length ? memos.length + "개" : "";
@@ -506,9 +999,18 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
       tm.className = "mtime";
       tm.textContent = fmtTs(m.ts);
       tm.setAttribute("datetime", new Date(m.ts).toISOString());
+      var tg = document.createElement("span");
+      tg.className = "mtag t-" + m.tag;
+      tg.textContent = (TAGS[m.tag] || TAGS.general).label;
 
       var btns = document.createElement("div");
       btns.className = "mbtns";
+      var bs = document.createElement("button");
+      bs.type = "button"; bs.className = "mbtn speak"; bs.setAttribute("data-speak", m.id);
+      bs.setAttribute("aria-pressed", speakingId === m.id ? "true" : "false");
+      bs.textContent = speakingId === m.id ? "⏹ 멈추기" : "🔊 듣기";
+      bs.setAttribute("aria-label", "이 메모 읽어주기");
+      bs.addEventListener("click", function(){ toggleSpeak(m); });
       var bc = document.createElement("button");
       bc.type = "button"; bc.className = "mbtn"; bc.textContent = "📋 복사";
       bc.setAttribute("aria-label", "이 메모 복사");
@@ -517,16 +1019,17 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
       bd.type = "button"; bd.className = "mbtn danger"; bd.textContent = "🗑 삭제";
       bd.setAttribute("aria-label", "이 메모 삭제");
       bd.addEventListener("click", function(){ deleteMemo(m.id); });
-      btns.appendChild(bc); btns.appendChild(bd);
+      btns.appendChild(bs); btns.appendChild(bc); btns.appendChild(bd);
 
       var p = document.createElement("p");
       p.className = "mtext";
       p.textContent = m.text;
 
-      top.appendChild(tm); top.appendChild(btns);
+      top.appendChild(tm); top.appendChild(tg); top.appendChild(btns);
       art.appendChild(top); art.appendChild(p);
       memoList.appendChild(art);
     });
+    refreshSpeakBtns();
   }
   function saveCurrent(){
     var text = memoText.value.trim();
@@ -534,19 +1037,21 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
     var m = {
       id: "m" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
       ts: Date.now(),
-      text: text
+      text: text,
+      tag: curTag
     };
     memos.unshift(m);
     saveMemos();
     memoText.value = "";
     persistDraft();
     renderMemos();
-    toast("💾 메모 저장됨");
+    toast("💾 메모 저장됨" + (curTag !== "general" ? " · " + TAGS[curTag].label : ""));
   }
   function deleteMemo(id){
     var idx = -1;
     for(var i = 0; i < memos.length; i++){ if(memos[i].id === id){ idx = i; break; } }
     if(idx < 0) return;
+    if(speakingId === id) stopSpeak();
     var removed = memos.splice(idx, 1)[0];
     saveMemos();
     renderMemos();
@@ -565,7 +1070,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
   var draft0 = read(DRAFT_KEY);
   if(typeof draft0 === "string" && draft0) memoText.value = draft0;
 
-  /* ── copy / save buttons ── */
+  /* ── copy / save / AI buttons ── */
   $("btnCopy").addEventListener("click", function(){
     var t = memoText.value.trim();
     if(!t){
@@ -574,6 +1079,27 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
     copyAndToast(t, "📋 전체 복사됨");
   });
   $("btnSave").addEventListener("click", saveCurrent);
+
+  function askAI(kind){
+    var t = memoText.value.trim();
+    if(!t && memos.length) t = memos[0].text;
+    if(!t){ toast("🤖 질문할 내용이 없어요 — 메모를 적거나 저장해 주세요"); return; }
+    var isGpt = kind === "gpt";
+    var url = isGpt
+      ? ("https://chatgpt.com/?q=" + encodeURIComponent(t))
+      : "https://gemini.google.com/app";
+    var name = isGpt ? "🤖 ChatGPT" : "✨ Gemini";
+    try{ window.open(url, "_blank", "noopener,noreferrer"); }catch(e){}
+    copyText(t).then(function(ok){
+      if(isGpt){
+        toast((ok ? "📋 복사됨 · " : "") + name + " 여는 중");
+      } else {
+        toast(name + " 여는 중" + (ok ? " · 📋 복사됨 — 붙여넣기로 질문" : " — 내용을 붙여넣어 질문"));
+      }
+    });
+  }
+  $("btnAskGpt").addEventListener("click", function(){ askAI("gpt"); });
+  $("btnAskGem").addEventListener("click", function(){ askAI("gem"); });
 
   /* ── voice recognition ── */
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition || null;
@@ -715,6 +1241,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible{outline:3px solid va
     wantListen = false;
     clearTimeout(restartTimer);
     try{ if(recog && recog.abort) recog.abort(); }catch(e){}
+    try{ if(TTS_OK) window.speechSynthesis.cancel(); }catch(e){}
   });
 
   renderMemos();
