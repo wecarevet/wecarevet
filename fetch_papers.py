@@ -904,6 +904,10 @@ def backfill_existing(path="papers.json", batch=EFETCH_BATCH):
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
         os.replace(tmp, path)
+        try:
+            write_web_split(data)
+        except Exception as e:
+            print(f"웹 파생 파일 갱신 실패: {e}")
     print(f"초록 늘림 {stats['abstract']}편 · PMC ID {stats['pmc']}편 · DOI {stats['doi']}편 추가 "
           f"(응답 없음 {stats['missing']}편)")
     lengths = [len(p.get("abstract") or "") for p in targets]
@@ -925,6 +929,10 @@ def repair_existing():
     if fixed:
         with open("papers.json", "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
+        try:
+            write_web_split(data)
+        except Exception as e:
+            print(f"웹 파생 파일 갱신 실패: {e}")
     print(f"복구 {fixed}건")
     return check_existing() if fixed else 0
 
@@ -1276,10 +1284,57 @@ def main():
 
     with open("papers.json", "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
+    write_web_split(output)
 
     print(f"\n완료! 논문 {len(all_papers)}편 + CB {len(cb_articles)}편 저장됨 → papers.json")
 
+
+def write_web_split(output, index_path="papers-index.json", abstracts_path="papers-abstracts.json"):
+    """research.html 첫 화면용 경량 인덱스(초록 제외)와 초록 지연 로드 파일을 papers.json에서 파생한다.
+    (V36 — 1.9MB papers.json을 한 번에 받지 않도록 분리. papers.json 자체는 그대로 둔다.)"""
+    def strip(items):
+        out = []
+        for p in items:
+            q = {k: v for k, v in p.items() if k != "abstract"}
+            if (p.get("abstract") or "").strip():
+                q["has_abs"] = True
+            out.append(q)
+        return out
+
+    papers = output.get("papers", []) or []
+    cb = output.get("clinicians_brief", []) or []
+    idx = {
+        "updated": output.get("updated", ""),
+        "total": output.get("total", len(papers)),
+        "papers": strip(papers),
+        "clinicians_brief": strip(cb),
+    }
+    abstracts = {}
+    for p in list(papers) + list(cb):
+        a = p.get("abstract")
+        if a and str(a).strip() and p.get("id") is not None:
+            abstracts[str(p["id"])] = a
+    with open(index_path, "w", encoding="utf-8") as f:
+        json.dump(idx, f, ensure_ascii=False, separators=(",", ":"))
+    with open(abstracts_path, "w", encoding="utf-8") as f:
+        json.dump(abstracts, f, ensure_ascii=False, separators=(",", ":"))
+    # GitHub Actions 에서는 같은 커밋에 들어가도록 미리 스테이징한다.
+    # (update-papers.yml 은 `git add papers.json` 뒤 `git commit` 만 하므로, 워크플 파일 수정 없이 파생 파일도 함께 커밋된다)
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        try:
+            import subprocess
+            subprocess.run(["git", "add", index_path, abstracts_path], check=False, timeout=30)
+        except Exception as e:
+            print(f"git add 실패(무시): {e}")
+    print(f"웹 경량 인덱스 → {index_path} ({len(idx['papers'])}편 + CB {len(idx['clinicians_brief'])}편) · "
+          f"초록 → {abstracts_path} ({len(abstracts)}편)")
+
+
 if __name__ == "__main__":
+    if "--web" in sys.argv:
+        _d = _load_papers_json()
+        write_web_split(_d)
+        sys.exit(0)
     if "--repair" in sys.argv:
         sys.exit(repair_existing())
     if "--backfill" in sys.argv:

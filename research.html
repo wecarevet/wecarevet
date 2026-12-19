@@ -1097,6 +1097,54 @@ let onlyFree = false;       // 📖 PMC 무료 전문이 있는 논문만
 let onlyBlogPick = false;   // ✍️ 글감으로 찜한 논문만
 let renderedCount = 0;
 
+/* ── V36 — 초록(abstract) 지연 로드 ──
+   첫 목록은 경량 인덱스(papers-index.json, 초록 제외)로 먼저 그리고,
+   초록은 papers-abstracts.json 에서 첫 목록을 그린 뒤 백그라운드로 이어 받는다.
+   초록 보기·번역·검색·관심 키워드가 먼저 쓰이면 그때 즉시 불러온다. */
+let absMap = null;
+let absLoading = null;
+let absReady = false;
+let absFailed = false;
+function hasAbstract(p) {
+  return !!(p && (String(p.abstract || '').trim() || p.has_abs));
+}
+function loadAbstracts() {
+  if (absReady) return Promise.resolve(true);
+  if (absFailed) return Promise.resolve(false);
+  if (absLoading) return absLoading;
+  const fill = function (msg) {
+    try {
+      document.querySelectorAll('.abs-text[data-abs-id]').forEach(function (el) {
+        if (el.textContent.trim() === '초록을 불러오는 중…') el.textContent = msg;
+      });
+    } catch (e) {}
+  };
+  absLoading = fetch('papers-abstracts.json').then(function (r) {
+    if (!r.ok) throw new Error('papers-abstracts.json 없음');
+    return r.json();
+  }).then(function (m) {
+    absMap = m || {};
+    [vetPapers, humanPapers, cbPapers].forEach(function (arr) {
+      arr.forEach(function (p) {
+        if (p && p.abstract == null && absMap[p.id] != null) p.abstract = absMap[p.id];
+      });
+    });
+    absReady = true;
+    try {
+      document.querySelectorAll('.abs-text[data-abs-id]').forEach(function (el) {
+        const id = el.getAttribute('data-abs-id');
+        if (id && absMap[id] != null && el.textContent.trim() === '초록을 불러오는 중…') el.textContent = absMap[id];
+      });
+    } catch (e) {}
+    return true;
+  }).catch(function () {
+    absFailed = true;
+    fill('초록을 불러오지 못했습니다. PubMed에서 원문을 확인해 주세요.');
+    return false;
+  });
+  return absLoading;
+}
+
 /* ── 저장소 (localStorage) ── */
 function storeGet(key, fallback) {
   try {
@@ -1401,7 +1449,7 @@ function updateSmartBar() {
 // 빈 카드로 두지 않고 원문 링크를 분명히 보여준다. 둘 중 하나라도 있으면 ''.
 function emptyCBHTML(p) {
   if (!p || p.type !== 'cb') return '';
-  if (String(p.abstract || '').trim() || String(p.summary_ko || '').trim()) return '';
+  if (hasAbstract(p) || String(p.summary_ko || '').trim()) return '';
   return `<div class="cb-empty-note">요약이 제공되지 않는 글입니다. 원문에서 확인해 주세요. `
     + `<a href="${esc(p.url)}" target="_blank" rel="noopener">Clinician's Brief 원문 보기 →</a></div>`;
 }
@@ -1430,14 +1478,14 @@ function summaryHTML(p) {
 }
 
 function abstractHTML(p, i) {
-  const abs = abstractOf(p);
-  if (!abs) return '';
+  if (!hasAbstract(p)) return '';
+  const abs = abstractOf(p) || '초록을 불러오는 중…';
   const open = openAbstracts.has(p.id);
   const ko = absKoCache[p.id] || '';
   return `
       <div class="abstract-box" id="abs-${i}" ${open ? '' : 'hidden'}>
         <div class="abs-title">ABSTRACT · 원문 초록</div>
-        <div class="abs-text" id="abs-text-${i}">${esc(abs)}</div>
+        <div class="abs-text" id="abs-text-${i}" data-abs-id="${esc(p.id)}">${esc(abs)}</div>
         <div class="abs-ko" id="abs-ko-${i}" ${ko ? '' : 'hidden'}>${esc(ko)}</div>
         <div class="abs-actions">
           <button class="translate-btn" id="abs-tr-${i}" onclick="translateAbstract(${i}, this)">${ko ? '🇰🇷 번역 접기' : '🇰🇷 초록 번역'}</button>
@@ -1465,7 +1513,7 @@ function cardHTML(p, i) {
   const isBookmarked = bookmarkSet.has(p.id);
   const specs = specialtyOf(p);
   const journal = journalLabel(p);
-  const hasAbs = !!abstractOf(p);
+  const hasAbs = hasAbstract(p);
   const hasNote = !!noteText(p.id);
   const badges = specs.map(s =>
     `<span class="spec-badge ${s === '심장' ? 'heart' : ''}">${esc(s)}</span>`
@@ -1643,6 +1691,11 @@ function toggleAbstract(i) {
     box.hidden = false;
     openAbstracts.add(p.id);
     if (btn) btn.textContent = '📄 초록 접기';
+    /* V36 — 초록이 아직 안 왔으면 지금 불러온다 */
+    if (!abstractOf(p)) loadAbstracts().then(function () {
+      const el = document.getElementById('abs-text-' + i);
+      if (el && absMap && absMap[p.id] != null) el.textContent = absMap[p.id];
+    });
   } else {
     box.hidden = true;
     openAbstracts.delete(p.id);
@@ -1688,6 +1741,11 @@ async function mmTranslate(text) {
 async function translateAbstract(i, btn) {
   const p = viewPapers[i];
   if (!p) return;
+  if (!abstractOf(p)) {
+    await loadAbstracts();
+    const tEl = document.getElementById('abs-text-' + i);
+    if (tEl && absMap && absMap[p.id] != null) tEl.textContent = absMap[p.id];
+  }
   const abs = abstractOf(p);
   const koBox = document.getElementById('abs-ko-' + i);
   if (!koBox || !abs) return;
@@ -2043,7 +2101,11 @@ let searchTimer = null;
 function onSearch(val) {
   searchQuery = val || '';
   clearTimeout(searchTimer);
-  searchTimer = setTimeout(function () { renderPapers(); }, 120);
+  searchTimer = setTimeout(function () {
+    renderPapers();
+    /* V36 — 검색은 초록 본문도 대상: 아직 안 받았으면 받아서 다시 거른다 */
+    if (searchQuery.trim() && !absReady && !absFailed) loadAbstracts().then(function (ok) { if (ok) renderPapers(false); });
+  }, 120);
 }
 
 function toggleOnly(kind) {
@@ -2066,6 +2128,7 @@ function toggleGuideline() {
 function toggleKeywordOnly() {
   onlyKeyword = !onlyKeyword;
   renderPapers();
+  if (onlyKeyword && !absReady && !absFailed) loadAbstracts().then(function (ok) { if (ok) renderPapers(false); });
 }
 
 function toggleFreeOnly() {
@@ -2317,9 +2380,18 @@ function applySyncFromHash() {
 /* ── 초기화 ── */
 async function init() {
   try {
-    const res = await fetch('papers.json');
-    if (!res.ok) throw new Error('papers.json 없음');
-    const data = await res.json();
+    let data = null;
+    try {
+      const r1 = await fetch('papers-index.json');
+      if (r1.ok) data = await r1.json();
+    } catch (e0) { data = null; }
+    if (!data || !Array.isArray(data.papers)) {
+      /* 폴백 — 예전 단일 papers.json (초록 포함) */
+      const res = await fetch('papers.json');
+      if (!res.ok) throw new Error('papers.json 없음');
+      data = await res.json();
+      absReady = true;
+    }
     const papers = data.papers || [];
     vetPapers = papers.filter(p => p.type === 'vet' || !p.type);
     humanPapers = papers.filter(p => p.type === 'human');
@@ -2331,6 +2403,17 @@ async function init() {
 
     const synced = applySyncFromHash();
     renderPapers();
+    /* V36 — 경량 인덱스로 열었으면, 첫 목록을 그린 뒤 초록을 이어 받아 관심 키워드 배지를 채운다 */
+    if (!absReady) setTimeout(function () {
+      loadAbstracts().then(function (ok) {
+        if (!ok) return;
+        try {
+          const ae = document.activeElement;
+          if (ae && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) return;   /* 입력 중이면 방해하지 않는다 */
+          renderPapers(false);
+        } catch (e) {}
+      });
+    }, 250);
     if (synced && (synced.addedRead || synced.addedBookmark || synced.addedNotes
       || synced.addedKeywords || synced.addedPicks)) {
       setTimeout(function () { showToast('동기화 링크에서 ' + resultText(synced)); }, 400);
