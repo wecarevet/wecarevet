@@ -82,9 +82,10 @@
   ]
 }
 </script>
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="preload" as="font" type="font/woff2" href="fonts/pretendard-home-subset.woff2" crossorigin>
 <style>
+/* Pretendard Variable — 홈 화면에 실제 쓰이는 글자만 subset 한 로컬 woff2 (1요청 132KB). 글자가 늘면 시스템 한글 글꼴로 자동 대체됩니다. */
+@font-face{font-family:'Pretendard Variable';font-style:normal;font-weight:45 930;font-display:swap;src:url(fonts/pretendard-home-subset.woff2) format('woff2')}
 :root{
   --navy:#10335E;--navy-deep:#0a2240;--navy-xlight:#f2f6fb;--navy-light:#e8eef6;
   --accent:#2d6cc0;--accent-light:#dde9f8;
@@ -465,7 +466,7 @@ img{max-width:100%}
 <div class="topbar">
   <div class="site-head">
     <a class="brand" href="./" aria-label="위케어동물의료센터 홈">
-      <img src="logo-mark.png" width="46" height="46" alt="">
+      <img src="assets/logo-mark-128.webp" width="46" height="46" alt="">
       <span>위케어동물의료센터<small>WECARE ANIMAL MEDICAL CENTER</small></span>
     </a>
     <div class="head-links wc-fallback">
@@ -594,7 +595,7 @@ img{max-width:100%}
     <article class="vp-card">
       <div class="vp-media">
         <div class="vp-photo">
-          <img id="vpPhoto" loading="lazy" src="assets/doctor-a.jpg" alt="푸들을 안고 웃고 있는 박성수 대표원장" width="913" height="1280">
+          <img id="vpPhoto" loading="lazy" src="assets/doctor-a.webp" alt="푸들을 안고 웃고 있는 박성수 대표원장" width="913" height="1280">
         </div>
         <div class="vp-cap">
           <span>WECARE ANIMAL MEDICAL CENTER</span>
@@ -706,7 +707,7 @@ img{max-width:100%}
     <!-- BLOG_NOTES_START -->
       <li class="note">
         <a href="https://blog.naver.com/wecarevet/224502749007" target="_blank" rel="noopener">
-          <img class="note-thumb" src="assets/blog/224502749007-c2e94bef.png" alt="21세기에 심장사상충치료제를 잃게되다니, 통탄이 먼저나옵니다." loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <img class="note-thumb" src="assets/blog/224502749007-c2e94bef.webp" alt="21세기에 심장사상충치료제를 잃게되다니, 통탄이 먼저나옵니다." loading="lazy" decoding="async" referrerpolicy="no-referrer">
           <span class="note-body">
             <span class="note-meta">
               <span class="note-cat">칼럼</span>
@@ -720,7 +721,7 @@ img{max-width:100%}
       </li>
       <li class="note">
         <a href="https://blog.naver.com/wecarevet/224433314983" target="_blank" rel="noopener">
-          <img class="note-thumb" src="assets/blog/224433314983-7cdcfe6c.png" alt="결국에는 행복하&#x27;개&#x27; 사는게 제일 중요하거든요. (feat . 오타니 쇼헤이)" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <img class="note-thumb" src="assets/blog/224433314983-7cdcfe6c.webp" alt="결국에는 행복하&#x27;개&#x27; 사는게 제일 중요하거든요. (feat . 오타니 쇼헤이)" loading="lazy" decoding="async" referrerpolicy="no-referrer">
           <span class="note-body">
             <span class="note-meta">
               <span class="note-cat">칼럼</span>
@@ -734,7 +735,7 @@ img{max-width:100%}
       </li>
       <li class="note">
         <a href="https://blog.naver.com/wecarevet/224425378936" target="_blank" rel="noopener">
-          <img class="note-thumb" src="assets/blog/224425378936-d9573052.png" alt="두 개로 나뉜 우심실 / 심장 기형 Double-Chambered Right Ventricle (DCRV)" loading="lazy" decoding="async" referrerpolicy="no-referrer">
+          <img class="note-thumb" src="assets/blog/224425378936-d9573052.webp" alt="두 개로 나뉜 우심실 / 심장 기형 Double-Chambered Right Ventricle (DCRV)" loading="lazy" decoding="async" referrerpolicy="no-referrer">
           <span class="note-body">
             <span class="note-meta">
               <span class="note-cat">칼럼</span>
@@ -766,7 +767,7 @@ img{max-width:100%}
     </div>
     <ul class="rv-list">
       <li class="rv">
-        <div class="rv-photos one"><img src="./assets/reviews/jy-1.jpg" alt="이동장 안에서 진료를 기다리는 고양이" width="675" height="900" loading="lazy" decoding="async" style="object-position:50% 32%"></div>
+        <div class="rv-photos one"><img src="./assets/reviews/jy-1.webp" alt="이동장 안에서 진료를 기다리는 고양이" width="675" height="900" loading="lazy" decoding="async" style="object-position:50% 32%"></div>
         <div class="rv-top">
           <span class="rv-tag">충분히 설명하고 치료해요</span>
           <span class="rv-visit">첫 방문</span>
@@ -790,7 +791,7 @@ img{max-width:100%}
         <div class="rv-meta"><span class="rv-who">보***</span><span class="rv-dot">·</span><span class="rv-date">2026.11.09</span></div>
       </li>
       <li class="rv">
-        <div class="rv-photos"><img src="./assets/reviews/ba-2.jpg" alt="입원실에서 수액을 맞으며 쉬고 있는 반려견" width="675" height="900" loading="lazy" decoding="async" style="object-position:50% 95%"><img src="./assets/reviews/ba-1.jpg" alt="위케어동물의료센터 접수 데스크" width="900" height="675" loading="lazy" decoding="async" style="object-position:50% 55%"></div>
+        <div class="rv-photos"><img src="./assets/reviews/ba-2.webp" alt="입원실에서 수액을 맞으며 쉬고 있는 반려견" width="560" height="747" loading="lazy" decoding="async" style="object-position:50% 95%"><img src="./assets/reviews/ba-1.webp" alt="위케어동물의료센터 접수 데스크" width="675" height="506" loading="lazy" decoding="async" style="object-position:50% 55%"></div>
         <div class="rv-top">
           <span class="rv-tag">믿고 맡길 수 있어요</span>
           <span class="rv-visit">첫 방문</span>
@@ -799,7 +800,7 @@ img{max-width:100%}
         <div class="rv-meta"><span class="rv-who">바**</span><span class="rv-dot">·</span><span class="rv-date">2026.10.27</span></div>
       </li>
       <li class="rv">
-        <div class="rv-photos one"><img src="./assets/reviews/be-2.jpg" alt="진료실에서 인형을 물고 있는 아기 푸들" width="719" height="900" loading="lazy" decoding="async" style="object-position:50% 42%"></div>
+        <div class="rv-photos one"><img src="./assets/reviews/be-2.webp" alt="진료실에서 인형을 물고 있는 아기 푸들" width="719" height="900" loading="lazy" decoding="async" style="object-position:50% 42%"></div>
         <div class="rv-top">
           <span class="rv-tag">직원이 친절해요</span>
           <span class="rv-visit">첫 방문</span>

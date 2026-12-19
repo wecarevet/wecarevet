@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#0a0b0e">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <title>LoL 매니저 35.1 · LoL Esports Manager</title>
+<link rel="preload" as="image" href="assets/lol-fm26-locker-bg.webp" type="image/webp">
 <style>
 /* ===== LCK Manager — esports dark UI ===== */
 :root{
@@ -3313,6 +3314,20 @@ button.comrow:hover{background:rgba(255,255,255,.05)}
 .fm-chip.accent{color:#efe6ff;border-color:rgba(167,139,250,.55);background:linear-gradient(180deg,rgba(124,92,246,.34),rgba(80,50,180,.28))}
 .fm-chip em{font-style:normal;font-size:10px;font-weight:900;letter-spacing:.06em;color:#e9dcff}
 .fm-chip.on{border-color:rgba(255,217,143,.8);color:#ffe9b0}
+/* V36 — 타이틀 BGM facade(썸네일+재생 버튼): 누르기 전에는 유튜브 iframe 을 불러오지 않는다 */
+.ts-bgm{gap:8px;padding:5px 12px 5px 5px}
+.ts-bgm-thumb{position:relative;display:inline-block;width:54px;height:30px;border-radius:7px;flex:none;overflow:hidden;
+  background:#0b0f18 url(assets/lol-bgm-jinx-thumb.webp) center/cover no-repeat;
+  box-shadow:0 0 0 1px rgba(255,255,255,.18) inset,0 2px 8px rgba(0,0,0,.5)}
+.ts-bgm-thumb::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,8,14,.04),rgba(6,8,14,.44))}
+.ts-bgm-play{position:absolute;left:50%;top:50%;width:0;height:0;margin:-6px 0 0 -4px;z-index:1;
+  border-style:solid;border-width:6px 0 6px 10px;border-color:transparent transparent transparent #fff;
+  filter:drop-shadow(0 1px 3px rgba(0,0,0,.8))}
+.ts-bgm.on .ts-bgm-play{display:none}
+.ts-bgm.on .ts-bgm-thumb::before{content:"";position:absolute;left:50%;top:50%;width:11px;height:12px;margin:-6px 0 0 -5.5px;z-index:1;
+  border-left:3px solid #ffe9b0;border-right:3px solid #ffe9b0;box-sizing:border-box}
+.ts-bgm-txt{display:inline-flex;align-items:center;gap:6px;line-height:1.2}
+@media(max-width:420px){ .ts-bgm{padding:4px 10px 4px 4px;gap:6px} .ts-bgm-thumb{width:46px;height:26px} }
 .fm-panel{position:relative;z-index:3;width:100%;max-width:640px;margin:6px auto 0;padding:0 16px 26px;display:flex;flex-direction:column;gap:14px}
 @media (min-width:900px){ .fm-panel{margin-left:max(20px,calc((100vw - 1180px)/2));margin-right:auto;max-width:620px;padding-top:14px} }
 .fm-continue{position:relative;display:block;text-align:left;width:100%;padding:16px 18px 15px;border-radius:18px;
@@ -16607,7 +16622,7 @@ function fmSaveInfo(){
 }
 /* ============================================================================
    V32 — FM26 스타일 메인화면
-   · 배경: 실제 e스포츠 라커룸(assets/lol-fm26-locker-bg.png) · 아레나 카드 이미지
+   · 배경: 실제 e스포츠 라커룸(assets/lol-fm26-locker-bg.webp) · 아레나 카드 이미지
    · 왼쪽: LoL26 로고 · 최근 커리어 이어하기 · 새 커리어 시작 · 나만의 구단 창단 · 롤드컵 바로 시작
    · 사람 얼굴 없이 다크 글래스 카드만 (승인된 downloads/lol-fm26-preview.png 레이아웃)
    ========================================================================== */
@@ -16619,13 +16634,13 @@ function renderTitle(){
     <i class="ts-hex fm-none" aria-hidden="true"></i>
     <i class="ts-beams fm-none" aria-hidden="true"></i>
     <i class="ts-parts fm-none" aria-hidden="true"></i>
-    <img class="fm-bg" src="assets/lol-fm26-locker-bg.png" alt="" onerror="this.style.display='none'">
+    <img class="fm-bg" src="assets/lol-fm26-locker-bg.webp" alt="" fetchpriority="high" decoding="async" onerror="this.style.display='none'">
     <div class="fm-shade"></div>
     <div class="fm-top">
       <div class="fm-logo">LoL<span>26</span></div>
       <div class="fm-topchips">
         <button class="fm-chip" id="tsCloud" type="button">☁️ 클라우드 로그인</button>
-        <button class="fm-chip accent" id="tsBgm" type="button">🎵 징크스 테마 <em>ON</em></button>
+        <button class="fm-chip accent ts-bgm lazy" id="tsBgm" type="button" aria-label="징크스 테마 배경음악 재생"><span class="ts-bgm-thumb" aria-hidden="true"><i class="ts-bgm-play"></i></span><span class="ts-bgm-txt">징크스 테마 <em>탭해서 재생</em></span></button>
       </div>
     </div>
     <div class="fm-panel">
@@ -16648,7 +16663,7 @@ function renderTitle(){
         <button class="fm-card new ts-card" id="btnNew" type="button">
           <b>새 커리어 시작</b>
           <em>새 구단주 시작 · LCK · LPL · LEC · LCS 구단 선택<br>전 세계 프로 리그 커리어</em>
-          <img class="fm-arena" src="assets/lol-fm26-arena-card.png" alt="" onerror="this.style.display='none'">
+          <img class="fm-arena" src="assets/lol-fm26-arena-card.webp" alt="" decoding="async" onerror="this.style.display='none'">
         </button>
         <button class="fm-card custom ts-card" id="btnCustom" type="button">
           <b>🏛 나만의 구단 창단</b>
@@ -30902,6 +30917,8 @@ const V6BGM={ytId:'V1gTYew5k4U', mode:'yt', on:true, vol:55, player:null, ready:
   watchdog:null, host:null, title:'LCK Draft BGM',
   /* 타이틀(로그인) 화면 BGM — 징크스: 난폭한 말괄량이 | 로그인 화면 */
   titleId:'BShu7Jp5X3k', titleName:'징크스: 난폭한 말괄량이 (로그인 화면)', ctx:'draft', titleArmed:false,
+  /* V36 — titleLazy: 첫 화면에서는 유튜브 iframe 을 만들지 않고 facade(썸네일+재생 버튼)만 둔다. titleUser: 사용자가 재생 버튼을 눌렀음 */
+  titleLazy:true, titleUser:false,
   titleMuted:false, titleWaitTouch:false, titleGesture:false,
   /* V35 — 로그인 BGM 유지: loginKeep=사용자 설정(저장), loginHold=지금 징크스 곡이 재생 중 */
   loginKeep:true, loginHold:false, loadedId:null,
@@ -31224,6 +31241,13 @@ function v6TitleBgmEnter(){
   V6BGM.loginHold=true;
   V6BGM.blocked=false; V6BGM.playT=0;
   V6BGM.titleMuted=false; V6BGM.titleWaitTouch=false; V6BGM.titleGesture=false;
+  /* V36 — 초기 로드 최적화: 첫 방문에는 유튜브 iframe/API 를 불러오지 않고
+     썸네일+재생 버튼(facade)만 둔다. 사용자가 이 버튼을 누르면(v6TitleBgmKick) 그때 플레이어를 만든다. */
+  if(!V6BGM.titleUser){
+    V6BGM.titleLazy=true; V6BGM.titleWaitTouch=true;
+    try{ if(typeof v6TitleBgmChip==='function') v6TitleBgmChip(); }catch(e){}
+    return false;
+  }
   v6TitleBgmArm();
   /* 1차: 소리 포함 자동재생 시도 (데스크톱·자동재생 허용 브라우저는 여기서 바로 재생) */
   const ok=v6BgmPlay('title');
@@ -31292,6 +31316,8 @@ function v6TitleBgmArm(){
   const kick=function(ev){
     try{
       if(V6BGM.ctx!=='title') return;
+      /* V36 — 사용자가 재생 버튼(facade)을 누르기 전에는 어떤 탭으로도 유튜브를 불러오지 않는다 */
+      if(V6BGM.titleLazy&&!V6BGM.titleUser) return;
       /* 전용 칩 버튼은 자기 핸들러가 처리한다 (같은 탭에서 켜고 끄는 경합 방지) */
       const t=ev&&ev.target;
       if(t&&t.closest&&t.closest('#tsBgm')) return;
@@ -31313,6 +31339,9 @@ function v6TitleBgmKick(silent){
   V6BGM.on=true; V6BGM.dead=false; V6BGM.blocked=false; V6BGM.playT=0;
   V6BGM.loginKeep=true; V6BGM.loginHold=true;
   V6BGM.titleMuted=false; V6BGM.titleGesture=true;
+  /* V36 — 사용자가 facade(재생 버튼)를 눌렀다: 이제부터 유튜브 플레이어를 만들고, 막히면 다음 탭에서 소리를 켠다 */
+  V6BGM.titleUser=true; V6BGM.titleLazy=false;
+  try{ v6TitleBgmArm(); }catch(e){}
   const id=V6BGM.titleId;
   if(!v6BgmApiReady()){ v6BgmEnsureApi(); }
   if(!V6BGM.player){ v6BgmCreate(id); }
@@ -31349,9 +31378,13 @@ function v6TitleBgmChip(){
     const b=(typeof document!=='undefined'&&document.getElementById)?document.getElementById('tsBgm'):null;
     if(!b) return;
     const on=V6BGM.on&&v6LoginKeep();
-    const st=!on?'꺼짐':(V6BGM.playing?(V6BGM.titleMuted?'무음 · 탭해서 소리':'재생 중'):(V6BGM.blocked||!V6BGM.ready)?'탭해서 재생':'재생 준비');
-    b.innerHTML='🎵 징크스 테마 <em>'+st+'</em>';
-    b.className='ts-bgm'+(on&&V6BGM.playing?' on':'');
+    const lazy=!!(V6BGM.titleLazy&&!V6BGM.titleUser);
+    const st=!on?'꺼짐':(V6BGM.playing?(V6BGM.titleMuted?'무음 · 탭해서 소리':'재생 중'):(lazy||V6BGM.blocked||!V6BGM.ready)?'탭해서 재생':'재생 준비');
+    /* V36 — facade: 썸네일 + 재생 버튼(▶). 실제 유튜브 iframe 은 이 버튼을 눌렀을 때만 로드된다 */
+    b.innerHTML='<span class="ts-bgm-thumb" aria-hidden="true"><i class="ts-bgm-play"></i></span>'+
+      '<span class="ts-bgm-txt">징크스 테마 <em>'+st+'</em></span>';
+    b.className='ts-bgm'+(on&&V6BGM.playing?' on':'')+(lazy?' lazy':'');
+    b.setAttribute('aria-label','징크스 테마 배경음악 '+(V6BGM.playing&&!V6BGM.titleMuted?'끄기':'재생'));
   }catch(e){}
 }
 /* ==========================================================================
@@ -31367,7 +31400,7 @@ function v6LoginState(){
   if(!keep) txt='꺼짐';
   else if(!held) txt='대기';
   else if(playing) txt='재생 중';
-  else if(V6BGM.titleMuted||V6BGM.blocked) txt='탭해서 재생';
+  else if(V6BGM.titleMuted||V6BGM.blocked||(V6BGM.titleLazy&&!V6BGM.titleUser)) txt='탭해서 재생';
   else txt='준비 중';
   return {keep:keep, held:held, playing:playing, label:txt};
 }
@@ -31377,6 +31410,7 @@ function v6LoginBgmHold(silent){
   if(V6BGM.ctx!=='title') return false;
   if(!v6LoginKeep()) return false;
   V6BGM.loginHold=true;
+  V6BGM.titleUser=true; V6BGM.titleLazy=false;   /* V36 — 명시적으로 켠 것이므로 플레이어 로드 허용 */
   V6BGM.ctx='title';              /* 타이틀과 같은 재생 경로 (실패 시 다른 곡으로 튀지 않음) */
   V6BGM.blocked=false; V6BGM.playT=0;
   try{ if(typeof V6MB!=='undefined'&&V6MB.on){ V6MB.on=false; v6MbUi(); } }catch(e){}
@@ -31397,6 +31431,7 @@ function v6LoginBgmHold(silent){
 /* 자동재생 차단 상태에서 화면을 만지면 이어받기 (0초 지연 재개) */
 function v6LoginBgmNudge(){
   if(!v6LoginHeld()) return false;
+  if(V6BGM.titleLazy&&!V6BGM.titleUser) return false;   /* V36 — facade 재생 버튼을 누르기 전에는 유튜브를 부르지 않는다 */
   if(V6BGM.playing&&!V6BGM.titleMuted) return false;
   if(!v6BgmApiReady()){ v6BgmEnsureApi(); return false; }
   if(!V6BGM.player){ v6BgmCreate(V6BGM.titleId); return false; }
@@ -39319,6 +39354,8 @@ function cloudOpenPanel(){
     host.innerHTML=cloudPanelHTML();
     host.classList.remove('hidden');
     cloudBindPanel();
+    /* V36 — 서버 상태 확인은 초기 부팅이 아니라 클라우드 패널을 열 때(로그인 시도 시점) 한다 */
+    try{ cloudHealthRefresh(); }catch(e){}
     return true;
   }catch(e){ return false; }
 }
@@ -39356,8 +39393,8 @@ function cloudBoot(){
       try{ cloudRenderPanel(); }catch(e){}
     });
   }
-  /* 패널을 열 때 상태를 먼저 보여주려고 미리 한 번 확인한다 (실패해도 조용히) */
-  try{ cloudHealthRefresh(); }catch(e){}
+  /* V36 — 로딩 속도: 부팅 직후 Supabase health 를 부르지 않는다.
+     클라우드 패널을 열 때(cloudOpenPanel) 또는 로그인 시도 시점에 확인한다. */
 }
 
 /* ============================================================================

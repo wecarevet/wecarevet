@@ -317,7 +317,8 @@ a.mini-c span.t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   }
 
   // 장 마감 시세 (stocks.json · 없으면 숨김)
-  fetch("stocks.json", {cache:"no-store"}).then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
+  /* 기본 HTTP 캐시(조건부 요청) 사용 — cache:"no-store" 제거로 매번 전체 재다운로드 방지 */
+  fetch("stocks.json").then(function(r){ return r.ok ? r.json() : null; }).then(function(d){
     if (!d || !Array.isArray(d.items)) return;
     var want = [["SPY","S&P500"],["QQQ","나스닥100"],["KRW=X","USD/KRW"]];
     var cells = [];
