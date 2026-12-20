@@ -1,0 +1,1706 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="theme-color" content="#142646">
+<title>보호자 카톡 진료 요약 카드 · 위케어동물의료센터</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="위케어 카톡카드">
+<link rel="preload" as="font" type="font/woff2" href="fonts/NotoSansKR.woff2" crossorigin>
+<style>
+@font-face{font-family:"WC Noto KR";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/NotoSansKR.woff2) format("woff2")}
+
+:root{
+  --font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+  --navy:#142646; --navy-deep:#0c1a30; --navy-2:#1b355c;
+  --accent:#2d6cc0; --accent-2:#3f80d4; --accent-light:#e4eefb;
+  --bg:#f2f5fa; --card:#ffffff; --line:#d9e2ee; --line-2:#c4d2e4;
+  --text:#17253a; --text-2:#4a5d75; --muted:#6d7f95;
+  --good:#1d9a56; --good-bg:#e7f7ee; --good-line:#b5e3c7;
+  --manage:#926000; --manage-bg:#fff5da; --manage-line:#efd795;
+  --focus:#b3520c; --focus-bg:#ffefe0; --focus-line:#f6cba2;
+  --caution:#b32832; --caution-bg:#fdeceb; --caution-line:#f2bcb9;
+  --radius:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text);
+  font:400 15px/1.55 var(--font); letter-spacing:-.01em;
+  -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale;
+}
+button,input,textarea{font-family:inherit}
+button{cursor:pointer}
+img{max-width:100%}
+small{font-size:.82em;font-weight:600;color:var(--muted)}
+
+/* ── topbar ── */
+.topbar{position:sticky;top:0;z-index:60;background:rgba(20,38,70,.97);border-bottom:1px solid rgba(255,255,255,.08);backdrop-filter:blur(10px)}
+.topbar-in{max-width:1240px;margin:0 auto;padding:0 18px;height:56px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:9px;text-decoration:none;color:#fff;min-width:0}
+.brand img{width:30px;height:30px;border-radius:8px;background:#fff;padding:2px;object-fit:contain;flex:none}
+.brand b{display:block;font-size:14.5px;font-weight:800;letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+.brand small{display:block;font-size:8.5px;font-weight:700;letter-spacing:.11em;color:#9db8d9;margin-top:2px;white-space:nowrap}
+.top-actions{display:flex;gap:6px;flex:none}
+.top-actions a{display:inline-flex;align-items:center;gap:4px;height:34px;padding:0 11px;border-radius:10px;font-size:12px;font-weight:700;color:#dbe8f8;text-decoration:none;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);white-space:nowrap;transition:background .15s}
+.top-actions a:hover{background:rgba(255,255,255,.15)}
+
+/* ── hero ── */
+.hero{background:radial-gradient(70% 130% at 88% -30%, rgba(92,152,236,.34), transparent 62%), linear-gradient(158deg,#1a335c,var(--navy) 55%,#0e1e38);color:#fff;padding:20px 18px 20px}
+.hero-in{max-width:1240px;margin:0 auto}
+.hero .eyebrow{font-size:10.5px;font-weight:800;letter-spacing:.17em;color:#8fb4e4}
+.hero h1{margin:5px 0 7px;font-size:clamp(22px,3vw,32px);font-weight:800;letter-spacing:-.045em;line-height:1.25}
+.hero h1 span{color:#8fc0ff}
+.hero p{margin:0;font-size:12.5px;line-height:1.62;color:#c6d7ec;max-width:760px;letter-spacing:-.01em}
+.hero p b{color:#fff;font-weight:700}
+
+/* ── layout ── */
+.layout{max-width:1240px;margin:0 auto;padding:16px 14px 36px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+@media(min-width:1080px){
+  .layout{grid-template-columns:minmax(0,1fr) 452px;gap:22px;padding:20px 22px 56px}
+  .preview-col{position:sticky;top:72px}
+}
+
+/* ── panels ── */
+.panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:15px 15px 16px;margin-bottom:11px;box-shadow:0 2px 10px rgba(20,38,70,.05)}
+.panel-h{display:flex;align-items:center;gap:8px;margin-bottom:11px}
+.panel-h .num{width:22px;height:22px;border-radius:7px;background:var(--navy);color:#fff;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.panel-h h2{margin:0;font-size:14.5px;font-weight:800;letter-spacing:-.03em;color:var(--navy)}
+.panel-h .sub{font-size:11px;color:var(--muted);margin-left:auto;font-weight:700;white-space:nowrap}
+
+.field label{display:block;font-size:11.5px;font-weight:700;color:var(--text-2);margin:0 0 5px 2px;letter-spacing:-.01em}
+.field input[type=text],.field input[type=date],.field textarea,.revisit-row input[type=date]{
+  width:100%;min-width:0;border:1.5px solid var(--line);border-radius:11px;background:#fbfcfe;
+  padding:10px 12px;font-size:16px;font-weight:600;color:var(--text);outline:none;line-height:1.4;
+  transition:border-color .15s, box-shadow .15s, background .15s;
+}
+.field textarea{resize:vertical;font-weight:500;font-size:14.5px;line-height:1.55;min-height:44px}
+.field input::placeholder,.field textarea::placeholder{color:#9aa9bc;font-weight:500}
+.field input:focus,.field textarea:focus,.revisit-row input:focus,.fig input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(45,108,192,.14);background:#fff}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:9px}
+
+/* badges */
+.badges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+@media(max-width:560px){ .badges{grid-template-columns:repeat(2,minmax(0,1fr))} }
+.badge{border:1.5px solid var(--line);background:#fbfcfe;border-radius:11px;padding:9px 4px;font-size:12.5px;font-weight:800;color:var(--text-2);display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;letter-spacing:-.02em;transition:border-color .15s, background .15s, box-shadow .15s}
+.badge:hover{border-color:var(--line-2)}
+.badge[data-badge=good][aria-pressed=true]{background:var(--good-bg);border-color:var(--good);color:var(--good);box-shadow:0 0 0 2px rgba(29,154,86,.14)}
+.badge[data-badge=manage][aria-pressed=true]{background:var(--manage-bg);border-color:#d9a21c;color:var(--manage);box-shadow:0 0 0 2px rgba(217,162,28,.16)}
+.badge[data-badge=focus][aria-pressed=true]{background:var(--focus-bg);border-color:#e27a24;color:var(--focus);box-shadow:0 0 0 2px rgba(226,122,36,.15)}
+.badge[data-badge=caution][aria-pressed=true]{background:var(--caution-bg);border-color:#d24d57;color:var(--caution);box-shadow:0 0 0 2px rgba(210,77,87,.15)}
+
+/* presets */
+.presets{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:7px}
+.preset{border:1.5px solid var(--line);background:#fbfcfe;border-radius:13px;padding:9px 10px;text-align:left;transition:all .15s;min-width:0}
+.preset:hover{border-color:var(--accent-2)}
+.preset .tt{display:block;font-size:13px;font-weight:800;color:var(--navy);letter-spacing:-.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.preset .e{font-style:normal;margin-right:2px}
+.preset .d{display:block;font-size:10px;font-weight:700;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.preset[aria-pressed=true]{border-color:var(--navy);background:var(--navy);box-shadow:0 6px 16px rgba(20,38,70,.25)}
+.preset[aria-pressed=true] .tt{color:#fff}
+.preset[aria-pressed=true] .d{color:#b9cde6}
+.stages{display:none;flex-wrap:wrap;gap:6px;margin-top:9px;align-items:center}
+.stages.on{display:flex}
+.stages .lb{font-size:11.5px;font-weight:800;color:var(--muted);margin-right:2px}
+.stage{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:6px 13px;font-size:12.5px;font-weight:800;color:var(--text-2);transition:all .15s}
+.stage:hover{border-color:var(--accent-2)}
+.stage[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* convert */
+.convert-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0 0}
+.btn-convert{background:linear-gradient(180deg,#3073ca,#245aa6);color:#fff;border:none;height:42px;padding:0 16px;border-radius:11px;font-size:13.5px;font-weight:800;letter-spacing:-.02em;display:inline-flex;align-items:center;gap:6px;box-shadow:0 4px 12px rgba(45,108,192,.3);transition:filter .15s, transform .1s}
+.btn-convert:hover{filter:brightness(1.07)}
+.btn-convert:active{transform:scale(.985)}
+.mini-hint{font-size:10.5px;color:var(--muted);font-weight:600;line-height:1.45;flex:1;min-width:150px}
+
+/* figures */
+.figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.fig{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;background:#f6f9fd;border:1.5px solid var(--line);border-radius:12px;padding:7px}
+.fig input{width:100%;min-width:0;border:1px solid transparent;background:#fff;border-radius:8px;padding:7px 9px;font-size:14px;font-weight:700;color:var(--text);outline:none;transition:border-color .15s, box-shadow .15s}
+.fig input.fig-l{font-size:11.5px;font-weight:700;color:var(--text-2);background:transparent;padding:5px 8px}
+.fig input.fig-l:focus{background:#fff}
+.fig input::placeholder{color:#9aa9bc;font-weight:500}
+@media(max-width:600px){
+  .figs{grid-template-columns:minmax(0,1fr)}
+  .fig{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);align-items:center}
+}
+
+/* point chips */
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:9px}
+.pchip{border:1.5px solid var(--line);background:#fbfcfe;border-radius:999px;padding:6px 11px 6px 7px;font-size:12px;font-weight:700;color:var(--text-2);display:inline-flex;align-items:center;gap:5px;text-align:left;letter-spacing:-.02em;line-height:1.35;transition:all .15s}
+.pchip:hover{border-color:var(--line-2)}
+.pchip .ck{width:17px;height:17px;border-radius:50%;border:1.5px solid var(--line-2);display:inline-flex;align-items:center;justify-content:center;font-size:10px;line-height:1;color:transparent;flex:none;background:#fff}
+.pchip[aria-pressed=true]{border-color:var(--accent);background:var(--accent-light);color:var(--navy)}
+.pchip[aria-pressed=true] .ck{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* revisit */
+.revisit-row{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:9px;align-items:center}
+@media(max-width:560px){ .revisit-row{grid-template-columns:minmax(0,1fr)} }
+.quick{display:flex;gap:5px;flex-wrap:wrap}
+.qbtn{border:1.5px solid var(--line);background:#fbfcfe;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:800;color:var(--text-2);transition:all .15s}
+.qbtn:hover{border-color:var(--accent-2);color:var(--accent)}
+.qbtn.ghost{border-style:dashed;color:var(--muted)}
+
+.form-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:4px 3px 2px}
+.btn-ghost{height:40px;padding:0 14px;border-radius:11px;border:1.5px solid var(--line-2);background:#fff;color:var(--text-2);font-size:12.5px;font-weight:800}
+.btn-ghost:hover{border-color:var(--navy);color:var(--navy)}
+.remember{display:inline-flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:var(--text-2)}
+.remember input{width:17px;height:17px;accent-color:var(--navy);margin:0}
+
+/* ── preview ── */
+.preview-card{background:#fff;border:1px solid var(--line);border-radius:20px;padding:12px;box-shadow:0 12px 34px rgba(20,38,70,.14)}
+.canvas-wrap{border-radius:14px;overflow:hidden;background:var(--navy);line-height:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.06)}
+#card{width:100%;height:auto;display:block;aspect-ratio:1080/1350}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.actions .btn{height:46px;border-radius:12px;font-size:13.5px;font-weight:800;letter-spacing:-.02em;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid var(--line);background:#fbfcfe;color:var(--navy);transition:all .15s}
+.actions .btn:hover{border-color:var(--accent);color:var(--accent)}
+.actions .btn.primary{grid-column:1/-1;height:50px;font-size:15px;background:var(--navy);border-color:var(--navy);color:#fff;box-shadow:0 6px 16px rgba(20,38,70,.26)}
+.actions .btn.primary:hover{background:var(--navy-2);color:#fff}
+.actions .btn:disabled{opacity:.55;cursor:default}
+.status{margin-top:10px;min-height:20px;font-size:12.5px;font-weight:700;color:var(--text-2);line-height:1.5}
+.status.ok{color:#167a45}
+.status.err{color:#a5222a}
+.meta-line{margin-top:6px;font-size:11px;color:var(--muted);font-weight:600;word-break:break-all}
+.tip{margin-top:9px;padding:9px 11px;border-radius:11px;background:var(--accent-light);border:1px solid #c9dcf5;font-size:11px;line-height:1.55;color:#2a4a75;font-weight:600}
+.tip b{color:var(--navy);font-weight:800}
+
+.foot{max-width:1240px;margin:0 auto;padding:0 18px 34px;font-size:11px;color:var(--muted);text-align:center;line-height:1.7}
+
+.toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,18px);opacity:0;pointer-events:none;background:var(--navy);color:#fff;font-size:13px;font-weight:700;padding:11px 16px;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.32);transition:opacity .2s, transform .2s;z-index:120;max-width:90vw;text-align:center;letter-spacing:-.01em}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media(max-width:480px){
+  .hero{padding:16px 14px 16px}
+  .layout{padding:12px 10px 30px}
+  .panel{padding:13px 12px 14px}
+  .top-actions a{padding:0 9px;font-size:11.5px}
+  .brand small{display:none}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="brand" href="index.html" aria-label="위케어동물의료센터 홈">
+      <img src="assets/logo-mark-128.webp" alt="">
+      <span><b>위케어동물의료센터</b><small>WECARE ANIMAL MEDICAL CENTER</small></span>
+    </a>
+    <nav class="top-actions" aria-label="바로가기">
+      <a href="my.html">🏠 내 런처</a>
+      <a href="checkup.html">📋 검진 보고서</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="hero-in">
+    <div class="eyebrow">WECARE · GUARDIAN CARE CARD</div>
+    <h1>보호자 <span>카톡 진료 요약 카드</span></h1>
+    <p>오늘 검사·진료 내용을 3초 만에 카카오톡용 고해상도 카드 한 장으로. 약어로 빠르게 적고 <b>✨ 보호자 문장으로 다듬기</b>를 누르면 보호자가 읽기 쉬운 말로 바뀝니다. 입력한 내용은 서버로 보내지 않고 이 브라우저 안에서만 처리됩니다.</p>
+  </div>
+</section>
+
+<main class="layout">
+  <!-- ── 입력 ── -->
+  <section class="form-col" aria-label="카드 내용 입력">
+
+    <div class="panel">
+      <div class="panel-h"><span class="num">1</span><h2>기본 정보</h2><span class="sub">3초 입력</span></div>
+      <div class="row">
+        <div class="field">
+          <label for="ptName">환자 이름</label>
+          <input type="text" id="ptName" placeholder="예: 초코" autocomplete="off" maxlength="24">
+        </div>
+        <div class="field">
+          <label for="guardian">보호자 호칭 <small>선택</small></label>
+          <input type="text" id="guardian" placeholder="예: 초코 언니" autocomplete="off" maxlength="24">
+        </div>
+      </div>
+      <div class="field" style="margin-top:9px;max-width:230px">
+        <label for="visitDate">진료 날짜</label>
+        <input type="date" id="visitDate">
+      </div>
+      <div class="field" style="margin-top:11px">
+        <label id="badgeLbl">오늘 상태 배지</label>
+        <div class="badges" role="group" aria-labelledby="badgeLbl">
+          <button type="button" class="badge" data-badge="good" aria-pressed="true">🟢 양호</button>
+          <button type="button" class="badge" data-badge="manage" aria-pressed="false">🟡 꾸준한 관리</button>
+          <button type="button" class="badge" data-badge="focus" aria-pressed="false">🟠 집중 관리</button>
+          <button type="button" class="badge" data-badge="caution" aria-pressed="false">🔴 주의 필요</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h"><span class="num">2</span><h2>과목 프리셋</h2><span class="sub">누르면 자동 완성 · 수정 가능</span></div>
+      <div class="presets" id="presets" role="group" aria-label="과목 프리셋"></div>
+      <div class="stages" id="stages" role="group" aria-label="단계 선택"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h"><span class="num">3</span><h2>오늘의 한 줄 요약</h2><span class="sub">스마트 약어 변환</span></div>
+      <div class="field">
+        <label for="note">원장님 메모 <small>약어 OK</small></label>
+        <textarea id="note" rows="2" placeholder="예: MMVD B2, LA/Ao 1.7, 피모벤단 유지, 3개월 뒤 재진" maxlength="400"></textarea>
+      </div>
+      <div class="convert-row">
+        <button type="button" class="btn-convert" id="btnConvert">✨ 보호자 문장으로 다듬기</button>
+        <span class="mini-hint">MMVD · LA/Ao · IRIS · SDMA · CREA · BUN · HCM · 피모벤단 · 라식스 같은 약어를 보호자가 읽기 쉬운 말로 풀어 드립니다</span>
+      </div>
+      <div class="field" style="margin-top:10px">
+        <label for="summary">보호자에게 보여질 문장 <small>직접 수정하면 카드에 바로 반영</small></label>
+        <textarea id="summary" rows="4" placeholder="'✨ 보호자 문장으로 다듬기'를 누르면 여기에 보호자가 읽기 쉬운 문장이 채워집니다." maxlength="600"></textarea>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h"><span class="num">4</span><h2>핵심 수치</h2><span class="sub">1~3칸 · 비우면 빠집니다</span></div>
+      <div class="figs" id="figs">
+        <div class="fig"><input type="text" class="fig-l" list="figLabels" placeholder="예: LA/Ao" aria-label="핵심 수치 1 이름" maxlength="16"><input type="text" class="fig-v" placeholder="예: 1.7" aria-label="핵심 수치 1 값" maxlength="20"></div>
+        <div class="fig"><input type="text" class="fig-l" list="figLabels" placeholder="예: 수면호흡수" aria-label="핵심 수치 2 이름" maxlength="16"><input type="text" class="fig-v" placeholder="예: 30회 미만" aria-label="핵심 수치 2 값" maxlength="20"></div>
+        <div class="fig"><input type="text" class="fig-l" list="figLabels" placeholder="예: 다음 재진" aria-label="핵심 수치 3 이름" maxlength="16"><input type="text" class="fig-v" placeholder="예: 3개월 뒤" aria-label="핵심 수치 3 값" maxlength="20"></div>
+      </div>
+      <datalist id="figLabels">
+        <option value="LA/Ao"></option><option value="수면호흡수"></option><option value="다음 재진"></option>
+        <option value="SDMA"></option><option value="CREA"></option><option value="BUN"></option>
+        <option value="혈압"></option><option value="IRIS"></option><option value="체중"></option><option value="음수량"></option>
+      </datalist>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h"><span class="num">5</span><h2>집에서 꼭 볼 포인트</h2><span class="sub">체크 + 직접 입력</span></div>
+      <div class="chips" id="pointChips" role="group" aria-label="집에서 꼭 볼 포인트"></div>
+      <div class="field">
+        <label for="customPoints">직접 추가 <small>한 줄에 하나씩</small></label>
+        <textarea id="customPoints" rows="2" placeholder="예: 산책은 15분 이내로 짧게" maxlength="300"></textarea>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-h"><span class="num">6</span><h2>다음 재진일</h2><span class="sub">선택 · 카드 하단에 표시</span></div>
+      <div class="revisit-row">
+        <input type="date" id="revisit" aria-label="다음 재진일">
+        <div class="quick" id="revisitQuick">
+          <button type="button" class="qbtn" data-days="14">2주 뒤</button>
+          <button type="button" class="qbtn" data-months="1">1개월 뒤</button>
+          <button type="button" class="qbtn" data-months="3">3개월 뒤</button>
+          <button type="button" class="qbtn" data-months="6">6개월 뒤</button>
+          <button type="button" class="qbtn" data-months="12">1년 뒤</button>
+          <button type="button" class="qbtn ghost" id="btnClearRevisit">지우기</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-foot">
+      <button type="button" class="btn-ghost" id="btnReset">🧹 입력 비우기</button>
+      <label class="remember" title="브라우저 로컬 저장소에만 저장됩니다. 해제하면 즉시 삭제됩니다.">
+        <input type="checkbox" id="remember"> 이 기기에만 최근 입력 저장
+      </label>
+    </div>
+  </section>
+
+  <!-- ── 미리보기 ── -->
+  <aside class="preview-col" aria-label="카드 미리보기 및 저장">
+    <div class="preview-card">
+      <div class="canvas-wrap">
+        <canvas id="card" width="1080" height="1350" role="img" aria-label="보호자 카톡용 진료 요약 카드 미리보기"></canvas>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn primary" id="btnCopyImg">📋 이미지 복사</button>
+        <button type="button" class="btn" id="btnSavePng">💾 PNG 저장</button>
+        <button type="button" class="btn" id="btnCopyText">📝 카톡 텍스트도 복사</button>
+      </div>
+      <div class="status" id="status" aria-live="polite">입력 내용은 이 브라우저 안에서만 처리돼요.</div>
+      <div class="meta-line" id="fileMeta"></div>
+      <div class="tip">📋 <b>이미지 복사</b> 후 카카오톡 대화창에 <b>Ctrl+V</b>(폰은 입력창을 길게 눌러 붙여넣기)로 바로 보내세요. 이미지가 붙지 않으면 <b>PNG 저장</b> 후 사진으로 첨부해 주세요.</div>
+    </div>
+  </aside>
+</main>
+
+<p class="foot">위케어동물의료센터 · 보호자 카톡용 진료 요약 카드 생성기<br>모든 입력은 이 브라우저에서만 처리 · 서버·DB 저장 없음</p>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ═══════════════ 기본 설정 ═══════════════ */
+var CW = 1080, CH = 1350;
+var FONT = '"WC Noto KR","Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR",system-ui,sans-serif';
+var PHONE = '031-994-6346';
+var ADDR = '경기도 고양시 일산동구 위시티4로 46';
+var LS_KEY = 'wc_care_card_v1';
+var LOGO_SRC = 'data:image/webp;base64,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';
+
+var $ = function(id){ return document.getElementById(id); };
+var canvas = $('card');
+var ctx = canvas.getContext('2d');
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, function(ch){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[ch]; });
+}
+
+/* ═══════════════ 날짜 유틸 (KST 기준) ═══════════════ */
+function pad2(n){ return (n < 10 ? '0' : '') + n; }
+function kstTodayISO(){
+  var d = new Date(Date.now() + 9 * 3600 * 1000);
+  return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate());
+}
+function parseISO(iso){
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  return m ? { y: +m[1], mo: +m[2], d: +m[3] } : null;
+}
+function toISO(y, mo, d){ return y + '-' + pad2(mo) + '-' + pad2(d); }
+function addDays(iso, days){
+  var p = parseISO(iso) || parseISO(kstTodayISO());
+  var t = new Date(Date.UTC(p.y, p.mo - 1, p.d + days));
+  return toISO(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+}
+function addMonths(iso, months){
+  var p = parseISO(iso) || parseISO(kstTodayISO());
+  var t = new Date(Date.UTC(p.y, p.mo - 1, 1));
+  t.setUTCMonth(t.getUTCMonth() + Math.round(months));
+  var last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  return toISO(t.getUTCFullYear(), t.getUTCMonth() + 1, Math.min(p.d, last));
+}
+var WD = ['일', '월', '화', '수', '목', '금', '토'];
+function fmtDateDot(iso){
+  var p = parseISO(iso); if (!p) return '';
+  return p.y + '.' + pad2(p.mo) + '.' + pad2(p.d);
+}
+function fmtDateDotWd(iso){
+  var p = parseISO(iso); if (!p) return '';
+  var wd = WD[new Date(Date.UTC(p.y, p.mo - 1, p.d)).getUTCDay()];
+  return p.y + '.' + pad2(p.mo) + '.' + pad2(p.d) + ' (' + wd + ')';
+}
+function fmtDateKor(iso){
+  var p = parseISO(iso); if (!p) return '';
+  var wd = WD[new Date(Date.UTC(p.y, p.mo - 1, p.d)).getUTCDay()];
+  return p.y + '년 ' + p.mo + '월 ' + p.d + '일 (' + wd + ')';
+}
+
+/* ═══════════════ 상태 배지 ═══════════════ */
+var BADGES = {
+  good:    { label: '양호',       dot: '#27b567', text: '#146c3e', emoji: '🟢' },
+  manage:  { label: '꾸준한 관리', dot: '#f0b429', text: '#8a5a00', emoji: '🟡' },
+  focus:   { label: '집중 관리',   dot: '#f07c22', text: '#a34b07', emoji: '🟠' },
+  caution: { label: '주의 필요',   dot: '#e0454f', text: '#a5222a', emoji: '🔴' }
+};
+
+/* ═══════════════ 과목 프리셋 ═══════════════ */
+var PRESETS = {
+  heart: {
+    emoji: '❤️', title: '심장', desc: 'MMVD B1·B2·C', stageLabel: 'MMVD 단계', defaultStage: 'B2',
+    stages: {
+      B1: {
+        name: 'B1', badge: 'manage', revisitMonths: 6,
+        note: 'MMVD B1, LA/Ao 1.5, 수면호흡수 30회 미만 유지, 6개월 뒤 재진',
+        summary: '이첨판막(승모판) 폐쇄부전증(MMVD) B1 단계예요. 심장 크기는 아직 정상이고 증상이 없어 정기 검진으로 경과를 지켜보는 단계입니다. 좌심방 크기 비율(LA/Ao)도 정상(1.6 미만)이에요. 자는 동안 1분 호흡수(수면호흡수)가 30회 미만인지 집에서 확인해 주세요.',
+        figs: [['LA/Ao', '1.5'], ['수면호흡수', '30회 미만'], ['다음 재진', '6개월 뒤']],
+        points: ['자는 동안 1분 호흡수 30회 미만인지 확인', '기침·헐떡임·기절 증상 생기면 바로 연락', '흥분·과한 운동 피하기', '정기 검진 일정 지키기']
+      },
+      B2: {
+        name: 'B2', badge: 'manage', revisitMonths: 3,
+        note: 'MMVD B2, LA/Ao 1.7, 피모벤단 시작, 수면호흡수 30회 미만, 3개월 뒤 재진',
+        summary: '이첨판막 폐쇄부전증(MMVD) B2 단계예요. 심장이 커지기 시작해 약으로 진행을 늦추는 단계입니다. 좌심방 크기 비율(LA/Ao)은 1.7로 정상(1.6 미만)보다 커져 있어요. 피모벤단을 매일 꾸준히 먹이고, 자는 동안 수면호흡수가 30회 미만인지 확인해 주세요.',
+        figs: [['LA/Ao', '1.7'], ['수면호흡수', '30회 미만'], ['다음 재진', '3개월 뒤']],
+        points: ['자는 동안 1분 호흡수 30회 미만인지 확인', '피모벤단은 매일 같은 시간에 빠짐없이', '기침·헐떡임·기절 증상 관찰', '흥분·과한 운동 피하기']
+      },
+      C: {
+        name: 'C', badge: 'focus', revisitMonths: 1,
+        note: 'MMVD C(심부전), LA/Ao 1.9, 피모벤단 유지, 라식스 유지, 수면호흡수 30회 미만, 1개월 뒤 재진',
+        summary: '이첨판막 폐쇄부전증(MMVD) C 단계로, 심부전 증상이 나타나 약으로 적극 관리하고 있어요. 좌심방 크기 비율(LA/Ao)은 1.9로 커져 있습니다. 피모벤단과 이뇨제(라식스)를 꾸준히 먹이고, 약을 임의로 끊거나 줄이지 마세요. 수면호흡수가 30회 미만인지 매일 확인해 주세요.',
+        figs: [['LA/Ao', '1.9'], ['수면호흡수', '30회 미만'], ['다음 재진', '1개월 뒤']],
+        points: ['자는 동안 1분 호흡수 30회 미만인지 확인', '피모벤단·라식스는 매일 같은 시간에 빠짐없이', '약을 임의로 끊거나 줄이지 않기', '기침·호흡 곤란·기절 시 바로 내원']
+      }
+    }
+  },
+  hcm: {
+    emoji: '💗', title: '고양이 심장', desc: 'HCM',
+    stages: {
+      HCM: {
+        name: 'HCM', badge: 'manage', revisitMonths: 3,
+        note: 'HCM, 좌심방 확장 없음, 혈전 징후 없음, 수면호흡수 30회 미만, 3개월 뒤 재진',
+        summary: '고양이에게 흔한 비대성 심근병증(HCM)이에요. 심장 근육(심근)이 두꺼워진 상태를 심장 초음파로 확인했어요. 지금은 좌심방 확장이나 혈전 징후는 뚜렷하지 않아요. 자는 동안 수면호흡수가 30회 미만인지 매일 확인해 주세요.',
+        figs: [['수면호흡수', '30회 미만'], ['혈전 징후', '없음'], ['다음 재진', '3개월 뒤']],
+        points: ['자는 동안 1분 호흡수 30회 미만 확인', '갑자기 뒷다리 마비·울음·호흡 곤란 시 즉시 내원', '스트레스·놀람 최소화', '약은 매일 같은 시간에 빠짐없이', '정기 심장 초음파 검진']
+      }
+    }
+  },
+  kidney: {
+    emoji: '🫘', title: '신장', desc: 'IRIS 1~4기', stageLabel: 'IRIS 단계', defaultStage: '2',
+    stages: {
+      '1': {
+        name: '1기', badge: 'manage', revisitMonths: 3,
+        note: 'IRIS 1기, SDMA 12, CREA 1.2, BUN 22, 혈압 정상, 처방식 시작, 3개월 뒤 재진',
+        summary: '신장병 국제 기준(IRIS) 1기예요. 신장 기능은 대체로 정상이지만 초기 변화가 보여 지금부터 관리하는 단계입니다. 신장 기능을 일찍 보여주는 수치(SDMA)는 12, 크레아티닌(CREA)은 1.2예요. 처방식(신장식)과 충분한 물 마시기로 신장 부담을 줄여 주세요.',
+        figs: [['IRIS', '1기'], ['SDMA', '12'], ['다음 재진', '3개월 뒤']],
+        points: ['처방식(신장식) 위주로 급여', '물을 충분히 마시는지 확인 (흐르는 물·습식)', '혈압·체중 정기적으로 기록', '구토·식욕 저하·체중 감소 관찰']
+      },
+      '2': {
+        name: '2기', badge: 'manage', revisitMonths: 2,
+        note: 'IRIS 2기, SDMA 20, CREA 2.0, BUN 36, 혈압 150, 처방식 유지, 2개월 뒤 재진',
+        summary: '신장병 국제 기준(IRIS) 2기예요. 신장 기능이 서서히 떨어지기 시작한 단계로, SDMA 20·크레아티닌(CREA) 2.0이에요. 처방식(신장식)과 수분 섭취, 혈압 관리로 신장 부담을 줄이는 것이 중요해요. 구토·식욕 저하가 보이면 알려 주세요.',
+        figs: [['IRIS', '2기'], ['SDMA', '20'], ['다음 재진', '2개월 뒤']],
+        points: ['처방식(신장식)만 급여', '물을 충분히 마시는지 확인', '혈압·체중 정기적으로 기록', '구토·식욕 저하·체중 감소 관찰']
+      },
+      '3': {
+        name: '3기', badge: 'focus', revisitMonths: 1,
+        note: 'IRIS 3기, SDMA 35, CREA 3.2, BUN 55, 혈압 160, 처방식 유지, 혈압약 유지, 1개월 뒤 재진',
+        summary: '신장병 국제 기준(IRIS) 3기예요. 신장 기능이 꽤 떨어진 단계로 SDMA 35·크레아티닌(CREA) 3.2예요. 처방식(신장식)과 혈압약, 수분 관리를 촘촘히 이어가 주세요. 구토·식욕 저하·기운 없음이 보이면 바로 연락 주세요.',
+        figs: [['IRIS', '3기'], ['SDMA', '35'], ['다음 재진', '1개월 뒤']],
+        points: ['처방식(신장식)만 급여', '물을 충분히 마시게 돕기 (습식·흐르는 물)', '혈압약은 매일 같은 시간에 빠짐없이', '구토·식욕 저하·기운 없음 시 바로 연락']
+      },
+      '4': {
+        name: '4기', badge: 'caution', revisitDays: 14,
+        note: 'IRIS 4기, SDMA 60, CREA 5.0, 수액·약물 치료 중, 처방식 급여, 2주 뒤 재진',
+        summary: '신장병 국제 기준(IRIS) 4기(말기 단계)예요. 신장 기능이 많이 떨어져(SDMA 60·크레아티닌 5.0) 수액·약물 치료와 함께 집에서는 처방식(신장식)과 수분·체중 관리를 세심하게 해 주세요. 구토·무기력이 심해지면 바로 내원해 주세요.',
+        figs: [['IRIS', '4기'], ['SDMA', '60'], ['다음 재진', '2주 뒤']],
+        points: ['처방식(신장식) 조금씩 자주 급여', '물·소변량·체중 매일 확인', '구토·식욕 저하·무기력 심해지면 바로 내원', '수액·투약 안내를 꼭 지켜 주기']
+      }
+    }
+  },
+  imaging: {
+    emoji: '🩻', title: '영상', desc: '심초음파·복부초음파·X-ray',
+    stages: {
+      IMG: {
+        name: '영상', badge: 'good', revisitMonths: 6,
+        note: '심초음파·복부초음파·X-ray 확인, 특이 소견 없음, 6개월 뒤 재검',
+        summary: '오늘 심장 초음파, 복부 초음파, X-ray(방사선) 영상을 모두 확인했어요. 지금은 눈에 띄는 특이 소견 없이 전반적으로 양호한 상태예요. 영상 소견은 시간이 지나며 달라질 수 있어, 6개월 뒤 다시 확인하고 증상이 생기면 언제든 진료받아 주세요.',
+        figs: [['심초음파', '양호'], ['복부초음파', '특이 소견 없음'], ['다음 재검', '6개월 뒤']],
+        points: ['오늘 설명한 영상 소견 기억해 두기', '기침·구토·배뇨 변화 등 증상 관찰', '재검 예정일 달력에 표시', '증상 변화 있으면 바로 연락']
+      }
+    }
+  },
+  general: {
+    emoji: '🩺', title: '일반·건강검진', desc: '진료 핵심 & 투약',
+    stages: {
+      GEN: {
+        name: '건강검진', badge: 'good', revisitMonths: 12,
+        note: '건강검진 전반 양호, 혈액·소변 정상 범위, 예방접종 완료, 1년 뒤 검진',
+        summary: '오늘 건강검진에서 전반적으로 양호한 결과를 확인했어요. 혈액·소변 검사도 정상 범위이고 필요한 예방접종도 마쳤어요. 집에서는 식욕·활동량·배변·체중 변화를 평소처럼 살펴봐 주시고, 1년 뒤 정기 검진으로 다시 뵙겠어요.',
+        figs: [['혈액검사', '정상 범위'], ['예방접종', '완료'], ['다음 검진', '1년 뒤']],
+        points: ['처방약은 정해진 용법대로', '식욕·활동량·배변 변화 관찰', '체중 1개월에 한 번 체크', '다음 검진 예약 잡기']
+      }
+    }
+  }
+};
+
+var DEFAULT_POINTS = [
+  '처방약은 정해진 용법대로',
+  '식욕·활동량·배변 변화 관찰',
+  '이상 증상 생기면 바로 연락'
+];
+
+/* ═══════════════ 스마트 약어 변환 ═══════════════ */
+var KO_NUM = { '한': 1, '두': 2, '세': 3, '네': 4, '다섯': 5, '여섯': 6, '일곱': 7, '여덟': 8, '아홉': 9, '열': 10, '반': 0.5 };
+
+function medVerb(st){
+  if (st === '유지') return '지금처럼 꾸준히 복용해 주세요.';
+  if (st === '시작') return '오늘부터 복용해 주세요.';
+  if (st === '증량') return '용량을 늘려 복용해 주세요.';
+  if (st === '감량') return '용량을 줄여 복용해 주세요.';
+  if (st === '중단') return '중단해 주세요.';
+  return '꾸준히 복용해 주세요.';
+}
+function foodVerb(st){
+  if (st === '유지') return '지금처럼 꾸준히 급여해 주세요.';
+  if (st === '시작') return '오늘부터 급여해 주세요.';
+  if (st === '중단') return '중단해 주세요.';
+  return '꾸준히 급여해 주세요.';
+}
+
+function imagingNames(s){
+  var names = [];
+  if (/심초음파|심장\s*초음파|echo/i.test(s)) names.push('심장 초음파');
+  if (/복부\s*초음파/i.test(s)) names.push('복부 초음파');
+  if (/X-?\s*ray|방사선/i.test(s)) names.push('X-ray(방사선)');
+  if (/\bCT\b/.test(s)) names.push('CT');
+  if (/\bMRI\b/i.test(s)) names.push('MRI');
+  if (!names.length && /초음파/.test(s)) names.push('초음파');
+  if (!names.length && /영상/.test(s)) names.push('영상');
+  return names;
+}
+
+function convertSegment(seg, ctx0, pushFig){
+  var res = { sentences: [], revisit: null };
+  var add = function(t){ if (t) res.sentences.push(t); };
+  var s = seg;
+  var matched = false;
+  var mm;
+
+  /* MMVD (개·고양이 이첨판막 폐쇄부전증) */
+  if (/MMVD|이첨판|승모판/i.test(s)) {
+    matched = true;
+    var st = '';
+    var mmv = s.match(/(?:^|[^A-Za-z0-9])B\s*([12])(?![0-9])/i);
+    if (mmv) st = 'B' + mmv[1];
+    else if (/(?:^|[^A-Za-z0-9])C(?![A-Za-z0-9])/.test(s) || /심부전|CHF/i.test(s)) st = 'C';
+    if (st) ctx0.mmvdStage = st;
+    if (st === 'B1') add('이첨판막(승모판) 폐쇄부전증(MMVD) B1 단계예요. 심장 크기는 아직 정상이고 증상이 없어 정기 검진으로 경과를 지켜보는 단계입니다.');
+    else if (st === 'B2') add('이첨판막(승모판) 폐쇄부전증(MMVD) B2 단계예요. 심장이 커지기 시작해 약으로 진행을 늦추는 단계입니다.');
+    else if (st === 'C') add('이첨판막(승모판) 폐쇄부전증(MMVD) C 단계예요. 심부전 증상이 나타나 약으로 적극 관리하는 단계입니다.');
+    else add('이첨판막(승모판)이 서서히 두꺼워지는 심장 판막 질환(MMVD)이에요.');
+  }
+
+  /* 고양이 HCM */
+  if (/HCM|비대성\s*심근|심근\s*비후|hypertrophic/i.test(s)) {
+    matched = true;
+    add('고양이에게 흔한 비대성 심근병증(HCM)이에요. 심장 근육(심근)이 두꺼워진 상태를 심장 초음파로 확인했어요.');
+  }
+
+  /* IRIS / 만성 신장병 */
+  if (/IRIS|CKD|만성\s*신장|신장병|신부전|신장\s*[1-4]\s*기/i.test(s) || (ctx0.kidney && /^([1-4])\s*기$/.test(s))) {
+    matched = true;
+    ctx0.kidney = true;
+    mm = s.match(/IRIS\s*([1-4])\s*기?/i) || s.match(/(?:신장병|신장|CKD)\s*([1-4])\s*기/i) || s.match(/(?:^|\s)([1-4])\s*기/);
+    var kst = mm ? +mm[1] : 0;
+    if (kst) ctx0.kidneyStage = kst;
+    if (kst === 1) add('신장병 국제 기준(IRIS) 1기예요. 신장 기능은 대체로 정상이지만 초기 변화가 보여 지금부터 관리하는 단계입니다.');
+    else if (kst === 2) add('신장병 국제 기준(IRIS) 2기예요. 신장 기능이 서서히 떨어지기 시작해 처방식과 수분·혈압 관리가 중요한 단계입니다.');
+    else if (kst === 3) add('신장병 국제 기준(IRIS) 3기예요. 신장 기능이 꽤 떨어져 처방식·혈압약·수분 관리를 촘촘히 이어가야 하는 단계입니다.');
+    else if (kst === 4) add('신장병 국제 기준(IRIS) 4기(말기 단계)예요. 신장 기능이 많이 떨어져 수액·약물 치료와 세심한 집 관리가 필요합니다.');
+    else add('만성 신장병이 확인된 상태로, 처방식·수분·혈압 관리가 중요합니다.');
+    if (kst) pushFig('IRIS', kst + '기');
+  }
+
+  /* LA/Ao */
+  mm = s.match(/LA\s*\/\s*Ao\s*[:=]?\s*([0-9]+(?:\.[0-9]+)?)/i);
+  if (mm) {
+    matched = true;
+    var la = parseFloat(mm[1]);
+    pushFig('LA/Ao', mm[1]);
+    var interp = la < 1.6 ? '정상 범위(1.6 미만)예요' : (la < 2.0 ? '정상(1.6 미만)보다 커진 상태예요' : '심장 부담이 큰 편이에요');
+    add('좌심방 크기 비율(LA/Ao)은 ' + mm[1] + '로 ' + interp + '.');
+  } else if (/LA\s*\/\s*Ao/i.test(s)) {
+    matched = true;
+    add('좌심방 크기 비율(LA/Ao)을 확인했어요.');
+  }
+
+  /* 수면호흡수 */
+  mm = s.match(/(?:수면\s*호흡수|수면\s*RR|SRR)\s*[:=]?\s*([0-9]{1,3}\s*회?\s*(?:미만|이하|내외|정도)?)/i);
+  if (mm) {
+    matched = true;
+    var rawV = mm[1].replace(/\s+/g, ' ').trim();
+    var num = parseInt(rawV, 10);
+    var val = rawV;
+    if (/미만|이하/.test(rawV)) {
+      var suf = rawV.match(/미만|이하/)[0];
+      if (!/회/.test(val)) val = num + '회 ' + suf;
+      pushFig('수면호흡수', val);
+      add('자는 동안 1분 호흡수(수면호흡수)가 ' + val + '인지 매일 확인해 주세요.');
+    } else {
+      if (!/회/.test(val)) val = num + '회';
+      pushFig('수면호흡수', val);
+      if (num < 30) add('자는 동안 1분 호흡수(수면호흡수)는 ' + val + '로 안정 범위(30회 미만)예요.');
+      else add('자는 동안 1분 호흡수(수면호흡수)가 ' + val + '로 30회를 넘어요. 가라앉지 않으면 바로 연락 주세요.');
+    }
+  } else if (/수면\s*호흡수|수면\s*RR|\bSRR\b/i.test(s)) {
+    matched = true;
+    add('자는 동안 1분 호흡수(수면호흡수)가 30회 미만인지 확인해 주세요.');
+  }
+
+  /* SDMA */
+  mm = s.match(/SDMA\s*[:=]?\s*([0-9]+(?:\.[0-9]+)?)/i);
+  if (mm) {
+    matched = true;
+    pushFig('SDMA', mm[1]);
+    add('신장 기능을 일찍 보여주는 혈액 수치(SDMA)는 ' + mm[1] + '예요.');
+  } else if (/SDMA/i.test(s)) {
+    matched = true;
+    add('신장 기능을 일찍 보여주는 수치(SDMA)도 함께 확인했어요.');
+  }
+
+  /* CREA */
+  mm = s.match(/(?:CREA|크레아티닌|creatinine)\s*[:=]?\s*([0-9]+(?:\.[0-9]+)?)/i);
+  if (mm) {
+    matched = true;
+    pushFig('CREA', mm[1]);
+    add('노폐물 수치(크레아티닌, CREA)는 ' + mm[1] + '예요.');
+  } else if (/CREA|크레아티닌/i.test(s)) {
+    matched = true;
+    add('노폐물 수치(크레아티닌, CREA)도 확인했어요.');
+  }
+
+  /* BUN */
+  mm = s.match(/(?:BUN)\s*[:=]?\s*([0-9]+(?:\.[0-9]+)?)/i);
+  if (mm) {
+    matched = true;
+    pushFig('BUN', mm[1]);
+    add('혈액요소질소(BUN)는 ' + mm[1] + '예요.');
+  } else if (/\bBUN\b/i.test(s)) {
+    matched = true;
+    add('혈액요소질소(BUN)도 확인했어요.');
+  }
+
+  /* 혈압 */
+  mm = s.match(/(?:SBP|수축기\s*혈압|혈압)\s*[:=]?\s*([0-9]{2,3})(?:\s*mmHg)?/i);
+  if (mm) {
+    matched = true;
+    var bp = +mm[1];
+    pushFig('혈압', bp + ' mmHg');
+    if (bp >= 160) add('수축기 혈압은 ' + bp + ' mmHg로 높아 혈압약으로 관리가 필요해요.');
+    else if (bp >= 140) add('수축기 혈압은 ' + bp + ' mmHg로 약간 높은 편이에요.');
+    else add('수축기 혈압은 ' + bp + ' mmHg로 정상 범위예요.');
+  }
+
+  /* 체중 */
+  mm = s.match(/(?:체중|BW)\s*[:=]?\s*([0-9]+(?:\.[0-9]+)?)\s*(?:kg|킬로)?/i);
+  if (mm) {
+    matched = true;
+    pushFig('체중', mm[1] + ' kg');
+    add('오늘 체중은 ' + mm[1] + ' kg이에요.');
+  }
+
+  /* 음수량 */
+  mm = s.match(/음수량\s*[:=]?\s*(.+)$/);
+  if (mm) {
+    matched = true;
+    add('하루 물 마시는 양(음수량)은 ' + mm[1].trim() + ' 정도예요.');
+  }
+
+  /* 약물 */
+  if (/피모벤단|pimobendan/i.test(s)) {
+    matched = true;
+    add('심장 수축력을 돕는 약(피모벤단)을 ' + medVerb((s.match(/(유지|시작|증량|감량|중단)/) || [])[1] || ''));
+  }
+  if (/라식스|푸로세미드|furosemide|이뇨제/i.test(s)) {
+    matched = true;
+    add('몸속 여분의 수분을 소변으로 빼 주는 이뇨제(라식스)를 ' + medVerb((s.match(/(유지|시작|증량|감량|중단)/) || [])[1] || ''));
+  }
+  if (/에날라프릴|베나제프릴|enalapril|benazepril|ACE\s*억제제/i.test(s)) {
+    matched = true;
+    add('심장을 보호하는 약(에날라프릴 계열)을 ' + medVerb((s.match(/(유지|시작|증량|감량|중단)/) || [])[1] || ''));
+  }
+  if (/클로피도그렐|아스피린|항혈전|clopidogrel/i.test(s)) {
+    matched = true;
+    add('피가 굳는 것을 막는 항혈전제를 ' + medVerb((s.match(/(유지|시작|증량|감량|중단)/) || [])[1] || ''));
+  }
+  if (/처방식|신장식|renal\s*diet/i.test(s)) {
+    matched = true;
+    var fst = (s.match(/(유지|시작|중단|만)/) || [])[1] || '';
+    if (fst === '만') add('신장 부담을 줄이는 처방식(신장식)만 급여해 주세요.');
+    else add('신장 부담을 줄이는 처방식(신장식)을 ' + foodVerb(fst));
+  }
+  if (/혈압약|암로디핀|amlodipine|텔미사르탄/i.test(s)) {
+    matched = true;
+    add('혈압약을 ' + medVerb((s.match(/(유지|시작|증량|감량|중단)/) || [])[1] || ''));
+  }
+  if (/수액|입원/.test(s)) {
+    matched = true;
+    add('수액·약물 치료를 이어가고 있어요.');
+  }
+
+  /* 증상 · 상태 */
+  if (/좌심방\s*(?:확장)?\s*없/.test(s)) { matched = true; add('좌심방은 커져 있지 않아요.'); }
+  if (/혈전\s*(?:징후)?\s*없/.test(s)) { matched = true; add('피가 굳는 혈전 징후는 없어요.'); }
+  if (/부정맥\s*없/.test(s)) { matched = true; add('부정맥은 없어요.'); }
+  if (/특이\s*(?:소견\s*)?없|이상\s*없|문제\s*없/.test(s)) { matched = true; add('눈에 띄는 특이 소견은 없어요.'); }
+  if (/기침\s*(?:없|없음|0)/.test(s)) { matched = true; add('기침은 없어요.'); }
+  else if (/기침\s*(?:있|있음|심함)/.test(s)) { matched = true; add('기침이 있어요.'); }
+  if (/구토\s*(?:없|없음|0)/.test(s)) { matched = true; add('구토는 없어요.'); }
+  else if (/구토\s*(?:있|있음)/.test(s)) { matched = true; add('구토가 있어요.'); }
+  if (/식욕\s*(?:양호|정상|좋음)/.test(s)) { matched = true; add('식욕은 양호해요.'); }
+  else if (/식욕\s*(?:저하|없음|떨어)/.test(s)) { matched = true; add('식욕이 떨어져 있어요.'); }
+  if (/호흡\s*(?:양호|정상|안정)/.test(s)) { matched = true; add('호흡은 안정적이에요.'); }
+  if (/혈압\s*(?:정상|양호)/.test(s)) { matched = true; add('혈압은 정상 범위예요.'); }
+  if (/예방접종/.test(s)) { matched = true; add('예방접종도 마쳤어요.'); }
+  if (/건강\s*검진/.test(s) && !/뒤|후/.test(s)) { matched = true; add('오늘 건강검진을 진행했어요.'); }
+  if (/전반\s*(?:양호|정상)|전체\s*(?:양호|정상)/.test(s)) { matched = true; add('전반적으로 양호한 상태예요.'); }
+  if (!matched && /^양호$|^좋음$|^안정$/.test(s)) { matched = true; add('전반적으로 양호한 상태예요.'); }
+  if (!matched && /정상\s*(?:범위)?$/.test(s)) { matched = true; add('검사 수치는 정상 범위예요.'); }
+
+  /* 영상 검사 */
+  if (!matched && /심초음파|복부\s*초음파|초음파|X-?\s*ray|방사선|\bCT\b|\bMRI\b/i.test(s)) {
+    var names = imagingNames(s);
+    if (names.length) {
+      matched = true;
+      add('오늘 ' + names.join('·') + ' 검사를 확인했어요.');
+    }
+  }
+  /* 다음 재진 */
+  mm = s.match(/([0-9]+|한|두|세|네|다섯|여섯|반)\s*(일|주|개월|달|년)\s*(?:뒤|후)?\s*(재진|재검|내원|검진|f\/?u|follow)/i)
+    || s.match(/(재진|재검|내원|검진)\s*[:=]?\s*([0-9]+|한|두|세|네|다섯|여섯|반)\s*(일|주|개월|달|년)\s*(?:뒤|후)?/i);
+  if (mm) {
+    matched = true;
+    var n, unit, kind;
+    if (mm[1].match(/^[0-9]|한|두|세|네|다섯|여섯|반/)) { n = KO_NUM[mm[1]] !== undefined ? KO_NUM[mm[1]] : parseFloat(mm[1]); unit = mm[2]; kind = mm[3]; }
+    else { kind = mm[1]; n = KO_NUM[mm[2]] !== undefined ? KO_NUM[mm[2]] : parseFloat(mm[2]); unit = mm[3]; }
+    var kindLabel = /재검|검진/.test(kind) ? '재검' : '재진';
+    var dispUnit = unit === '달' ? '개월' : unit;
+    add('다음 ' + kindLabel + '은 ' + n + dispUnit + ' 뒤예요.');
+    res.revisit = { n: n, unit: unit };
+  } else if (/^재진$|^재검$|^f\/?u$/i.test(s)) {
+    matched = true;
+    add('다음 재진 일정을 잡았어요.');
+  }
+
+  /* 매칭되지 않은 짧은 메모: 약어만 풀어서 그대로 안내 */
+  if (!matched) {
+    var t = s
+      .replace(/\bMMVD\b/gi, '이첨판막 폐쇄부전증(MMVD)')
+      .replace(/\bLA\s*\/\s*Ao\b/gi, '좌심방 크기 비율(LA/Ao)')
+      .replace(/\bIRIS\b/gi, 'IRIS(국제신장학회 기준)')
+      .replace(/\bSDMA\b/gi, 'SDMA(신장 기능 조기 지표)')
+      .replace(/\bCREA\b/gi, '크레아티닌(CREA)')
+      .replace(/\bBUN\b/gi, '혈액요소질소(BUN)')
+      .replace(/\bHCM\b/gi, '비대성 심근병증(HCM)')
+      .replace(/\bCKD\b/gi, '만성 신장병(CKD)')
+      .replace(/\bSBP\b/gi, '수축기 혈압')
+      .replace(/\bSRR\b/gi, '수면호흡수')
+      .replace(/\bRR\b/gi, '호흡수')
+      .replace(/\bBP\b/gi, '혈압')
+      .replace(/\bF\/U\b/gi, '다음 재진')
+      .replace(/\bq(\d+)m\b/gi, function(x, n2){ return n2 + '개월마다'; })
+      .replace(/\bbid\b/gi, '하루 두 번')
+      .replace(/\btid\b/gi, '하루 세 번')
+      .replace(/\bsid\b/gi, '하루 한 번')
+      .replace(/\bPO\b/g, '먹는 약')
+      .replace(/\bSC\b/g, '피하 주사')
+      .replace(/\.+$/, '');
+    add(t + '.');
+  }
+  return res;
+}
+
+function suggestFromNote(text, c0){
+  var p = null;
+  if (/MMVD|이첨판|승모판/i.test(text)) {
+    p = PRESETS.heart.stages[c0.mmvdStage || 'B2'] || PRESETS.heart.stages.B2;
+  } else if (/HCM|비대성\s*심근|심근\s*비후/i.test(text)) {
+    p = PRESETS.hcm.stages.HCM;
+  } else if (/IRIS|CKD|신장|SDMA|CREA|크레아티닌/i.test(text)) {
+    p = PRESETS.kidney.stages[c0.kidneyStage ? String(c0.kidneyStage) : '2'] || PRESETS.kidney.stages['2'];
+  } else if (/심초음파|복부\s*초음파|초음파|X-?\s*ray|방사선/i.test(text)) {
+    p = PRESETS.imaging.stages.IMG;
+  } else if (/건강\s*검진|예방접종|전반/i.test(text)) {
+    p = PRESETS.general.stages.GEN;
+  }
+  return p ? { points: p.points.slice(), badge: p.badge } : null;
+}
+
+function convertNote(raw){
+  var text = String(raw || '').trim();
+  if (!text) return { text: '', figs: [], revisit: null, points: null, badge: null };
+  var segs = text.split(/[\n,;]+|\s[·/]\s/).map(function(x){ return x.replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+  var out = [], figs = [], revisit = null, c0 = {};
+  var pushFig = function(l, v){ if (!figs.some(function(f){ return f[0] === l; })) figs.push([l, v]); };
+  segs.forEach(function(seg){
+    var got = convertSegment(seg, c0, pushFig);
+    if (got.revisit) revisit = got.revisit;
+    got.sentences.forEach(function(x){ if (x && out.indexOf(x) === -1) out.push(x); });
+  });
+  var sug = suggestFromNote(text, c0);
+  return { text: out.join(' '), figs: figs, revisit: revisit, points: sug ? sug.points : null, badge: sug ? sug.badge : null };
+}
+
+/* ═══════════════ 폼 상태 읽기 ═══════════════ */
+function figRows(){ return Array.prototype.slice.call(document.querySelectorAll('#figs .fig')); }
+function readState(){
+  var figs = figRows().map(function(f){
+    return { label: f.querySelector('.fig-l').value.trim(), value: f.querySelector('.fig-v').value.trim() };
+  }).filter(function(f){ return f.label || f.value; });
+  var pts = Array.prototype.slice.call(document.querySelectorAll('#pointChips .pchip[aria-pressed="true"]')).map(function(b){ return b.dataset.text; });
+  var custom = $('customPoints').value.split(/\n+/).map(function(x){ return x.trim(); }).filter(Boolean);
+  var activeBadge = document.querySelector('.badge[aria-pressed="true"]');
+  return {
+    name: $('ptName').value.trim(),
+    guardian: $('guardian').value.trim(),
+    date: $('visitDate').value || kstTodayISO(),
+    badge: activeBadge ? activeBadge.dataset.badge : 'good',
+    note: $('note').value.trim(),
+    summary: $('summary').value.trim(),
+    figs: figs,
+    points: pts.concat(custom),
+    revisit: $('revisit').value || ''
+  };
+}
+
+function fileName(){
+  var st = readState();
+  var safe = (st.name || '환자').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 30) || '환자';
+  return safe + '_위케어_진료요약_' + (st.date || kstTodayISO()).replace(/-/g, '') + '.png';
+}
+
+function updateMeta(){
+  $('fileMeta').textContent = '저장 파일명 · ' + fileName();
+}
+
+/* ═══════════════ 캔버스 드로잉 ═══════════════ */
+function rr(c, x, y, w, h, r){
+  r = Math.min(r, w / 2, h / 2);
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+  c.closePath();
+}
+
+function wrapLines(c, text, maxW){
+  var out = [];
+  String(text || '').split(/\n+/).forEach(function(par){
+    var words = par.trim().split(/\s+/).filter(Boolean);
+    if (!words.length) { out.push(''); return; }
+    var line = '';
+    var flush = function(){ if (line) { out.push(line); line = ''; } };
+    words.forEach(function(word){
+      var test = line ? line + ' ' + word : word;
+      if (c.measureText(test).width <= maxW) { line = test; return; }
+      if (line) flush();
+      if (c.measureText(word).width <= maxW) { line = word; return; }
+      var cur = '';
+      var chars = Array.from(word);
+      chars.forEach(function(ch){
+        if (cur && c.measureText(cur + ch).width > maxW) { out.push(cur); cur = ''; }
+        cur += ch;
+      });
+      line = cur;
+    });
+    flush();
+  });
+  return out;
+}
+
+function ellipsize(c, text, maxW){
+  if (c.measureText(text).width <= maxW) return text;
+  var t = String(text);
+  while (t.length > 1 && c.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+  return t + '…';
+}
+
+function fitFontSize(c, text, weight, maxSize, minSize, maxW){
+  var size = maxSize;
+  while (size > minSize) {
+    c.font = weight + ' ' + size + 'px ' + FONT;
+    if (c.measureText(text).width <= maxW) break;
+    size -= 2;
+  }
+  return size;
+}
+
+var logoImg = null, logoOk = false, logoDone = false;
+
+var SHEET = { x: 40, y: 300, w: 1000, h: 986, ix: 88, iy: 344, ib: 1242, iw: 904 };
+var REV_H = 80, REV_GAP = 20;
+var EYEBROW_H = 32, GAP_EYEBROW = 12;
+var FIG_H = 116, GAP_FIG = 24;
+var PTS_TITLE_H = 34, GAP_PTS = 22, PTS_TITLE_GAP = 10, PTS_GAP = 10;
+var SIZE_PAIRS = [[42, 33], [40, 32], [38, 31], [36, 30], [34, 29], [32, 28], [30, 26]];
+
+function buildLayout(c, st){
+  var ix = SHEET.ix, iw = SHEET.iw, iy = SHEET.iy, ib = SHEET.ib;
+  var hasRev = !!parseISO(st.revisit);
+  var contentLimit = hasRev ? ib - REV_H - REV_GAP : ib;
+  var avail = contentLimit - iy;
+  var hasSummary = !!st.summary;
+  var summaryText = st.summary || (st.note ? '' : '왼쪽에서 오늘 진료 내용을 입력하면 이 카드가 실시간으로 만들어집니다.');
+  var figs = st.figs.slice(0, 3);
+  var ptsAll = st.points.slice(0, 8);
+
+  function mk(fs, ps, nPts){
+    c.font = '500 ' + fs + 'px ' + FONT;
+    var slh = Math.round(fs * 1.55);
+    var slines = wrapLines(c, summaryText, iw);
+    c.font = '500 ' + ps + 'px ' + FONT;
+    var plh = Math.round(ps * 1.45);
+    var pLines = ptsAll.slice(0, nPts).map(function(p){ return wrapLines(c, p, iw - 46); });
+    var h = EYEBROW_H + GAP_EYEBROW + slines.length * slh;
+    if (figs.length) h += GAP_FIG + FIG_H;
+    if (pLines.length) {
+      h += GAP_PTS + PTS_TITLE_H + PTS_TITLE_GAP;
+      pLines.forEach(function(ls, i){ h += ls.length * plh + (i < pLines.length - 1 ? PTS_GAP : 0); });
+    }
+    return { fs: fs, ps: ps, slh: slh, plh: plh, slines: slines, pLines: pLines, h: h, nPts: nPts };
+  }
+
+  var chosen = null, i, n;
+  var fullN = ptsAll.length;
+  /* 1) 글자 크기 우선(≥34px), 포인트 전부 */
+  for (i = 0; i < SIZE_PAIRS.length; i++) {
+    if (SIZE_PAIRS[i][0] < 34) break;
+    var t1 = mk(SIZE_PAIRS[i][0], SIZE_PAIRS[i][1], fullN);
+    if (t1.h <= avail) { chosen = t1; break; }
+  }
+  /* 2) 글자 크기 유지(≥34px), 뒤쪽 포인트부터 줄임 */
+  if (!chosen) {
+    for (i = 0; i < SIZE_PAIRS.length && !chosen; i++) {
+      if (SIZE_PAIRS[i][0] < 34) break;
+      for (n = fullN - 1; n >= 0; n--) {
+        var t2 = mk(SIZE_PAIRS[i][0], SIZE_PAIRS[i][1], n);
+        if (t2.h <= avail) { chosen = t2; break; }
+      }
+    }
+  }
+  /* 3) 작은 글자 + 포인트 줄임 */
+  if (!chosen) {
+    for (i = 0; i < SIZE_PAIRS.length && !chosen; i++) {
+      if (SIZE_PAIRS[i][0] >= 34) continue;
+      for (n = fullN; n >= 0; n--) {
+        var t3 = mk(SIZE_PAIRS[i][0], SIZE_PAIRS[i][1], n);
+        if (t3.h <= avail) { chosen = t3; break; }
+      }
+    }
+  }
+  /* 4) 최후: 가장 작은 글자로 요약 줄을 잘라 맞춤 */
+  if (!chosen) {
+    var t4 = mk(30, 26, 0);
+    var room = avail - (t4.h - t4.slines.length * t4.slh);
+    var maxLines = Math.max(1, Math.floor(room / t4.slh));
+    var lines = t4.slines.slice(0, maxLines);
+    if (t4.slines.length > maxLines) {
+      c.font = '500 ' + t4.fs + 'px ' + FONT;
+      lines[lines.length - 1] = ellipsize(c, lines[lines.length - 1] + '…', iw);
+    }
+    chosen = { fs: t4.fs, ps: t4.ps, slh: t4.slh, plh: t4.plh, slines: lines, pLines: [], h: t4.h, nPts: 0 };
+  }
+  chosen.hasRev = hasRev;
+  chosen.hasSummary = hasSummary;
+  chosen.summaryText = summaryText;
+  chosen.figs = figs;
+  chosen.ptsAll = ptsAll;
+  return chosen;
+}
+
+function drawCard(){
+  var st = readState();
+  var c = ctx;
+  var W = CW, H = CH;
+
+  c.clearRect(0, 0, W, H);
+
+  /* 배경 */
+  var g = c.createLinearGradient(0, 0, W, H);
+  g.addColorStop(0, '#1b355e');
+  g.addColorStop(0.42, '#142646');
+  g.addColorStop(1, '#0b1830');
+  c.fillStyle = g;
+  c.fillRect(0, 0, W, H);
+
+  var rg = c.createRadialGradient(930, 70, 0, 930, 70, 470);
+  rg.addColorStop(0, 'rgba(88,152,236,.30)');
+  rg.addColorStop(1, 'rgba(88,152,236,0)');
+  c.fillStyle = rg;
+  c.fillRect(0, 0, W, 600);
+
+  rg = c.createRadialGradient(40, 1330, 0, 40, 1330, 430);
+  rg.addColorStop(0, 'rgba(232,192,122,.12)');
+  rg.addColorStop(1, 'rgba(232,192,122,0)');
+  c.fillStyle = rg;
+  c.fillRect(0, 860, W, 490);
+
+  /* 헤더 */
+  var lx = 56, ly = 34, ls = 70, lsPad = ls - 14, lsIn = ls - 30, lyIn;
+  lyIn = ly + 7;
+  if (logoOk) {
+    rr(c, lx, ly, ls, ls, 18);
+    c.fillStyle = '#ffffff';
+    c.fill();
+    c.save();
+    rr(c, lx + 7, lyIn, lsPad, lsPad, 12);
+    c.clip();
+    c.drawImage(logoImg, lx + 7, lyIn, lsPad, lsPad);
+    c.restore();
+  } else {
+    rr(c, lx, ly, ls, ls, 18);
+    c.fillStyle = '#ffffff';
+    c.fill();
+    c.fillStyle = '#142646';
+    c.font = '800 30px ' + FONT;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText('W', lx + ls / 2, ly + ls / 2 + 2);
+  }
+  c.textAlign = 'left';
+  c.textBaseline = 'alphabetic';
+  c.fillStyle = '#ffffff';
+  c.font = '700 31px ' + FONT;
+  c.fillText('위케어동물의료센터', lx + ls + 18, ly + 32);
+  c.fillStyle = '#9fb8d8';
+  c.font = '600 14.5px ' + FONT;
+  c.fillText('WECARE ANIMAL MEDICAL CENTER', lx + ls + 18, ly + 57);
+
+  c.textAlign = 'right';
+  c.fillStyle = '#e6effa';
+  c.font = '700 27px ' + FONT;
+  c.fillText(fmtDateDotWd(st.date) || kstTodayISO(), W - 56, ly + 30);
+  c.fillStyle = '#9fb8d8';
+  c.font = '600 17px ' + FONT;
+  c.fillText('오늘의 진료 요약 카드', W - 56, ly + 57);
+
+  /* 환자 이름 + 상태 배지 */
+  var b = BADGES[st.badge] || BADGES.good;
+  c.font = '800 27px ' + FONT;
+  var labelW = c.measureText(b.label).width;
+  var pillW = 24 + 24 + 10 + labelW + 26;
+  var pillH = 54, pillX = W - 56 - pillW, pillY = 171;
+  rr(c, pillX, pillY, pillW, pillH, 27);
+  c.fillStyle = '#ffffff';
+  c.fill();
+  c.beginPath();
+  c.arc(pillX + 24 + 11, pillY + pillH / 2, 11, 0, Math.PI * 2);
+  c.fillStyle = b.dot;
+  c.fill();
+  c.fillStyle = b.text;
+  c.font = '800 27px ' + FONT;
+  c.textAlign = 'left';
+  c.textBaseline = 'middle';
+  c.fillText(b.label, pillX + 24 + 22 + 10, pillY + pillH / 2 + 1);
+
+  var nameTxt = st.name || '환자 이름';
+  var maxNameW = pillX - 26 - 60;
+  var ns = 78;
+  c.font = '800 ' + ns + 'px ' + FONT;
+  while (ns > 40 && c.measureText(nameTxt).width > maxNameW) { ns -= 4; c.font = '800 ' + ns + 'px ' + FONT; }
+  c.textAlign = 'left';
+  c.textBaseline = 'alphabetic';
+  c.fillStyle = st.name ? '#ffffff' : 'rgba(255,255,255,.42)';
+  c.fillText(ellipsize(c, nameTxt, maxNameW), 60, 222);
+
+  c.font = '500 28px ' + FONT;
+  c.fillStyle = '#c6d7ec';
+  var who = st.guardian || (st.name ? st.name + ' 보호자님' : '보호자님');
+  c.fillText(ellipsize(c, who + '께', W - 120), 62, 270);
+
+  /* 흰 시트 */
+  c.save();
+  c.shadowColor = 'rgba(0,0,0,.30)';
+  c.shadowBlur = 36;
+  c.shadowOffsetY = 14;
+  rr(c, SHEET.x, SHEET.y, SHEET.w, SHEET.h, 40);
+  c.fillStyle = '#ffffff';
+  c.fill();
+  c.restore();
+
+  var L = buildLayout(c, st);
+  var ix = SHEET.ix, iw = SHEET.iw, iy = SHEET.iy, ib = SHEET.ib;
+  var hasSummary = L.hasSummary;
+  var y = iy;
+
+  /* 섹션 1: 오늘의 진료 요약 */
+  rr(c, ix, y + 5, 6, 23, 3);
+  c.fillStyle = '#2d6cc0';
+  c.fill();
+  c.textAlign = 'left';
+  c.textBaseline = 'alphabetic';
+  c.font = '800 26px ' + FONT;
+  c.fillStyle = '#2d6cc0';
+  c.fillText('오늘의 진료 요약', ix + 18, y + 27);
+  y += EYEBROW_H + GAP_EYEBROW;
+
+  c.font = '500 ' + L.fs + 'px ' + FONT;
+  c.fillStyle = hasSummary ? '#1c2c44' : '#8b9bb0';
+  L.slines.forEach(function(ln, i){
+    c.fillText(ln, ix, y + Math.round(L.fs * 0.86) + i * L.slh);
+  });
+  y += L.slines.length * L.slh;
+
+  /* 핵심 수치 타일 */
+  if (L.figs.length) {
+    y += GAP_FIG;
+    var fgap = 16;
+    var tw = (iw - fgap * (L.figs.length - 1)) / L.figs.length;
+    if (L.figs.length === 1) tw = Math.min(tw, 460);
+    L.figs.forEach(function(f, i){
+      var tx = ix + i * (tw + fgap);
+      rr(c, tx, y, tw, FIG_H, 22);
+      c.fillStyle = '#f0f5fb';
+      c.fill();
+      c.textAlign = 'left';
+      c.textBaseline = 'alphabetic';
+      c.font = '700 24px ' + FONT;
+      c.fillStyle = '#64778f';
+      c.fillText(ellipsize(c, f.label || ' ', tw - 44), tx + 24, y + 42);
+      var vs = 44;
+      var vtxt = f.value || '';
+      var maxVW = tw - 44;
+      c.font = '800 ' + vs + 'px ' + FONT;
+      while (vs > 22 && c.measureText(vtxt).width > maxVW) { vs -= 2; c.font = '800 ' + vs + 'px ' + FONT; }
+      c.fillStyle = '#142646';
+      c.fillText(ellipsize(c, vtxt, maxVW), tx + 24, y + FIG_H - 24);
+    });
+    y += FIG_H;
+  }
+
+  /* 집에서 꼭 볼 포인트 */
+  if (L.pLines.length) {
+    y += GAP_PTS;
+    rr(c, ix, y + 4, 6, 23, 3);
+    c.fillStyle = '#2d6cc0';
+    c.fill();
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    c.font = '800 26px ' + FONT;
+    c.fillStyle = '#142646';
+    c.fillText('집에서 꼭 볼 포인트', ix + 18, y + 26);
+    y += PTS_TITLE_H + PTS_TITLE_GAP;
+    L.pLines.forEach(function(lines, i){
+      var cy = y + Math.round(L.plh * 0.46);
+      c.beginPath();
+      c.arc(ix + 16, cy, 15, 0, Math.PI * 2);
+      c.fillStyle = '#e4effb';
+      c.fill();
+      c.strokeStyle = '#2d6cc0';
+      c.lineWidth = 3.4;
+      c.lineCap = 'round';
+      c.lineJoin = 'round';
+      c.beginPath();
+      c.moveTo(ix + 9, cy + 0.5);
+      c.lineTo(ix + 14, cy + 5.5);
+      c.lineTo(ix + 23, cy - 5);
+      c.stroke();
+      c.font = '500 ' + L.ps + 'px ' + FONT;
+      c.fillStyle = '#22344c';
+      lines.forEach(function(ln, j){
+        c.fillText(ln, ix + 46, y + Math.round(L.ps * 0.84) + j * L.plh);
+      });
+      y += lines.length * L.plh + (i < L.pLines.length - 1 ? PTS_GAP : 0);
+    });
+  }
+
+  /* 다음 재진 배너 */
+  if (L.hasRev) {
+    var by = ib - REV_H;
+    rr(c, ix, by, iw, REV_H, 22);
+    c.fillStyle = '#142646';
+    c.fill();
+    c.strokeStyle = '#8fb4e4';
+    c.lineWidth = 3.4;
+    c.lineCap = 'round';
+    rr(c, ix + 26, by + 25, 34, 34, 8);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(ix + 26, by + 37);
+    c.lineTo(ix + 60, by + 37);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(ix + 36, by + 19);
+    c.lineTo(ix + 36, by + 29);
+    c.moveTo(ix + 50, by + 19);
+    c.lineTo(ix + 50, by + 29);
+    c.stroke();
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    c.font = '700 25px ' + FONT;
+    c.fillStyle = '#a9c1df';
+    c.fillText('다음 재진', ix + 80, by + 51);
+    c.textAlign = 'right';
+    c.font = '800 33px ' + FONT;
+    c.fillStyle = '#ffffff';
+    c.fillText(ellipsize(c, fmtDateKor(st.revisit), iw - 56), ix + iw - 28, by + 52);
+  }
+
+  /* 하단 병원 정보 */
+  var footTxt = '위케어동물의료센터 · ' + PHONE + ' · ' + ADDR;
+  var fsz = fitFontSize(c, footTxt, 600, 22, 15, W - 120);
+  c.textAlign = 'center';
+  c.textBaseline = 'alphabetic';
+  c.font = '600 ' + fsz + 'px ' + FONT;
+  c.fillStyle = '#9db8d9';
+  c.fillText(footTxt, W / 2, 1327);
+}
+
+/* ═══════════════ 폼 동작 ═══════════════ */
+var rafId = 0;
+function scheduleDraw(){
+  if (rafId) return;
+  rafId = requestAnimationFrame(function(){ rafId = 0; drawCard(); });
+}
+
+function setStatus(kind, msg){
+  var el = $('status');
+  el.className = 'status' + (kind ? ' ' + kind : '');
+  el.textContent = msg;
+}
+
+var toastTimer = 0;
+function toast(msg){
+  var el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ el.classList.remove('show'); }, 2400);
+}
+
+function setBadge(key){
+  Array.prototype.slice.call(document.querySelectorAll('.badge')).forEach(function(b){
+    b.setAttribute('aria-pressed', b.dataset.badge === key ? 'true' : 'false');
+  });
+}
+
+var activePreset = null, activeStage = null, badgeTouched = false;
+
+function buildPresets(){
+  var box = $('presets');
+  Object.keys(PRESETS).forEach(function(key){
+    var p = PRESETS[key];
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'preset';
+    b.dataset.key = key;
+    b.setAttribute('aria-pressed', 'false');
+    b.innerHTML = '<span class="tt"><span class="e">' + p.emoji + '</span>' + escapeHtml(p.title) + '</span><span class="d">' + escapeHtml(p.desc) + '</span>';
+    b.addEventListener('click', function(){ applyPreset(key); });
+    box.appendChild(b);
+  });
+}
+
+function renderPresets(){
+  Array.prototype.slice.call(document.querySelectorAll('#presets .preset')).forEach(function(b){
+    b.setAttribute('aria-pressed', b.dataset.key === activePreset ? 'true' : 'false');
+  });
+}
+
+function renderStages(){
+  var box = $('stages');
+  box.innerHTML = '';
+  if (!activePreset) { box.classList.remove('on'); return; }
+  var p = PRESETS[activePreset];
+  var keys = Object.keys(p.stages);
+  if (keys.length <= 1 || !p.stageLabel) { box.classList.remove('on'); return; }
+  box.classList.add('on');
+  var lb = document.createElement('span');
+  lb.className = 'lb';
+  lb.textContent = p.stageLabel;
+  box.appendChild(lb);
+  keys.forEach(function(k){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'stage';
+    b.textContent = p.stages[k].name || k;
+    b.dataset.stage = k;
+    b.setAttribute('aria-pressed', k === activeStage ? 'true' : 'false');
+    b.addEventListener('click', function(){ applyPreset(activePreset, k); });
+    box.appendChild(b);
+  });
+}
+
+function renderPoints(list, checked){
+  var box = $('pointChips');
+  box.innerHTML = '';
+  list.forEach(function(txt){
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pchip';
+    b.dataset.text = txt;
+    b.setAttribute('aria-pressed', checked ? 'true' : 'false');
+    b.innerHTML = '<span class="ck">✓</span><span>' + escapeHtml(txt) + '</span>';
+    b.addEventListener('click', function(){
+      b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') === 'true' ? 'false' : 'true');
+      scheduleDraw();
+      saveIfRemember();
+    });
+    box.appendChild(b);
+  });
+}
+
+function applyPreset(key, stageKey){
+  var p = PRESETS[key];
+  if (!p) return;
+  var keys = Object.keys(p.stages);
+  if (!stageKey) stageKey = (activePreset === key && activeStage) ? activeStage : (p.defaultStage || keys[0]);
+  if (!p.stages[stageKey]) stageKey = keys[0];
+  var st = p.stages[stageKey];
+  activePreset = key;
+  activeStage = stageKey;
+
+  $('note').value = st.note;
+  $('summary').value = st.summary;
+  setBadge(st.badge);
+
+  var rows = figRows();
+  rows.forEach(function(r, i){
+    var f = st.figs[i] || ['', ''];
+    r.querySelector('.fig-l').value = f[0];
+    r.querySelector('.fig-v').value = f[1];
+  });
+
+  renderPoints(st.points, true);
+
+  var today = kstTodayISO();
+  if (st.revisitMonths) $('revisit').value = addMonths(today, st.revisitMonths);
+  else if (st.revisitDays) $('revisit').value = addDays(today, st.revisitDays);
+  else $('revisit').value = '';
+
+  renderPresets();
+  renderStages();
+  updateMeta();
+  scheduleDraw();
+  saveIfRemember();
+
+  var stageName = (keys.length > 1 && p.stageLabel) ? (' · ' + (st.name || stageKey)) : '';
+  setStatus('ok', p.emoji + ' ' + p.title + stageName + ' 프리셋을 채웠어요. 내용은 자유롭게 고쳐도 카드에 바로 반영됩니다.');
+  toast(p.emoji + ' ' + p.title + stageName + ' 프리셋 적용');
+}
+
+function runConvert(){
+  var raw = $('note').value.trim();
+  if (!raw) {
+    setStatus('err', '원장님 메모에 오늘 내용을 먼저 입력해 주세요. (예: MMVD B2, LA/Ao 1.7, 피모벤단 유지, 3개월 뒤 재진)');
+    $('note').focus();
+    return;
+  }
+  var res = convertNote(raw);
+  $('summary').value = res.text || raw;
+
+  var empties = figRows().filter(function(r){
+    return !r.querySelector('.fig-l').value.trim() && !r.querySelector('.fig-v').value.trim();
+  });
+  res.figs.slice(0, empties.length).forEach(function(f, i){
+    empties[i].querySelector('.fig-l').value = f[0];
+    empties[i].querySelector('.fig-v').value = f[1];
+  });
+
+  if (res.revisit && !$('revisit').value) {
+    var today = kstTodayISO();
+    var rv = res.revisit;
+    var iso;
+    if (rv.unit === '일') iso = addDays(today, rv.n);
+    else if (rv.unit === '주') iso = addDays(today, rv.n * 7);
+    else if (rv.unit === '년') iso = addMonths(today, rv.n * 12);
+    else iso = addMonths(today, rv.n);
+    $('revisit').value = iso;
+  }
+
+  /* 프리셋 없이 메모만 넣은 경우: 과목에 맞는 포인트·배지 자동 제안 */
+  if (!activePreset && res.points) renderPoints(res.points, true);
+  if (!badgeTouched && res.badge) setBadge(res.badge);
+
+  updateMeta();
+  scheduleDraw();
+  saveIfRemember();
+  setStatus('ok', '✨ 보호자 문장으로 다듬었어요. 아래 문장은 자유롭게 고쳐도 카드에 바로 반영됩니다.');
+  toast('✨ 보호자 문장으로 다듬었어요');
+}
+
+/* ═══════════════ 복사 · 저장 ═══════════════ */
+function canvasBlob(){
+  return new Promise(function(resolve, reject){
+    try {
+      canvas.toBlob(function(b){ if (b) resolve(b); else reject(new Error('toBlob failed')); }, 'image/png');
+    } catch (e) { reject(e); }
+  });
+}
+
+function buildKakaoText(){
+  var st = readState();
+  var b = BADGES[st.badge] || BADGES.good;
+  var who = st.guardian || (st.name ? st.name + ' 보호자님' : '보호자님');
+  var lines = [];
+  lines.push(who + ', 오늘 진료 내용을 카드로 정리해 드려요 🐾');
+  lines.push('');
+  lines.push('[' + (st.name || '우리 아이') + ' 오늘의 요약 · ' + b.label + ']');
+  if (st.summary) lines.push(st.summary);
+  if (st.figs.length) {
+    lines.push('');
+    lines.push('● 핵심 수치');
+    st.figs.forEach(function(f){ lines.push('· ' + [f.label, f.value].filter(Boolean).join(' ')); });
+  }
+  if (st.points.length) {
+    lines.push('');
+    lines.push('● 집에서 꼭 볼 포인트');
+    st.points.forEach(function(p, i){ lines.push((i + 1) + '. ' + p); });
+  }
+  if (st.revisit) {
+    lines.push('');
+    lines.push('● 다음 재진: ' + fmtDateKor(st.revisit));
+  }
+  lines.push('');
+  lines.push('궁금한 점 있으시면 언제든 편하게 연락 주세요.');
+  lines.push('위케어동물의료센터 · ' + PHONE);
+  return lines.join('\n');
+}
+
+function fallbackCopyText(txt){
+  var ta = document.createElement('textarea');
+  ta.value = txt;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed';
+  ta.style.left = '-9999px';
+  ta.style.top = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  ta.setSelectionRange(0, txt.length);
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  ta.remove();
+  return ok;
+}
+
+async function copyText(){
+  var txt = buildKakaoText();
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(txt);
+      setStatus('ok', '📝 카톡에 같이 보낼 텍스트를 복사했어요. 이미지와 함께 붙여넣어 보내세요.');
+      toast('📝 카톡 텍스트 복사 완료');
+      return;
+    }
+    throw new Error('no clipboard');
+  } catch (e) {
+    if (fallbackCopyText(txt)) {
+      setStatus('ok', '📝 카톡에 같이 보낼 텍스트를 복사했어요.');
+      toast('📝 카톡 텍스트 복사 완료');
+    } else {
+      setStatus('err', '텍스트 복사가 막혀 있어요. 브라우저 권한을 확인하거나 직접 선택해 복사해 주세요.');
+    }
+  }
+}
+
+async function savePng(silent){
+  var blob = await canvasBlob();
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = fileName();
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+  if (!silent) {
+    setStatus('ok', '💾 PNG로 저장했어요 — ' + fileName());
+    toast('💾 PNG 저장 완료');
+  }
+  return blob;
+}
+
+async function copyImage(){
+  var btn = $('btnCopyImg');
+  btn.disabled = true;
+  try {
+    var blob = await canvasBlob();
+    if (!(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem)) throw new Error('unsupported');
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    setStatus('ok', '✅ 카드 이미지를 클립보드에 복사했어요. 카카오톡 대화창에 Ctrl+V(폰은 입력창을 길게 눌러 붙여넣기)로 붙여넣으세요.');
+    toast('📋 이미지 복사 완료 — 카톡에 붙여넣으세요');
+  } catch (err) {
+    setStatus('err', '이 브라우저에서는 이미지 클립보드 복사를 쓸 수 없어 대신 PNG 파일로 저장했어요. 카톡에 사진으로 첨부해 주세요.');
+    toast('PNG로 저장했어요 — 카톡에 사진 첨부');
+    try { await savePng(true); } catch (e) {}
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+/* ═══════════════ 로컬 저장 (선택) ═══════════════ */
+var saveTimer = 0;
+function saveIfRemember(){
+  if (!$('remember').checked) return;
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function(){
+    try {
+      var st = readState();
+      var rows = figRows().map(function(r){
+        return { label: r.querySelector('.fig-l').value, value: r.querySelector('.fig-v').value };
+      });
+      var pointState = Array.prototype.slice.call(document.querySelectorAll('#pointChips .pchip')).map(function(b){
+        return [b.dataset.text, b.getAttribute('aria-pressed') === 'true'];
+      });
+      localStorage.setItem(LS_KEY, JSON.stringify({
+        remember: true,
+        name: $('ptName').value, guardian: $('guardian').value, date: $('visitDate').value,
+        badge: st.badge, note: $('note').value, summary: $('summary').value,
+        customPoints: $('customPoints').value, revisit: $('revisit').value,
+        figs: rows, preset: activePreset, stage: activeStage, pointState: pointState
+      }));
+    } catch (e) {}
+  }, 250);
+}
+
+function restore(){
+  var data = null;
+  try { data = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch (e) { data = null; }
+  if (!data || !data.remember) return;
+  $('ptName').value = data.name || '';
+  $('guardian').value = data.guardian || '';
+  $('visitDate').value = data.date || kstTodayISO();
+  setBadge(data.badge || 'good');
+  $('note').value = data.note || '';
+  $('summary').value = data.summary || '';
+  $('customPoints').value = data.customPoints || '';
+  $('revisit').value = data.revisit || '';
+  figRows().forEach(function(r, i){
+    var f = (data.figs && data.figs[i]) || { label: '', value: '' };
+    r.querySelector('.fig-l').value = f.label || '';
+    r.querySelector('.fig-v').value = f.value || '';
+  });
+  if (data.preset && PRESETS[data.preset]) {
+    activePreset = data.preset;
+    activeStage = data.stage || null;
+  }
+  var pts = data.pointState || DEFAULT_POINTS.map(function(t){ return [t, false]; });
+  renderPoints(pts.map(function(x){ return x[0]; }), false);
+  Array.prototype.slice.call(document.querySelectorAll('#pointChips .pchip')).forEach(function(b){
+    var hit = pts.filter(function(x){ return x[0] === b.dataset.text; })[0];
+    if (hit) b.setAttribute('aria-pressed', hit[1] ? 'true' : 'false');
+  });
+  $('remember').checked = true;
+  renderPresets();
+  renderStages();
+}
+
+/* ═══════════════ 초기화 & 이벤트 ═══════════════ */
+function resetAll(){
+  $('ptName').value = '';
+  $('guardian').value = '';
+  $('visitDate').value = kstTodayISO();
+  $('note').value = '';
+  $('summary').value = '';
+  $('customPoints').value = '';
+  $('revisit').value = '';
+  figRows().forEach(function(r){
+    r.querySelector('.fig-l').value = '';
+    r.querySelector('.fig-v').value = '';
+  });
+  setBadge('good');
+  activePreset = null;
+  activeStage = null;
+  badgeTouched = false;
+  renderPresets();
+  renderStages();
+  renderPoints(DEFAULT_POINTS, false);
+  try { localStorage.removeItem(LS_KEY); } catch (e) {}
+  $('remember').checked = false;
+  updateMeta();
+  scheduleDraw();
+  setStatus('', '입력을 비우고 새 카드를 준비했어요. 데이터는 이 브라우저 밖으로 나가지 않습니다.');
+  toast('🧹 입력을 비웠어요');
+}
+
+function loadFonts(){
+  var p;
+  if (!document.fonts || !document.fonts.load) { scheduleDraw(); return; }
+  try {
+    p = Promise.all([
+      document.fonts.load('500 40px "WC Noto KR"', '위케어 보호자 진료 요약'),
+      document.fonts.load('700 40px "WC Noto KR"', '위케어동물의료센터 초코'),
+      document.fonts.load('800 40px "WC Noto KR"', '위케어 보호자 요약 카드')
+    ]);
+  } catch (e) { p = Promise.resolve(); }
+  p.then(function(){ return document.fonts.ready; }).then(function(){
+    scheduleDraw();
+  }).catch(function(){ scheduleDraw(); });
+}
+
+function init(){
+  $('visitDate').value = kstTodayISO();
+  buildPresets();
+  renderPoints(DEFAULT_POINTS, false);
+  restore();
+  renderPresets();
+  renderStages();
+  updateMeta();
+
+  /* 로고 (오프라인·실패 시 벡터 대체) */
+  logoImg = new Image();
+  logoImg.onload = function(){ logoOk = true; logoDone = true; scheduleDraw(); };
+  logoImg.onerror = function(){ logoOk = false; logoDone = true; scheduleDraw(); };
+  logoImg.src = LOGO_SRC;
+
+  /* 입력 → 실시간 미리보기 */
+  var formCol = document.querySelector('.form-col');
+  formCol.addEventListener('input', function(e){
+    if (e.target && e.target.id === 'remember') return;
+    updateMeta();
+    scheduleDraw();
+    saveIfRemember();
+  });
+  formCol.addEventListener('change', function(e){
+    if (e.target && e.target.id === 'remember') return;
+    updateMeta();
+    scheduleDraw();
+    saveIfRemember();
+  });
+
+  /* 상태 배지 */
+  Array.prototype.slice.call(document.querySelectorAll('.badge')).forEach(function(b){
+    b.addEventListener('click', function(){
+      badgeTouched = true;
+      setBadge(b.dataset.badge);
+      scheduleDraw();
+      saveIfRemember();
+    });
+  });
+
+  /* 재진 빠른 선택 */
+  Array.prototype.slice.call(document.querySelectorAll('#revisitQuick .qbtn')).forEach(function(b){
+    b.addEventListener('click', function(){
+      var today = kstTodayISO();
+      if (b.dataset.days) $('revisit').value = addDays(today, +b.dataset.days);
+      else if (b.dataset.months) $('revisit').value = addMonths(today, +b.dataset.months);
+      updateMeta();
+      scheduleDraw();
+      saveIfRemember();
+    });
+  });
+  $('btnClearRevisit').addEventListener('click', function(){
+    $('revisit').value = '';
+    updateMeta();
+    scheduleDraw();
+    saveIfRemember();
+  });
+
+  /* 다듬기 */
+  $('btnConvert').addEventListener('click', runConvert);
+  $('note').addEventListener('keydown', function(e){
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); runConvert(); }
+  });
+
+  /* 초기화 · 로컬 저장 */
+  $('btnReset').addEventListener('click', resetAll);
+  $('remember').addEventListener('change', function(){
+    if ($('remember').checked) {
+      saveIfRemember();
+      toast('이 기기에만 저장해 둘게요 (브라우저 로컬)');
+    } else {
+      clearTimeout(saveTimer);
+      try { localStorage.removeItem(LS_KEY); } catch (e) {}
+      toast('로컬 저장을 지웠어요');
+    }
+  });
+
+  /* 복사 · 저장 버튼 */
+  $('btnCopyImg').addEventListener('click', copyImage);
+  $('btnSavePng').addEventListener('click', function(){ savePng(false).catch(function(){ setStatus('err', 'PNG 저장에 실패했어요. 다시 시도해 주세요.'); }); });
+  $('btnCopyText').addEventListener('click', copyText);
+
+  loadFonts();
+  drawCard();
+  updateMeta();
+}
+
+/* 테스트 · 디버그용 인터페이스 (데이터는 담지 않음) */
+window.__careCard = {
+  convertNote: convertNote,
+  buildKakaoText: buildKakaoText,
+  fileName: fileName,
+  readState: readState,
+  drawCard: drawCard,
+  applyPreset: applyPreset,
+  runConvert: runConvert,
+  addDays: addDays,
+  addMonths: addMonths,
+  kstTodayISO: kstTodayISO,
+  PRESETS: PRESETS,
+  isFontReady: function(){
+    try { return document.fonts.check('700 40px "WC Noto KR"'); } catch (e) { return false; }
+  },
+  isLogoDone: function(){ return logoDone; }
+};
+
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+else init();
+
+})();
+</script>
+</body>
+</html>
