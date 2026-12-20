@@ -4,8 +4,8 @@
     python3 tests/e2e_checkup_inline_buttons.py
     python3 tests/e2e_checkup_automation.py
     python3 tests/e2e_checkup_pdf.py
-    python3 tests/e2e_checkup_photo_pdf.py  # 사진 칸 PDF → 내장 사진 낱개 추출 (로고 제외·중복 제거·쪽 전체 폴백·검사 사진·04 블록·끌어다 놓기) (46항목)
-    python3 tests/e2e_checkup_cloud.py       # ☁️ 클라우드 임시저장 동기화 (120항목 · Supabase 목킹 · 사진 30장)
+    python3 tests/e2e_checkup_photo_pdf.py  # 사진 칸 PDF → 내장 사진 낱개 추출 (로고 제외·중복 제거·쪽 전체 폴백·검사 사진·04 블록·끌어다 놓기·90° 회전) (64항목)
+    python3 tests/e2e_checkup_cloud.py       # ☁️ 클라우드 임시저장 동기화 (128항목 · Supabase 목킹 · 사진 40장)
     python3 tests/e2e_checkup_lab_notes.py   # 🩸 전체 혈액검사 47종·보호자 설명·이상 안내문·ChatGPT 복사·다음 검진일·RETIC(%) (51항목)
     python3 tests/e2e_checkup_legacy_cp.py    # 🧹 05 옛 자동 5줄 자동 정리 · 플러스벳 검사지 날짜 반영 (33항목)
     python3 tests/e2e_checkup_toolbar.py      # 상단 툴바 한 줄·▾ 도구 메뉴·☁️ 배지회 (1440/1280/673/360px · 43항목)
@@ -99,10 +99,12 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 - 거르는 그림: 가로·세로 80px 미만 또는 넓이 10,000px 미만(로고·아이콘·구분선).
 - 같은 PDF 안에서 되풀이되는 같은 그림(이름이 같거나 픽셀이 같음)은 한 번만 넣는다.
 - 내장 사진이 하나도 없는 쪽(글자·도형만)은 그 쪽만 전체를 그려 넣는다(쪽 전체 폴백).
-- 한 PDF 에서 살펴보는 쪽은 30쪽, 꺼내 넣는 사진은 30장까지(v20261220-4 · 예전 12) — 넘으면 토스트에 `N쪽은 생략`/`사진 N장은 생략`.
+- 한 PDF 에서 살펴보는 쪽은 40쪽, 꺼내 넣는 사진은 40장까지(v20261220-5 · 예전 30/12) — 넘으면 토스트에 `N쪽은 생략`/`사진 N장은 생략`.
+- 사진 카드(검사 사진·04 사진 블록)의 `↻` 버튼을 누르면 그 사진을 canvas 로 90° 시계방향 회전해 JPEG dataURL 로 바꾼다
+  (검사 사진은 긴 변 1200px·04 블록은 1100px, 화질 0.82 — `rotateImageSrc`). src 자체를 바꿔 두므로 화면·자동저장·인쇄/PDF·클라우드 저장 모두 회전된 방향이다.
 - 완료 안내: `PDF에서 개별 사진 N장을 꺼내 사진 1~N번에 넣었습니다 (PDF 1개 → N장 · …)`, 처리 중 `PDF 사진 꺼내는 중… (n/N쪽)`.
 - `tests/e2e_checkup_photo_pdf.py` 가 자산 `checkup_photos_multi.pdf`(1쪽 사진 3장 + 작은 로고·구분선·점그림),
-  `checkup_photos_dup.pdf`(되풀이 사진), `checkup_photos_mixed.pdf`(글자·도형 쪽 폴백), `checkup_photos_many.pdf`(34쪽 → 30장 + 4쪽 생략)로 확인한다.
+  `checkup_photos_dup.pdf`(되풀이 사진), `checkup_photos_mixed.pdf`(글자·도형 쪽 폴백), `checkup_photos_many.pdf`(44쪽 → 40장 + 4쪽 생략)와 90° 회전(1200×900 → 900×1200·자동저장 반영)을 확인한다.
 
 ## 🖨 발행일 자동 — 오늘 날짜(KST) (2026-12-20 · v20261220-4)
 
@@ -112,6 +114,15 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
   (기기 시간대와 상관없이 `Date.now() + 9h` 의 UTC 값으로 계산한다. 월·일은 두 자리 `04` 꼴)
 - `tests/e2e_checkup_pdf.py` 가 beforeprint 이벤트·인쇄 버튼 클릭 두 길에서 발행일이 오늘(KST)로 바뀌고
   자동저장에 남으며 인쇄 PDF에도 찍히는지 확인한다.
+
+## 🖨 빈 종합 소견 인쇄 숨김 (2026-12-20 · v20261220-5)
+
+- 04 종합 소견 글(`data-k="op"`)이 비어 있으면(빈 문자열·`<br>`만·공백만) 인쇄/PDF(`@media print`)에서 `#blkAssess > .sec`·`.ruled`
+  (04 머리말과 빈 종합소견 칸)만 숨긴다 — 편집 화면에서는 그대로 보이고 입력할 수 있다.
+- 글·혈액검사 표·보호자 안내문·사진·설명까지 04에 들어갈 내용이 하나도 없으면 04 블록 자체와 빈 사진·설명 블록(`.pdblk`)을
+  인쇄에서 뺀다. 혈액검사 표·사진·설명만 있고 글이 비었으면 그 항목들은 그대로 출력된다.
+- `markPrintEmpty()` 가 `#doc` 에 `op-empty`·`assess-empty` 클래스를 붙이고(`layoutFlowCore()`·`save()` 때마다),
+  `tests/e2e_checkup_pdf.py`(3c 절)·`tests/e2e_checkup_inline_buttons.py` 가 동작을 확인한다.
 
 ## 🗓 다음 건강검진 날짜 자동 (2026-12-14)
 
@@ -129,10 +140,10 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 - 표는 WeCare EMR 과 같은 `attachments`, mime 은 `application/vnd.wecare.checkup-draft+json`.
   본문은 `memo`(JSON), `patient_id`·`data_url` 등은 비운다(EMR 사진함·결과서 목록과 섞이지 않게).
   행 id 는 `ckdraft_<검진일 8자리>_<환자이름|검진일 해시>` — 어느 기기에서 저장해도 같은 행을 덮어쓴다.
-- 사진은 올릴 때만 1차 긴 변 800px·화질 0.75 → 2차 640px·0.66 → 3차 480px·0.58 → 4차 380px·0.52 로
-  단계별 재압축한다(단계마다 이 기기 원본에서 다시 그림). 그래도 행 본문 상한 2.5MB 를 넘거나 서버가 413 을 주면
+- 사진은 올릴 때만 1차 긴 변 800px·화질 0.75 → 2차 640px·0.66 → 3차 480px·0.58 → 4차 380px·0.52 → 5차 320px·0.48 로
+  단계별 재압축한다(단계마다 이 기기 원본에서 다시 그림 — 한 번에 4장씩만 디코드해 40장도 메모리가 작게). 그래도 행 본문 상한 2.5MB 를 넘거나 서버가 413 을 주면
   그때만 **사진만 빼고** 글을 올리고 그렇게 알린다. `window.__wcCloud.cap()`·`stages()` 로 상한·단계를 본다.
 - 토큰이 만료되면 `auth/v1/token?grant_type=refresh_token` 으로 자동 갱신한다.
 - `tests/e2e_checkup_cloud.py` 가 Auth/PostgREST 를 목킹해 연결·저장·다른 기기 복원·삭제·
-  갱신·단계별 재압축(사진 12장 640px · 사진 22장 480px · 사진 30장 480px · 사진 30장+긴 글 380px) · 4차까지 넘을 때 사진 제외 ·
-  30장 초안의 다른 기기 복원 · 413 재전송 · 소스 감사까지 확인한다(실제 Supabase 로는 아무 것도 보내지 않는다).
+  갱신·단계별 재압축(사진 12장 640px · 사진 22장 480px · 사진 40장 480px · 사진 40장+긴 글 380px · 사진 40장+더 긴 글 320px) · 5차까지 넘을 때 사진 제외 ·
+  40장 초안의 다른 기기 복원 · 413 재전송 · 소스 감사까지 확인한다(실제 Supabase 로는 아무 것도 보내지 않는다).

@@ -10,6 +10,9 @@
  3) 인쇄물(PDF)에 '면허' 표시가 남지 않음
  3b) 발행일 자동 — 인쇄/PDF 저장 직전(beforeprint·🖨 인쇄 버튼)에 발행일이 오늘 날짜(KST)로
      바뀌고 자동저장에 반영되며 인쇄 PDF에도 오늘 발행일이 찍힌다
+ 3c) 빈 종합 소견 숨김 — 종합 소견 글(data-k="op")이 비어 있으면 인쇄/PDF에서 04 종합 소견 머리말·빈 칸을
+     숨기고(편집 화면 입력 칸은 그대로) 혈액검사 표·사진·설명이 남아 있으면 그대로 출력 ·
+     글·표·안내문·사진·설명이 모두 비면 04 자체를 인쇄에서 뺀다 · 글이 있으면 정상 출력
  4) 내려받은 편집기(로컬 파일, file://)에서도 PDF 인식이 도는지
  5) 이미 입력된 칸이 있으면 검사지 값 대신 빈 칸만 채우고, '덮어쓰기'를 고르면 바뀐다
 """
@@ -302,6 +305,76 @@ def run(playwright, mobile=False):
     check_true("인쇄 PDF — 오늘(KST) 발행일이 찍힘",
                any(date_in(printed2, d) for d in (exp_a, exp_b, got_btn, exp_c)),
                printed2[-200:].replace("\n", " | "))
+
+    # ---------- 3c) 빈 종합 소견 — 인쇄/PDF에서 빈 칸·빈 04 숨김 ----------
+    def print_pdf_text(tag):
+        page.emulate_media(media="print")
+        bts = page.pdf(format="A4", print_background=True)
+        page.emulate_media(media="screen")
+        fp = os.path.join(SHOTS, "checkup_print_%s.pdf" % tag)
+        with open(fp, "wb") as f:
+            f.write(bts)
+        d = fitz.open(fp)
+        txt = "\n".join(x.get_text() for x in d)
+        n = d.page_count
+        d.close()
+        return n, txt
+
+    def doc_classes():
+        return page.evaluate("() => document.querySelector('#doc').className")
+
+    # 지금 상태: 혈액검사 표 있음 · 종합 소견 글은 비어 있음
+    check("빈 종합 소견 — 편집 화면 입력 칸은 그대로 보임", page.is_visible("#blkAssess .ruled"), True)
+    cls_lab = doc_classes()
+    check_true("빈 종합 소견 — op-empty 표시 · 혈액검사 표가 있어 assess-empty 아님",
+               "op-empty" in cls_lab and "assess-empty" not in cls_lab, cls_lab)
+    n_lab, txt_lab = print_pdf_text("empty_op_with_lab")
+    check_true("빈 종합 소견 인쇄 — 종합 소견 머리말·빈 칸 감춤",
+               "종합 소견" not in txt_lab and "ASSESSMENT" not in txt_lab.replace(" ", ""),
+               txt_lab[:160].replace("\n", " | "))
+    check_true("빈 종합 소견 인쇄 — 혈액검사 표는 그대로 출력",
+               "혈액검사 결과" in txt_lab and "ALT" in txt_lab, txt_lab[:160].replace("\n", " | "))
+
+    # 종합 소견 글을 쓰면 머리말과 글이 정상 출력된다
+    page.fill('[data-k="op"]', "전반적으로 양호하며 특이 소견은 없습니다.")
+    page.wait_for_timeout(400)
+    cls_fill = doc_classes()
+    check_true("종합 소견 글 작성 — op-empty 해제", "op-empty" not in cls_fill, cls_fill)
+    n_fill, txt_fill = print_pdf_text("op_filled")
+    check_true("종합 소견 글 있음 인쇄 — 머리말·글이 정상 출력",
+               "종합 소견" in txt_fill and "전반적으로 양호하며 특이 소견은 없습니다" in txt_fill,
+               txt_fill[:160].replace("\n", " | "))
+    check_true("종합 소견 글 있음 인쇄 — 혈액검사 표도 그대로", "혈액검사 결과" in txt_fill and "ALT" in txt_fill, "")
+
+    # 다시 비우고 혈액검사 표까지 비우면 04 전체가 비어 04 자체를 인쇄에서 뺀다
+    page.fill('[data-k="op"]', "")
+    page.wait_for_timeout(400)
+    check_true("종합 소견 다시 비움 — op-empty", "op-empty" in doc_classes(), doc_classes())
+    page.once("dialog", lambda d: d.accept())
+    page.click("#labDocClear")
+    page.wait_for_timeout(500)
+    cls_empty = doc_classes()
+    check_true("04 전체 빔 — assess-empty 표시", "assess-empty" in cls_empty, cls_empty)
+    check("04 전체 빔 — 편집 화면 04 블록은 그대로 보임", page.is_visible("#blkAssess .sec"), True)
+    n_emp, txt_emp = print_pdf_text("assess_empty")
+    check_true("04 전체 빔 인쇄 — 종합 소견·04 머리말 없음",
+               "종합 소견" not in txt_emp and "ASSESSMENT" not in txt_emp.replace(" ", ""),
+               txt_emp[:160].replace("\n", " | "))
+    check_true("04 전체 빔 인쇄 — 혈액검사 표 없음", "혈액검사 결과" not in txt_emp, "")
+    check_true("04 전체 빔 인쇄 — 05 다음 일정·서명은 그대로",
+               "05" in txt_emp and "다음 내원 일정" in txt_emp and "수의사" in txt_emp,
+               txt_emp[:160].replace("\n", " | "))
+    check_true("04 전체 빔 인쇄 — 빈 04 쪽 때문에 쪽수가 늘지 않음 (%d쪽)" % n_emp, n_emp <= 2, str(n_emp))
+
+    # beforeprint(인쇄 준비)을 지나도 편집 화면은 그대로 — 빈 종합소견 숨김은 인쇄(@media print)에서만
+    page.evaluate("() => window.dispatchEvent(new Event('beforeprint'))")
+    page.wait_for_timeout(200)
+    check("beforeprint — 편집 화면 04 입력 칸은 그대로 보임", page.is_visible("#blkAssess .ruled"), True)
+    check_true("beforeprint — assess-empty 표시 유지", "assess-empty" in doc_classes(), doc_classes())
+    n_bp, txt_bp = print_pdf_text("assess_empty_after_beforeprint")
+    check_true("beforeprint 뒤 인쇄 — 빈 04 여전히 숨김",
+               "종합 소견" not in txt_bp and "ASSESSMENT" not in txt_bp.replace(" ", ""),
+               txt_bp[:160].replace("\n", " | "))
 
     # ---------- 2) 스캔 PDF ----------
     if DO_OCR:

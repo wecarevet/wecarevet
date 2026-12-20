@@ -163,8 +163,14 @@ def main():
             pdf_path = os.path.join(SHOTS, "checkup_inline_print.pdf")
             page.pdf(path=pdf_path, format="A4", print_background=True)
             doc = fitz.open(pdf_path)
-            # 20261214-6 — 04 표 아래 '이상 소견 · 보호자 안내'가 붙어 한 쪽 늘어난다
-            check("인쇄 쪽수 (A4 3쪽 — 보호자 안내문 포함)", doc.page_count, 3)
+            txt_print = "\n".join(p.get_text() for p in doc)
+            # v20261220-5 — 종합 소견 글이 비면 인쇄에서 빈 종합 소견 칸을 숨긴다.
+            # 그래서 04 혈액검사 표 + '이상 소견 · 보호자 안내'가 한 쪽(2쪽)에 들어간다
+            check("인쇄 쪽수 (A4 2쪽 — 빈 종합소견 숨김 · 보호자 안내문 포함)", doc.page_count, 2)
+            check_true("인쇄 — 빈 종합 소견 칸 없음", "종합 소견" not in txt_print,
+                       txt_print[:120].replace("\n", " | "))
+            check_true("인쇄 — 혈액검사 표·보호자 안내문은 그대로",
+                       "혈액검사 결과" in txt_print and "ALT" in txt_print and "보호자 안내" in txt_print, "")
             doc.close()
             # 안내문을 숨기면 예전처럼 2쪽으로 돌아온다
             page.emulate_media(media="screen")

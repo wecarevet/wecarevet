@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261220-4';
+window.CHECKUP_BUILD_VERSION = '20261220-5';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -732,6 +732,12 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   .vbody{overflow:hidden}
   /* 수치를 비워 둔 카드(심박·호흡 등)는 빈 수치줄과 단위만 남기지 않는다 — 판정 칩만 깔끔하게 */
   .m.blank-v .m-v,.m.blank-v .m-u{display:none!important}
+  /* 04 종합 소견 — 글이 비어 있으면 인쇄에서 머리말·빈 칸을 숨긴다 (편집 화면에서는 그대로 입력) */
+  #doc.op-empty #blkAssess > .sec,
+  #doc.op-empty #blkAssess > .ruled{display:none!important}
+  /* 04에 글·혈액검사 표·보호자 안내문·사진·설명이 하나도 없으면 04 자체를 인쇄에서 뺀다 */
+  #doc.assess-empty #blkAssess,
+  #doc.assess-empty .pdblk{display:none!important}
 }
 /* 소견 작성 도구는 인쇄물과 분리한다. */
 .wc-compose{margin:auto;padding:0;border:1px solid #dbe5ee;border-radius:16px;width:min(700px,96vw);max-width:96vw;color:var(--navy);box-shadow:0 20px 80px #0a234844;font:14px/1.5 Pretendard,sans-serif;overflow:auto;max-height:90vh;max-height:90dvh}
@@ -880,7 +886,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><span id="cloudBarText">☁️ 클라우드 미연결</span></button>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261220-4</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261220-5</span></div>
 </div>
 
 <dialog class="wc-compose screen-only no-print" id="macroDialog" aria-labelledby="macroTitle">
@@ -1714,6 +1720,7 @@ function scheduleSave(){ clearTimeout(saveTimer); saveTimer = setTimeout(save, 2
 
 function save(){
   clearTimeout(saveTimer); saveTimer = null;
+  markPrintEmpty();          /* 종합 소견 글이 바뀌면 04 빈 칸 표시도 바로 따라간다 */
   state.fields = collectFields();
   var payload = buildPayload();
   var prev = lastPayload;
@@ -2174,6 +2181,54 @@ function numberPages(){
   });
 }
 
+/* ---------------- 04 종합 소견 비었는지 (인쇄에서 빈 칸·빈 04 숨기기) ----------------
+   · op-empty     : 04 종합 소견 글(data-k="op")이 비어 있음 → 인쇄할 때 04 머리말·빈 박스만 숨긴다
+                    (혈액검사 표·사진·설명 등 나머지 04 내용은 그대로 인쇄)
+   · assess-empty : 04에 들어갈 내용이 하나도 없음(글·혈액검사 표·보호자 안내문·사진·설명 모두 빔)
+                    → 인쇄할 때 04 블록 자체와 빈 사진·설명 블록을 통째로 숨긴다
+   편집 화면에서는 그대로 보이고 입력할 수 있다 — 숨김은 @media print 에서만 */
+function opIsEmpty(){
+  var el = $('[data-k="op"]');
+  if(!el) return true;
+  var s = el.isContentEditable ? el.innerHTML : el.value;
+  s = String(s == null ? '' : s)
+    .replace(/<br\s*\/?>/gi, ' ').replace(/&nbsp;|&#160;/gi, ' ')
+    .replace(/<[^>]*>/g, '').replace(/\u00a0/g, ' ').trim();
+  return s === '';
+}
+function labDocHasRows(){
+  var box = $('#labDoc');
+  if(box && !box.hidden && box.querySelector('#labDocTable tr[data-labdoc-key]')) return true;
+  for(var i = 2; i <= 4; i++){
+    var b = $('#labDocBlk' + i);
+    if(b && !b.hidden && b.querySelector('tr[data-labdoc-key]')) return true;
+  }
+  return false;
+}
+function labNoteHasText(){
+  var blk = $('#labNoteBlk'), txt = $('#labNoteTxt');
+  if(!blk || !txt || blk.hidden) return false;
+  return String(txt.textContent || '').replace(/\u00a0/g, ' ').trim() !== '';
+}
+function pdHasContent(){
+  return (state.pd || []).some(function(b){
+    return ((b && b.photos) || []).length > 0 || String((b && b.desc) || '').trim() !== '';
+  });
+}
+function assessIsEmpty(){
+  if(!opIsEmpty()) return false;
+  if(labDocHasRows()) return false;
+  if(labNoteHasText()) return false;
+  if(pdHasContent()) return false;
+  return true;
+}
+function markPrintEmpty(){
+  var host = $('#doc');
+  if(!host) return;
+  host.classList.toggle('op-empty', opIsEmpty());
+  host.classList.toggle('assess-empty', assessIsEmpty());
+}
+
 /* ---------------- flow layout (page 2+) ---------------- */
 var flowHost = $('#flowPages');
 var tplFlow = $('#tplFlowPage');
@@ -2190,6 +2245,7 @@ function layoutFlow(){
 }
 function layoutFlowCore(){
   var f = snapshotFocus();
+  markPrintEmpty();          /* 빈 종합 소견·빈 04 를 재기 전에 먼저 표시해 둔다 */
   if(!blocks) blocks = buildFlowList();
   var pages = $$('.flowpage', flowHost);
   if(!pages.length){ pages = [newFlowPage()]; }
@@ -2262,6 +2318,7 @@ function photoCard(ph, idx, total){
   btns.innerHTML =
     '<button type="button" data-act="left" title="앞으로 이동">‹</button>' +
     '<button type="button" data-act="right" title="뒤로 이동">›</button>' +
+    '<button type="button" data-act="rot" title="90° 시계방향 회전">↻</button>' +
     '<button type="button" data-act="del" class="del" title="삭제">✕</button>';
   img.appendChild(btns);
 
@@ -2379,6 +2436,35 @@ function reflowPhotos(){
 /* ---------------- photo actions ---------------- */
 function uid(){ return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 
+/* 사진을 90° 시계방향으로 회전 — 지금 사진(dataURL)을 canvas 에 옮겨 긴 변 maxSide 이내·화질 0.82
+   흰 바탕 JPEG dataURL 로 다시 만든다(shrinkImage 와 같은 규격). 결과는 새 dataURL, 실패하면 null.
+   회전한 src 자체를 바꿔 두므로 화면·자동저장·인쇄/PDF·클라우드 저장 모두 회전된 방향으로 나간다. */
+function rotateImageSrc(src, maxSide, quality){
+  return new Promise(function(resolve){
+    if(!src || typeof src !== 'string'){ resolve(null); return; }
+    var img = new Image();
+    img.onload = function(){
+      try{
+        var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+        var s = Math.min(1, (maxSide || 1200) / Math.max(w, h));
+        var sw = Math.max(1, Math.round(w * s)), sh = Math.max(1, Math.round(h * s));
+        var c = doc.createElement('canvas');
+        c.width = sh; c.height = sw;           /* 90° 회전 → 가로·세로를 맞바꾼다 */
+        var x = c.getContext('2d');
+        x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height);
+        x.save();
+        x.translate(c.width, 0);               /* 왼쪽 위 원점을 오른쪽 위로 옮기고 */
+        x.rotate(Math.PI / 2);                  /* 시계방향 90° 돌려 그린다 */
+        x.drawImage(img, 0, 0, sw, sh);
+        x.restore();
+        resolve(c.toDataURL('image/jpeg', quality || 0.82));
+      }catch(e){ resolve(null); }
+    };
+    img.onerror = function(){ resolve(null); };
+    img.src = src;
+  });
+}
+
 function shrinkImage(file, maxSide, quality){
   return new Promise(function(resolve){
     var url = URL.createObjectURL(file);
@@ -2410,8 +2496,8 @@ function shrinkImage(file, maxSide, quality){
    · 로고·아이콘처럼 작은 그림은 건너뛰고, 같은 PDF 안에 되풀이되는 같은 그림은 한 번만 넣는다.
    · 내장 사진이 하나도 없는 쪽(글자·도형만)은 그 쪽 전체를 그려 대신 넣는다.
    (PDF 엔진은 필요할 때만 받는다) */
-var PDF_PHOTO_MAX_PAGES = 30;     /* 한 PDF 에서 살펴볼 최대 쪽 수 (사진 30장까지) */
-var PDF_PHOTO_MAX_PHOTOS = 30;    /* 한 PDF 에서 꺼내 넣는 최대 사진 수 (사진 30장까지) */
+var PDF_PHOTO_MAX_PAGES = 40;     /* 한 PDF 에서 살펴볼 최대 쪽 수 (사진 40장까지) */
+var PDF_PHOTO_MAX_PHOTOS = 40;    /* 한 PDF 에서 꺼내 넣는 최대 사진 수 (사진 40장까지) */
 var PDF_PHOTO_SCALE = 2;          /* 내장 사진이 없어 쪽 전체를 그릴 때의 배율 — 결과는 일반 사진과 같은 최대 변 길이로 줄인다 */
 var PDF_PHOTO_MIN_SIDE = 80;      /* 가로·세로가 이보다 작은 내장 그림은 로고·아이콘으로 보고 건너뛴다 */
 var PDF_PHOTO_MIN_AREA = 10000;   /* 너비×높이가 이보다 작아도 건너뛴다 */
@@ -2785,6 +2871,17 @@ photoHost.addEventListener('click', function(e){
   state.photos.forEach(function(p, i){ if(p.id === id) idx = i; });
   if(idx < 0) return;
   var act = btn.getAttribute('data-act');
+  if(act === 'rot'){
+    rotateImageSrc(state.photos[idx].src, 1200, 0.82).then(function(src){
+      if(!src){ toast('사진을 회전하지 못했습니다'); return; }
+      var cur = -1;
+      state.photos.forEach(function(p, i){ if(p.id === id) cur = i; });
+      if(cur < 0) return;
+      state.photos[cur].src = src;
+      layoutPhotos(); save();
+    });
+    return;
+  }
   if(act === 'del'){ state.photos.splice(idx, 1); }
   else if(act === 'left' && idx > 0){ var t = state.photos[idx-1]; state.photos[idx-1] = state.photos[idx]; state.photos[idx] = t; }
   else if(act === 'right' && idx < state.photos.length-1){ var t2 = state.photos[idx+1]; state.photos[idx+1] = state.photos[idx]; state.photos[idx] = t2; }
@@ -2839,6 +2936,7 @@ function pdShot(ph, idx, total){
   btns.innerHTML =
     '<button type="button" data-act="left" title="위로">‹</button>' +
     '<button type="button" data-act="right" title="아래로">›</button>' +
+    '<button type="button" data-act="rot" title="90° 시계방향 회전">↻</button>' +
     '<button type="button" data-act="del" class="del" title="이 사진 삭제">✕</button>';
   wrap.appendChild(btns);
   return wrap;
@@ -2986,6 +3084,19 @@ doc.addEventListener('click', function(e){
   var k = -1;
   b.photos.forEach(function(ph, n){ if(ph.id === pid) k = n; });
   if(k < 0) return;
+  if(act === 'rot'){
+    rotateImageSrc(b.photos[k].src, 1100, 0.82).then(function(src){
+      if(!src){ toast('사진을 회전하지 못했습니다'); return; }
+      var bb = pdFind(id);
+      if(!bb) return;
+      var kk = -1;
+      bb.photos.forEach(function(ph, n){ if(ph.id === pid) kk = n; });
+      if(kk < 0) return;
+      bb.photos[kk].src = src;
+      renderPd(); layoutAll(); save();
+    });
+    return;
+  }
   if(act === 'del'){ b.photos.splice(k, 1); }
   else if(act === 'left' && k > 0){ var a = b.photos[k-1]; b.photos[k-1] = b.photos[k]; b.photos[k] = a; }
   else if(act === 'right' && k < b.photos.length - 1){ var c = b.photos[k+1]; b.photos[k+1] = b.photos[k]; b.photos[k] = c; }
@@ -5093,7 +5204,9 @@ function labPageGeom(){
     if(b){
       var bb = b.getBoundingClientRect();
       var prev = box.previousElementSibling;
-      var contentBottom = prev ? prev.getBoundingClientRect().bottom : box.getBoundingClientRect().top;
+      var pr = prev ? prev.getBoundingClientRect() : null;
+      /* 종합 소견 칸이 비어 @media print 에서 숨겨질 때는 .ruled 의 rect 가 0 — 그때는 표 상자 위에서부터 잰다 */
+      var contentBottom = (pr && (pr.bottom || pr.height)) ? pr.bottom : box.getBoundingClientRect().top;
       firstPx = Math.max(0, bb.bottom - contentBottom);
     }
   }
@@ -6056,23 +6169,25 @@ else tempBootSoon();
      patient_id 는 비우고, data_url·thumb_url·storage_path 도 비워 EMR 사진함·자료 보관함
      필터(dataUrl||thumbUrl||storagePath)에 걸리지 않게 한다.
    · 행 id 는 '환자이름|검진일' 해시로 정해, 어느 기기에서 저장해도 같은 행을 덮어쓴다.
-   · 사진은 올릴 때만 긴 변 800px → 640px → 480px → 380px JPEG 로 단계별로 다시 줄여 담는다(이 기기 원본은
+   · 사진은 올릴 때만 긴 변 800px → 640px → 480px → 380px → 320px JPEG 로 단계별로 다시 줄여 담는다(이 기기 원본은
      그대로). 그래도 행 상한(2.5MB)을 넘으면 그때만 사진을 빼고 글만 올린다. EMR 이 이 표를
      오프라인 캐시에 함께 담기 때문에 큰 사진을 그대로 올리면 EMR 캐시·회선 부담이 커진다.
    ====================================================================== */
 var CLOUD_LS = 'wecare-checkup-cloud-v1';
 var CLOUD_MIME = 'application/vnd.wecare.checkup-draft+json';
 var CLOUD_NAME = '건강검진 결과안내서 (작성기 임시저장)';
-/* 한 행 본문 상한(2.5MB) — 넘으면 사진을 더 줄여 재시도하고, 4차까지 넘으면 사진만 빼고 글만 올린다.
+/* 한 행 본문 상한(2.5MB) — 넘으면 사진을 더 줄여 재시도하고, 5차까지 넘으면 사진만 빼고 글만 올린다.
    (EMR 오프라인 캐시에 무리가 없는 선. 예전 1.5MB 상한에서는 사진 10장만 넘어도 통째로 빠졌다) */
 var CLOUD_CAP = 2560 * 1024;
 /* 단계별 자동 재압축 — 1차 800px·0.75 로 맞으면 끝, 넘으면 2차 640px·0.66, 그래도 넘으면 3차 480px·0.58,
-   사진 30장처럼 많아 3차도 넘으면 4차 380px·0.52. 30장도 사진이 빠지지 않고 클라우드에 저장된다. */
+   사진 40장처럼 많아 3차도 넘으면 4차 380px·0.52, 그래도 넘으면(긴 소견 글까지 겹칠 때) 5차 320px·0.48.
+   사진 40장도 사진이 빠지지 않고 클라우드에 저장된다. */
 var CLOUD_STAGES = [
   { side: 800, q: 0.75 },
   { side: 640, q: 0.66 },
   { side: 480, q: 0.58 },
-  { side: 380, q: 0.52 }
+  { side: 380, q: 0.52 },
+  { side: 320, q: 0.48 }
 ];
 var cloudCfg = cloudReadCfg();
 var cloudRows = [];                     /* 마지막으로 받아 둔 클라우드 목록 */
@@ -6288,22 +6403,33 @@ function cloudPhotoPayload(p, stage){
   stage = stage || CLOUD_STAGES[0];
   var out = {};
   Object.keys(p || {}).forEach(function(k){ out[k] = p[k]; });
-  var jobs = [];
+  var jobs = [];        /* 사진 한 장씩 줄여 그리는 일 — 한꺼번에 다 디코드하지 않게 함수로 모아 둔다 */
+  function queue(copy){
+    jobs.push(function(){ return cloudShrinkPhoto(copy.src, stage.side, stage.q, !!stage.force).then(function(src){ copy.src = src; }); });
+  }
   out.photos = ((p && p.photos) || []).map(function(ph){
     var copy = { id:(ph && ph.id) || '', src:(ph && ph.src) || '', title:(ph && ph.title) || '', cap:(ph && ph.cap) || '' };
-    jobs.push(cloudShrinkPhoto(copy.src, stage.side, stage.q, !!stage.force).then(function(src){ copy.src = src; }));
+    queue(copy);
     return copy;
   });
   out.pd = ((p && p.pd) || []).map(function(b){
     var nb = { id:(b && b.id) || '', desc:(b && b.desc) || '', photos:[] };
     nb.photos = ((b && b.photos) || []).map(function(ph){
       var copy = { id:(ph && ph.id) || '', src:(ph && ph.src) || '' };
-      jobs.push(cloudShrinkPhoto(copy.src, stage.side, stage.q, !!stage.force).then(function(src){ copy.src = src; }));
+      queue(copy);
       return copy;
     });
     return nb;
   });
-  return Promise.all(jobs).then(function(){ return out; });
+  /* 사진은 한 번에 4장씩만 디코드한다 — 40장을 동시에 Image 로 펼치면 메모리가 크게 늘어난다 */
+  var LIMIT = 4, next = 0, pool = [];
+  function worker(){
+    if(next >= jobs.length) return Promise.resolve();
+    var job = jobs[next++];
+    return job().then(worker, worker);
+  }
+  for(var w = 0; w < Math.min(LIMIT, jobs.length); w++) pool.push(worker());
+  return Promise.all(pool).then(function(){ return out; });
 }
 function cloudBytes(o){
   var s = '{}';
@@ -6324,9 +6450,9 @@ function cloudPushRow(id, doc){
   });
 }
 /* 임시저장 한 건을 클라우드에 upsert
-   · 사진은 1차 800px·0.75 → 2차 640px·0.66 → 3차 480px·0.58 → 4차 380px·0.52 로 단계마다 원본에서 다시 줄여
-     CLOUD_CAP(2.5MB) 안에 들어오면 그 단계로 올린다 — 사진 30장이어도 빠지지 않게.
-   · 4차까지 줄여도 넘거나 서버가 413 을 주면 그때만 사진만 빼고 다시(최후 안전장치) */
+   · 사진은 1차 800px·0.75 → 2차 640px·0.66 → 3차 480px·0.58 → 4차 380px·0.52 → 5차 320px·0.48 로
+     단계마다 원본에서 다시 줄여 CLOUD_CAP(2.5MB) 안에 들어오면 그 단계로 올린다 — 사진 40장이어도 빠지지 않게.
+   · 5차까지 줄여도 넘거나 서버가 413 을 주면 그때만 사진만 빼고 다시(최후 안전장치) */
 function cloudPush(rec){
   if(!cloudReady() || !rec || !rec.payload) return Promise.resolve(null);
   var id = rec.cloudId || cloudDraftId(rec);
@@ -6337,12 +6463,13 @@ function cloudPush(rec){
              at: rec.at || Date.now(), photosSkipped: !!dropPhotos,
              payload: dropPhotos ? cloudSlimPayload(payload) : payload };
   }
-  /* 단계별 자동 재압축 — 4차까지 가도 넘으면 그 결과를 돌려주고 아래에서 사진만 뺀다 */
+  /* 단계별 자동 재압축 — 5차까지 가도 넘으면 그 결과를 돌려주고 아래에서 사진만 뺀다 */
   function fit(i){
     var st = CLOUD_STAGES[i];
     return cloudPhotoPayload(rec.payload, { side:st.side, q:st.q, force:(i > 0) }).then(function(payload){
       var doc = docFor(payload, false), bytes = cloudBytes(doc);
       if(bytes <= CLOUD_CAP || i + 1 >= CLOUD_STAGES.length) return { payload:payload, doc:doc, stage:i, bytes:bytes };
+      payload = null; doc = null;        /* 다음 단계로 넘기기 전에 이번 단계 사본을 놓아 준다 */
       return fit(i + 1);
     });
   }
@@ -6600,6 +6727,7 @@ function setIssueToday(){
 }
 function preparePrint(){
   setIssueToday();            /* 인쇄·PDF 저장할 때마다 발행일을 오늘(KST)로 */
+  markPrintEmpty();
   layoutAll();
   fitPidInputs();
   // ensure page numbering excludes the empty photo page

@@ -16,8 +16,10 @@
  7) 3쪽 PDF(쪽마다 사진 1장) → 사진 3장 (쪽마다 다른 그림)
  8) 같은 사진이 두 쪽에 되풀이되는 PDF → 겹치는 사진은 한 번만 (3장 + '겹치는 사진 1장은 한 번만')
  9) 글자·도형만 있는 쪽은 쪽 전체를 그림으로 폴백 (1쪽 폴백 + 1쪽 개별 사진)
-10) 34쪽 PDF(쪽마다 다른 그림) → 최대 30쪽(사진 30장)까지 넣고 ‘4쪽은 생략’ 안내
-11) 콘솔 오류 없음
+10) 44쪽 PDF(쪽마다 다른 그림) → 최대 40쪽(사진 40장)까지 넣고 ‘4쪽은 생략’ 안내
+11) 사진 90° 회전(↻) — 검사 사진 카드·04 블록 사진 모두 클릭하면 가로×세로가 1200×900→900×1200 처럼
+    바뀌고 자동저장(localStorage)에도 회전된 방향으로 담긴다 (다시 누르면 1200×900 으로 돌아온다)
+12) 콘솔 오류 없음
 """
 import base64
 import json
@@ -109,6 +111,35 @@ def saved_state(page):
 
 def dims(imgs):
     return [[i["w"], i["h"]] for i in imgs]
+
+
+def wait_dims(page, scope, want, timeout=15.0):
+    """사진 요소들의 naturalWidth×Height 가 원하는 모양이 될 때까지 기다린다(재렌더 뒤 이미지 로드)."""
+    end = time.time() + timeout
+    last = None
+    while time.time() < end:
+        last = dims(photo_imgs(page, scope))
+        if last == want:
+            return last
+        page.wait_for_timeout(100)
+    return last
+
+
+def saved_photo_dims(page, where="photos", idx=0, blk=0):
+    """자동저장(localStorage)에 담긴 사진 dataURL 을 실제로 디코드해 가로×세로를 돌려준다."""
+    return page.evaluate("""([where, idx, blk]) => new Promise(res => {
+        const st = JSON.parse(localStorage.getItem('wecare-checkup-editor-v1') || 'null');
+        let src = '';
+        if(st){
+            if(where === 'photos') src = ((st.photos || [])[idx] || {}).src || '';
+            else src = ((((st.pd || [])[blk] || {}).photos || [])[idx] || {}).src || '';
+        }
+        if(!src){ res(null); return; }
+        const im = new Image();
+        im.onload = () => res([im.naturalWidth, im.naturalHeight, src.slice(0, 23)]);
+        im.onerror = () => res(null);
+        im.src = src;
+    })""", [where, idx, blk])
 
 
 def reload_clean(page, base):
@@ -221,6 +252,67 @@ def main():
             check("블록 — 일반 PNG 추가 → 4장", n4, 4)
             page.screenshot(path=os.path.join(SHOTS, "checkup_photo_pdf_block.png"), full_page=False)
 
+            # ---------- 5b) 사진 90° 회전(↻) — 검사 사진 카드 ----------
+            reload_clean(page, base)
+            page.set_input_files("#fileInput", PHOTO_PDF)
+            n_rot = wait_count(page, "#photoPages .pcard-img img", 3, 90000)
+            page.wait_for_timeout(200)
+            check("회전 준비 — 3쪽 PDF 사진 3장", n_rot, 3)
+            check("회전 버튼 — 검사 사진 카드마다 ↻", page.locator('#photoPages .pcard-img [data-act="rot"]').count(), 3)
+            check("회전 버튼 글자 ↻", page.locator('#photoPages .pcard-img [data-act="rot"]').first.inner_text().strip(), "↻")
+            src_before = page.locator("#photoPages .pcard-img img").first.get_attribute("src")
+            page.click('#photoPages .pcard-img [data-act="rot"]')
+            got_rot1 = wait_dims(page, "#photoPages", [[900, 1200], [1200, 900], [1200, 900]])
+            check("회전 클릭 — 1번 사진 1200x900 → 900x1200 (나머지 그대로)", got_rot1,
+                  [[900, 1200], [1200, 900], [1200, 900]])
+            imgs_rot1 = photo_imgs(page)
+            check_true("회전 결과 — JPEG dataURL·화면에 보임",
+                       len(imgs_rot1) == 3 and imgs_rot1[0]["src"].startswith("data:image/jpeg;base64,")
+                       and imgs_rot1[0]["visible"] and [imgs_rot1[0]["w"], imgs_rot1[0]["h"]] == [900, 1200],
+                       str((imgs_rot1[0]["src"][:30], imgs_rot1[0]["w"], imgs_rot1[0]["h"], imgs_rot1[0]["visible"])))
+            check_true("회전 결과 — src 가 새로 바뀜", imgs_rot1[0]["src"] != src_before, str(len(src_before)))
+            page.wait_for_timeout(150)
+            sv1 = saved_photo_dims(page, "photos", 0)
+            check_true("회전 — 자동저장에 회전된 방향으로 담김 (900x1200 JPEG)",
+                       bool(sv1) and sv1[0] == 900 and sv1[1] == 1200 and sv1[2] == "data:image/jpeg;base64,", str(sv1))
+            # 한 번 더 누르면 1200x900 으로 돌아온다 (180°)
+            page.click('#photoPages .pcard-img [data-act="rot"]')
+            got_rot2 = wait_dims(page, "#photoPages", [[1200, 900], [1200, 900], [1200, 900]])
+            check("회전 두 번째 클릭 — 900x1200 → 1200x900", got_rot2, [[1200, 900], [1200, 900], [1200, 900]])
+            page.wait_for_timeout(150)
+            sv2 = saved_photo_dims(page, "photos", 0)
+            check_true("회전 두 번째 — 자동저장도 1200x900", bool(sv2) and sv2[0] == 1200 and sv2[1] == 900, str(sv2))
+            # 2번 사진만 돌리면 그 카드만 바뀐다
+            page.locator('#photoPages .pcard-img [data-act="rot"]').nth(1).click()
+            got_rot3 = wait_dims(page, "#photoPages", [[1200, 900], [900, 1200], [1200, 900]])
+            check("회전 — 2번 사진 카드만 900x1200", got_rot3, [[1200, 900], [900, 1200], [1200, 900]])
+            sv3 = saved_photo_dims(page, "photos", 1)
+            check_true("회전 — 자동저장 2번 사진 900x1200", bool(sv3) and sv3[0] == 900 and sv3[1] == 1200, str(sv3))
+
+            # ---------- 5c) 사진 90° 회전(↻) — 04 사진·설명 블록 ----------
+            page.click("#btnAddPd")
+            page.wait_for_selector(".pdblk", timeout=5000)
+            page.click('.pdblk [data-act="addimg"]')
+            page.set_input_files("#fileInput2", MULTI_PDF)
+            wait_count(page, ".pdblk .pdshot img", 3, 90000)
+            page.wait_for_timeout(200)
+            check("회전 준비 — 블록 사진 3장", dims(photo_imgs(page, ".pdblk")), [[1100, 825], [1000, 750], [800, 600]])
+            check("회전 버튼 — 블록 사진 카드마다 ↻", page.locator('.pdblk [data-act="rot"]').count(), 3)
+            page.locator('.pdblk [data-act="rot"]').first.click()
+            got_pd = wait_dims(page, ".pdblk", [[825, 1100], [1000, 750], [800, 600]])
+            check("블록 회전 — 1번 사진 1100x825 → 825x1100", got_pd, [[825, 1100], [1000, 750], [800, 600]])
+            page.wait_for_timeout(150)
+            svp = saved_photo_dims(page, "pd", 0, 0)
+            check_true("블록 회전 — 자동저장에 825x1100 로 담김", bool(svp) and svp[0] == 825 and svp[1] == 1100, str(svp))
+            page.locator('.pdblk [data-act="rot"]').nth(1).click()
+            got_pd2 = wait_dims(page, ".pdblk", [[825, 1100], [750, 1000], [800, 600]])
+            check("블록 회전 — 2번 사진 1000x750 → 750x1000", got_pd2, [[825, 1100], [750, 1000], [800, 600]])
+            svp2 = saved_photo_dims(page, "pd", 1, 0)
+            check_true("블록 회전 — 자동저장 2번 사진 750x1000", bool(svp2) and svp2[0] == 750 and svp2[1] == 1000, str(svp2))
+            check("블록 회전 — 검사 사진 카드 회전은 그대로 유지", dims(photo_imgs(page, "#photoPages")),
+                  [[1200, 900], [900, 1200], [1200, 900]])
+            page.screenshot(path=os.path.join(SHOTS, "checkup_photo_pdf_rotate.png"), full_page=False)
+
             # ---------- 6) 3쪽 PDF — 쪽마다 사진 1장 → 3장 ----------
             reload_clean(page, base)
             page.set_input_files("#fileInput", PHOTO_PDF)
@@ -260,22 +352,22 @@ def main():
             check_true("폴백 안내 — 그림 없는 1쪽은 쪽 전체로", "그림 없는 1쪽은 쪽 전체로" in toast7, toast7)
             check_true("폴백 안내 — 개별 사진 1장", "PDF에서 개별 사진 1장을 꺼내" in toast7, toast7)
 
-            # ---------- 9) 34쪽 PDF — 30쪽(사진 30장)까지 + 생략 안내 ----------
+            # ---------- 9) 44쪽 PDF — 40쪽(사진 40장)까지 + 생략 안내 ----------
             reload_clean(page, base)
             page.set_input_files("#fileInput", MANY_PDF)
-            n8 = wait_count(page, "#photoPages .pcard-img img", 30, 180000)
+            n8 = wait_count(page, "#photoPages .pcard-img img", 40, 240000)
             page.wait_for_timeout(300)
-            check("34쪽 PDF → 30장까지만", n8, 30)
+            check("44쪽 PDF → 40장까지만", n8, 40)
             toast_many = toast_text(page)
             check_true("생략 안내 — 4쪽은 생략", "4쪽은 생략" in toast_many, toast_many)
-            check_true("34쪽 PDF — 개별 사진 30장", "PDF에서 개별 사진 30장을 꺼내" in toast_many, toast_many)
+            check_true("44쪽 PDF — 개별 사진 40장", "PDF에서 개별 사진 40장을 꺼내" in toast_many, toast_many)
             cnt_toast = page.evaluate("() => document.querySelectorAll('#photoPages .pcard-img').length")
-            check("생략 뒤 카드 수 그대로 30장", cnt_toast, 30)
+            check("생략 뒤 카드 수 그대로 40장", cnt_toast, 40)
             imgs8 = photo_imgs(page)
-            check_true("34쪽 PDF — 30장 모두 다른 그림", len(set(i["src"] for i in imgs8)) == 30,
+            check_true("44쪽 PDF — 40장 모두 다른 그림", len(set(i["src"] for i in imgs8)) == 40,
                        str(len(set(i["src"] for i in imgs8))))
             st8 = saved_state(page)
-            check("34쪽 PDF — 자동저장 사진 30장", len((st8 or {}).get("photos", [])), 30)
+            check("44쪽 PDF — 자동저장 사진 40장", len((st8 or {}).get("photos", [])), 40)
             ctx.close()
 
             # ---------- 10) 끌어다 놓기(drop)로 PDF ----------
