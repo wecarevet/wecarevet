@@ -2,7 +2,7 @@
 """검진서 사진 칸(PDF → 사진) 테스트용 PDF·그림을 만든다.
 
 - checkup_photos.pdf       : 눈 · 귀 · 치아 사진이 들어 있는 3쪽 PDF (쪽마다 큼직한 그림 1장 + 머리글)
-- checkup_photos_many.pdf  : 14쪽 PDF — 쪽마다 다른 그림. 한 PDF 에서 다루는 최대 쪽 수(12)와 생략 안내 확인용
+- checkup_photos_many.pdf  : 34쪽 PDF — 쪽마다 다른 그림. 한 PDF 에서 다루는 최대 쪽 수(30)와 생략 안내 확인용
 - checkup_photos_multi.pdf : 1쪽에 서로 다른 사진 3장 + 작은 로고(60x60) + 가는 구분선(400x32) + 작은 점그림(96x96)
                              → 내장 사진을 낱개로 꺼내되 작은 그림은 거르는지 확인용
 - checkup_photos_dup.pdf   : 2쪽에 같은 그림(귀)이 되풀이되는 PDF (로고 포함) → 중복 제거 확인용
@@ -128,12 +128,13 @@ def build_photo_pdf(tmpdir):
 
 
 def build_many_pdf(tmpdir):
+    total = 34
     doc = fitz.open()
-    for i in range(14):
+    for i in range(total):
         jpg = os.path.join(tmpdir, "variant_%02d.jpg" % i)
         draw_variant(jpg, i)
         page = doc.new_page(width=595, height=842)
-        page.insert_text((40, 40), "PHOTO %d / 14" % (i + 1), fontsize=12, fontname="hebo")
+        page.insert_text((40, 40), "PHOTO %d / %d" % (i + 1, total), fontsize=12, fontname="hebo")
         page.insert_image(fitz.Rect(40, 70, 555, 450), filename=jpg)
     doc.save(MANY_PDF, deflate=True)
     doc.close()

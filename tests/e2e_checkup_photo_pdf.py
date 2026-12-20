@@ -16,7 +16,7 @@
  7) 3쪽 PDF(쪽마다 사진 1장) → 사진 3장 (쪽마다 다른 그림)
  8) 같은 사진이 두 쪽에 되풀이되는 PDF → 겹치는 사진은 한 번만 (3장 + '겹치는 사진 1장은 한 번만')
  9) 글자·도형만 있는 쪽은 쪽 전체를 그림으로 폴백 (1쪽 폴백 + 1쪽 개별 사진)
-10) 14쪽 PDF(쪽마다 다른 그림) → 최대 12쪽까지 넣고 '2쪽은 생략' 안내
+10) 34쪽 PDF(쪽마다 다른 그림) → 최대 30쪽(사진 30장)까지 넣고 ‘4쪽은 생략’ 안내
 11) 콘솔 오류 없음
 """
 import base64
@@ -260,20 +260,22 @@ def main():
             check_true("폴백 안내 — 그림 없는 1쪽은 쪽 전체로", "그림 없는 1쪽은 쪽 전체로" in toast7, toast7)
             check_true("폴백 안내 — 개별 사진 1장", "PDF에서 개별 사진 1장을 꺼내" in toast7, toast7)
 
-            # ---------- 9) 14쪽 PDF — 12쪽까지 + 생략 안내 ----------
+            # ---------- 9) 34쪽 PDF — 30쪽(사진 30장)까지 + 생략 안내 ----------
             reload_clean(page, base)
             page.set_input_files("#fileInput", MANY_PDF)
-            n8 = wait_count(page, "#photoPages .pcard-img img", 12, 120000)
+            n8 = wait_count(page, "#photoPages .pcard-img img", 30, 180000)
             page.wait_for_timeout(300)
-            check("14쪽 PDF → 12장까지만", n8, 12)
+            check("34쪽 PDF → 30장까지만", n8, 30)
             toast_many = toast_text(page)
-            check_true("생략 안내 — 2쪽은 생략", "2쪽은 생략" in toast_many, toast_many)
-            check_true("14쪽 PDF — 개별 사진 12장", "PDF에서 개별 사진 12장을 꺼내" in toast_many, toast_many)
+            check_true("생략 안내 — 4쪽은 생략", "4쪽은 생략" in toast_many, toast_many)
+            check_true("34쪽 PDF — 개별 사진 30장", "PDF에서 개별 사진 30장을 꺼내" in toast_many, toast_many)
             cnt_toast = page.evaluate("() => document.querySelectorAll('#photoPages .pcard-img').length")
-            check("생략 뒤 카드 수 그대로 12장", cnt_toast, 12)
+            check("생략 뒤 카드 수 그대로 30장", cnt_toast, 30)
             imgs8 = photo_imgs(page)
-            check_true("14쪽 PDF — 12장 모두 다른 그림", len(set(i["src"] for i in imgs8)) == 12,
+            check_true("34쪽 PDF — 30장 모두 다른 그림", len(set(i["src"] for i in imgs8)) == 30,
                        str(len(set(i["src"] for i in imgs8))))
+            st8 = saved_state(page)
+            check("34쪽 PDF — 자동저장 사진 30장", len((st8 or {}).get("photos", [])), 30)
             ctx.close()
 
             # ---------- 10) 끌어다 놓기(drop)로 PDF ----------

@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261220-3';
+window.CHECKUP_BUILD_VERSION = '20261220-4';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -880,7 +880,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><span id="cloudBarText">☁️ 클라우드 미연결</span></button>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261220-3</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261220-4</span></div>
 </div>
 
 <dialog class="wc-compose screen-only no-print" id="macroDialog" aria-labelledby="macroTitle">
@@ -1697,7 +1697,7 @@ function payloadWork(p){
   var keys = Object.keys(f);
   for(var i=0;i<keys.length;i++){
     var k = keys[i], v = f[k];
-    if(k === 'issue_y') continue;
+    if(k === 'issue_y' || k === 'issue_m' || k === 'issue_d') continue;
     if(k.indexOf('chip_') === 0){ if(String(v) !== chipDefault(k.slice(5))) return true; continue; }
     if(CK_KEYS.indexOf(k) >= 0){ if(!!v !== ckOnDefault(k)) return true; continue; }
     if(typeof v === 'number'){ if(v) return true; continue; }
@@ -2410,8 +2410,8 @@ function shrinkImage(file, maxSide, quality){
    · 로고·아이콘처럼 작은 그림은 건너뛰고, 같은 PDF 안에 되풀이되는 같은 그림은 한 번만 넣는다.
    · 내장 사진이 하나도 없는 쪽(글자·도형만)은 그 쪽 전체를 그려 대신 넣는다.
    (PDF 엔진은 필요할 때만 받는다) */
-var PDF_PHOTO_MAX_PAGES = 12;     /* 한 PDF 에서 살펴볼 최대 쪽 수 */
-var PDF_PHOTO_MAX_PHOTOS = 12;    /* 한 PDF 에서 꺼내 넣는 최대 사진 수 */
+var PDF_PHOTO_MAX_PAGES = 30;     /* 한 PDF 에서 살펴볼 최대 쪽 수 (사진 30장까지) */
+var PDF_PHOTO_MAX_PHOTOS = 30;    /* 한 PDF 에서 꺼내 넣는 최대 사진 수 (사진 30장까지) */
 var PDF_PHOTO_SCALE = 2;          /* 내장 사진이 없어 쪽 전체를 그릴 때의 배율 — 결과는 일반 사진과 같은 최대 변 길이로 줄인다 */
 var PDF_PHOTO_MIN_SIDE = 80;      /* 가로·세로가 이보다 작은 내장 그림은 로고·아이콘으로 보고 건너뛴다 */
 var PDF_PHOTO_MIN_AREA = 10000;   /* 너비×높이가 이보다 작아도 건너뛴다 */
@@ -3521,7 +3521,7 @@ function hasWork(){
   var els = $$('[data-k]');
   for(var i=0;i<els.length;i++){
     var el = els[i], k = el.getAttribute('data-k');
-    if(k === 'issue_y') continue;
+    if(k === 'issue_y' || k === 'issue_m' || k === 'issue_d') continue;
     if(el.type === 'checkbox'){ if(el.checked !== ckOnDefault(k)) return true; continue; }
     var v = el.isContentEditable ? el.innerText : el.value;
     if(String(v == null ? '' : v).trim() !== fieldDefault(k)) return true;
@@ -6056,22 +6056,23 @@ else tempBootSoon();
      patient_id 는 비우고, data_url·thumb_url·storage_path 도 비워 EMR 사진함·자료 보관함
      필터(dataUrl||thumbUrl||storagePath)에 걸리지 않게 한다.
    · 행 id 는 '환자이름|검진일' 해시로 정해, 어느 기기에서 저장해도 같은 행을 덮어쓴다.
-   · 사진은 올릴 때만 긴 변 800px → 640px → 480px JPEG 로 단계별로 다시 줄여 담는다(이 기기 원본은
+   · 사진은 올릴 때만 긴 변 800px → 640px → 480px → 380px JPEG 로 단계별로 다시 줄여 담는다(이 기기 원본은
      그대로). 그래도 행 상한(2.5MB)을 넘으면 그때만 사진을 빼고 글만 올린다. EMR 이 이 표를
      오프라인 캐시에 함께 담기 때문에 큰 사진을 그대로 올리면 EMR 캐시·회선 부담이 커진다.
    ====================================================================== */
 var CLOUD_LS = 'wecare-checkup-cloud-v1';
 var CLOUD_MIME = 'application/vnd.wecare.checkup-draft+json';
 var CLOUD_NAME = '건강검진 결과안내서 (작성기 임시저장)';
-/* 한 행 본문 상한(2.5MB) — 넘으면 사진을 더 줄여 재시도하고, 3차까지 넘으면 사진만 빼고 글만 올린다.
+/* 한 행 본문 상한(2.5MB) — 넘으면 사진을 더 줄여 재시도하고, 4차까지 넘으면 사진만 빼고 글만 올린다.
    (EMR 오프라인 캐시에 무리가 없는 선. 예전 1.5MB 상한에서는 사진 10장만 넘어도 통째로 빠졌다) */
 var CLOUD_CAP = 2560 * 1024;
-/* 단계별 자동 재압축 — 1차 800px·0.75 로 맞으면 끝, 넘으면 2차 640px·0.66, 그래도 넘으면 3차 480px·0.58.
-   사진 20장 이상도 대부분 3차 안에 들어가 사진이 빠지지 않고 클라우드에 저장된다. */
+/* 단계별 자동 재압축 — 1차 800px·0.75 로 맞으면 끝, 넘으면 2차 640px·0.66, 그래도 넘으면 3차 480px·0.58,
+   사진 30장처럼 많아 3차도 넘으면 4차 380px·0.52. 30장도 사진이 빠지지 않고 클라우드에 저장된다. */
 var CLOUD_STAGES = [
   { side: 800, q: 0.75 },
   { side: 640, q: 0.66 },
-  { side: 480, q: 0.58 }
+  { side: 480, q: 0.58 },
+  { side: 380, q: 0.52 }
 ];
 var cloudCfg = cloudReadCfg();
 var cloudRows = [];                     /* 마지막으로 받아 둔 클라우드 목록 */
@@ -6323,9 +6324,9 @@ function cloudPushRow(id, doc){
   });
 }
 /* 임시저장 한 건을 클라우드에 upsert
-   · 사진은 1차 800px·0.75 → 2차 640px·0.66 → 3차 480px·0.58 로 단계마다 원본에서 다시 줄여
-     CLOUD_CAP(2.5MB) 안에 들어오면 그 단계로 올린다 — 사진이 여러 장이어도 빠지지 않게.
-   · 3차까지 줄여도 넘거나 서버가 413 을 주면 그때만 사진만 빼고 다시(최후 안전장치) */
+   · 사진은 1차 800px·0.75 → 2차 640px·0.66 → 3차 480px·0.58 → 4차 380px·0.52 로 단계마다 원본에서 다시 줄여
+     CLOUD_CAP(2.5MB) 안에 들어오면 그 단계로 올린다 — 사진 30장이어도 빠지지 않게.
+   · 4차까지 줄여도 넘거나 서버가 413 을 주면 그때만 사진만 빼고 다시(최후 안전장치) */
 function cloudPush(rec){
   if(!cloudReady() || !rec || !rec.payload) return Promise.resolve(null);
   var id = rec.cloudId || cloudDraftId(rec);
@@ -6336,7 +6337,7 @@ function cloudPush(rec){
              at: rec.at || Date.now(), photosSkipped: !!dropPhotos,
              payload: dropPhotos ? cloudSlimPayload(payload) : payload };
   }
-  /* 단계별 자동 재압축 — 3차까지 가도 넘으면 그 결과를 돌려주고 아래에서 사진만 뺀다 */
+  /* 단계별 자동 재압축 — 4차까지 가도 넘으면 그 결과를 돌려주고 아래에서 사진만 뺀다 */
   function fit(i){
     var st = CLOUD_STAGES[i];
     return cloudPhotoPayload(rec.payload, { side:st.side, q:st.q, force:(i > 0) }).then(function(payload){
@@ -6584,11 +6585,26 @@ doc.addEventListener('keydown', function(e){
 });
 
 /* ---------------- print ---------------- */
+/* 발행일(issue_y·issue_m·issue_d) → 오늘 날짜(한국 시간 KST).
+   기기 시간대와 상관없이 KST 로 계산한다(UTC+9). */
+function setIssueToday(){
+  var k = new Date(Date.now() + 9 * 3600 * 1000);
+  var y = String(k.getUTCFullYear());
+  var m = ('0' + (k.getUTCMonth() + 1)).slice(-2);
+  var d = ('0' + k.getUTCDate()).slice(-2);
+  var ey = $('[data-k="issue_y"]'), em = $('[data-k="issue_m"]'), ed = $('[data-k="issue_d"]');
+  if(ey) ey.value = y;
+  if(em) em.value = m;
+  if(ed) ed.value = d;
+  return { y:y, m:m, d:d };
+}
 function preparePrint(){
+  setIssueToday();            /* 인쇄·PDF 저장할 때마다 발행일을 오늘(KST)로 */
   layoutAll();
   fitPidInputs();
   // ensure page numbering excludes the empty photo page
   numberPages();
+  save();                     /* 바뀐 발행일까지 자동저장에 반영 */
 }
 $('#btnPrint').addEventListener('click', function(){
   var review = ASM_METRICS.filter(function(m){

@@ -17,8 +17,9 @@ Supabase Auth/PostgREST 는 Playwright route 로 가짜 서버를 세워 가로�
  8) 토큰 만료 → refresh_token 으로 자동 갱신(다시 로그인하지 않음)
  9) 사진이 커서 413 이 오면 사진만 빼고 다시 올린다
  9b) 사진이 여러 장일 때 단계별 자동 재압축 — 1차 800px·0.75 로 2.5MB 초과 → 2차 640px·0.66,
-     1·2차도 초과 → 3차 480px·0.58 로 줄여 photosSkipped 없이 사진 포함 저장 · 다른 기기에서
-     불러오면 사진까지 복원 · 3차까지 넘을 때만 사진만 빼고 저장
+     1·2차도 초과 → 3차 480px·0.58, 3차도 초과 → 4차 380px·0.52 로 줄여 photosSkipped 없이
+     사진 포함 저장 · 사진 30장(최대)도 4차에서 저장되고 다른 기기에서 불러오면 사진까지 복원 ·
+     4차까지 넘을 때만 사진만 빼고 저장
 10) 소스에 Supabase URL·anon key·이메일이 하드코딩되어 있지 않다 · 버전 일치
 """
 import base64
@@ -421,10 +422,10 @@ def main():
                        str(len(bigrow["memo"].encode("utf-8"))))
             check("큰 사진 — 1차 800px 로 줄어듦", img_size_from_data_url(cloud_src), (800, 600))
 
-            # ══════════ 9b. 사진 여러 장 — 단계별 자동 재압축(800 → 640 → 480px) ══════════
+            # ══════════ 9b. 사진 여러 장 — 단계별 자동 재압축(800 → 640 → 480 → 380px) ══════════
             check("클라우드 상한 — 2.5MB", page2.evaluate("() => window.__wcCloud.cap()"), 2560 * 1024)
-            check("클라우드 압축 단계 — 800/640/480", page2.evaluate("() => window.__wcCloud.stages()"),
-                  [{"side": 800, "q": 0.75}, {"side": 640, "q": 0.66}, {"side": 480, "q": 0.58}])
+            check("클라우드 압축 단계 — 800/640/480/380", page2.evaluate("() => window.__wcCloud.stages()"),
+                  [{"side": 800, "q": 0.75}, {"side": 640, "q": 0.66}, {"side": 480, "q": 0.58}, {"side": 380, "q": 0.52}])
 
             ctx3 = browser.new_context(viewport={"width": 1440, "height": 1000})
             page3 = ctx3.new_page()
@@ -444,7 +445,7 @@ def main():
             check_true("다사진 — 새 기기 로그인", wait_for(page3, lambda: page3.evaluate("() => window.__wcCloud.ready()")), "")
             page3.wait_for_timeout(400)
 
-            files = make_noise_jpegs(os.path.join(ROOT, "tests", ".tmp_img", "cloud_multi"), 22)
+            files = make_noise_jpegs(os.path.join(ROOT, "tests", ".tmp_img", "cloud_multi"), 30)
             page3.set_input_files("#fileInput", files[:12])
             check_true("사진 12장 — 올림", wait_for(page3, lambda: page3.evaluate(
                 "() => document.querySelectorAll('#photoPages .pcard-img img').length") == 12, 30.0),
@@ -503,6 +504,63 @@ def main():
             page3.screenshot(path=os.path.join(ROOT, "tests", "shots", "checkup_cloud_multi_photos.png"))
             page3.click("#tmpClose")
 
+            # 30장(최대) — 1·2차(800/640px)는 2.5MB 를 넘고 3차(480px)에서 사진 빠짐 없이 저장
+            page3.set_input_files("#fileInput", files[22:30])
+            check_true("사진 30장 — 늘림", wait_for(page3, lambda: page3.evaluate(
+                "() => document.querySelectorAll('#photoPages .pcard-img img').length") == 30, 60.0),
+                       str(page3.evaluate("() => document.querySelectorAll('#photoPages .pcard-img img').length")))
+            page3.fill('[data-k="pt_name"]', "최대사진")
+            page3.fill('[data-k="pt_date"]', "2026. 12. 20.")
+            n2b = len(post_calls())
+            page3.click("#btnTempSave")
+            check_true("사진 30장(1·2차 초과) — 클라우드 POST", wait_for(page3, lambda: len(post_calls()) >= n2b + 1, 180.0),
+                       str(len(post_calls()) - n2b))
+            page3.wait_for_timeout(800)
+            r2b = json.loads(post_calls()[-1]["body"])
+            r2b = r2b[0] if isinstance(r2b, list) else r2b
+            d2b = json.loads(r2b["memo"])
+            p2b = d2b["payload"]
+            check("사진 30장(1·2차 초과) — photosSkipped 없음", bool(d2b.get("photosSkipped")), False)
+            check("사진 30장(1·2차 초과) — 사진 30장 모두 포함", len(p2b.get("photos") or []), 30)
+            check_true("사진 30장(1·2차 초과) — 모두 data:image",
+                       all(str(ph.get("src", "")).startswith("data:image/") for ph in p2b.get("photos") or []), "")
+            check_true("사진 30장(1·2차 초과) — 본문 2.5MB 이하 (%d bytes)" % len(r2b["memo"].encode("utf-8")),
+                       len(r2b["memo"].encode("utf-8")) <= 2560 * 1024,
+                       str(len(r2b["memo"].encode("utf-8"))))
+            check("사진 30장(1·2차 초과) — 3차 480px 로 줄여 저장", img_size_from_data_url(p2b["photos"][0]["src"]), (480, 360))
+            check_true("사진 30장(1·2차 초과) — 정상 저장 안내",
+                       "클라우드에 저장" in page3.inner_text("#toast") and "이 기기에만" not in page3.inner_text("#toast"),
+                       page3.inner_text("#toast"))
+            page3.click("#btnTempList")
+            page3.wait_for_selector("#tmpPanel .arc-row", timeout=10000)
+            page3.wait_for_timeout(500)
+            list_txt2 = page3.inner_text("#tmpPanel")
+            check_true("사진 30장 — 목록에 사진 30장·미포함 아님", "최대사진" in list_txt2 and "사진 30장" in list_txt2
+                       and "사진 미포함" not in list_txt2, list_txt2[-240:].replace("\n", " "))
+            page3.click("#tmpClose")
+
+            # 30장 + 긴 소견 글 — 3차(480px)로는 2.5MB 를 넘고 4차(380px·0.52)에서 사진 빠짐 없이 저장
+            page3.fill('[data-k="op"]', "A" * 1400000)
+            page3.fill('[data-k="pt_name"]', "삼십장글")
+            page3.fill('[data-k="pt_date"]', "2026. 12. 21.")
+            n2c = len(post_calls())
+            page3.click("#btnTempSave")
+            check_true("사진 30장+긴 글(4차) — 클라우드 POST", wait_for(page3, lambda: len(post_calls()) >= n2c + 1, 180.0),
+                       str(len(post_calls()) - n2c))
+            page3.wait_for_timeout(800)
+            r2c = json.loads(post_calls()[-1]["body"])
+            r2c = r2c[0] if isinstance(r2c, list) else r2c
+            d2c = json.loads(r2c["memo"])
+            p2c = d2c["payload"]
+            check("사진 30장+긴 글(4차) — photosSkipped 없음", bool(d2c.get("photosSkipped")), False)
+            check("사진 30장+긴 글(4차) — 사진 30장 모두 포함", len(p2c.get("photos") or []), 30)
+            check_true("사진 30장+긴 글(4차) — 본문 2.5MB 이하 (%d bytes)" % len(r2c["memo"].encode("utf-8")),
+                       len(r2c["memo"].encode("utf-8")) <= 2560 * 1024, str(len(r2c["memo"].encode("utf-8"))))
+            check("사진 30장+긴 글(4차) — 4차 380px 로 줄여 저장", img_size_from_data_url(p2c["photos"][0]["src"]), (380, 285))
+            check_true("사진 30장+긴 글(4차) — 정상 저장 안내",
+                       "클라우드에 저장" in page3.inner_text("#toast") and "이 기기에만" not in page3.inner_text("#toast"),
+                       page3.inner_text("#toast"))
+
             # 다른 기기에서 불러오면 사진까지 그대로 복원된다
             ctx4 = browser.new_context(viewport={"width": 673, "height": 900})
             page4 = ctx4.new_page()
@@ -535,6 +593,21 @@ def main():
             check("사진 복원 기기 — 사진은 640px 사본", page4.evaluate(
                 "() => { const im = document.querySelector('#photoPages .pcard-img img'); return im ? [im.naturalWidth, im.naturalHeight] : null; }"),
                   [640, 480])
+            # 사진 30장(최대) 초안도 그대로 복원 — 4차 380px 사본
+            page4.click("#btnTempList")
+            page4.wait_for_selector("#tmpPanel .arc-row", timeout=10000)
+            page4.wait_for_timeout(400)
+            row30 = page4.locator("#tmpPanel .arc-row", has_text="최대사진").first.inner_text()
+            check_true("사진 복원 기기 — 목록에 사진 30장", "사진 30장" in row30 and "사진 미포함" not in row30,
+                       row30.replace("\n", " "))
+            page4.locator("#tmpPanel .arc-row", has_text="최대사진").first.locator('button[data-act="load"]').click()
+            check_true("사진 복원 기기 — 불러오면 사진 30장", wait_for(page4, lambda: page4.evaluate(
+                "() => document.querySelectorAll('#photoPages .pcard-img img').length") == 30, 20.0),
+                       str(page4.evaluate("() => document.querySelectorAll('#photoPages .pcard-img img').length")))
+            page4.wait_for_timeout(500)
+            check("사진 복원 기기 — 30장은 480px 사본", page4.evaluate(
+                "() => { const im = document.querySelector('#photoPages .pcard-img img'); return im ? [im.naturalWidth, im.naturalHeight] : null; }"),
+                  [480, 360])
             ctx4.close()
             ctx3.close()
 
@@ -562,25 +635,25 @@ def main():
             check("413 — 본문(payload)은 남음", last_doc["payload"]["fields"].get("pt_name"), "보리")
             check_true("413 — 안내 문구", "사진은 용량이 커서" in page2.inner_text("#toast"), page2.inner_text("#toast"))
 
-            # ══════════ 9c. 3차까지 줄여도 상한 초과 → 최후 안전장치로 사진만 빼고 저장 ══════════
-            # 큰 글로 본문 자체가 2.5MB 를 넘게 만들어 3차(480px) 뒤에도 넘는 상황을 만든다
+            # ══════════ 9c. 4차까지 줄여도 상한 초과 → 최후 안전장치로 사진만 빼고 저장 ══════════
+            # 큰 글로 본문 자체가 2.5MB 를 넘게 만들어 4차(380px) 뒤에도 넘는 상황을 만든다
             page2.fill('[data-k="op"]', "A" * 2700000)
             page2.fill('[data-k="pt_name"]', "용량초과")
             page2.fill('[data-k="pt_date"]', "2026. 12. 19.")
             n3 = len(post_calls())
             page2.click("#btnTempSave")
-            check_true("3차 초과 — 클라우드 POST", wait_for(page2, lambda: len(post_calls()) >= n3 + 1, 60.0),
+            check_true("4차 초과 — 클라우드 POST", wait_for(page2, lambda: len(post_calls()) >= n3 + 1, 60.0),
                        str(len(post_calls()) - n3))
             page2.wait_for_timeout(800)
             r3 = json.loads(post_calls()[-1]["body"])
             r3 = r3[0] if isinstance(r3, list) else r3
             d3 = json.loads(r3["memo"])
-            check("3차 초과 — photosSkipped 표시", bool(d3.get("photosSkipped")), True)
-            check("3차 초과 — 사진만 빠짐", d3["payload"].get("photos"), [])
-            check("3차 초과 — 글은 남음", d3["payload"]["fields"].get("pt_name"), "용량초과")
-            check_true("3차 초과 — 글 원문 보존", len(d3["payload"]["fields"].get("op", "")) == 2700000,
+            check("4차 초과 — photosSkipped 표시", bool(d3.get("photosSkipped")), True)
+            check("4차 초과 — 사진만 빠짐", d3["payload"].get("photos"), [])
+            check("4차 초과 — 글은 남음", d3["payload"]["fields"].get("pt_name"), "용량초과")
+            check_true("4차 초과 — 글 원문 보존", len(d3["payload"]["fields"].get("op", "")) == 2700000,
                        str(len(d3["payload"]["fields"].get("op", ""))))
-            check_true("3차 초과 — 안내 문구", "사진은 용량이 커서" in page2.inner_text("#toast"), page2.inner_text("#toast"))
+            check_true("4차 초과 — 안내 문구", "사진은 용량이 커서" in page2.inner_text("#toast"), page2.inner_text("#toast"))
 
             # ══════════ 10. 연결 해제 ══════════
             open_cloud(page2)

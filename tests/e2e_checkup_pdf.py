@@ -8,14 +8,18 @@
  1) 글자 PDF 업로드 → pdf.js 글자 추출 → 15개 항목 판정 → 환자 기본정보(이름·품종·성별·나이·검사일)까지 함께 채움 → 04·05 반영
  2) 스캔 PDF 업로드 → 캔버스 렌더 + Tesseract OCR → 항목 판정 → 04·05 반영
  3) 인쇄물(PDF)에 '면허' 표시가 남지 않음
+ 3b) 발행일 자동 — 인쇄/PDF 저장 직전(beforeprint·🖨 인쇄 버튼)에 발행일이 오늘 날짜(KST)로
+     바뀌고 자동저장에 반영되며 인쇄 PDF에도 오늘 발행일이 찍힌다
  4) 내려받은 편집기(로컬 파일, file://)에서도 PDF 인식이 도는지
  5) 이미 입력된 칸이 있으면 검사지 값 대신 빈 칸만 채우고, '덮어쓰기'를 고르면 바뀐다
 """
 import json
 import os
+import re
 import sys
 import threading
 import time
+from datetime import datetime, timedelta, timezone
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -238,6 +242,66 @@ def run(playwright, mobile=False):
     doc.close()
     check_true("인쇄 PDF — 면허 문구 없음", "면허" not in printed, printed[:120].replace("\n", " "))
     check_true("인쇄 PDF — 서명 줄 있음", "수의사" in printed, printed[:120].replace("\n", " "))
+
+    # ---------- 3b) 발행일 — 인쇄·PDF 저장 직전에 오늘 날짜(KST)로 자동 ----------
+    def issue_vals():
+        return page.evaluate("() => ['issue_y','issue_m','issue_d'].map(k => { const el = document.querySelector('[data-k=\"' + k + '\"]'); return el ? el.value : null; })")
+
+    def kst_today():
+        t = datetime.now(timezone(timedelta(hours=9)))
+        return [t.strftime("%Y"), t.strftime("%m"), t.strftime("%d")]
+
+    exp_a = kst_today()
+    page.fill('[data-k="issue_y"]', "2020")
+    page.fill('[data-k="issue_m"]', "01")
+    page.fill('[data-k="issue_d"]', "02")
+    check("발행일 — 인쇄 전에는 입력한 날짜 그대로", issue_vals(), ["2020", "01", "02"])
+    page.evaluate("() => window.dispatchEvent(new Event('beforeprint'))")
+    page.wait_for_timeout(200)
+    got_bp = issue_vals()
+    exp_b = kst_today()
+    check_true("발행일 — beforeprint(Ctrl+P) 때 오늘(KST)로", got_bp == exp_a or got_bp == exp_b,
+               "got=%s exp=%s/%s" % (got_bp, exp_a, exp_b))
+    saved_bp = page.evaluate("() => (JSON.parse(localStorage.getItem('wecare-checkup-editor-v1') || '{}').fields) || {}")
+    check("발행일 — 자동저장에도 오늘(KST) 반영",
+          [saved_bp.get("issue_y"), saved_bp.get("issue_m"), saved_bp.get("issue_d")], got_bp)
+
+    page.fill('[data-k="issue_y"]', "2019")
+    page.fill('[data-k="issue_m"]', "07")
+    page.fill('[data-k="issue_d"]', "09")
+    page.evaluate("() => { window.__printed = 0; window.print = function(){ window.__printed++; }; }")
+    def _accept_dialog(d):
+        d.accept()
+    page.on("dialog", _accept_dialog)
+    page.click("#btnPrint")
+    page.wait_for_timeout(350)
+    page.remove_listener("dialog", _accept_dialog)
+    got_btn = issue_vals()
+    exp_c = kst_today()
+    check_true("발행일 — 🖨 인쇄 버튼 클릭 때 오늘(KST)로", got_btn == exp_b or got_btn == exp_c,
+               "got=%s exp=%s/%s" % (got_btn, exp_b, exp_c))
+    check("인쇄 버튼 — window.print 호출", page.evaluate("() => window.__printed"), 1)
+    saved_btn = page.evaluate("() => (JSON.parse(localStorage.getItem('wecare-checkup-editor-v1') || '{}').fields) || {}")
+    check("발행일 — 버튼 인쇄 뒤 자동저장에도 오늘(KST)",
+          [saved_btn.get("issue_y"), saved_btn.get("issue_m"), saved_btn.get("issue_d")], got_btn)
+
+    page.emulate_media(media="print")
+    pdf_bytes2 = page.pdf(format="A4", print_background=True)
+    page.emulate_media(media="screen")
+    tmp_pdf2 = os.path.join(SHOTS, "checkup_print_issue_today.pdf")
+    with open(tmp_pdf2, "wb") as f:
+        f.write(pdf_bytes2)
+    doc2 = fitz.open(tmp_pdf2)
+    printed2 = "\n".join(pg.get_text() for pg in doc2)
+    doc2.close()
+
+    def date_in(txt, ymd):
+        pat = r"%s\s*년\s*0*%d\s*월\s*0*%d\s*일" % (ymd[0], int(ymd[1]), int(ymd[2]))
+        return bool(re.search(pat, txt))
+
+    check_true("인쇄 PDF — 오늘(KST) 발행일이 찍힘",
+               any(date_in(printed2, d) for d in (exp_a, exp_b, got_btn, exp_c)),
+               printed2[-200:].replace("\n", " | "))
 
     # ---------- 2) 스캔 PDF ----------
     if DO_OCR:
