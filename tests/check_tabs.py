@@ -8,7 +8,7 @@ EXE = '/workspace/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headl
 ROOT = pathlib.Path('/workspace/work/wc')
 
 CASES = {
-    'stocks.html': ['board', 'port', 'etf', 'backtest', 'fire'],
+    'stocks.html': ['board', 'port', 'etf', 'backtest', 'fire', 'rebal'],
     'md-meta.html': ['tier', 'decks', 'calc', 'ban', 'news', 'memo'],
     'life.html': ['tax', 'car', 'life'],
 }

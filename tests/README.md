@@ -1,5 +1,6 @@
 # tests — 검진서 작성기 자동 검사
 
+    python3 tests/e2e_stocks_rebalance.py     # stocks 리밸런싱·배당 캘린더 · PC/모바일 (144항목)
     python3 tests/e2e_checkup_version.py     # 접속 시 자동 최신버전 갱신 (19항목)
     python3 tests/e2e_checkup_inline_buttons.py
     python3 tests/e2e_checkup_automation.py
@@ -157,3 +158,15 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 - `tests/e2e_checkup_cloud.py` 가 Auth/PostgREST 를 목킹해 연결·저장·다른 기기 복원·삭제·
   갱신·단계별 재압축(사진 12장 640px · 사진 22장 480px · 사진 40장 480px · 사진 40장+긴 글 380px · 사진 40장+더 긴 글 320px) · 5차까지 넘을 때 사진 제외 ·
   40장 초안의 다른 기기 복원 · 413 재전송 · 소스 감사까지 확인한다(실제 Supabase 로는 아무 것도 보내지 않는다).
+
+## 📈 stocks.html — 🎯 리밸런싱 · 📅 배당 캘린더 (2026-12-20)
+
+- `stocks.html` 6번째 탭 `tab-rebal`(`#rebal`). 상태는 `localStorage['wcv.stocks.rebalance.v1']`
+  `{fx, cash(만원), mode:'buy'|'both', divTax, rows:[{ticker,name,cur,qty,px,target,yld,dps,cycle,divMode}]}` 에만 저장한다(계좌번호·개인정보 없음).
+- 리밸런싱: 평가금액 = 수량×현재가(USD는 환율 환산). **매수만** 모드는 부족분(deficit) 비율로 추가 투자금을 배분하고,
+  **매도 포함** 모드는 투자 후 총액×(목표/목표합계)에 맞춰 매수·매도 금액과 주수를 계산한다. 목표 합계가 100%가 아니면 100%로 정규화.
+- 배당 캘린더: 종목별 `yld`(연 배당률)와 `dps`(연 주당 배당금)는 서로 자동 환산(가격 있으면 `dps = px×yld/100`).
+  주기(`monthly·q1·q2·q3·semi1·semi4·annual12·annual1·none`)의 지급월에 연 배당을 균등 분배. 세율 기본 15.4%(참고).
+- 대표 프리셋 8종(SCHD·QQQM·JEPI·JEPQ·TLT·O·458730·458760), `💼 내 보유 종목 불러오기`는 시세 보드(`wcv.stocks.v2`) 보유 종목에서 가져온다.
+- 검증: `python3 tests/e2e_stocks_rebalance.py` (PC 1440×900 · 모바일 390×844, 144항목). `tests/check_tabs.py` 탭 목록에 `rebal` 포함.
+- `stocks.html` 의 데이터 블록(`/*STOCKS_DATA_START*/…`)만 갱신하는 `scripts/stocks/update_stocks.py` 는 이 영역을 건드리지 않는다.
