@@ -13,6 +13,9 @@
  3c) 빈 종합 소견 숨김 — 종합 소견 글(data-k="op")이 비어 있으면 인쇄/PDF에서 04 종합 소견 머리말·빈 칸을
      숨기고(편집 화면 입력 칸은 그대로) 혈액검사 표·사진·설명이 남아 있으면 그대로 출력 ·
      글·표·안내문·사진·설명이 모두 비면 04 자체를 인쇄에서 뺀다 · 글이 있으면 정상 출력
+ 3d) 인쇄/PDF 기본 파일명 — 환자 이름을 넣고 beforeprint(또는 🖨 인쇄 버튼) 때 document.title 이
+     '{애기이름} 위케어건강검진보고서' 로 바뀌고(금지 문자 제거 · 빈 이름이면 '위케어건강검진보고서'),
+     afterprint(또는 안전 타이머) 뒤에는 원래 <title> 로 복구된다 · JSON 저장 파일명에도 이름이 들어간다
  4) 내려받은 편집기(로컬 파일, file://)에서도 PDF 인식이 도는지
  5) 이미 입력된 칸이 있으면 검사지 값 대신 빈 칸만 채우고, '덮어쓰기'를 고르면 바뀐다
 """
@@ -375,6 +378,68 @@ def run(playwright, mobile=False):
     check_true("beforeprint 뒤 인쇄 — 빈 04 여전히 숨김",
                "종합 소견" not in txt_bp and "ASSESSMENT" not in txt_bp.replace(" ", ""),
                txt_bp[:160].replace("\n", " | "))
+
+    # ---------- 3d) 인쇄/PDF 기본 파일명 — '{애기이름} 위케어건강검진보고서' ----------
+    ORIG_TITLE = "위케어동물의료센터 건강검진 결과안내서 — 작성기"
+    # 3b·3c 에서 beforeprint 를 쏴 둔 상태 → afterprint 로 원래 제목이 돌아오는지부터 본다
+    page.evaluate("() => window.dispatchEvent(new Event('afterprint'))")
+    page.wait_for_timeout(100)
+    check("PDF 파일명 — 탭 제목 원래대로 복구", page.title(), ORIG_TITLE)
+
+    page.fill('[data-k="pt_name"]', "몽치")
+    page.evaluate("() => window.dispatchEvent(new Event('beforeprint'))")
+    page.wait_for_timeout(100)
+    check("PDF 파일명 — beforeprint 때 '{애기이름} 위케어건강검진보고서'",
+          page.title(), "몽치 위케어건강검진보고서")
+    page.evaluate("() => window.dispatchEvent(new Event('afterprint'))")
+    page.wait_for_timeout(100)
+    check("PDF 파일명 — afterprint 뒤 원래 제목 복구", page.title(), ORIG_TITLE)
+
+    page.fill('[data-k="pt_name"]', '초코\\/콩:이*?"<>|')
+    page.evaluate("() => window.dispatchEvent(new Event('beforeprint'))")
+    page.wait_for_timeout(100)
+    check("PDF 파일명 — 금지 문자(\\ / : * ? \" < > |)만 걷어냄",
+          page.title(), "초코콩이 위케어건강검진보고서")
+    page.evaluate("() => window.dispatchEvent(new Event('afterprint'))")
+    page.wait_for_timeout(100)
+
+    page.fill('[data-k="pt_name"]', "   ")
+    page.evaluate("() => window.dispatchEvent(new Event('beforeprint'))")
+    page.wait_for_timeout(100)
+    check("PDF 파일명 — 빈 이름이면 '위케어건강검진보고서'", page.title(), "위케어건강검진보고서")
+    page.evaluate("() => window.dispatchEvent(new Event('afterprint'))")
+    page.wait_for_timeout(100)
+    check("PDF 파일명 — 빈 이름 뒤에도 원래 제목 복구", page.title(), ORIG_TITLE)
+
+    # 🖨 인쇄 버튼 경로 — preparePrint 가 제목을 바꾸고 window.print 를 부른다
+    page.fill('[data-k="pt_name"]', "몽치")
+    page.evaluate("() => { window.__printed = 0; window.print = function(){ window.__printed++; }; }")
+    page.on("dialog", _accept_dialog)
+    page.click("#btnPrint")
+    page.wait_for_timeout(300)
+    check("PDF 파일명 — 🖨 인쇄 버튼 클릭 때 제목 변경", page.title(), "몽치 위케어건강검진보고서")
+    check("PDF 파일명 — 인쇄 버튼이 window.print 호출", page.evaluate("() => window.__printed"), 1)
+    page.evaluate("() => window.dispatchEvent(new Event('afterprint'))")
+    page.wait_for_timeout(100)
+    check("PDF 파일명 — 인쇄 대화상자가 닫히면(afterprint) 원래 제목 복구", page.title(), ORIG_TITLE)
+
+    # afterprint 가 오지 않는 환경 — 안전 타이머(1.5초)로 제목을 되돌린다
+    page.click("#btnPrint")
+    page.wait_for_timeout(300)
+    check("PDF 파일명 — 안전 타이머 전에는 제목 유지", page.title(), "몽치 위케어건강검진보고서")
+    page.remove_listener("dialog", _accept_dialog)
+    page.wait_for_timeout(1600)
+    check("PDF 파일명 — afterprint 없이도 안전 타이머로 제목 복구", page.title(), ORIG_TITLE)
+
+    # 다른 내보내기(JSON 파일 저장) — 파일명에 애기 이름이 들어간다
+    page.click("#btnMore")
+    page.wait_for_timeout(200)
+    with page.expect_download() as dl:
+        page.click("#btnSaveFile")
+    jname = dl.value.suggested_filename
+    page.keyboard.press("Escape")
+    check_true("다른 내보내기 — JSON 파일명에도 애기 이름",
+               jname.startswith("건강검진_몽치_") and jname.endswith(".json"), jname)
 
     # ---------- 2) 스캔 PDF ----------
     if DO_OCR:

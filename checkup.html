@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261220-5';
+window.CHECKUP_BUILD_VERSION = '20261220-6';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -886,7 +886,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><span id="cloudBarText">☁️ 클라우드 미연결</span></button>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261220-5</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261220-6</span></div>
 </div>
 
 <dialog class="wc-compose screen-only no-print" id="macroDialog" aria-labelledby="macroTitle">
@@ -6725,8 +6725,26 @@ function setIssueToday(){
   if(ed) ed.value = d;
   return { y:y, m:m, d:d };
 }
+/* 인쇄/PDF 저장 기본 파일명 — 브라우저는 인쇄 대화상자의 파일 이름으로 탭 제목(document.title)을 쓴다.
+   '{애기이름} 위케어건강검진보고서' 로 바꿔 두고, 인쇄 대화상자가 닫히면(afterprint·안전 타이머) 원래 제목으로 되돌린다.
+   애기 이름이 비어 있으면 '위케어건강검진보고서'. 파일명 금지 문자(\ / : * ? " < > |)는 safeName 으로 걷어낸다. */
+var PRINT_TITLE_BASE = '위케어건강검진보고서';
+var ORIGINAL_TITLE = document.title;
+var titleRestoreTimer = null;
+function printTitleName(){ return safeName(currentName()); }
+function setPrintTitle(){
+  if(titleRestoreTimer){ clearTimeout(titleRestoreTimer); titleRestoreTimer = null; }
+  var nm = printTitleName();
+  document.title = nm ? (nm + ' ' + PRINT_TITLE_BASE) : PRINT_TITLE_BASE;
+}
+function restorePrintTitle(){
+  if(titleRestoreTimer){ clearTimeout(titleRestoreTimer); titleRestoreTimer = null; }
+  document.title = ORIGINAL_TITLE;
+}
+window.addEventListener('afterprint', restorePrintTitle);
 function preparePrint(){
   setIssueToday();            /* 인쇄·PDF 저장할 때마다 발행일을 오늘(KST)로 */
+  setPrintTitle();            /* PDF 기본 파일명 = '{애기이름} 위케어건강검진보고서' */
   markPrintEmpty();
   layoutAll();
   fitPidInputs();
@@ -6743,7 +6761,16 @@ $('#btnPrint').addEventListener('click', function(){
   if((asmField('temp') === '39' || asmField('bp') === '125' || !asmField('hr') || !asmField('rr')) &&
      !window.confirm('기본값(체온 39℃, 혈압 125) 또는 빈 심박수·호흡수가 있습니다. 실제 측정값과 정상 판정을 확인하셨나요?')) return;
   preparePrint();
-  setTimeout(function(){ window.print(); }, 80);
+  setTimeout(function(){
+    try{ window.print(); }
+    finally{
+      /* afterprint 가 오지 않는 환경 대비 — 인쇄 대화상자가 닫힌 뒤 제목을 원래대로 되돌리는 안전 타이머 */
+      if(document.title !== ORIGINAL_TITLE){
+        if(titleRestoreTimer) clearTimeout(titleRestoreTimer);
+        titleRestoreTimer = setTimeout(restorePrintTitle, 1500);
+      }
+    }
+  }, 80);
 });
 window.addEventListener('beforeprint', preparePrint);
 

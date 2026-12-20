@@ -124,6 +124,16 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 - `markPrintEmpty()` 가 `#doc` 에 `op-empty`·`assess-empty` 클래스를 붙이고(`layoutFlowCore()`·`save()` 때마다),
   `tests/e2e_checkup_pdf.py`(3c 절)·`tests/e2e_checkup_inline_buttons.py` 가 동작을 확인한다.
 
+## 🖨 인쇄/PDF 기본 파일명 — `{애기이름} 위케어건강검진보고서` (2026-12-20 · v20261220-6)
+
+- 브라우저 인쇄 대화상자의 PDF 파일 이름은 탭 제목(`document.title`)에서 온다. `preparePrint()` 가 환자 이름 칸(`data-k="pt_name"`)을
+  읽어 파일명 금지 문자(`\ / : * ? " < > |` · 제어문자)를 걷어낸 뒤(최대 40자, JSON 저장과 같은 `safeName()`),
+  `document.title = '{애기이름} 위케어건강검진보고서'` 로 바꾼다. 이름이 비면 `위케어건강검진보고서`.
+- 🖨 인쇄/PDF 버튼과 Ctrl+P(`beforeprint`)가 같은 `preparePrint()` 를 지나며, `afterprint` 가 오면 원래 `<title>`
+  (`위케어동물의료센터 건강검진 결과안내서 — 작성기`)로 되돌린다. `afterprint` 가 오지 않는 환경을 위해 인쇄 버튼 뒤 1.5초 안전 타이머도 둔다.
+- 다른 내보내기(💾 파일로 저장 · 임시저장 내보내기 `.json`)는 원래부터 `건강검진_{이름}_{날짜}.json` 으로 이름이 들어간다.
+- `tests/e2e_checkup_pdf.py`(3d 절)가 beforeprint·afterprint·인쇄 버튼·금지 문자·빈 이름·안전 타이머·JSON 파일명을 확인한다.
+
 ## 🗓 다음 건강검진 날짜 자동 (2026-12-14)
 
 - 나이 10세 미만 → 검진일 +1년, 10세 이상 → +6개월. 검진일이 없으면 오늘 기준.
