@@ -4,7 +4,7 @@
     python3 tests/e2e_checkup_inline_buttons.py
     python3 tests/e2e_checkup_automation.py
     python3 tests/e2e_checkup_pdf.py
-    python3 tests/e2e_checkup_photo_pdf.py  # 사진 칸 PDF → 사진 자동 변환 (검사 사진·04 사진·설명 블록·끌어다 놓기) (29항목)
+    python3 tests/e2e_checkup_photo_pdf.py  # 사진 칸 PDF → 내장 사진 낱개 추출 (로고 제외·중복 제거·쪽 전체 폴백·검사 사진·04 블록·끌어다 놓기) (45항목)
     python3 tests/e2e_checkup_cloud.py       # ☁️ 클라우드 임시저장 동기화 (71항목 · Supabase 목킹)
     python3 tests/e2e_checkup_lab_notes.py   # 🩸 전체 혈액검사 47종·보호자 설명·이상 안내문·ChatGPT 복사·다음 검진일·RETIC(%) (51항목)
     python3 tests/e2e_checkup_legacy_cp.py    # 🧹 05 옛 자동 5줄 자동 정리 · 플러스벳 검사지 날짜 반영 (33항목)
@@ -89,6 +89,20 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 - 표 아래 **이상 소견 · 보호자 안내** 는 참고 범위를 벗어난 항목만 `LAB_REFS[].hi/lo` 로 설명한다. 직접 고칠 수 있고
   **안내문 숨기기** 로 인쇄에서 뺀다. 05 보호자 체크사항에는 절대 넣지 않는다.
 - **📋 ChatGPT 설명용 복사** (모달·표 옆) — 환자 정보 + 이상 수치 + 요청 문장을 클립보드로. API 비용 0원(복사만).
+
+## 🖼 사진 칸 PDF → 내장 사진 낱개 추출 (2026-12-20 · v20261220-2)
+
+- PDF 를 넣으면 쪽 전체를 그리지 않고, PDF 안에 실제로 들어 있는 사진(내장 그림)을 `page.getOperatorList()` 의
+  그림 그리기 연산(`paintImageXObject`·`paintJpegXObject`·`paintImageXObjectRepeat`·`paintInlineImageXObject` 등)에서 찾아
+  `page.objs` / `page.commonObjs` (`g_` 로 시작하는 이름)의 그림 데이터(ImageBitmap 또는 픽셀 배열)를 canvas 에 그려
+  일반 사진과 같은 JPEG dataURL 로 만든다(최대 변 1200px, 04 블록은 1100px).
+- 거르는 그림: 가로·세로 80px 미만 또는 넓이 10,000px 미만(로고·아이콘·구분선).
+- 같은 PDF 안에서 되풀이되는 같은 그림(이름이 같거나 픽셀이 같음)은 한 번만 넣는다.
+- 내장 사진이 하나도 없는 쪽(글자·도형만)은 그 쪽만 전체를 그려 넣는다(쪽 전체 폴백).
+- 한 PDF 에서 살펴보는 쪽은 12쪽, 꺼내 넣는 사진은 12장까지 — 넘으면 토스트에 `N쪽은 생략`/`사진 N장은 생략`.
+- 완료 안내: `PDF에서 개별 사진 N장을 꺼내 사진 1~N번에 넣었습니다 (PDF 1개 → N장 · …)`, 처리 중 `PDF 사진 꺼내는 중… (n/N쪽)`.
+- `tests/e2e_checkup_photo_pdf.py` 가 자산 `checkup_photos_multi.pdf`(1쪽 사진 3장 + 작은 로고·구분선·점그림),
+  `checkup_photos_dup.pdf`(되풀이 사진), `checkup_photos_mixed.pdf`(글자·도형 쪽 폴백), `checkup_photos_many.pdf`(14쪽)로 확인한다.
 
 ## 🗓 다음 건강검진 날짜 자동 (2026-12-14)
 
