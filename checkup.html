@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261219-1';
+window.CHECKUP_BUILD_VERSION = '20261220-1';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -832,7 +832,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
   <div class="tb-actions">
     <button class="tb-btn" id="btnLabOcr" title="혈액·생화학 검사 결과지(장비 화면·인쇄지 사진·결과지 PDF)에서 수치를 읽어 정상 범위와 대조합니다 (사진·PDF는 PC 안에서만 처리)">🧪 검사지<span class="tb-sub">(사진·PDF)</span></button>
-    <button class="tb-btn" id="btnAddPhoto" title="사진을 골라 지금 블록에 넣습니다">＋ 사진 추가</button>
+    <button class="tb-btn" id="btnAddPhoto" title="사진(또는 PDF)을 골라 지금 블록에 넣습니다">＋ 사진 추가</button>
     <div class="tb-group">
       <button class="tb-btn" id="btnTempSave" title="지금 작성 중인 검진서를 환자 이름으로 임시저장합니다 (사진 포함 · 이 브라우저에만 저장)">💾 임시저장</button>
       <button class="tb-btn" id="btnTempList" title="임시저장한 검진서 목록 — 여러 환자를 동시에 보관하고 골라 불러옵니다">📂 임시저장 목록 <b id="tempCount">(0건)</b></button>
@@ -880,7 +880,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><span id="cloudBarText">☁️ 클라우드 미연결</span></button>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261219-1</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261220-1</span></div>
 </div>
 
 <dialog class="wc-compose screen-only no-print" id="macroDialog" aria-labelledby="macroTitle">
@@ -1073,7 +1073,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 
 
 <div class="hintbar screen-only">
-  <span><i>입력</i> 칸을 클릭해 바로 타이핑 · 정상/주의/이상 칩은 클릭으로 선택 (기본 ‘정상’)</span>  <span><i>사진</i> 끌어다 놓기 · 파일 선택 · Ctrl+V — 사진 칸에 넣으면 그 블록으로</span>
+  <span><i>입력</i> 칸을 클릭해 바로 타이핑 · 정상/주의/이상 칩은 클릭으로 선택 (기본 ‘정상’)</span>  <span><i>사진</i> 끌어다 놓기 · 파일 선택 · Ctrl+V (PDF 가능) — 사진 칸에 넣으면 그 블록으로</span>
   <span><i>파일</i> 💾 저장한 .json 은 다른 PC 에서 📂 불러오기 · 📁 보관함에 환자별로 자동 보관</span>
   <span><i>인쇄</i> 여백 ‘없음’, 배경 그래픽 켜기</span>
 </div>
@@ -1494,8 +1494,8 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
 </template>
 
-<input type="file" id="fileInput" accept="image/*" multiple hidden>
-<input type="file" id="fileInput2" accept="image/*" multiple hidden>
+<input type="file" id="fileInput" accept="image/*,.pdf,application/pdf" multiple hidden>
+<input type="file" id="fileInput2" accept="image/*,.pdf,application/pdf" multiple hidden>
 <input type="file" id="jsonInput" accept=".json,application/json" hidden>
 <div id="toast"></div>
 
@@ -1567,11 +1567,12 @@ function syncMetricBlank(){
 
 /* ---------------- toast / status ---------------- */
 var toastEl = $('#toast'), toastTimer = null;
-function toast(msg){
+function toast(msg, hold){
   toastEl.textContent = msg;
   toastEl.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 2600);
+  /* hold — 처리 중 안내(예: PDF 변환 중)를 끝날 때까지 띄워 둔다 */
+  toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, hold ? 120000 : 2600);
 }
 function status(msg, warn){
   var s = $('#tbStatus'), t = $('#tbStatusText');
@@ -2301,7 +2302,7 @@ function layoutPhotos(){
     var zone = doc.createElement('div');
     zone.className = 'pzone screen-only';
     zone.innerHTML = '<b>검사 사진을 추가하세요</b>' +
-      '<span>클릭해서 파일 선택 · 여기로 끌어다 놓기 · Ctrl+V 붙여넣기<br>초음파 · X-ray · 안구/피부 사진 (여러 장 동시 선택 가능)</span>';
+      '<span>클릭해서 파일 선택 · 여기로 끌어다 놓기 · Ctrl+V 붙여넣기<br>초음파 · X-ray · 안구/귀/치아/피부 사진 · PDF (여러 장 동시 선택 가능)</span>';
     zone.addEventListener('click', function(){ $('#fileInput').click(); });
     b0.appendChild(zone);
     syncPid(); numberPages(); restoreFocus(f);
@@ -2401,25 +2402,148 @@ function shrinkImage(file, maxSide, quality){
   });
 }
 
+/* ---------------- 사진 파일 → dataURL (그림 · PDF) ----------------
+   눈·귀·치아 사진이 PDF 로 오면, 그 안의 쪽(페이지)을 pdf.js 로 그려
+   일반 사진과 똑같은 JPEG dataURL 로 만든다. (PDF 엔진은 필요할 때만 받는다) */
+var PDF_PHOTO_MAX_PAGES = 12;     /* 한 PDF 에서 사진으로 바꿀 최대 쪽 수 */
+var PDF_PHOTO_SCALE = 2;          /* 선명하게 그리는 배율 — 결과는 일반 사진과 같은 최대 변 길이로 줄인다 */
+
+function isPdfFile(f){
+  if(!f) return false;
+  return /\.pdf$/i.test(String(f.name || '')) || /pdf/i.test(String(f.type || ''));
+}
+function isImageFile(f){
+  if(!f) return false;
+  if(/^image\//i.test(String(f.type || ''))) return true;
+  return /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(String(f.name || ''));
+}
+function byFileName(a, b){
+  var na = String(a.name || ''), nb = String(b.name || '');
+  var c = na.localeCompare(nb, 'ko', { numeric:true, sensitivity:'base' });
+  return c || 0;
+}
+
+/* PDF 한 쪽 → JPEG dataURL */
+function pdfPageToJpeg(pg, maxSide, quality){
+  maxSide = maxSide || 1200; quality = quality || 0.82;
+  var base = pg.getViewport({ scale: 1 });
+  var w0 = base.width || 595, h0 = base.height || 842;
+  var long0 = Math.max(w0, h0);
+  /* 최종 크기의 1.5배(최대 2배)로 선명하게 그린 뒤 줄인다 */
+  var dens = Math.min(PDF_PHOTO_SCALE, Math.max(0.5, (maxSide * 1.5) / long0));
+  var vp = pg.getViewport({ scale: dens });
+  var cw = Math.max(1, Math.ceil(vp.width)), ch = Math.max(1, Math.ceil(vp.height));
+  var c = doc.createElement('canvas'); c.width = cw; c.height = ch;
+  var ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, cw, ch);
+  return pg.render({ canvasContext: ctx, viewport: vp }).promise.then(function(){
+    var s = Math.min(1, maxSide / Math.max(cw, ch));
+    if(s >= 0.999) return c.toDataURL('image/jpeg', quality);
+    var out = doc.createElement('canvas');
+    out.width = Math.max(1, Math.round(cw * s));
+    out.height = Math.max(1, Math.round(ch * s));
+    var x = out.getContext('2d');
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, out.width, out.height);
+    x.drawImage(c, 0, 0, out.width, out.height);
+    return out.toDataURL('image/jpeg', quality);
+  });
+}
+
+/* PDF 파일 → 쪽마다 JPEG dataURL 목록
+   반환 { urls:[...], totalPages, rendered, skippedPages } */
+function pdfFileToPhotos(file, opts){
+  opts = opts || {};
+  var maxSide = opts.maxSide || 1200, quality = opts.quality || 0.82;
+  var maxPages = opts.maxPages || PDF_PHOTO_MAX_PAGES;
+  var pdfDoc = null;
+  function close(){ if(pdfDoc && pdfDoc.destroy){ try{ pdfDoc.destroy(); }catch(e){} } pdfDoc = null; }
+  return loadPdfJs().then(function(pdfjs){
+    return fileToArrayBuffer(file).then(function(buf){
+      return pdfjs.getDocument({ data:new Uint8Array(buf), isEvalSupported:false, useSystemFonts:true }).promise;
+    });
+  }).then(function(d){
+    pdfDoc = d;
+    var total = pdfDoc.numPages || 0;
+    var n = Math.min(total, maxPages);
+    if(!n) throw new Error('빈 PDF입니다');
+    var urls = [], chain = Promise.resolve();
+    for(var i = 1; i <= n; i++){
+      (function(num){
+        chain = chain.then(function(){
+          if(opts.onProgress) opts.onProgress(num, n, total);
+          return pdfDoc.getPage(num)
+            .then(function(pg){ return pdfPageToJpeg(pg, maxSide, quality); })
+            .then(function(u){ if(u) urls.push(u); });
+        });
+      })(i);
+    }
+    return chain.then(function(){
+      return { urls:urls, totalPages:total, rendered:n, skippedPages:Math.max(0, total - n) };
+    });
+  }).then(function(res){ close(); return res; }, function(err){ close(); throw err; });
+}
+
+/* 고른 파일들(그림·PDF) → 사진 dataURL 목록 (이름 순서, PDF 는 쪽 순서)
+   onBusy(msg) 로 'PDF 사진 변환 중…' 같은 진행 표시를 보낸다 */
+function photoSrcsFromFiles(fileList, maxSide, quality, onBusy){
+  var all = Array.prototype.slice.call(fileList || []).filter(function(f){ return isImageFile(f) || isPdfFile(f); });
+  all.sort(byFileName);
+  var res = { list:[], pdfFiles:0, pdfPages:0, pdfSkipped:0, pdfError:null };
+  if(!all.length) return Promise.resolve(res);
+  var hasPdf = all.some(isPdfFile);
+  if(hasPdf && onBusy) onBusy('PDF 사진 변환 중…');
+  var chain = Promise.resolve();
+  all.forEach(function(f){
+    chain = chain.then(function(){
+      if(isPdfFile(f)){
+        res.pdfFiles++;
+        return pdfFileToPhotos(f, { maxSide:maxSide, quality:quality, onProgress:function(num, n){
+          if(onBusy) onBusy('PDF 사진 변환 중… (' + num + '/' + n + '쪽)');
+        } }).then(function(r){
+          res.pdfPages += r.urls.length;
+          res.pdfSkipped += r.skippedPages;
+          r.urls.forEach(function(src){ res.list.push({ src:src, fromPdf:true }); });
+        }).catch(function(err){
+          var msg = (f.name || 'PDF') + ' — ' + (err && err.message ? err.message : 'PDF를 읽지 못했습니다');
+          res.pdfError = res.pdfError ? (res.pdfError + ' / ' + msg) : msg;
+        });
+      }
+      return shrinkImage(f, maxSide, quality).then(function(src){
+        if(src) res.list.push({ src:src, fromPdf:false });
+      });
+    });
+  });
+  return chain.then(function(){ return res; });
+}
+
 function addFiles(fileList){
-  var files = Array.prototype.slice.call(fileList || []).filter(function(f){ return /^image\//.test(f.type); });
+  var files = Array.prototype.slice.call(fileList || []).filter(function(f){ return isImageFile(f) || isPdfFile(f); });
   if(!files.length){ toast('이미지 파일이 아닙니다'); return; }
-  /* 여러 장을 한꺼번에 고르거나 끌어다 놓으면 파일 이름 순서대로 사진 1, 2, 3… 자리에 차례로 넣는다 */
-  files = files.map(function(f, i){ return { f:f, i:i }; }).sort(function(a, b){
-    var na = String(a.f.name || ''), nb = String(b.f.name || '');
-    var c = na.localeCompare(nb, 'ko', { numeric:true, sensitivity:'base' });
-    return c || (a.i - b.i);
-  }).map(function(x){ return x.f; });
+  /* 여러 장을 한꺼번에 고르거나 끌어다 놓으면 파일 이름 순서대로 사진 1, 2, 3… 자리에 차례로 넣는다
+     PDF 는 쪽마다 한 장씩 사진으로 바꿔 넣는다 */
   var start = state.photos.length;
-  Promise.all(files.map(function(f){ return shrinkImage(f); })).then(function(list){
-    var added = 0;
-    list.forEach(function(src){ if(src){ state.photos.push({ id:uid(), src:src, title:'', cap:'' }); added++; } });
-    if(!added){ toast('사진을 읽지 못했습니다'); return; }
+  function busy(msg){ toast(msg, true); status(msg, false); }
+  photoSrcsFromFiles(files, 1200, 0.82, busy).then(function(res){
+    var list = res.list;
+    if(!list.length){
+      toast(res.pdfError ? ('PDF를 읽지 못했습니다 — ' + res.pdfError) : '사진을 읽지 못했습니다');
+      return;
+    }
+    list.forEach(function(it){ state.photos.push({ id:uid(), src:it.src, title:'', cap:'' }); });
     if(!state.photoVisible){ state.photoVisible = true; syncPhotoBtn(); }
     layoutPhotos(); save();
-    var from = start + 1, to = start + added;
-    toast(added === 1 ? ('사진 ' + to + '번에 넣었습니다')
-      : (added + '장을 사진 ' + from + '~' + to + '번에 순서대로 넣었습니다'));
+    var added = list.length, from = start + 1, to = start + added, msg;
+    if(res.pdfFiles){
+      msg = added + '장을 사진 ' + from + (added === 1 ? '' : '~' + to) + '번에 넣었습니다 (PDF ' + res.pdfFiles + '개 → ' + res.pdfPages + '쪽)';
+      if(res.pdfSkipped) msg += ' · ' + res.pdfSkipped + '쪽은 생략';
+      if(res.pdfError) msg += ' · 실패: ' + res.pdfError;
+    } else {
+      msg = added === 1 ? ('사진 ' + to + '번에 넣었습니다')
+        : (added + '장을 사진 ' + from + '~' + to + '번에 순서대로 넣었습니다');
+    }
+    toast(msg);
+  }).catch(function(err){
+    toast('사진을 읽지 못했습니다 — ' + (err && err.message ? err.message : err));
   });
 }
 
@@ -2517,7 +2641,7 @@ function pdBlockEl(b, i){
   if(!b.photos.length){
     var empty = doc.createElement('div');
     empty.className = 'pdempty';
-    empty.innerHTML = '<b>검사 사진</b><span>클릭해서 파일 선택 · 여기로 끌어다 놓기<br>Ctrl+V 붙여넣기 (1장 또는 세로로 여러 장)</span>';
+    empty.innerHTML = '<b>검사 사진</b><span>클릭해서 파일 선택 · 여기로 끌어다 놓기<br>PDF는 쪽마다 사진으로 · Ctrl+V 붙여넣기 (1장 또는 세로로 여러 장)</span>';
     media.appendChild(empty);
   }
   var addImg = doc.createElement('button');
@@ -2581,14 +2705,28 @@ function addPdBlock(){
 function addPdFiles(id, fileList){
   var b = pdFind(id);
   if(!b) return;
-  var files = Array.prototype.slice.call(fileList || []).filter(function(f){ return /^image\//.test(f.type); });
+  var files = Array.prototype.slice.call(fileList || []).filter(function(f){ return isImageFile(f) || isPdfFile(f); });
   if(!files.length){ toast('이미지 파일이 아닙니다'); return; }
-  Promise.all(files.map(function(f){ return shrinkImage(f, 1100, 0.82); })).then(function(list){
-    var n = 0;
-    list.forEach(function(src){ if(src){ b.photos.push({ id:uid(), src:src }); n++; } });
-    if(!n){ toast('사진을 읽지 못했습니다'); return; }
+  function busy(msg){ toast(msg, true); status(msg, false); }
+  photoSrcsFromFiles(files, 1100, 0.82, busy).then(function(res){
+    var list = res.list;
+    if(!list.length){
+      toast(res.pdfError ? ('PDF를 읽지 못했습니다 — ' + res.pdfError) : '사진을 읽지 못했습니다');
+      return;
+    }
+    list.forEach(function(it){ b.photos.push({ id:uid(), src:it.src }); });
     renderPd(); layoutAll(); save();
-    toast(n + '장의 사진을 넣었습니다');
+    var n = list.length, msg;
+    if(res.pdfFiles){
+      msg = n + '장의 사진을 넣었습니다 (PDF ' + res.pdfFiles + '개 → ' + res.pdfPages + '쪽)';
+      if(res.pdfSkipped) msg += ' · ' + res.pdfSkipped + '쪽은 생략';
+      if(res.pdfError) msg += ' · 실패: ' + res.pdfError;
+    } else {
+      msg = n + '장의 사진을 넣었습니다';
+    }
+    toast(msg);
+  }).catch(function(err){
+    toast('사진을 읽지 못했습니다 — ' + (err && err.message ? err.message : err));
   });
 }
 
@@ -2896,7 +3034,7 @@ window.addEventListener('drop', function(e){
 doc.addEventListener('paste', function(e){
   if(!e.clipboardData) return;
   var items = Array.prototype.slice.call(e.clipboardData.items || []);
-  var imgs = items.filter(function(i){ return i.type.indexOf('image') === 0; });
+  var imgs = items.filter(function(i){ return i.type.indexOf('image') === 0 || i.type === 'application/pdf'; });
   if(!imgs.length) return;
   var files = imgs.map(function(i){ return i.getAsFile(); }).filter(Boolean);
   if(!files.length) return;
