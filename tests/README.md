@@ -120,7 +120,9 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 - 표는 WeCare EMR 과 같은 `attachments`, mime 은 `application/vnd.wecare.checkup-draft+json`.
   본문은 `memo`(JSON), `patient_id`·`data_url` 등은 비운다(EMR 사진함·결과서 목록과 섞이지 않게).
   행 id 는 `ckdraft_<검진일 8자리>_<환자이름|검진일 해시>` — 어느 기기에서 저장해도 같은 행을 덮어쓴다.
-- 본문이 6MB 를 넘거나 서버가 413 을 주면 **사진만 빼고** 글을 올리고 그렇게 알린다.
+- 사진은 올릴 때만 1차 긴 변 800px·화질 0.75 → 2차 640px·0.66 → 3차 480px·0.58 로 단계별 재압축한다
+  (단계마다 이 기기 원본에서 다시 그림). 그래도 행 본문 상한 2.5MB 를 넘거나 서버가 413 을 주면
+  그때만 **사진만 빼고** 글을 올리고 그렇게 알린다. `window.__wcCloud.cap()`·`stages()` 로 상한·단계를 본다.
 - 토큰이 만료되면 `auth/v1/token?grant_type=refresh_token` 으로 자동 갱신한다.
 - `tests/e2e_checkup_cloud.py` 가 Auth/PostgREST 를 목킹해 연결·저장·다른 기기 복원·삭제·
-  갱신·413 재전송·소스 감사까지 확인한다(실제 Supabase 로는 아무 것도 보내지 않는다).
+  갱신·단계별 재압축(사진 12장 640px · 사진 22장 480px) · 3차까지 넘을 때 사진 제외 · 413 재전송 · 소스 감사까지 확인한다(실제 Supabase 로는 아무 것도 보내지 않는다).

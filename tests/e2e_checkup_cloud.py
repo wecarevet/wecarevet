@@ -16,8 +16,13 @@ Supabase Auth/PostgREST 는 Playwright route 로 가짜 서버를 세워 가로�
  7) 삭제 → 클라우드에서도 DELETE
  8) 토큰 만료 → refresh_token 으로 자동 갱신(다시 로그인하지 않음)
  9) 사진이 커서 413 이 오면 사진만 빼고 다시 올린다
+ 9b) 사진이 여러 장일 때 단계별 자동 재압축 — 1차 800px·0.75 로 2.5MB 초과 → 2차 640px·0.66,
+     1·2차도 초과 → 3차 480px·0.58 로 줄여 photosSkipped 없이 사진 포함 저장 · 다른 기기에서
+     불러오면 사진까지 복원 · 3차까지 넘을 때만 사진만 빼고 저장
 10) 소스에 Supabase URL·anon key·이메일이 하드코딩되어 있지 않다 · 버전 일치
 """
+import base64
+import io
 import json
 import os
 import re
@@ -28,6 +33,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
+from PIL import Image
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -175,6 +181,34 @@ def post_calls():
 
 def delete_calls():
     return [r for r in REST_LOG if r["method"] == "DELETE"]
+
+
+def img_size_from_data_url(src):
+    """data:image/...;base64,... → (width, height) — 클라우드 사본이 어느 압축 단계인지 본다"""
+    _head, _sep, body = str(src or "").partition(",")
+    im = Image.open(io.BytesIO(base64.b64decode(body)))
+    return im.size
+
+
+def make_noise_jpegs(outdir, count):
+    """사진 여러 장 단계별 재압축 검사용 고엔트로피 잡음 사진(1200x900) — 압축돼도 용량이 크다."""
+    os.makedirs(outdir, exist_ok=True)
+    paths = []
+    try:
+        import numpy as np
+        rng = np.random.default_rng(20261220)
+        for i in range(count):
+            arr = rng.integers(0, 256, size=(900, 1200, 3), dtype=np.uint8)
+            p = os.path.join(outdir, "noise_%02d.jpg" % i)
+            Image.fromarray(arr, "RGB").save(p, quality=90)
+            paths.append(p)
+    except Exception:
+        for i in range(count):
+            ch = [Image.effect_noise((1200, 900), 70) for _ in range(3)]
+            p = os.path.join(outdir, "noise_%02d.jpg" % i)
+            Image.merge("RGB", ch).save(p, "JPEG", quality=90)
+            paths.append(p)
+    return paths
 
 
 def main():
@@ -383,7 +417,126 @@ def main():
             cloud_src = (bigdoc["payload"]["photos"] or [{}])[0].get("src", "")
             check_true("큰 사진 — 클라우드 사본은 줄여서", 0 < len(cloud_src) < len(local_src or "x"),
                        "cloud=%d local=%d" % (len(cloud_src), len(local_src or "")))
-            check_true("큰 사진 — 클라우드 본문 1.5MB 이하", len(bigrow["memo"]) < 1536 * 1024, str(len(bigrow["memo"])))
+            check_true("큰 사진 — 클라우드 본문 2.5MB 이하", len(bigrow["memo"].encode("utf-8")) <= 2560 * 1024,
+                       str(len(bigrow["memo"].encode("utf-8"))))
+            check("큰 사진 — 1차 800px 로 줄어듦", img_size_from_data_url(cloud_src), (800, 600))
+
+            # ══════════ 9b. 사진 여러 장 — 단계별 자동 재압축(800 → 640 → 480px) ══════════
+            check("클라우드 상한 — 2.5MB", page2.evaluate("() => window.__wcCloud.cap()"), 2560 * 1024)
+            check("클라우드 압축 단계 — 800/640/480", page2.evaluate("() => window.__wcCloud.stages()"),
+                  [{"side": 800, "q": 0.75}, {"side": 640, "q": 0.66}, {"side": 480, "q": 0.58}])
+
+            ctx3 = browser.new_context(viewport={"width": 1440, "height": 1000})
+            page3 = ctx3.new_page()
+            err3 = []
+            page3.on("console", lambda m: err3.append(m.text) if m.type == "error" else None)
+            page3.on("pageerror", lambda e: err3.append("pageerror: " + str(e)))
+            wire(page3)
+            page3.goto("http://127.0.0.1:%d/checkup.html" % PORT, wait_until="load")
+            page3.wait_for_selector("#btnPrint", timeout=15000)
+            page3.wait_for_timeout(400)
+            open_cloud(page3)
+            page3.fill("#cloudUrl", URL)
+            page3.fill("#cloudKey", ANON)
+            page3.fill("#cloudEmail", EMAIL)
+            page3.fill("#cloudPw", PW)
+            page3.click("#cloudGo")
+            check_true("다사진 — 새 기기 로그인", wait_for(page3, lambda: page3.evaluate("() => window.__wcCloud.ready()")), "")
+            page3.wait_for_timeout(400)
+
+            files = make_noise_jpegs(os.path.join(ROOT, "tests", ".tmp_img", "cloud_multi"), 22)
+            page3.set_input_files("#fileInput", files[:12])
+            check_true("사진 12장 — 올림", wait_for(page3, lambda: page3.evaluate(
+                "() => document.querySelectorAll('#photoPages .pcard-img img').length") == 12, 30.0),
+                       str(page3.evaluate("() => document.querySelectorAll('#photoPages .pcard-img img').length")))
+            page3.fill('[data-k="pt_name"]', "다사진")
+            page3.fill('[data-k="pt_date"]', "2026. 12. 17.")
+            n1 = len(post_calls())
+            page3.click("#btnTempSave")
+            check_true("사진 12장(1차 초과) — 클라우드 POST", wait_for(page3, lambda: len(post_calls()) >= n1 + 1, 60.0),
+                       str(len(post_calls()) - n1))
+            page3.wait_for_timeout(800)
+            r1 = json.loads(post_calls()[-1]["body"])
+            r1 = r1[0] if isinstance(r1, list) else r1
+            d1 = json.loads(r1["memo"])
+            p1 = d1["payload"]
+            check("사진 12장(1차 초과) — photosSkipped 없음", bool(d1.get("photosSkipped")), False)
+            check("사진 12장(1차 초과) — 사진 12장 모두 포함", len(p1.get("photos") or []), 12)
+            check_true("사진 12장(1차 초과) — 모두 data:image",
+                       all(str(ph.get("src", "")).startswith("data:image/") for ph in p1.get("photos") or []), "")
+            check_true("사진 12장(1차 초과) — 본문 2.5MB 이하", len(r1["memo"].encode("utf-8")) <= 2560 * 1024,
+                       str(len(r1["memo"].encode("utf-8"))))
+            check("사진 12장(1차 초과) — 2차 640px 로 줄여 저장", img_size_from_data_url(p1["photos"][0]["src"]), (640, 480))
+            check_true("사진 12장(1차 초과) — 정상 저장 안내",
+                       "클라우드에 저장" in page3.inner_text("#toast") and "이 기기에만" not in page3.inner_text("#toast"),
+                       page3.inner_text("#toast"))
+
+            # 22장 — 1차(800px)도 2차(640px)도 2.5MB 를 넘어 3차(480px)로
+            page3.set_input_files("#fileInput", files[12:22])
+            check_true("사진 22장 — 늘림", wait_for(page3, lambda: page3.evaluate(
+                "() => document.querySelectorAll('#photoPages .pcard-img img').length") == 22, 30.0),
+                       str(page3.evaluate("() => document.querySelectorAll('#photoPages .pcard-img img').length")))
+            page3.fill('[data-k="pt_name"]', "초사진많음")
+            page3.fill('[data-k="pt_date"]', "2026. 12. 18.")
+            n2 = len(post_calls())
+            page3.click("#btnTempSave")
+            check_true("사진 22장(1·2차 초과) — 클라우드 POST", wait_for(page3, lambda: len(post_calls()) >= n2 + 1, 90.0),
+                       str(len(post_calls()) - n2))
+            page3.wait_for_timeout(800)
+            r2 = json.loads(post_calls()[-1]["body"])
+            r2 = r2[0] if isinstance(r2, list) else r2
+            d2 = json.loads(r2["memo"])
+            p2 = d2["payload"]
+            check("사진 22장(1·2차 초과) — photosSkipped 없음", bool(d2.get("photosSkipped")), False)
+            check("사진 22장(1·2차 초과) — 사진 22장 모두 포함", len(p2.get("photos") or []), 22)
+            check_true("사진 22장(1·2차 초과) — 본문 2.5MB 이하", len(r2["memo"].encode("utf-8")) <= 2560 * 1024,
+                       str(len(r2["memo"].encode("utf-8"))))
+            check("사진 22장(1·2차 초과) — 3차 480px 로 줄여 저장", img_size_from_data_url(p2["photos"][0]["src"]), (480, 360))
+            check_true("사진 22장(1·2차 초과) — 정상 저장 안내", "이 기기에만" not in page3.inner_text("#toast"),
+                       page3.inner_text("#toast"))
+            page3.click("#btnTempList")
+            page3.wait_for_selector("#tmpPanel .arc-row", timeout=10000)
+            page3.wait_for_timeout(500)
+            list_txt = page3.inner_text("#tmpPanel")
+            check_true("사진 22장 — 목록에 사진 미포함 아님", "초사진많음" in list_txt and "사진 22장" in list_txt
+                       and "사진 미포함" not in list_txt, list_txt[-200:].replace("\n", " "))
+            page3.screenshot(path=os.path.join(ROOT, "tests", "shots", "checkup_cloud_multi_photos.png"))
+            page3.click("#tmpClose")
+
+            # 다른 기기에서 불러오면 사진까지 그대로 복원된다
+            ctx4 = browser.new_context(viewport={"width": 673, "height": 900})
+            page4 = ctx4.new_page()
+            err4 = []
+            page4.on("console", lambda m: err4.append(m.text) if m.type == "error" else None)
+            page4.on("pageerror", lambda e: err4.append("pageerror: " + str(e)))
+            wire(page4)
+            page4.goto("http://127.0.0.1:%d/checkup.html" % PORT, wait_until="load")
+            page4.wait_for_selector("#btnPrint", timeout=15000)
+            page4.wait_for_timeout(300)
+            open_cloud(page4)
+            page4.fill("#cloudUrl", URL)
+            page4.fill("#cloudKey", ANON)
+            page4.fill("#cloudEmail", EMAIL)
+            page4.fill("#cloudPw", PW)
+            page4.click("#cloudGo")
+            check_true("사진 복원 기기 — 로그인", wait_for(page4, lambda: page4.evaluate("() => window.__wcCloud.ready()")), "")
+            page4.wait_for_timeout(700)
+            page4.click("#btnTempList")
+            page4.wait_for_selector("#tmpPanel .arc-row", timeout=10000)
+            page4.wait_for_timeout(400)
+            row_txt = page4.locator("#tmpPanel .arc-row", has_text="다사진").first.inner_text()
+            check_true("사진 복원 기기 — 목록에 사진 12장", "사진 12장" in row_txt and "사진 미포함" not in row_txt,
+                       row_txt.replace("\n", " "))
+            page4.locator("#tmpPanel .arc-row", has_text="다사진").first.locator('button[data-act="load"]').click()
+            check_true("사진 복원 기기 — 불러오면 사진 12장", wait_for(page4, lambda: page4.evaluate(
+                "() => document.querySelectorAll('#photoPages .pcard-img img').length") == 12, 15.0),
+                       str(page4.evaluate("() => document.querySelectorAll('#photoPages .pcard-img img').length")))
+            page4.wait_for_timeout(500)
+            check("사진 복원 기기 — 사진은 640px 사본", page4.evaluate(
+                "() => { const im = document.querySelector('#photoPages .pcard-img img'); return im ? [im.naturalWidth, im.naturalHeight] : null; }"),
+                  [640, 480])
+            ctx4.close()
+            ctx3.close()
 
             img = os.path.join(ROOT, "tests", ".tmp_img", "cloud_413.png")
             os.makedirs(os.path.dirname(img), exist_ok=True)
@@ -409,6 +562,26 @@ def main():
             check("413 — 본문(payload)은 남음", last_doc["payload"]["fields"].get("pt_name"), "보리")
             check_true("413 — 안내 문구", "사진은 용량이 커서" in page2.inner_text("#toast"), page2.inner_text("#toast"))
 
+            # ══════════ 9c. 3차까지 줄여도 상한 초과 → 최후 안전장치로 사진만 빼고 저장 ══════════
+            # 큰 글로 본문 자체가 2.5MB 를 넘게 만들어 3차(480px) 뒤에도 넘는 상황을 만든다
+            page2.fill('[data-k="op"]', "A" * 2700000)
+            page2.fill('[data-k="pt_name"]', "용량초과")
+            page2.fill('[data-k="pt_date"]', "2026. 12. 19.")
+            n3 = len(post_calls())
+            page2.click("#btnTempSave")
+            check_true("3차 초과 — 클라우드 POST", wait_for(page2, lambda: len(post_calls()) >= n3 + 1, 60.0),
+                       str(len(post_calls()) - n3))
+            page2.wait_for_timeout(800)
+            r3 = json.loads(post_calls()[-1]["body"])
+            r3 = r3[0] if isinstance(r3, list) else r3
+            d3 = json.loads(r3["memo"])
+            check("3차 초과 — photosSkipped 표시", bool(d3.get("photosSkipped")), True)
+            check("3차 초과 — 사진만 빠짐", d3["payload"].get("photos"), [])
+            check("3차 초과 — 글은 남음", d3["payload"]["fields"].get("pt_name"), "용량초과")
+            check_true("3차 초과 — 글 원문 보존", len(d3["payload"]["fields"].get("op", "")) == 2700000,
+                       str(len(d3["payload"]["fields"].get("op", ""))))
+            check_true("3차 초과 — 안내 문구", "사진은 용량이 커서" in page2.inner_text("#toast"), page2.inner_text("#toast"))
+
             # ══════════ 10. 연결 해제 ══════════
             open_cloud(page2)
             page2.once("dialog", lambda d: d.accept())
@@ -419,7 +592,7 @@ def main():
             check("해제 — 세션 지움", cfg3.get("session"), None)
             check("해제 — URL·키는 남김", cfg3.get("anonKey"), ANON)
 
-            real = [e for e in errors + err2 if "Failed to load resource" not in e]
+            real = [e for e in errors + err2 + err3 + err4 if "Failed to load resource" not in e]
             check("콘솔 에러 0건", real, [])
             browser.close()
     finally:
