@@ -6,6 +6,9 @@
   매수만 모드(부족분 비례 배분) vs 매도 포함 모드(정확히 목표 비중) 추천 금액·주수 계산 확인
 - 📅 월별 배당 캘린더: 배당률(↔주당 배당금 자동 환산)·배당 주기, 12개월 막대 차트,
   월별 합계표(세전·세후·종목별), 연간 합계·세후 월평균, 세율 변경 반응, ETF 프리셋·보유 종목 불러오기
+- 🎯 목표 비중 프리셋 ⚖️ 밸런스 성장형(지수 40 · 우량개별주 20 · 배당 15 · 단기채/현금 25) —
+  VOO 24 · QQQM 14 · QLD 1 · SOXX 1 · 우량개별주 20 · SCHD 10 · JEPQ 5 · SGOV 25(합계 100%),
+  보유 수량 유지·목표만 교체, 보유 개별주가 있으면 우량개별주 20% 균등 배분, 없으면 「우량개별주」 입력 칸
 - localStorage(wcv.stocks.rebalance.v1) 새로고침 유지 · 계좌번호 등 개인정보 미저장
 - 가로 넘침 0 · 콘솔/페이지 오류 0
 """
@@ -81,6 +84,18 @@ def overflow(pg, scope):
     )
 
 
+def rb_rows(pg):
+    return pg.evaluate(
+        """() => Array.from(document.querySelectorAll('#rbRows .rb-row')).map(el => ({
+          tick: el.querySelector('.rb-tick').value,
+          cur: el.querySelector('.rb-cur').value,
+          qty: el.querySelector('.rb-qty').value,
+          px: el.querySelector('.rb-px').value,
+          tgt: +el.querySelector('.rb-tgt').value || 0
+        }))"""
+    )
+
+
 def main():
     # ── 정적 소스 점검 ────────────────────────────────────────────────
     src = open(os.path.join(ROOT, "stocks.html"), encoding="utf-8").read()
@@ -91,6 +106,10 @@ def main():
     check("소스 — 외부 CDN 링크 없음", not re.search(r"https?://", src.replace("http://www.w3.org", "")))
     my = open(os.path.join(ROOT, "my.html"), encoding="utf-8").read()
     check("my.html — 리밸런싱·배당 바로가기 링크", "stocks.html#rebal" in my)
+    check("소스 — ⚖️ 밸런스 성장형 목표 비중 프리셋 존재",
+          "밸런스 성장형" in src and "balance-growth" in src and "rbAllocPresets" in src)
+    check("소스 — 계좌번호·실명·실제 총평가액 없음",
+          all(x not in src for x in ("182-01-013100", "5억 8,270", "582,700,000", "박성수", "빅성수")))
 
     httpd, port = serve()
     url = "http://127.0.0.1:%d/stocks.html" % port
@@ -325,7 +344,91 @@ def main():
             check(label + " — 불러오기 안내 문구", "불러왔습니다" in pg.inner_text("#rbMsg"))
             check(label + " — 불러오기 후 배당 설정에 종목 표시", count(pg, "#dcSettings .dc-set") == 2)
 
-            # 11) 최종 넘침·오류
+            # 11) ⚖️ 밸런스 성장형 목표 비중 프리셋 (지수 40 · 개별주 20 · 배당 15 · 단기채 25)
+            check(label + " — 목표 비중 프리셋 칩 1개(밸런스 성장형)",
+                  pg.eval_on_selector_all("#rbAllocPresets .chip", "e => e.map(x => x.dataset.a)") == ["balance-growth"]
+                  and "밸런스 성장형" in pg.inner_text("#rbAllocPresets"))
+            alnote = pg.inner_text("#rbAllocNote")
+            check(label + " — 프리셋 안내에 지수 40 · 우량개별주 20 · 배당 15 · 단기채 25 비율 표기",
+                  all(x in alnote for x in ("지수 40%", "우량개별주 20%", "배당 15%", "단기채·현금 25%")), alnote[:160])
+            check(label + " — 적용 전 프리셋 비활성",
+                  not pg.evaluate("document.querySelector('#rbAllocPresets .chip').classList.contains('on')"))
+
+            # 보유 종목(SCHD 100 · AAPL 10) 불러온 상태에서 적용 → 수량·시세 유지, 목표만 교체
+            pg.click('#rbAllocPresets .chip[data-a="balance-growth"]')
+            pg.wait_for_timeout(500)
+            rr = rb_rows(pg)
+            by_t = {r["tick"]: r for r in rr}
+            want = {"VOO": 24, "QQQM": 14, "QLD": 1, "SOXX": 1, "SCHD": 10, "JEPQ": 5, "SGOV": 25, "AAPL": 20}
+            check(label + " — 프리셋 적용: 지수 3 + 개별주 AAPL + 배당 2 + 단기채 SGOV 8종",
+                  set(by_t) == set(want) and len(rr) == 8, sorted(by_t))
+            check(label + " — 프리셋 적용: 목표 24/14/1/1/10/5/25 + 개별주 20 (합계 100%)",
+                  all(abs(by_t.get(t, {}).get("tgt", -1) - v) < 1e-6 for t, v in want.items())
+                  and abs(sum(r["tgt"] for r in rr) - 100) < 1e-6, [(r["tick"], r["tgt"]) for r in rr])
+            check(label + " — 프리셋 적용: 합계 힌트 100%", "목표 비중 합계 100%" in pg.inner_text("#rbSumHint"), pg.inner_text("#rbSumHint"))
+            check(label + " — 프리셋 적용: 기존 보유 수량 유지(SCHD 100 · AAPL 10)",
+                  by_t["SCHD"]["qty"] == "100" and by_t["AAPL"]["qty"] == "10",
+                  (by_t["SCHD"]["qty"], by_t["AAPL"]["qty"]))
+            check(label + " — 프리셋 적용: 새 종목 현재가 자동 채움(VOO 670.7 · QQQM 279.05 · QLD 77.1)",
+                  abs(float(by_t["VOO"]["px"] or 0) - 670.7) < 1e-6
+                  and abs(float(by_t["QQQM"]["px"] or 0) - 279.05) < 1e-6
+                  and abs(float(by_t["QLD"]["px"] or 0) - 77.1) < 1e-6
+                  and by_t["VOO"]["cur"] == "USD" and by_t["SGOV"]["cur"] == "USD",
+                  (by_t["VOO"]["px"], by_t["QQQM"]["px"], by_t["QLD"]["px"], by_t["SGOV"]["cur"]))
+            check(label + " — 프리셋 적용: 보유 개별주 1종에 우량개별주 20% 배분 · 「우량개별주」 칸 없음",
+                  "우량개별주" not in by_t and "개별주 1종" in pg.inner_text("#rbMsg"), pg.inner_text("#rbMsg")[:200])
+            check(label + " — 프리셋 적용: 칩 활성 표시",
+                  pg.evaluate("document.querySelector('#rbAllocPresets .chip').classList.contains('on')"))
+            check(label + " — 프리셋 적용: 배당 설정 8종 · SGOV 월배당",
+                  count(pg, "#dcSettings .dc-set") == 8
+                  and pg.evaluate("""() => {
+                    const s = Array.from(document.querySelectorAll('#dcSettings .dc-set'))
+                      .find(e => e.querySelector('b').textContent.startsWith('SGOV'));
+                    return !!s && s.querySelector('.dc-cycle').value === 'monthly' && s.querySelector('.dc-yld').value !== '';
+                  }"""))
+
+            # 비우고 프리셋 → 개별주가 없으면 「우량개별주」 20% 입력 칸으로 남김
+            pg.click("#rbClear")
+            pg.wait_for_timeout(200)
+            pg.click('#rbAllocPresets .chip[data-a="balance-growth"]')
+            pg.wait_for_timeout(400)
+            rr2 = rb_rows(pg)
+            by2 = {r["tick"]: r for r in rr2}
+            want2 = {"VOO": 24, "QQQM": 14, "QLD": 1, "SOXX": 1, "우량개별주": 20, "SCHD": 10, "JEPQ": 5, "SGOV": 25}
+            check(label + " — 빈 포트폴리오 + 프리셋: 「우량개별주」 입력 칸 포함 8종",
+                  set(by2) == set(want2) and len(rr2) == 8, sorted(by2))
+            check(label + " — 빈 포트폴리오 + 프리셋: 목표 비중 합계 100%",
+                  all(abs(by2.get(t, {}).get("tgt", -1) - v) < 1e-6 for t, v in want2.items())
+                  and abs(sum(r["tgt"] for r in rr2) - 100) < 1e-6, [(r["tick"], r["tgt"]) for r in rr2])
+            bi = [r["tick"] for r in rr2].index("우량개별주")
+            check(label + " — 「우량개별주」 행 라벨 표시",
+                  "우량개별주 · 핵심 우량주 직접 입력" in pg.inner_text('#rbRows .rb-row[data-i="%d"] .rb-nm' % bi),
+                  pg.inner_text('#rbRows .rb-row[data-i="%d"] .rb-nm' % bi))
+            pg.screenshot(path=os.path.join(SHOTS, "e2e_stocks_rebalance_preset_%s.png" % ("mobile" if mobile else "pc")), full_page=True)
+
+            # 새로고침 유지 · 직접 수정 시 비활성 · 재적용 복원
+            pg.reload(wait_until="load")
+            pg.wait_for_function("window.STOCKS_REBAL")
+            pg.wait_for_timeout(500)
+            rr3 = rb_rows(pg)
+            check(label + " — 새로고침 후 프리셋 종목 8종·목표 비중 유지",
+                  len(rr3) == 8 and {r["tick"]: r["tgt"] for r in rr3} == want2,
+                  [(r["tick"], r["tgt"]) for r in rr3])
+            check(label + " — 새로고침 후 프리셋 칩 활성 유지",
+                  pg.evaluate("document.querySelector('#rbAllocPresets .chip').classList.contains('on')"))
+            pg.fill('#rbRows .rb-row[data-i="0"] .rb-tgt', "20")
+            pg.wait_for_timeout(250)
+            check(label + " — 목표 비중 직접 수정 시 프리셋 칩 비활성",
+                  not pg.evaluate("document.querySelector('#rbAllocPresets .chip').classList.contains('on')"))
+            pg.click('#rbAllocPresets .chip[data-a="balance-growth"]')
+            pg.wait_for_timeout(350)
+            rr4 = rb_rows(pg)
+            check(label + " — 프리셋 재적용 → 합계 100%·8종 복원",
+                  len(rr4) == 8 and abs(sum(r["tgt"] for r in rr4) - 100) < 1e-6
+                  and {r["tick"]: r["tgt"] for r in rr4} == want2,
+                  [(r["tick"], r["tgt"]) for r in rr4])
+
+            # 12) 최종 넘침·오류
             ov = overflow(pg, "#tab-rebal")
             check(label + " — 최종 가로 넘침 0 (문서·리밸런싱 탭)", ov["sw"] <= ov["cw"] and not ov["bad"], ov)
             check(label + " — 콘솔·페이지 오류 0", len(errs) == 0, errs[:4])

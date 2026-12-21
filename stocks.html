@@ -552,7 +552,10 @@
       <span class="hint" id="rbSumHint"></span>
     </div>
     <div class="card card-pad">
-      <div class="rb-rows" id="rbRows"></div>
+      <div class="h2">🎯 목표 비중 프리셋 — 누르면 종목과 목표 비중이 채워집니다</div>
+      <div class="chips" id="rbAllocPresets"></div>
+      <p class="note" id="rbAllocNote" style="margin-top:9px"></p>
+      <div class="rb-rows" id="rbRows" style="margin-top:12px"></div>
       <div class="xlink" style="margin-top:11px">
         <button class="btn" id="rbAdd" type="button">＋ 종목 추가</button>
         <button class="xl" id="rbImport" type="button">💼 내 보유 종목 불러오기</button>
@@ -811,6 +814,24 @@
     { id: "458760", label: "458760 · TIGER 미국배당+7%프리미엄", ticker: "458760", name: "TIGER 미국배당+7%프리미엄다우존스", cur: "KRW", yld: 9.22, cycle: "monthly", sym: null }
   ];
 
+  var ALLOC_PRESETS = [
+    {
+      id: "balance-growth",
+      label: "⚖️ 밸런스 성장형 (지수 40 · 개별주 20 · 배당 15 · 단기채 25)",
+      note: "지수 40% = VOO 24 · QQQM 14 · QLD 1 · SOXX 1 / 우량개별주 20% / 배당 15% = SCHD 10 · JEPQ 5 / 단기채·현금 25% = SGOV. 보유 수량은 그대로 두고 목표 비중만 바꿉니다. 우량개별주 20%는 보유 중인 개별주가 있으면 그 종목들에 나눠 담고, 없으면 「우량개별주」 입력 칸으로 남깁니다. 목표에 없는 종목은 0%로 표시됩니다.",
+      items: [
+        { ticker: "VOO", name: "뱅가드 S&P500", target: 24 },
+        { ticker: "QQQM", name: "나스닥100 미니", target: 14 },
+        { ticker: "QLD", name: "나스닥100 2배", target: 1 },
+        { ticker: "SOXX", name: "미국 반도체", target: 1 },
+        { ticker: "우량개별주", name: "핵심 우량주 직접 입력", target: 20, bucket: true },
+        { ticker: "SCHD", name: "미국 배당다우존스", target: 10 },
+        { ticker: "JEPQ", name: "커버드콜 나스닥100", target: 5 },
+        { ticker: "SGOV", name: "미국 단기채 0-3개월", target: 25 }
+      ]
+    }
+  ];
+
   var state = null;
 
   function esc(s) {
@@ -923,7 +944,7 @@
   function defaultState() {
     var fx = (board() && board().fx) || 1350;
     return {
-      fx: fx, cash: 300, mode: "buy", divTax: 15.4,
+      fx: fx, cash: 300, mode: "buy", divTax: 15.4, allocId: "",
       rows: [
         sampleRow("QQQM", 30, 40, "q3"),
         sampleRow("SCHD", 120, 30, "q3"),
@@ -935,7 +956,7 @@
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify({
-        v: 1, fx: state.fx, cash: state.cash, mode: state.mode, divTax: state.divTax, rows: state.rows
+        v: 1, fx: state.fx, cash: state.cash, mode: state.mode, divTax: state.divTax, allocId: state.allocId || "", rows: state.rows
       }));
     } catch (e) { /* 저장 불가(사생활 보호 모드 등)여도 계산은 계속 */ }
   }
@@ -951,6 +972,7 @@
         cash: (st.cash != null && isFinite(+st.cash)) ? +st.cash : 0,
         mode: st.mode === "both" ? "both" : "buy",
         divTax: (st.divTax != null && isFinite(+st.divTax)) ? +st.divTax : 15.4,
+        allocId: typeof st.allocId === "string" ? st.allocId : "",
         rows: st.rows.map(function (r) { return freshRow(r); })
       };
       return false;
@@ -1057,6 +1079,103 @@
     recalc();
   }
 
+  function clearAllocMark() {
+    if (state && state.allocId) state.allocId = "";
+  }
+  function isIndivStock(r) {
+    var live = findLive(r.ticker);
+    return !!(live && live.grp === "주식");
+  }
+  function presetRowFromItem(item) {
+    if (item.bucket) {
+      return freshRow({
+        ticker: item.ticker, name: item.name || "", cur: "USD", qty: 0, px: 0,
+        target: item.target, yld: 0, dps: 0, cycle: "none", divMode: "yield"
+      });
+    }
+    var live = findLive(item.ticker);
+    var ed = findEtf(item.ticker);
+    var cur = live ? (live.cur || "USD") : (ed && ed.mk === "KR" ? "KRW" : "USD");
+    var px = live && live.px != null ? live.px : 0;
+    var yld = live && live.divY != null ? live.divY : (ed && ed.dist != null ? ed.dist : 0);
+    var dps = live && live.divAmt != null ? live.divAmt : (px > 0 ? px * yld / 100 : 0);
+    var cycle = ed ? cycleFromFreq(ed.freq) : (yld > 0 ? "q3" : "none");
+    return freshRow({
+      ticker: item.ticker, name: (live && live.kr) || item.name || "",
+      cur: cur, qty: 0, px: px, target: item.target,
+      yld: yld, dps: dps, cycle: cycle, divMode: "yield"
+    });
+  }
+  function applyAllocPreset(id) {
+    var p = null, k;
+    for (k = 0; k < ALLOC_PRESETS.length; k++) if (ALLOC_PRESETS[k].id === id) p = ALLOC_PRESETS[k];
+    if (!p || !state) return;
+    var bucketItem = null, want = {};
+    p.items.forEach(function (it) {
+      if (it.bucket) bucketItem = it;
+      else want[it.ticker.toUpperCase()] = it.target;
+    });
+    var inds = state.rows.filter(function (r) {
+      var t = String(r.ticker || "").trim().toUpperCase();
+      return t && !Object.prototype.hasOwnProperty.call(want, t) && isIndivStock(r);
+    });
+    var each = 0, lastExtra = 0;
+    if (inds.length && bucketItem) {
+      each = Math.floor(bucketItem.target / inds.length * 100) / 100;
+      lastExtra = Math.round((bucketItem.target - each * inds.length) * 100) / 100;
+    }
+    var used = {}, bucketUsed = false, indUsed = false;
+    state.rows.forEach(function (r) {
+      var t = String(r.ticker || "").trim().toUpperCase();
+      if (Object.prototype.hasOwnProperty.call(want, t)) {
+        if (used[t]) r.target = 0;
+        else { r.target = want[t]; used[t] = 1; }
+      } else if (bucketItem && t === bucketItem.ticker.toUpperCase() && !inds.length) {
+        if (bucketUsed) r.target = 0;
+        else { r.target = bucketItem.target; bucketUsed = true; }
+      } else if (each > 0 && inds.indexOf(r) >= 0) {
+        r.target = r === inds[inds.length - 1] ? Math.round((each + lastExtra) * 100) / 100 : each;
+        indUsed = true;
+      } else {
+        r.target = 0;
+      }
+    });
+    p.items.forEach(function (it) {
+      if (it.bucket) return;
+      if (!used[it.ticker.toUpperCase()]) state.rows.push(presetRowFromItem(it));
+    });
+    if (bucketItem && !inds.length && !bucketUsed) state.rows.push(presetRowFromItem(bucketItem));
+    state.allocId = p.id;
+    save();
+    renderRows();
+    renderDivSettings();
+    renderPresetChips();
+    recalc();
+    var extra = indUsed
+      ? " 우량개별주 20%는 보유 중인 개별주 " + inds.length + "종에 나눠 담았습니다 — 종목별로 조정해 보세요."
+      : " 「우량개별주」 20%는 합산 평가액을 수량 1·현재가에 넣거나 실제 종목 티커로 바꿔 입력하세요.";
+    setMsg(p.label + " 프리셋을 적용했습니다 — 보유 수량은 그대로 두고 목표 비중만 바꿨습니다." + extra);
+  }
+  function renderAllocPresets() {
+    var box = $("#rbAllocPresets");
+    if (!box) return;
+    box.innerHTML = ALLOC_PRESETS.map(function (p) {
+      var on = state && state.allocId === p.id;
+      return '<button class="chip' + (on ? " on" : "") + '" type="button" data-a="' + esc(p.id) + '">' + esc(p.label) + "</button>";
+    }).join("");
+    $$("#rbAllocPresets .chip").forEach(function (el) {
+      el.onclick = function () { applyAllocPreset(el.getAttribute("data-a")); };
+    });
+    var note = $("#rbAllocNote");
+    if (note) note.textContent = ALLOC_PRESETS.map(function (p) { return p.note; }).join(" ");
+  }
+  function syncAllocPresetChips() {
+    if (!state) return;
+    $$("#rbAllocPresets .chip").forEach(function (el) {
+      el.classList.toggle("on", state.allocId === el.getAttribute("data-a"));
+    });
+  }
+
   function autofillFromTicker(i) {
     var r = state.rows[i];
     var t = String(r.ticker || "").trim();
@@ -1132,6 +1251,7 @@
       q(".rb-tick").addEventListener("change", function () {
         r.ticker = this.value.trim();
         autofillFromTicker(i);
+        clearAllocMark();
         save();
         syncRowDom(i);
         renderDivSettings();
@@ -1148,9 +1268,10 @@
       });
       q(".rb-qty").addEventListener("input", function () { r.qty = numVal(this.value); save(); recalc(); });
       q(".rb-px").addEventListener("input", function () { r.px = numVal(this.value); syncDerived(i); save(); recalc(); });
-      q(".rb-tgt").addEventListener("input", function () { r.target = numVal(this.value); save(); recalc(); });
+      q(".rb-tgt").addEventListener("input", function () { r.target = numVal(this.value); clearAllocMark(); save(); recalc(); });
       q(".rb-del").addEventListener("click", function () {
         state.rows.splice(i, 1);
+        clearAllocMark();
         save();
         renderRows();
         renderDivSettings();
@@ -1235,6 +1356,7 @@
   }
 
   function recalc() {
+    syncAllocPresetChips();
     var fx = readFx();
     var cash = Math.max(0, (+state.cash || 0) * 1e4);
     var mode = state.mode === "both" ? "both" : "buy";
@@ -1478,6 +1600,7 @@
         divMode: "yield"
       });
     });
+    clearAllocMark();
     save();
     renderRows();
     renderDivSettings();
@@ -1488,6 +1611,7 @@
 
   function fillSample() {
     state.rows = defaultState().rows;
+    clearAllocMark();
     save();
     renderRows();
     renderDivSettings();
@@ -1498,6 +1622,7 @@
 
   function clearRows() {
     state.rows = [];
+    clearAllocMark();
     save();
     renderRows();
     renderDivSettings();
@@ -1515,6 +1640,7 @@
     var add = $("#rbAdd"), imp = $("#rbImport"), smp = $("#rbSample"), clr = $("#rbClear");
     if (add) add.onclick = function () {
       state.rows.push(freshRow({ ticker: "", cur: "KRW", cycle: "" }));
+      clearAllocMark();
       save(); renderRows(); recalc();
       var rows = $$("#rbRows .rb-row");
       var last = rows[rows.length - 1];
@@ -1540,6 +1666,7 @@
     renderRows();
     renderDivSettings();
     renderPresetChips();
+    renderAllocPresets();
     recalc();
   }
 
@@ -1555,6 +1682,7 @@
     render: renderAll,
     recalc: recalc,
     preset: applyPreset,
+    allocPreset: applyAllocPreset,
     state: function () { return state; }
   };
 
