@@ -528,6 +528,27 @@
 
   <!-- ── 6. 🎯 리밸런싱 · 📅 배당 캘린더 ── -->
   <section id="tab-rebal" class="hide">
+    <div id="allocSlot" class="card card-pad" style="margin-bottom:20px">
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:9px">
+        <strong style="font-size:1rem">인출 후 자산 배분</strong>
+        <div id="localPlan" hidden>
+          <a class="btn" id="openPlan" style="display:inline-block;font-size:.875rem;text-decoration:none" target="_blank" rel="noopener noreferrer">개인 배분표 열기</a>
+          <button type="button" id="forgetPlan" class="xl">연결 해제</button>
+        </div>
+      </div>
+      <details id="allocationQuick" style="margin-top:9px">
+        <summary style="cursor:pointer;color:var(--gold);font-size:.9rem">채권 만기 자금으로 목표 비중 계산하기</summary>
+        <p class="note" style="font-size:.875rem;line-height:1.6">금액은 만원 단위입니다. 인출금은 현금·채권에서 빼고, 만기 자금은 총자산에 이미 포함된 것으로 계산합니다. 아래 계산기는 기존 포트폴리오를 변경하지 않습니다.</p>
+        <div class="form" id="aqForm" style="margin-top:12px">
+          <div class="field"><label for="aqTotal">인출 전 총자산 (만원)</label><input type="number" id="aqTotal" inputmode="decimal" step="any" min="0"></div>
+          <div class="field"><label for="aqRisk">주식 등 위험자산 (만원)</label><input type="number" id="aqRisk" inputmode="decimal" step="any" min="0"></div>
+          <div class="field"><label for="aqDraw">인출 예정액 (만원)</label><input type="number" id="aqDraw" inputmode="decimal" step="any" min="0" value="0"></div>
+          <div class="field"><label for="aqDue">인출 후 남는 만기 자금 (만원)</label><input type="number" id="aqDue" inputmode="decimal" step="any" min="0" value="0"></div>
+          <div class="field wide"><label for="aqPct">위험자산 목표 비중 (%)</label><input type="number" id="aqPct" inputmode="decimal" step="any" min="0" max="100" placeholder="비워 두면 주식 수량 유지"></div>
+        </div>
+        <p id="aqOut" aria-live="polite" style="line-height:1.7;font-size:1rem;margin:14px 0 0"></p>
+      </details>
+    </div>
     <div class="sec" style="margin-top:0">
       <h2><span class="bar"></span>🎯 목표 비중 리밸런싱 계산기</h2>
       <span class="hint">현재 비중과 목표 비중의 차이만큼 매수·매도 금액·주수 즉시 계산</span>
@@ -1690,6 +1711,55 @@
   else init();
 })();
 
+</script>
+<script>
+(function(){
+  "use strict";
+  const el = id => document.getElementById(id);
+  const money = v => Math.round(v).toLocaleString("ko-KR") + "원";
+  const key = "wcv.stocks.allocation.shortcut.v1";
+  // Only a personal shortcut hostname can be supplied. No holdings pass between sites.
+  const allowed = host => /^balance-desk[.][a-z0-9-]+[.]chatgpt[.]site$/.test(host);
+  const shortcut = location.hash.slice(1).split("/");
+  let host = "";
+  try { host = localStorage.getItem(key) || ""; } catch {}
+  if(shortcut.length === 2 && shortcut[0] === "plan" && allowed(shortcut[1])){
+    host = shortcut[1];
+    try { localStorage.setItem(key,host); } catch {}
+    window.HUB_SETTAB("rebal");
+  }
+  if(allowed(host)){
+    el("openPlan").href = "https:" + "//" + host + "/";
+    el("localPlan").hidden = false;
+  }
+  el("forgetPlan").onclick = function(){
+    try { localStorage.removeItem(key); } catch {}
+    el("openPlan").removeAttribute("href");
+    el("localPlan").hidden = true;
+  };
+  function update(){
+    const out = el("aqOut");
+    const fields = [...el("aqForm").querySelectorAll("input")];
+    if (fields.some(item=>!item.validity.valid)) {
+      out.textContent = "금액은 0 이상, 목표 비중은 0~100%로 입력하세요."; return;
+    }
+    const [total,risk,draw,due] = fields.slice(0,4).map(item=>Math.round(+item.value*10000));
+    const remaining = total-draw;
+    if (!fields[0].value || !fields[1].value) {
+      out.textContent="총자산과 위험자산 금액을 입력하세요."; return;
+    }
+    if (![total,risk,draw,due].every(Number.isSafeInteger) || remaining<=0 || risk+due>remaining) {
+      out.textContent="인출 후 자산은 0원보다 크고 위험자산과 남는 만기 자금의 합 이상이어야 합니다.";return;
+    }
+    const delta = fields[4].value==="" ? 0 : Math.round(remaining*Number(fields[4].value)/100)-risk;
+    const trade = delta>0 ? "매수 "+money(Math.min(delta,due))+(delta>due?" · 추가 필요 "+money(delta-due):"")
+      : delta<0 ? "매도 "+money(-delta) : "주식 수량 유지";
+    out.textContent = "인출 후 "+money(remaining)+" · 위험자산 "+(100*risk/remaining).toFixed(2)+"% · "+trade+
+      " · 만기 자금 잔액 "+money(due-Math.max(0,Math.min(delta,due)));
+  }
+  el("aqForm").addEventListener("input",update);
+  update();
+})();
 </script>
 </body>
 </html>
