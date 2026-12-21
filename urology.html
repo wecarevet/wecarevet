@@ -197,7 +197,7 @@ table.ft tr:last-child td{border-bottom:none}
       <span class="sel-lbl">결석 유형</span>
       <div class="stone-group">
         <button class="stab" onclick="setStone(&#39;st&#39;,this)">St · 스트루바이트</button>
-        <button class="stab" onclick="setStone(&#39;ox&#39;,this)">Ox · 옥살산칼슘</button>
+        <button class="stab" id="ox-tab" onclick="setStone(&#39;ox&#39;,this)">Ox · 옥살산칼슘</button>
         <button class="stab" onclick="setStone(&#39;ur&#39;,this)">Ur · 유레이트</button>
         <button class="stab" onclick="setStone(&#39;cy&#39;,this)">Cy · 시스틴</button>
       </div>
@@ -211,6 +211,7 @@ table.ft tr:last-child td{border-bottom:none}
   <div class="ph-icon">🔬</div>
   <p>위에서 <strong>결석 유형</strong>을 선택해 주세요.<br><br>
   <span style="font-size:12px;color:var(--text-muted)">결석 종류를 모르시면 진료 후 담당 수의사에게 확인해 주세요.</span></p>
+  <a href="oxalate-food.html" style="display:block;background:#10335e;color:white;border-radius:12px;padding:15px 18px;margin:16px auto 0;max-width:440px;text-align:left;text-decoration:none;word-break:keep-all"><strong style="display:block;color:white;font-size:16px">옥살산칼슘 결석 간식 안내 →</strong><span style="font-size:14px;color:#deebff">고구마·두부·치즈, 먹여도 될까요?</span></a>
 </div>
 
 <!-- ═══════════════ STRUVITE ═══════════════ -->
@@ -265,9 +266,9 @@ table.ft tr:last-child td{border-bottom:none}
 
   <div class="sec">
     <div class="sec-head"><span class="sec-num">1</span><span class="sec-title">옥살산칼슘 결석이란?</span><span class="sec-tag">Overview</span></div>
-    <div class="ov-text">옥살산칼슘은 <strong>식이만으로는 녹일 수 없는 결석</strong>입니다. 한 번 생기면 수술이나 처치로 제거해야 하고, <strong>재발률이 상당히 높아</strong> 평소 꾸준한 관리가 특히 중요합니다.</div>
+    <div class="ov-text">옥살산칼슘은 <strong>식이만으로는 녹일 수 없는 결석</strong>입니다. 위치와 크기, 증상에 따라 제거할지 경과를 관찰할지 결정합니다. 재발을 줄이려면 꾸준한 관리가 필요합니다.</div>
     <div class="stat-grid">
-      <div class="stat-card"><div class="s-lbl">치료 방향</div><div class="s-val">물리적 제거 필요</div></div>
+      <div class="stat-card"><div class="s-lbl">치료 방향</div><div class="s-val">제거 또는 추적 관찰</div></div>
       <div class="stat-card"><div class="s-lbl">소변 pH 특성</div><div class="s-val">산성에서 형성</div></div>
       <div class="stat-card" id="ox-breed"><div class="s-lbl">주의 품종</div><div class="s-val">요키·슈나우저·시츄·푸들</div></div>
     </div>
@@ -276,28 +277,15 @@ table.ft tr:last-child td{border-bottom:none}
 
   <div class="sec">
     <div class="sec-head"><span class="sec-num">2</span><span class="sec-title">주의해야 할 식품</span><span class="sec-tag">Foods</span></div>
-    <p style="font-size:12px;color:var(--text-muted);margin-bottom:.6rem">옥살산과 칼슘 함량이 모두 낮은 식품을 선택하는 것이 좋습니다. 옥살산이 많은 채소는 삶아 조리 후 삶은 물을 버리면 섭취량을 줄일 수 있습니다.</p>
-    <div class="food-wrap">
-      <table class="ft">
-        <tbody><tr><th>식품</th><th>옥살산</th><th>칼슘</th></tr>
-        <tr><td>시금치</td><td><span class="bw high">높음</span></td><td><span class="bw mid">중간</span></td></tr>
-        <tr><td>고구마</td><td><span class="bw high">높음</span></td><td><span class="bw low">낮음</span></td></tr>
-        <tr><td>두부·대두</td><td><span class="bw high">높음</span></td><td><span class="bw mid">중간</span></td></tr>
-        <tr><td>셀러리·오이·가지</td><td><span class="bw high">높음</span></td><td><span class="bw low">낮음</span></td></tr>
-        <tr><td>브로콜리</td><td><span class="bw mid">중간</span></td><td><span class="bw high">높음</span></td></tr>
-        <tr><td>생선류·연어</td><td><span class="bw low">낮음</span></td><td><span class="bw low">낮음</span></td></tr>
-        <tr><td>소·돼지고기</td><td><span class="bw low">낮음</span></td><td><span class="bw mid">중간</span></td></tr>
-        <tr><td>치즈·우유·요구르트</td><td><span class="bw low">낮음</span></td><td><span class="bw high">높음</span></td></tr>
-      </tbody></table>
-    </div>
-    <div class="callout info" style="margin-top:.75rem"><span class="ci">✅</span><span><strong>상대적으로 안전한 식품</strong> — 옥수수, 청경채, 케일, 양배추, 계란, 닭고기, 오리고기, 쌀, 감자(껍질 제거 후 삶음·소량)</span></div>
+    <div class="ov-text">간식은 하루치 처방식에서 조금 덜어 주세요. 시금치·고구마·두부·땅콩은 간식으로 피하고, <strong>주식의 칼슘은 임의로 줄이지 마세요.</strong></div>
+    <a href="oxalate-food.html" style="display:block;background:#10335e;color:white;border-radius:12px;padding:15px 18px;margin:16px auto 0;max-width:440px;text-align:left;text-decoration:none;word-break:keep-all"><strong style="display:block;color:white;font-size:16px">옥살산칼슘 결석 간식 안내 →</strong><span style="font-size:14px;color:#deebff">고구마·두부·치즈, 먹여도 될까요?</span></a>
   </div>
 
   <div class="sec">
     <div class="sec-head"><span class="sec-num">3</span><span class="sec-title">집에서 이렇게 챙겨주세요</span><span class="sec-tag">Daily Care</span></div>
     <ul class="gl">
       <li>힐스 c/d, 로얄캐닌 유리너리 SO 등 <strong>처방식을 꾸준히 급여</strong>해 주세요.</li>
-      <li><strong>수분 섭취가 가장 중요합니다.</strong> 습식 사료, 분수형 급수기, 여러 개의 물그릇을 활용해 평소보다 수분 섭취량을 1.5~2배 늘려주세요.</li>
+      <li><strong>수분 섭취가 가장 중요합니다.</strong> 습식 사료, 분수형 급수기, 여러 개의 물그릇을 활용해 물을 자주 마실 수 있게 해주세요.</li>
       <li id="ox-toilet"><strong>소변을 오래 참지 않도록</strong> 화장실 접근성과 산책 환경을 개선해 주세요.</li>
     </ul>
     <div class="callout danger" style="margin-top:1rem"><span class="ci">🚨</span><span id="ox-emerg"><strong>혈뇨, 잦은 화장실 출입, 소변량 감소, 배뇨 시 통증</strong>이 보이면 즉시 연락 주세요.</span></div>
@@ -496,6 +484,7 @@ function render(){
     if(cn) cn.style.display=dog?'':'none';
   }
 }
+if(location.hash==='#ox') setStone('ox',document.getElementById('ox-tab'));
 </script>
 
 
