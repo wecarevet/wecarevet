@@ -27,7 +27,7 @@ def render(stamp):
     data = json.load(open(DATA, encoding='utf-8'))
     data = {**{'builtAt': stamp}, **data}
     js = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
-    return tpl.replace('__DATA__', js)
+    return tpl.replace('__DATA__', js.replace('<', '\\u003c'))
 
 probe = render(SENTINEL)
 dest = os.path.join(REPO, 'md-meta.html')

@@ -5,16 +5,15 @@
 =====================================================
 
 Yahoo Finance 공개 chart API 에서 실제 일별 종가를 받아
-`stocks.html` 안의 데이터 블록(`/*STOCKS_DATA_START*/ ... /*STOCKS_DATA_END*/`)과
 `stocks.json` 을 갱신합니다.
 
     python3 scripts/stocks/update_stocks.py
 
 옵션
-    --html  PATH   갱신할 HTML (기본: 저장소 루트의 stocks.html)
+    --html  PATH   테스트용 HTML (기본 비활성화)
     --json  PATH   함께 쓸 JSON (기본: 저장소 루트의 stocks.json)
     --only  SYM,SYM  지정 종목만 갱신(디버깅용)
-    --offline PATH  네트워크 없이 기존 JSON 으로 HTML 만 다시 심기
+    --offline PATH  네트워크 없이 기존 JSON으로 다시 생성
 
 계산 항목: 현재가, 1일/1개월/3개월/YTD %, 52주 최고·최저와 그 안에서의 위치,
 최근 1년 배당 합계와 배당수익률, 1년 스파크라인, USD/KRW 환율.
@@ -433,7 +432,7 @@ def report(data: dict) -> None:
 def main() -> None:
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     ap = argparse.ArgumentParser()
-    ap.add_argument("--html", default=os.path.join(root, "stocks.html"))
+    ap.add_argument("--html", default=None, help="테스트용 HTML 경로. 운영은 stocks.json만 갱신")
     ap.add_argument("--json", default=os.path.join(root, "stocks.json"))
     ap.add_argument("--only", default=None)
     ap.add_argument("--offline", default=None, help="기존 JSON 으로 HTML 만 재생성")

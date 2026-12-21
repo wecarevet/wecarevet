@@ -1,61 +1,24 @@
-<!DOCTYPE html>
-<html lang="ko">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#080a0e">
-<meta name="robots" content="noindex, nofollow, noarchive">
-<title>투자 허브로 이동 · ETF 비교 · 백테스트</title>
-<link rel="icon" href="favicon.png">
-<meta http-equiv="refresh" content="0; url=stocks.html#etf">
-<style>
-:root{--bg:#080a0e;--card:#0e131b;--card2:#121924;--line:#1d2633;--line2:#2a3849;
-  --txt:#eef2f8;--txt2:#b7c4d4;--mut:#7f8fa4;--mut2:#5a6a7e;--gold:#e6bd7a;--gold2:#c79a4e}
-*{box-sizing:border-box}
-html,body{margin:0;padding:0;min-height:100%}
-body{background:
-  radial-gradient(900px 480px at 80% -10%,rgba(230,189,122,.10),transparent 62%),
-  radial-gradient(700px 420px at 0% 0%,rgba(90,140,200,.07),transparent 58%),var(--bg);
-  color:var(--txt);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
-  font-size:15px;line-height:1.55;letter-spacing:-.01em;display:flex;align-items:center;justify-content:center;
-  min-height:100vh;padding:22px;-webkit-font-smoothing:antialiased}
-.box{width:100%;max-width:430px;padding:22px 20px 20px;border-radius:18px;
-  background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);
-  box-shadow:0 18px 44px rgba(0,0,0,.5)}
-.eyebrow{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);font-weight:800;margin-bottom:6px}
-h1{margin:0 0 6px;font-size:20px;font-weight:800;letter-spacing:-.03em}
-p{margin:0 0 14px;color:var(--mut);font-size:12.5px}
-a.go{display:flex;align-items:center;justify-content:center;gap:8px;padding:13px 16px;border-radius:12px;
-  text-decoration:none;color:#1a1408;font-weight:800;font-size:14px;
-  background:linear-gradient(180deg,#f0cd93,var(--gold));border:0}
-.links{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}
-.links a{display:flex;align-items:center;gap:7px;padding:10px;border-radius:11px;text-decoration:none;
-  color:var(--txt2);font-size:12px;font-weight:700;background:rgba(255,255,255,.022);border:1px solid var(--line)}
-.links a:hover{border-color:var(--line2);color:var(--txt)}
-.foot{margin:14px 0 0;font-size:10.5px;color:var(--mut2);text-align:center}
-</style>
-</head>
-<body>
-<div class="box">
-  <div class="eyebrow">ETF RESEARCH DESK → INVESTMENT HUB</div>
-  <h1>투자 허브로 통합되었습니다</h1>
-  <p>ETF 비교 · 백테스트 · FIRE · 절세가 <b style="color:var(--txt2)">주식 보드</b>와 한 페이지로 합쳐졌습니다. 잠시 후 자동으로 이동합니다.</p>
-  <a class="go" href="stocks.html#etf">⚖️ 투자 허브 열기</a>
-  <div class="links">
-    <a href="stocks.html#etf">⚖️ ETF 비교</a>
-    <a href="stocks.html#backtest">📈 백테스트</a>
-    <a href="stocks.html#fire">🔥 FIRE · 절세</a>
-    <a href="stocks.html#board">📊 시세 보드</a>
-  </div>
-  <p class="foot">위케어동물의료센터 개인용 · 검색 비노출 페이지</p>
-</div>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>투자 허브 · 이동</title>
+<style>body{background:#edf4f3;margin:0;font:16px/1.65 system-ui;color:#163331}main{max-width:440px;margin:12vh auto;padding:28px}a,button{display:block;padding:14px 16px;text-align:center;font:inherit;color:#096657;cursor:pointer}button{width:100%;border:none;border-radius:12px;color:white;background:#13685e}button[hidden]{display:none}</style></head><body>
+<main><h2>투자 허브</h2><p id="msg">새 주소로 이동합니다.</p><button id="go" hidden>기존 자료와 함께 열기</button><a id="jump" href="https://wecare-intelligence.vercel.app/owner/stocks.html#etf">바로 열기</a></main>
 <script>
-(function(){
-  var map = {compare:'etf', tax:'fire', backtest:'backtest', fire:'fire'};
-  var h = (location.hash || '').replace('#','');
-  var target = 'stocks.html#' + (map[h] || 'etf');
-  try { location.replace(target); } catch(e){}
-})();
-</script>
-</body>
-</html>
+const dest=new URL("https://wecare-intelligence.vercel.app/owner/stocks.html"),app="stocks.html",keys=["wcv.stocks.v2","wcv.stocks.tax.v1","wcv.stocks.rebalance.v1","wcv.stocks.allocation.shortcut.v1","etfsim.v2","etfsim.v1"];
+dest.search=location.search;dest.searchParams.delete("wc_transfer");dest.hash=location.hash||"#etf";
+const jump=document.getElementById('jump'),msg=document.getElementById('msg'),go=document.getElementById('go');
+jump.href=dest.href;
+let data={},child=null,flag="wc-moved-1:"+app;
+try{if(localStorage.getItem(flag)!=="yes")for(const key of keys){const v=localStorage.getItem(key);if(v!==null)data[key]=v;}}catch{}
+if(!Object.keys(data).length)location.replace(dest.href);
+else{
+ msg.textContent="이 브라우저에 저장한 자료가 있습니다. 원본을 남겨 두고 새 화면에 한 번만 복사합니다. 새 화면에 이미 저장된 항목은 유지됩니다.";
+ go.hidden=false;
+ go.onclick=()=>{const u=new URL(dest.href);u.searchParams.set("wc_transfer","1");child=window.open(u.href,"_blank");if(!child)msg.textContent="팝업을 허용한 뒤 다시 눌러 주세요. 원본은 그대로 있습니다.";};
+ window.addEventListener('message',ev=>{
+   if(!child||ev.source!==child||ev.origin!==dest.origin||ev.data?.app!==app)return;
+   if(ev.data.kind==="wc-ready")child.postMessage({kind:"wc-data",values:data,app},dest.origin);
+   if(ev.data.kind==="wc-done"){try{localStorage.setItem(flag,"yes")}catch{} go.hidden=true;msg.textContent="새 화면에 자료를 반영했습니다. 원본은 그대로 남아 있습니다.";child=null;}
+   if(ev.data.kind==="wc-failed"){msg.textContent="복사를 마치지 못했습니다. 원본은 그대로 남아 있습니다.";child=null;}
+ });
+}
+</script></body></html>

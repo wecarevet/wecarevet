@@ -1,48 +1,24 @@
-<!DOCTYPE html>
-<html lang="ko">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
-<meta name="theme-color" content="#0a0b0e">
-<meta name="robots" content="noindex,nofollow,noarchive">
-<title>LoL 매니저 35.1 · LoL Esports Manager</title>
-<link rel="preload" as="image" href="assets/lol-fm26-locker-bg.webp" type="image/webp">
-<!-- V36 — 인라인 3.25MB(JS+CSS) 폐지: 외부 미니파이 파일로 분리. core.js 는 defer, game 청크는 타이틀 진입 시 지연 로드 -->
-<link rel="stylesheet" href="assets/lol-manager/app.css?v=a918cb42">
-<script src="assets/lol-manager/core.js?v=659bb395" defer></script>
-<style>html,body{background:#0a0b0e;margin:0}</style>
-</head>
-<body>
-<div id="app">
-  <nav id="rail" class="rail hidden"></nav>
-  <div class="maincol">
-    <header id="topbar" class="topbar hidden"></header>
-    <main>
-      <section id="view-title" class="view"></section>
-      <section id="view-select" class="view hidden"></section>
-      <section id="view-create" class="view hidden"></section>
-      <section id="view-hub" class="view hidden"></section>
-      <section id="view-draft" class="view no-pad hidden"></section>
-      <section id="view-plan" class="view no-pad hidden"></section>
-      <section id="view-match" class="view no-pad hidden"></section>
-      <section id="view-series" class="view hidden"></section>
-      <section id="view-playoffs" class="view hidden"></section>
-      <section id="view-playoffs2" class="view hidden"></section>
-      <section id="view-worlds" class="view hidden"></section>
-      <section id="view-intl" class="view hidden"></section>
-      <section id="view-offseason" class="view hidden"></section>
-      <section id="view-champion" class="view hidden"></section>
-      <section id="view-press" class="view no-pad hidden"></section>
-      <section id="view-box" class="view no-pad hidden"></section>
-      <section id="view-kespa" class="view no-pad hidden"></section>
-      <section id="view-splash" class="view no-pad hidden"></section>
-    </main>
-  </div>
-  <nav id="tabbar" class="tabbar hidden"></nav>
-</div>
-<div id="toast" class="toast hidden"></div>
-<div id="v33spec" class="v33spec hidden"></div>
-<div id="modal" class="hidden"></div>
-<script>window.__errors=[];window.addEventListener('error',function(e){window.__errors.push((e.message||'')+' @'+(e.lineno||''));});</script>
-</body>
-</html>
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>LoL 매니저 · 이동</title>
+<style>body{background:#edf4f3;margin:0;font:16px/1.65 system-ui;color:#163331}main{max-width:440px;margin:12vh auto;padding:28px}a,button{display:block;padding:14px 16px;text-align:center;font:inherit;color:#096657;cursor:pointer}button{width:100%;border:none;border-radius:12px;color:white;background:#13685e}button[hidden]{display:none}</style></head><body>
+<main><h2>LoL 매니저</h2><p id="msg">새 주소로 이동합니다.</p><button id="go" hidden>기존 자료와 함께 열기</button><a id="jump" href="https://ss-personal-hub.vercel.app/lol-manager.html">바로 열기</a></main>
+<script>
+const dest=new URL("https://ss-personal-hub.vercel.app/lol-manager.html"),app="lol-manager.html",keys=["lckManager.save.v2","lckManager.sfx","lckManager.snd","lckManager.bgm","lckManager.bgm6","lol26.cc","lol33.fog"];
+dest.search=location.search;dest.searchParams.delete("wc_transfer");dest.hash=location.hash||"";
+const jump=document.getElementById('jump'),msg=document.getElementById('msg'),go=document.getElementById('go');
+jump.href=dest.href;
+let data={},child=null,flag="wc-moved-1:"+app;
+try{if(localStorage.getItem(flag)!=="yes")for(const key of keys){const v=localStorage.getItem(key);if(v!==null)data[key]=v;}}catch{}
+if(!Object.keys(data).length)location.replace(dest.href);
+else{
+ msg.textContent="이 브라우저에 저장한 자료가 있습니다. 원본을 남겨 두고 새 화면에 한 번만 복사합니다. 새 화면에 이미 저장된 항목은 유지됩니다.";
+ go.hidden=false;
+ go.onclick=()=>{const u=new URL(dest.href);u.searchParams.set("wc_transfer","1");u.pathname="/import-lol-manager.html";child=window.open(u.href,"_blank");if(!child)msg.textContent="팝업을 허용한 뒤 다시 눌러 주세요. 원본은 그대로 있습니다.";};
+ window.addEventListener('message',ev=>{
+   if(!child||ev.source!==child||ev.origin!==dest.origin||ev.data?.app!==app)return;
+   if(ev.data.kind==="wc-ready")child.postMessage({kind:"wc-data",values:data,app},dest.origin);
+   if(ev.data.kind==="wc-done"){try{localStorage.setItem(flag,"yes")}catch{} go.hidden=true;msg.textContent="새 화면에 자료를 반영했습니다. 원본은 그대로 남아 있습니다.";child=null;}
+   if(ev.data.kind==="wc-failed"){msg.textContent="복사를 마치지 못했습니다. 원본은 그대로 남아 있습니다.";child=null;}
+ });
+}
+</script></body></html>
