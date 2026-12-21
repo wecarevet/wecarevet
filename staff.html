@@ -194,6 +194,7 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
 .tool:focus-visible,.shelf a:focus-visible,.tasks a:focus-visible,.staff-search a:focus-visible{outline:3px solid #0f766e;outline-offset:3px}.tool:hover{border-color:#0f766e}.staff-search{border-color:#bcdad4}.staff-results a{color:#123d39}.staff-search button{min-height:40px}
 </style>
 <style>
+.hr-print{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:20px 0}.hr-print div{grid-column:1/-1}.hr-print small{color:#516882;margin-left:6px}.hr-print a{display:flex;gap:6px;align-items:center;justify-content:space-between;background:white;border:1px solid #d4e1ee;border-radius:12px;padding:14px;color:#10335e;text-decoration:none;font-size:15px}.hr-print a:hover,.hr-print a:focus-visible{border-color:#117d73}.hr-print a span{font-size:13px;color:#087567;white-space:nowrap}@media(max-width:540px){.hr-print{grid-template-columns:1fr}}
 .day-check{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:15px 0}
 .day-check>div{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .day-check small{font-size:12px;color:#516882}
@@ -243,6 +244,13 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
     <div><b id="checkDay">오늘 점검</b><small>이 브라우저에 저장된 기록</small></div>
     <a id="openTask" href="checklist.html?task=open"><b>오픈 점검</b><span>목록 보기</span><progress max="14" value="0" aria-label="오픈 진행률"></progress></a>
     <a id="closeTask" href="checklist.html?task=close"><b>마감 점검</b><span>목록 보기</span><progress max="14" value="0" aria-label="마감 진행률"></progress></a>
+  </section>
+  <section class="hr-print" aria-label="인사 서류">
+    <div><b>인사 서류</b><small> A4 바로 인쇄 · 빈 양식</small></div>
+    <a href="staff-forms.html?print=1#standard" target="_blank" rel="noopener"><b>표준 근로계약서</b><span>인쇄 ↗</span></a>
+    <a href="staff-forms.html?print=1#renew" target="_blank" rel="noopener"><b>연장 근로계약서</b><span>인쇄 ↗</span></a>
+    <a href="staff-forms.html?print=1#part" target="_blank" rel="noopener"><b>파트타임 근로계약서</b><span>인쇄 ↗</span></a>
+    <a href="staff-forms.html?print=1#resign" target="_blank" rel="noopener"><b>사직서</b><span>인쇄 ↗</span></a>
   </section>
   <details class="more" id="tools"><summary>기타 원내 도구</summary>
     <div class="tools">
@@ -473,6 +481,7 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
     addSearch(a,a.querySelector('b')?.textContent,'주요 원내 도구',a.querySelector('small')?.textContent);
   });
   document.querySelectorAll('.primary-tools .tasks>a,.day-check>a').forEach(function(a){addSearch(a,a.querySelector('b')?.textContent||a.textContent,'오늘 업무','')});
+  document.querySelectorAll('.hr-print a').forEach(function(a,i){addSearch(a,a.querySelector('b').textContent,'인사 서류','A4 바로 인쇄 '+['신규 입사 표준근로계약서','재계약 연장계약서','알바 단시간 근로계약서','퇴직 퇴사'][i])});
   document.querySelectorAll('#tools .tool').forEach(function(a){addSearch(a,a.querySelector('.tool-name')?.textContent,'원내 도구',a.querySelector('.tool-desc')?.textContent)});
   document.querySelectorAll('#guardian .copyrow').forEach(function(row){addSearch(row.querySelector('.copen'),row.querySelector('.cname')?.textContent,'보호자 안내 링크','',row.querySelector('[data-copy]')?.dataset.copy)});
   function renderStaffSearch(){
