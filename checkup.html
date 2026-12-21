@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261220-6';
+window.CHECKUP_BUILD_VERSION = '20261221-1';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -828,7 +828,560 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
  #doc input{scroll-margin-inline:20px}
 }
 @media print{#confirmVitals{display:none!important}}
-</style></head>
+</style>
+<style id="appendixStyle">
+/* ==========================================================================
+   보호자 안내서 부록 (2026-12-21) — checkup.html 뒤쪽에 이어 인쇄되는 A4 부록
+   · #appendixPages 안의 .page.appx-page 가 한 장씩 A4 로 떨어지고,
+     화면에서는 접힌 상태(미리보기 펼치기)로 두되 @media print 에서는 항상 펼쳐진다.
+   ========================================================================== */
+#appendixPages{display:none}
+#appendixPages.open{display:block}
+#appendixPages .appx-prev-head{max-width:210mm;margin:0 auto 3mm;padding:2mm 4mm;border:1px dashed #b9cfe6;border-radius:2.4mm;
+  background:#f4f9ff;color:#4a5d73;font-size:7.8pt;line-height:1.5}
+#appendixPages .appx-prev-head b{color:var(--navy)}
+
+/* ---------- 화면 전용 부록 바 · 툴바 선택 ---------- */
+.appx-bar{display:flex;align-items:center;gap:2mm;padding:1.5mm 4.2mm;background:#f2f7fd;border-bottom:1px solid #d6e4f3;
+  font-size:8pt;color:var(--navy);position:relative;z-index:50}
+.appx-badge{display:inline-flex;align-items:center;gap:1mm;font-size:7.8pt;font-weight:800;color:#0e2e52;background:#d6e8fb;
+  border:1px solid #b4d2f0;border-radius:99px;padding:1mm 2.6mm;white-space:nowrap}
+.appx-badge.off{background:#eef1f5;border-color:#d6dde7;color:#6b7b90}
+.appx-how{font-size:7pt;color:#6b7b90;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.appx-sp{flex:1}
+.appx-sel-sm{display:none;border:1px solid #c6d6e7;background:#fff;color:var(--navy);font:inherit;font-size:7.6pt;font-weight:700;
+  padding:1mm 2mm;border-radius:1.4mm}
+.appx-toggle{appearance:none;border:1px solid #b9cfe6;background:#fff;color:var(--navy);font:inherit;font-size:7.6pt;font-weight:700;
+  padding:1.1mm 2.6mm;border-radius:1.4mm;cursor:pointer;white-space:nowrap}
+.appx-toggle:hover{background:#eaf3fd}
+.appx-toggle[aria-expanded="true"]{background:var(--navy);border-color:var(--navy);color:#fff}
+.tb-appx{display:flex;align-items:center;gap:1.2mm}
+.tb-appx-lbl{display:none;font-size:7.4pt;font-weight:700;color:#cfe3f8;white-space:nowrap;letter-spacing:.01em}
+@media (min-width:1320px){ .tb-appx-lbl{display:inline} }
+.tb-appx-sel{appearance:none;-webkit-appearance:none;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:#fff;
+  font:inherit;font-size:7.4pt;font-weight:700;padding:1.25mm 5.2mm 1.25mm 2.2mm;border-radius:1.7mm;cursor:pointer;white-space:nowrap;
+  background-image:linear-gradient(45deg,transparent 50%,#cfe3f8 50%),linear-gradient(135deg,#cfe3f8 50%,transparent 50%);
+  background-position:calc(100% - 2.7mm) 50%,calc(100% - 1.9mm) 50%;background-size:1mm 1mm,1mm 1mm;background-repeat:no-repeat}
+.tb-appx-sel:hover{background-color:rgba(255,255,255,.2)}
+.tb-appx-sel:focus{outline:2px solid #85badd;outline-offset:1px}
+.tb-appx-sel option{background:#fff;color:#10335e;font-weight:600}
+.tb-mi[data-appx].on{background:#e9f3fe;color:var(--navy);font-weight:800}
+.tb-mi[data-appx].on::after{content:" ✓";color:#1c7a5c;font-weight:800}
+@media (max-width:1120px){ .tb-appx{display:none} .appx-sel-sm{display:inline-block} }
+@media (max-width:620px){ .appx-how{display:none} .appx-bar{flex-wrap:wrap;padding:1.4mm 2.6mm;gap:1.2mm 1.4mm}
+  .appx-sp{display:none} .appx-badge{font-size:7pt;padding:.8mm 2mm;order:1} .appx-toggle{order:2;margin-left:auto}
+  .appx-sel-sm{order:3;flex:1 1 100%;width:100%} }
+
+/* ---------- 부록 공통 ---------- */
+.page.appx-page{background:#fff}
+.apx-band{position:relative;height:17.5mm;background:linear-gradient(135deg,#0b294c 0%,#10335e 46%,#1d4c80 100%);
+  padding:0 14mm;display:flex;align-items:center;justify-content:space-between;overflow:hidden}
+.apx-band .brand{gap:3.4mm}
+.apx-band .logo{width:8.6mm;height:8.6mm;filter:brightness(0) invert(1);opacity:.95}
+.apx-band .brand-kr{font-size:9.8pt}
+.apx-band .brand-en{font-size:4.6pt;letter-spacing:.24em;margin-top:.9mm}
+.apx-band-r{display:flex;align-items:center;gap:2.4mm}
+.apx-tag{font-size:6.3pt;font-weight:800;color:#0e2e52;background:#cfe3f8;border-radius:99px;padding:.9mm 2.4mm;letter-spacing:.02em;white-space:nowrap}
+.apx-band-kr{font-size:8.4pt;font-weight:700;color:#fff;white-space:nowrap}
+.apx-band-kr em{font-style:normal;color:#cfe3f8}
+.apx-body{position:relative;padding:5.2mm 14mm 0;height:calc(297mm - 17.5mm - 17mm);overflow:hidden}
+.apx-head{display:flex;gap:3mm;align-items:flex-start;margin-bottom:3.4mm}
+.apx-no{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-width:9.6mm;height:8.2mm;padding:0 1.8mm;
+  border-radius:2mm;background:var(--navy);color:#fff;font-size:8.4pt;font-weight:800;letter-spacing:.02em;margin-top:.6mm}
+.apx-hgroup{flex:1;min-width:0}
+.apx-kicker{font-size:6.4pt;font-weight:700;color:#7f94ab;letter-spacing:.13em}
+.apx-title{font-size:15pt;font-weight:800;color:var(--navy);margin:.5mm 0 0;line-height:1.18;letter-spacing:-.02em}
+.apx-title span{font-weight:700;color:var(--navy-3);font-size:12.4pt;margin-left:1.2mm}
+.apx-sub{font-size:7.5pt;color:#5d6f84;line-height:1.55;margin:1.4mm 0 0}
+.apx-sub b{color:var(--navy);font-weight:700}
+.apx-sec{display:flex;align-items:center;gap:2.2mm;margin:3.4mm 0 2.2mm}
+.apx-sec-bar{width:1.5mm;height:4.4mm;border-radius:.8mm;background:var(--navy-3);flex:0 0 auto}
+.apx-sec-t{font-size:10pt;font-weight:800;color:var(--navy);white-space:nowrap}
+.apx-sec-en{font-size:5.9pt;font-weight:700;color:#9aacbf;letter-spacing:.12em;text-transform:uppercase;padding-top:.7mm;white-space:nowrap}
+.apx-sec-rule{flex:1;height:1px;background:linear-gradient(90deg,var(--line),rgba(214,224,235,.1))}
+.apx-sec-side{font-size:6.6pt;font-weight:600;color:#7d8da2;white-space:nowrap}
+.apx-tip{margin-top:3mm;border:1px solid var(--line);border-radius:2.2mm;background:var(--soft);padding:2.4mm 3.2mm;
+  font-size:7.2pt;color:#52657b;line-height:1.55}
+.apx-tip b{color:var(--navy)}
+
+/* ---------- BCS ---------- */
+.bcs-strip{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2.2mm}
+.bcs-card{position:relative;border:1px solid var(--line);border-radius:2.4mm;background:linear-gradient(180deg,#fbfdff,#fff);
+  overflow:hidden;display:flex;flex-direction:column}
+.bcs-card::before{content:"";position:absolute;left:0;top:0;right:0;height:1.1mm;background:var(--tone)}
+.bcs-card.tone-red{--tone:#b23a2b;--tone-bg:#fdf2ef;--tone-tx:#8e2c20}
+.bcs-card.tone-amber{--tone:#b17b2b;--tone-bg:#fff7e8;--tone-tx:#855a16}
+.bcs-card.tone-green{--tone:#1c7a5c;--tone-bg:#eef8f3;--tone-tx:#14614a}
+.bcs-top{padding:2.6mm 1.6mm 0;text-align:center}
+.bcs-name{font-size:9pt;font-weight:800;color:var(--navy)}
+.bcs-meta{display:flex;justify-content:center;gap:1mm;flex-wrap:wrap;margin-top:.9mm}
+.bcs-bcs,.bcs-fat{font-size:6.1pt;font-weight:700;border-radius:99px;padding:.4mm 1.4mm;line-height:1.3}
+.bcs-bcs{background:var(--tone);color:#fff}
+.bcs-fat{background:var(--tone-bg);color:var(--tone-tx)}
+.bcs-view{padding:0 1.2mm;margin-top:1.1mm;height:17.4mm;display:flex;align-items:flex-end;justify-content:center}
+.bcs-view svg{width:100%;height:100%;display:block}
+.bcs-topview{height:11.4mm;display:flex;align-items:center;justify-content:center;padding:0 4.4mm;margin-top:.5mm}
+.bcs-topview svg{width:100%;height:100%;display:block}
+.bcs-info{padding:1.2mm 2.2mm 0;flex:1}
+.bcs-info p{font-size:6.55pt;line-height:1.45;color:#3c4f64;margin:0 0 1.1mm}
+.bcs-k{display:inline-block;font-size:5.7pt;font-weight:800;color:var(--tone-tx);background:var(--tone-bg);border-radius:.8mm;padding:.1mm 1mm;margin-right:1mm}
+.bcs-state{border-top:1px dashed var(--line);margin-top:auto;padding:1.4mm 2.2mm 1.8mm;font-size:6.25pt;font-weight:700;color:var(--tone-tx);background:var(--tone-bg);line-height:1.4}
+.bcs-warn{display:flex;gap:2.2mm;align-items:flex-start;margin-top:2.6mm;border:1px solid #ecc7bf;border-radius:2.2mm;background:#fdf3f0;padding:2.2mm 3mm;font-size:7.1pt;line-height:1.5;color:#7d2c20}
+.bcs-warn b{color:#8e2c20}
+.bcs-warn-ico{flex:0 0 auto;width:5mm;height:5mm;border-radius:50%;background:#b23a2b;color:#fff;font-weight:800;font-size:8pt;display:inline-flex;align-items:center;justify-content:center;margin-top:.2mm}
+.bcs-lower{margin-top:3mm}
+.chk-title{display:flex;align-items:baseline;gap:2mm;margin-bottom:1.4mm}
+.chk-title b{font-size:9pt;color:var(--navy)}
+.chk-title span{font-size:6.6pt;color:#7d8da2}
+.bcs-table{width:100%;border-collapse:separate;border-spacing:0;border:1px solid var(--line);border-radius:2.2mm;overflow:hidden;font-size:7.2pt}
+.bcs-table th{background:var(--sky);color:var(--navy);font-weight:700;font-size:6.8pt;text-align:left;padding:1.5mm 2.2mm;border-bottom:1px solid var(--line)}
+.bcs-table td{padding:1.35mm 2.2mm;border-bottom:1px solid var(--line-2);color:#3c4f64;vertical-align:middle}
+.bcs-table tr:last-child td{border-bottom:0}
+.bcs-table td.tick,.bcs-table th.tick{width:10mm;text-align:center}
+.bcs-table td.tick span{display:inline-block;width:3.4mm;height:3.4mm;border:1px solid #b3c3d6;border-radius:.7mm;background:#fff;vertical-align:middle}
+.bcs-table td.res{font-weight:700;color:var(--navy);white-space:nowrap}
+.bcs-table tr.ideal td{background:#f1faf5}
+.bcs-table tr.ideal td.res{color:var(--green)}
+.bcs-note{font-size:6.8pt;color:#68788c;line-height:1.5;margin-top:1.4mm}
+.bcs-note b{color:var(--navy)}
+.rt-grid{display:grid;grid-template-columns:1fr 1fr;gap:2.8mm}
+.rt-card{border:1px solid var(--line);border-radius:2.4mm;padding:2.6mm 3.2mm 2.4mm;background:#fff}
+.rt-card.lose{border-color:#e9d2c4;background:linear-gradient(180deg,#fffaf7,#fff)}
+.rt-card.gain{border-color:#c9dcee;background:linear-gradient(180deg,#f7fbff,#fff)}
+.rt-head{display:flex;align-items:center;gap:1.8mm;margin-bottom:1.6mm}
+.rt-head b{font-size:8.8pt;color:var(--navy)}
+.rt-tag{margin-left:auto;font-size:6.2pt;font-weight:700;border-radius:99px;padding:.5mm 1.8mm;background:var(--sky);color:var(--navy)}
+.tri-down,.tri-up{display:inline-flex;align-items:center;justify-content:center;width:5.2mm;height:5.2mm;border-radius:1.4mm;font-size:6.5pt;font-weight:800}
+.tri-down{background:#fbe3dc;color:#b23a2b}
+.tri-up{background:#dcecfb;color:#1c5a99}
+.rt-card ul{margin:0;padding:0;list-style:none}
+.rt-card li{position:relative;padding-left:3mm;font-size:6.9pt;line-height:1.48;color:#3c4f64;margin-bottom:1.1mm}
+.rt-card li:last-child{margin-bottom:0}
+.rt-card li::before{content:"";position:absolute;left:.5mm;top:1.35mm;width:1.15mm;height:1.15mm;border-radius:50%;background:var(--navy-3)}
+.rt-card li b{color:var(--navy);font-weight:700}
+
+/* ---------- 견종 카드 ---------- */
+.breed-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.6mm}
+.breed-card{position:relative;border:1px solid var(--line);border-radius:2.4mm;background:linear-gradient(180deg,#fbfdff,#fff);padding:2.4mm 2.8mm 2.4mm}
+.breed-card.mine{border-color:var(--navy-3);background:linear-gradient(180deg,#eaf5ff,#fff);box-shadow:inset 0 0 0 1.2px var(--navy-3),0 4px 12px rgba(16,51,94,.12)}
+.breed-top{display:flex;align-items:center;gap:2.2mm;margin-bottom:1.6mm}
+.breed-ico{width:13.6mm;height:13.6mm;flex:0 0 auto;border-radius:3.2mm;background:var(--sky);display:flex;align-items:center;justify-content:center}
+.breed-ico svg{width:11.8mm;height:11.8mm;display:block}
+.breed-name{font-size:9.2pt;font-weight:800;color:var(--navy);line-height:1.2}
+.breed-en{font-size:5.6pt;font-weight:700;color:#95a7bc;letter-spacing:.06em;text-transform:uppercase;margin-top:.4mm}
+.mine-badge{display:none;position:absolute;top:-1.8mm;right:2.4mm;background:var(--navy);color:#fff;font-size:5.8pt;font-weight:800;
+  border-radius:99px;padding:.5mm 1.8mm;letter-spacing:.01em;box-shadow:0 2px 6px rgba(16,51,94,.25)}
+.breed-card.mine .mine-badge{display:inline-flex}
+.breed-risk{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:1mm}
+.breed-risk li{font-size:7pt;line-height:1.45;color:#3c4f64}
+.breed-risk li b{color:var(--navy);font-weight:800}
+
+/* ---------- 치아 · 금기 음식 ---------- */
+.dt-timeline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2.4mm}
+.dt-step{position:relative;border:1px solid var(--line);border-radius:2.4mm;padding:2.2mm 2.6mm 2.2mm;background:linear-gradient(180deg,#fbfdff,#fff)}
+.dt-step + .dt-step::before{content:"›";position:absolute;left:-2.1mm;top:50%;transform:translateY(-50%);width:1.9mm;text-align:center;
+  font-size:12pt;font-weight:800;color:var(--navy-3);line-height:1;z-index:2}
+.dt-svg{height:17.5mm;display:flex;align-items:center;justify-content:center;margin-bottom:.6mm}
+.dt-svg svg{height:100%;width:auto;max-width:100%;display:block}
+.dt-n{display:flex;align-items:center;gap:1.2mm;flex-wrap:wrap;margin-bottom:.8mm}
+.dt-no{display:inline-flex;align-items:center;justify-content:center;width:4.6mm;height:4.6mm;border-radius:1.2mm;background:var(--navy);color:#fff;font-size:6.4pt;font-weight:800}
+.dt-n b{font-size:8pt;color:var(--navy)}
+.dt-time{font-size:6pt;font-weight:700;color:#8e2c20;background:#fdf0ec;border-radius:99px;padding:.35mm 1.4mm}
+.dt-step p{font-size:6.7pt;line-height:1.45;color:#3c4f64;margin:0}
+.day-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1.4mm}
+.day-step{border:1px solid var(--line);border-radius:2mm;padding:1.6mm 1.6mm 1.8mm;background:#fff}
+.day-badge{display:inline-block;font-size:6pt;font-weight:800;color:#fff;background:var(--navy-3);border-radius:.9mm;padding:.2mm 1.2mm;margin-bottom:.8mm}
+.day-step b{display:block;font-size:6.8pt;color:var(--navy);line-height:1.25;margin-bottom:.5mm}
+.day-step span:last-child{font-size:6.1pt;line-height:1.4;color:#55697f;display:block}
+.brush-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2.2mm}
+.brush-zone{position:relative;border:1px solid #cfe0f2;border-radius:2.2mm;background:#f7fbff;padding:2mm 2.4mm}
+.bz-no{display:inline-flex;align-items:center;justify-content:center;width:4.6mm;height:4.6mm;border-radius:1.2mm;background:var(--navy);color:#fff;font-size:6.4pt;font-weight:800;vertical-align:middle}
+.brush-zone b{font-size:7.6pt;color:var(--navy);margin-left:1.2mm}
+.bz-t{display:inline-block;margin-left:1.4mm;font-size:6pt;font-weight:700;color:#1c5a99;background:#dcecfb;border-radius:99px;padding:.3mm 1.4mm;vertical-align:middle}
+.brush-zone p{font-size:6.4pt;line-height:1.42;color:#3c4f64;margin:.9mm 0 0}
+.brush-tips{border:1px solid var(--line);border-radius:2.2mm;background:var(--soft);padding:1.8mm 2.4mm}
+.brush-tips b{font-size:7.2pt;color:var(--navy);display:block;margin-bottom:.7mm}
+.brush-tips ul{margin:0;padding:0;list-style:none}
+.brush-tips li{position:relative;padding-left:2.4mm;font-size:6.2pt;line-height:1.42;color:#52657b;margin-bottom:.6mm}
+.brush-tips li:last-child{margin-bottom:0}
+.brush-tips li::before{content:"";position:absolute;left:.3mm;top:1.25mm;width:1mm;height:1mm;border-radius:50%;background:var(--navy-3)}
+.food-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2.2mm}
+.food-card{display:flex;gap:2mm;border:1px solid #edd2cb;border-radius:2.2mm;background:linear-gradient(180deg,#fffafa,#fff);padding:2mm 2.2mm}
+.food-ico{width:11mm;height:11mm;flex:0 0 auto;border-radius:50%;background:#fff0ed;display:flex;align-items:center;justify-content:center}
+.food-ico svg{width:8.4mm;height:8.4mm;display:block}
+.food-n{font-size:8pt;font-weight:800;color:var(--navy);line-height:1.2}
+.food-c{font-size:5.7pt;color:#8a9ab0;font-weight:600;margin-top:.3mm;line-height:1.3}
+.food-r{font-size:6.4pt;color:#7d2c20;line-height:1.4;margin-top:.7mm}
+.food-warn{margin-top:2.4mm;border-radius:2.2mm;background:var(--navy);color:#eaf3ff;font-size:7pt;line-height:1.5;padding:2.2mm 3.2mm}
+.food-warn b{color:#fff}
+
+/* ---------- 혈액검사 항목 ---------- */
+.lab-intro{font-size:7pt;line-height:1.52;color:#4a5d73;background:var(--soft);border:1px solid var(--line);border-radius:2mm;padding:1.8mm 2.8mm;margin-bottom:2mm}
+.lab-intro b{color:var(--navy)}
+.cbc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2mm}
+.cbc-tile{border:1px solid var(--line);border-radius:2.2mm;background:#fff;padding:1.8mm 2.4mm;position:relative;overflow:hidden}
+.cbc-tile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:.9mm;background:var(--sky-2)}
+.ct-head{display:flex;align-items:baseline;gap:1.4mm;flex-wrap:wrap}
+.ct-head b{font-size:8.4pt;font-weight:800;color:var(--navy)}
+.ct-head span{font-size:6.3pt;font-weight:600;color:#7d8da2}
+.cbc-tile p{font-size:6.6pt;line-height:1.42;color:#3c4f64;margin:.7mm 0 0}
+.chem-grid{display:grid;grid-template-columns:1.18fr 1fr 1.12fr;gap:2mm}
+.chem-col{border:1px solid var(--line);border-radius:2.2mm;background:linear-gradient(180deg,#fafdff,#fff);padding:2mm 2.2mm 1.6mm}
+.chem-h{display:inline-block;font-size:7.2pt;font-weight:800;color:#fff;background:var(--navy-2);border-radius:1.2mm;padding:.8mm 2mm;margin-bottom:1.4mm}
+.chem-list{margin:0;padding:0;list-style:none}
+.chem-list li{padding:1.1mm 0;border-top:1px solid var(--line-2)}
+.chem-list li:first-child{border-top:0;padding-top:0}
+.ch-t{display:flex;align-items:baseline;gap:1.2mm;flex-wrap:wrap}
+.ch-t b{font-size:7.6pt;font-weight:800;color:var(--navy)}
+.ch-t span{font-size:5.5pt;font-weight:600;color:#95a7bc;letter-spacing:.01em}
+.chem-list p{font-size:6.35pt;line-height:1.4;color:#3c4f64;margin:.4mm 0 0}
+.bio-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1.8mm}
+.bio-card{border:1px solid #cfdeef;border-radius:2.2mm;background:linear-gradient(180deg,#f3f9ff,#fff);padding:1.8mm 2mm}
+.bio-k{display:block;font-size:8.2pt;font-weight:800;color:var(--navy)}
+.bio-en{display:block;font-size:5.2pt;font-weight:700;color:#8ea3ba;letter-spacing:.02em;margin-top:.2mm}
+.bio-card p{font-size:6.2pt;line-height:1.4;color:#3c4f64;margin:.9mm 0 0}
+.elec-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2mm}
+.elec-card{border:1px solid var(--line);border-radius:2.2mm;background:#fff;padding:1.8mm 2.4mm}
+.ec-h{display:flex;align-items:baseline;gap:1.2mm;flex-wrap:wrap}
+.ec-h b{font-size:7.8pt;color:var(--navy);font-weight:800}
+.ec-h span{font-size:6pt;color:#7d8da2;font-weight:600}
+.elec-card p{font-size:6.35pt;line-height:1.4;color:#3c4f64;margin:.7mm 0 0}
+
+/* ---------- 안과 · 요검사 · Contact ---------- */
+.eye-grid{display:grid;grid-template-columns:1fr 1fr;gap:2.6mm}
+.eye-card{display:flex;gap:2.4mm;border:1px solid var(--line);border-radius:2.4mm;background:linear-gradient(180deg,#f8fbff,#fff);padding:2.4mm 2.8mm}
+.eye-ico{width:12.5mm;height:12.5mm;flex:0 0 auto;border-radius:2.6mm;background:var(--sky);display:flex;align-items:center;justify-content:center}
+.eye-ico svg{width:9.6mm;height:9.6mm}
+.eye-h{display:flex;align-items:baseline;gap:1.4mm;flex-wrap:wrap}
+.eye-h b{font-size:9pt;color:var(--navy)}
+.eye-h span{font-size:5.9pt;font-weight:700;color:#95a7bc;letter-spacing:.04em}
+.eye-tx p{font-size:6.9pt;line-height:1.48;color:#3c4f64;margin:.8mm 0 0}
+.urine-grid{display:grid;grid-template-columns:1fr 1fr;gap:2.4mm}
+.urine-card{display:flex;gap:2.2mm;border:1px solid var(--line);border-radius:2.4mm;background:#fff;padding:2.2mm 2.6mm}
+.u-ico{width:10.6mm;height:10.6mm;flex:0 0 auto;border-radius:2.4mm;background:var(--sky);display:flex;align-items:center;justify-content:center}
+.u-ico svg{width:8.2mm;height:8.2mm}
+.u-tx b{font-size:8.4pt;color:var(--navy)}
+.u-tx p{font-size:6.8pt;line-height:1.46;color:#3c4f64;margin:.6mm 0 0}
+.contact-card{margin-top:3.4mm;display:flex;gap:5mm;justify-content:space-between;border-radius:3mm;
+  background:linear-gradient(135deg,#0b294c 0%,#10335e 46%,#1d4c80 100%);color:#fff;padding:4.2mm 5mm;position:relative;overflow:hidden}
+.contact-card::after{content:"";position:absolute;right:-20mm;top:-28mm;width:64mm;height:64mm;border-radius:50%;
+  background:radial-gradient(circle,rgba(124,182,255,.28),rgba(124,182,255,0) 68%)}
+.cc-left{flex:1.05;position:relative;z-index:1}
+.cc-brand{display:flex;align-items:center;gap:2.6mm}
+.cc-brand .logo{width:9.2mm;height:9.2mm;filter:brightness(0) invert(1);opacity:.95}
+.cc-kr{font-size:11pt;font-weight:800}
+.cc-en{font-size:5.2pt;font-weight:600;color:#a9c6e6;letter-spacing:.22em;margin-top:.8mm}
+.cc-msg{font-size:6.9pt;line-height:1.55;color:#cfe3f8;margin-top:2.2mm}
+.cc-right{flex:1;position:relative;z-index:1;display:flex;flex-direction:column;gap:1.3mm}
+.cc-row{display:flex;gap:2.2mm;align-items:baseline;font-size:7.2pt;color:#eaf3ff;line-height:1.45}
+.cc-k{flex:0 0 10.5mm;font-size:5.8pt;font-weight:800;color:#9dbde0;letter-spacing:.08em;text-transform:uppercase}
+.cc-row b{font-size:8.2pt;font-weight:700}
+.cc-addr{font-size:6.6pt;color:#dbe8f7}
+.cc-hours{font-size:6.6pt;color:#dbe8f7}
+.cc-hours b{font-size:6.6pt;color:#fff}
+
+/* ---------- 고양이 식물 · 생활 ---------- */
+.plant-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.4mm}
+.plant-card{display:flex;gap:2.2mm;border:1px solid var(--line);border-radius:2.4mm;background:linear-gradient(180deg,#fbfdff,#fff);padding:2.2mm 2.6mm;position:relative}
+.plant-card.danger{border-color:#e8c4bc;background:linear-gradient(180deg,#fff8f6,#fff)}
+.plant-ico{width:13.6mm;height:13.6mm;flex:0 0 auto;border-radius:2.8mm;background:#eef7f0;display:flex;align-items:center;justify-content:center}
+.plant-ico svg{width:12mm;height:12mm;display:block}
+.plant-top{display:flex;align-items:baseline;gap:1.2mm;flex-wrap:wrap}
+.plant-n{font-size:8.6pt;font-weight:800;color:var(--navy)}
+.plant-en{font-size:5.4pt;font-weight:700;color:#95a7bc;letter-spacing:.03em}
+.plant-risk{display:inline-block;font-size:5.8pt;font-weight:800;border-radius:99px;padding:.35mm 1.5mm;margin-top:.6mm;background:#fff1e4;color:#8b5416}
+.plant-card.danger .plant-risk{background:#fde3dd;color:#a02e20}
+.plant-tx p{font-size:6.5pt;line-height:1.45;color:#3c4f64;margin:.8mm 0 0}
+.life-grid{display:grid;grid-template-columns:1fr 1fr;gap:2.2mm}
+.life-card{border:1px solid var(--line);border-radius:2.2mm;padding:1.8mm 2.6mm;background:#fff}
+.life-card.danger{border-color:#e8c4bc;background:#fff8f6}
+.life-card.warn{border-color:#ecd9b8;background:#fffbf2}
+.life-card.ok{border-color:#c3e0d3;background:#f5fbf8}
+.life-h{font-size:7.8pt;font-weight:800;color:var(--navy);margin-bottom:.7mm}
+.life-card p{font-size:6.5pt;line-height:1.45;color:#3c4f64;margin:0}
+.life-card p b{color:#8e2c20}
+.flutd-box{margin-top:2.6mm;border:1px solid #cfe0f2;border-radius:2.6mm;background:linear-gradient(180deg,#f4f9ff,#fff);padding:2.8mm 3.2mm 2.6mm}
+.flutd-h{display:flex;align-items:center;gap:1.8mm;margin-bottom:2mm}
+.flutd-ico{display:inline-flex;align-items:center;justify-content:center;width:5.2mm;height:5.2mm;border-radius:50%;background:#b23a2b;color:#fff;font-weight:800;font-size:8pt}
+.flutd-h b{font-size:9pt;color:var(--navy);font-weight:800}
+.flutd-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.8mm 2.6mm}
+.flutd-item{border-left:2.2px solid var(--navy-3);padding-left:2.2mm}
+.flutd-item.danger{border-left-color:#b23a2b}
+.flutd-item.ok{border-left-color:#1c7a5c}
+.flutd-item b{display:block;font-size:7.3pt;color:var(--navy);font-weight:800;margin-bottom:.4mm}
+.flutd-item.danger b{color:#8e2c20}
+.flutd-item p{font-size:6.5pt;line-height:1.45;color:#3c4f64;margin:0}
+.cat-lab-note{margin-top:3mm}
+
+/* ---------- 인쇄 ---------- */
+@media print{
+  .appx-bar{display:none!important}
+  #appendixPages{display:block!important}
+  #doc.appendix-off #appendixPages{display:none!important}
+  #appendixPages .appx-prev-head{display:none!important}
+  .page.appx-page{break-before:page;page-break-before:always}
+  /* 첫 부록 앞은 한 번만 끊는다 — 직전 .page 의 break-after 와 겹쳐도 빈 장이 생기지 않게 */
+  #appendixPages:first-child{margin-top:0}
+}
+</style>
+
+<style id="appendixStyle2">
+/* BCS — 페이지 여백에 맞춰 실루엣·글씨 확대 */
+.appx-bcs .bcs-view{height:21.5mm}
+.appx-bcs .bcs-topview{height:14mm;padding:0 3.2mm;margin-top:.8mm}
+.appx-bcs .bcs-top{padding-top:3mm}
+.appx-bcs .bcs-name{font-size:9.9pt}
+.appx-bcs .bcs-bcs,.appx-bcs .bcs-fat{font-size:6.5pt;padding:.5mm 1.6mm}
+.appx-bcs .bcs-info{padding:1.6mm 2.4mm 0}
+.appx-bcs .bcs-info p{font-size:7.05pt;line-height:1.5;margin-bottom:1.4mm}
+.appx-bcs .bcs-k{font-size:6pt;padding:.15mm 1.1mm}
+.appx-bcs .bcs-state{font-size:6.7pt;padding:1.8mm 2.4mm 2.1mm;line-height:1.45}
+.appx-bcs .bcs-warn{font-size:7.5pt;padding:2.6mm 3.4mm;margin-top:3mm}
+.appx-bcs .bcs-warn-ico{width:5.6mm;height:5.6mm;font-size:8.6pt}
+.appx-bcs .bcs-lower{margin-top:3.6mm}
+.appx-bcs .chk-title b{font-size:9.6pt}
+.appx-bcs .chk-title span{font-size:7pt}
+.appx-bcs .bcs-table{font-size:7.55pt}
+.appx-bcs .bcs-table th{font-size:7.1pt;padding:1.7mm 2.4mm}
+.appx-bcs .bcs-table td{padding:1.75mm 2.4mm}
+.appx-bcs .bcs-table td.tick span{width:3.8mm;height:3.8mm}
+.appx-bcs .bcs-note{font-size:7.1pt;margin-top:1.8mm}
+.appx-bcs .apx-sec{margin:4.2mm 0 2.6mm}
+.appx-bcs .apx-sec-t{font-size:10.6pt}
+.appx-bcs .rt-grid{gap:3.2mm}
+.appx-bcs .rt-card{padding:3.2mm 3.6mm 3mm}
+.appx-bcs .rt-head b{font-size:9.4pt}
+.appx-bcs .rt-tag{font-size:6.6pt}
+.appx-bcs .rt-card li{font-size:7.35pt;line-height:1.52;margin-bottom:1.6mm;padding-left:3.2mm}
+.appx-bcs .rt-card li::before{width:1.25mm;height:1.25mm;top:1.5mm}
+
+/* 견종 카드 — 살짝 여유 */
+.appx-breed .breed-grid{gap:2.8mm}
+.appx-breed .breed-card{padding:2.8mm 3mm 2.8mm}
+.appx-breed .breed-ico{width:14.6mm;height:14.6mm}
+.appx-breed .breed-ico svg{width:12.6mm;height:12.6mm}
+.appx-breed .breed-name{font-size:9.7pt}
+.appx-breed .breed-risk{gap:1.15mm}
+.appx-breed .breed-risk li{font-size:7.3pt;line-height:1.48}
+.appx-breed .apx-tip{font-size:7.5pt;padding:2.8mm 3.4mm;margin-top:3.4mm}
+
+/* 치아·금기 음식 — 남는 아래 여백을 그림과 글씨로 채운다 */
+.appx-dental .dt-svg{height:21mm}
+.appx-dental .dt-step{padding:2.6mm 2.8mm 2.6mm}
+.appx-dental .dt-n b{font-size:8.7pt}
+.appx-dental .dt-time{font-size:6.4pt}
+.appx-dental .dt-step p{font-size:7.1pt;line-height:1.5}
+.appx-dental .day-row{gap:1.6mm}
+.appx-dental .day-step{padding:2.2mm 1.9mm 2.3mm}
+.appx-dental .day-badge{font-size:6.5pt;padding:.35mm 1.5mm;margin-bottom:1mm}
+.appx-dental .day-step b{font-size:7.4pt;margin-bottom:.7mm}
+.appx-dental .day-step span:last-child{font-size:6.65pt;line-height:1.45}
+.appx-dental .brush-row{gap:2.4mm}
+.appx-dental .brush-zone{padding:2.5mm 2.8mm}
+.appx-dental .brush-zone b{font-size:8.3pt}
+.appx-dental .bz-t{font-size:6.4pt}
+.appx-dental .brush-zone p{font-size:7pt;line-height:1.48;margin-top:1.1mm}
+.appx-dental .brush-tips{padding:2.2mm 2.8mm}
+.appx-dental .brush-tips b{font-size:7.9pt;margin-bottom:.9mm}
+.appx-dental .brush-tips li{font-size:6.75pt;line-height:1.48;margin-bottom:.8mm}
+.appx-dental .food-grid{gap:2.5mm}
+.appx-dental .food-card{padding:2.6mm 2.6mm;gap:2.4mm}
+.appx-dental .food-ico{width:13mm;height:13mm}
+.appx-dental .food-ico svg{width:10mm;height:10mm}
+.appx-dental .food-n{font-size:8.7pt}
+.appx-dental .food-c{font-size:6.15pt;margin-top:.4mm}
+.appx-dental .food-r{font-size:6.95pt;line-height:1.45;margin-top:.9mm}
+.appx-dental .food-warn{font-size:7.45pt;padding:2.7mm 3.6mm;margin-top:2.8mm}
+.appx-dental .apx-sec{margin:4.2mm 0 2.6mm}
+.appx-dental .apx-sec-t{font-size:10.6pt}
+
+/* 안과·요검사·Contact — 카드와 여백을 키워 페이지를 채운다 */
+.appx-eye .apx-head{margin-bottom:4mm}
+.appx-eye .apx-sec{margin:4.2mm 0 2.4mm}
+.appx-eye .apx-sec-t{font-size:10.6pt}
+.appx-eye .lab-intro{font-size:7.6pt;line-height:1.55;padding:2.3mm 3.2mm;margin-bottom:2.4mm}
+.appx-eye .eye-grid{gap:3mm}
+.appx-eye .eye-card{padding:3.1mm 3.4mm;gap:2.8mm}
+.appx-eye .eye-ico{width:15mm;height:15mm;border-radius:3mm}
+.appx-eye .eye-ico svg{width:11.4mm;height:11.4mm}
+.appx-eye .eye-h b{font-size:10.2pt}
+.appx-eye .eye-h span{font-size:6.4pt}
+.appx-eye .eye-tx p{font-size:7.6pt;line-height:1.56;margin-top:1mm}
+.appx-eye .urine-grid{gap:2.8mm}
+.appx-eye .urine-card{padding:2.9mm 3.1mm;gap:2.6mm}
+.appx-eye .u-ico{width:13.2mm;height:13.2mm;border-radius:2.8mm}
+.appx-eye .u-ico svg{width:10.2mm;height:10.2mm}
+.appx-eye .u-tx b{font-size:9.5pt}
+.appx-eye .u-tx p{font-size:7.55pt;line-height:1.54;margin-top:.8mm}
+.appx-eye .apx-tip{font-size:7.7pt;padding:2.8mm 3.5mm;margin-top:3.4mm}
+.appx-eye .contact-card{padding:5mm 5.6mm;gap:6mm;margin-top:4.2mm}
+.appx-eye .cc-kr{font-size:12pt}
+.appx-eye .cc-en{font-size:5.7pt}
+.appx-eye .cc-msg{font-size:7.5pt;line-height:1.6;margin-top:2.6mm}
+.appx-eye .cc-right{gap:1.7mm}
+.appx-eye .cc-row{font-size:7.9pt}
+.appx-eye .cc-row b{font-size:9.1pt}
+.appx-eye .cc-addr,.appx-eye .cc-hours{font-size:7.15pt;line-height:1.55}
+.appx-eye .cc-hours b{font-size:7.15pt}
+.appx-eye .cc-k{flex-basis:12mm;font-size:6.2pt}
+.appx-eye .flutd-box{padding:3.2mm 3.6mm 3mm;margin-top:3mm}
+.appx-eye .flutd-h b{font-size:9.8pt}
+.appx-eye .flutd-ico{width:5.8mm;height:5.8mm;font-size:8.8pt}
+.appx-eye .flutd-grid{gap:2.4mm 3mm}
+.appx-eye .flutd-item b{font-size:7.8pt;margin-bottom:.6mm}
+.appx-eye .flutd-item p{font-size:7.05pt;line-height:1.52}
+
+/* 고양이 식물 — 페이지 아래 큰 여백을 카드·주의사항 확대로 채운다 */
+.appx-plants .apx-head{margin-bottom:4.2mm}
+.appx-plants .plant-grid{gap:3mm}
+.appx-plants .plant-card{padding:3mm 3.2mm;gap:2.8mm}
+.appx-plants .plant-ico{width:17.6mm;height:17.6mm;border-radius:3.4mm}
+.appx-plants .plant-ico svg{width:15.6mm;height:15.6mm}
+.appx-plants .plant-n{font-size:10.2pt}
+.appx-plants .plant-en{font-size:6.2pt}
+.appx-plants .plant-risk{font-size:6.6pt;padding:.5mm 2mm;margin-top:.9mm}
+.appx-plants .plant-tx p{font-size:7.55pt;line-height:1.56;margin-top:1.1mm}
+.appx-plants .apx-sec{margin:4.6mm 0 2.8mm}
+.appx-plants .apx-sec-t{font-size:10.8pt}
+.appx-plants .life-grid{gap:2.8mm}
+.appx-plants .life-card{padding:2.5mm 3.2mm 2.5mm}
+.appx-plants .life-h{font-size:8.9pt;margin-bottom:1mm}
+.appx-plants .life-card p{font-size:7.35pt;line-height:1.55}
+.appx-plants .life-card.check{grid-column:1 / -1;border-color:#c3e0d3;background:#f5fbf8}
+.appx-plants .life-card.check ul{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:1fr 1fr;gap:.9mm 4mm}
+.appx-plants .life-card.check li{position:relative;padding-left:3.4mm;font-size:7.2pt;line-height:1.5;color:#3c4f64}
+.appx-plants .life-card.check li::before{content:"";position:absolute;left:.5mm;top:1.3mm;width:1.5mm;height:1.5mm;border-radius:.4mm;border:1px solid #6aa98e;background:#fff}
+
+/* 연구개(검사 항목 페이지)는 이미 빽빽하므로 미세 조정만 */
+.appx-lab .apx-sub{font-size:7.6pt}
+</style>
+
+
+
+<style id="appendixStyle3">
+/* 종별 여백 미세 조정 — 모든 부록 쪽에 30~90px 의 숨 쉴 여유를 남긴다 */
+/* 강아지 안과·요검사: 남는 여백을 카드·Contact 확대로 */
+.sp-dog.appx-eye .eye-card{padding:3.9mm 4.1mm}
+.sp-dog.appx-eye .eye-ico{width:18.6mm;height:18.6mm;border-radius:3.6mm}
+.sp-dog.appx-eye .eye-ico svg{width:14.2mm;height:14.2mm}
+.sp-dog.appx-eye .eye-h b{font-size:11.2pt}
+.sp-dog.appx-eye .eye-h span{font-size:6.9pt}
+.sp-dog.appx-eye .eye-tx p{font-size:8.6pt;line-height:1.68}
+.sp-dog.appx-eye .u-ico{width:16.4mm;height:16.4mm;border-radius:3.4mm}
+.sp-dog.appx-eye .u-ico svg{width:12.8mm;height:12.8mm}
+.sp-dog.appx-eye .u-tx b{font-size:10.4pt}
+.sp-dog.appx-eye .u-tx p{font-size:8.5pt;line-height:1.66}
+.sp-dog.appx-eye .urine-card{padding:3.7mm 3.9mm;gap:3.2mm}
+.sp-dog.appx-eye .urine-grid{gap:3.4mm}
+.sp-dog.appx-eye .lab-intro{font-size:8.2pt;padding:2.8mm 3.6mm}
+.sp-dog.appx-eye .apx-tip{font-size:8.2pt;padding:3.2mm 3.8mm}
+.sp-dog.appx-eye .contact-card{padding:7mm 6.6mm;gap:7mm;margin-top:5.4mm}
+.sp-dog.appx-eye .cc-kr{font-size:13.6pt}
+.sp-dog.appx-eye .cc-en{font-size:6pt}
+.sp-dog.appx-eye .cc-brand .logo{width:10.6mm;height:10.6mm}
+.sp-dog.appx-eye .cc-msg{font-size:8.5pt;line-height:1.7;margin-top:3.4mm}
+.sp-dog.appx-eye .cc-right{gap:2.5mm}
+.sp-dog.appx-eye .cc-row{font-size:9pt}
+.sp-dog.appx-eye .cc-row b{font-size:10.4pt}
+.sp-dog.appx-eye .cc-addr,.sp-dog.appx-eye .cc-hours{font-size:8.1pt;line-height:1.64}
+.sp-dog.appx-eye .cc-hours b{font-size:8.1pt}
+.sp-dog.appx-eye .cc-k{flex-basis:13mm;font-size:6.8pt}
+
+/* 강아지 검사 항목: 약간 키워 여백을 줄인다 */
+.sp-dog.appx-lab .apx-sec{margin:3.5mm 0 2.2mm}
+.sp-dog.appx-lab .lab-intro{font-size:7.15pt;padding:2mm 3mm;margin-bottom:2mm}
+.sp-dog.appx-lab .cbc-tile{padding:2.2mm 2.6mm}
+.sp-dog.appx-lab .ct-head b{font-size:8.8pt}
+.sp-dog.appx-lab .ct-head span{font-size:6.6pt}
+.sp-dog.appx-lab .cbc-tile p{font-size:6.85pt;line-height:1.46;margin-top:.8mm}
+.sp-dog.appx-lab .chem-list li{padding:1.2mm 0}
+.sp-dog.appx-lab .ch-t b{font-size:8pt}
+.sp-dog.appx-lab .ch-t span{font-size:5.75pt}
+.sp-dog.appx-lab .chem-list p{font-size:6.55pt;line-height:1.44;margin-top:.5mm}
+.sp-dog.appx-lab .bio-card{padding:2.2mm 2.3mm}
+.sp-dog.appx-lab .bio-k{font-size:8.7pt}
+.sp-dog.appx-lab .bio-en{font-size:5.45pt}
+.sp-dog.appx-lab .bio-card p{font-size:6.5pt;line-height:1.44;margin-top:1mm}
+.sp-dog.appx-lab .elec-card{padding:2mm 2.5mm}
+.sp-dog.appx-lab .ec-h b{font-size:8.3pt}
+.sp-dog.appx-lab .ec-h span{font-size:6.3pt}
+.sp-dog.appx-lab .elec-card p{font-size:6.6pt;line-height:1.44;margin-top:.8mm}
+
+/* 강아지 견종 카드: 약간 확대 */
+.sp-dog.appx-breed .breed-card{padding:2.85mm 3mm}
+.sp-dog.appx-breed .breed-top{gap:2.4mm;margin-bottom:1.7mm}
+.sp-dog.appx-breed .breed-ico{width:14.6mm;height:14.6mm;border-radius:3.2mm}
+.sp-dog.appx-breed .breed-ico svg{width:12.6mm;height:12.6mm}
+.sp-dog.appx-breed .breed-name{font-size:9.8pt}
+.sp-dog.appx-breed .breed-en{font-size:6pt}
+.sp-dog.appx-breed .breed-risk{gap:1.2mm}
+.sp-dog.appx-breed .breed-risk li{font-size:7.35pt;line-height:1.48}
+.sp-dog.appx-breed .apx-tip{font-size:7.6pt;padding:2.8mm 3.5mm;margin-top:3.4mm}
+
+/* 고양이 BCS: 꽉 찬 느낌을 조금 풀어 30mm 안팎의 여유를 확보 */
+.sp-cat.appx-bcs .bcs-top{padding-top:2.6mm}
+.sp-cat.appx-bcs .bcs-name{font-size:9.4pt}
+.sp-cat.appx-bcs .bcs-view{height:19mm}
+.sp-cat.appx-bcs .bcs-topview{height:12.4mm;padding:0 4.2mm;margin-top:.6mm}
+.sp-cat.appx-bcs .bcs-info{padding:1.3mm 2.3mm 0}
+.sp-cat.appx-bcs .bcs-info p{font-size:6.8pt;line-height:1.44;margin-bottom:1.15mm}
+.sp-cat.appx-bcs .bcs-state{font-size:6.45pt;padding:1.45mm 2.2mm 1.7mm;line-height:1.4}
+.sp-cat.appx-bcs .bcs-warn{font-size:7.15pt;padding:2.1mm 3mm;margin-top:2.5mm}
+.sp-cat.appx-bcs .bcs-lower{margin-top:2.7mm}
+.sp-cat.appx-bcs .chk-title{margin-bottom:1.1mm}
+.sp-cat.appx-bcs .bcs-table{font-size:7.3pt}
+.sp-cat.appx-bcs .bcs-table th{font-size:6.85pt;padding:1.35mm 2.2mm}
+.sp-cat.appx-bcs .bcs-table td{padding:1.4mm 2.2mm}
+.sp-cat.appx-bcs .bcs-note{font-size:6.85pt;margin-top:1.3mm}
+.sp-cat.appx-bcs .apx-sec{margin:3.2mm 0 2.1mm}
+.sp-cat.appx-bcs .apx-sec-t{font-size:10.2pt}
+.sp-cat.appx-bcs .rt-card{padding:2.6mm 3.2mm 2.4mm}
+.sp-cat.appx-bcs .rt-head b{font-size:8.9pt}
+.sp-cat.appx-bcs .rt-head{margin-bottom:1.3mm}
+.sp-cat.appx-bcs .rt-card li{font-size:7.05pt;line-height:1.46;margin-bottom:1.2mm}
+.sp-cat.appx-bcs .rt-card li::before{top:1.4mm}
+
+/* 고양이 검사 항목: 아래 안내 스트립 여유 확보 */
+.sp-cat.appx-lab .apx-sec{margin:2.8mm 0 1.9mm}
+.sp-cat.appx-lab .lab-intro{padding:1.8mm 2.7mm;margin-bottom:1.8mm;font-size:6.9pt}
+.sp-cat.appx-lab .cbc-tile{padding:1.9mm 2.4mm}
+.sp-cat.appx-lab .cbc-tile p{margin-top:.75mm}
+.sp-cat.appx-lab .chem-list li{padding:1.2mm 0}
+.sp-cat.appx-lab .chem-list p{font-size:6.2pt;line-height:1.4}
+.sp-cat.appx-lab .bio-card{padding:1.9mm 2.1mm}
+.sp-cat.appx-lab .bio-card p{font-size:6.05pt;line-height:1.4}
+.sp-cat.appx-lab .cat-lab-note{margin-top:2.1mm;padding:1.9mm 3mm;font-size:6.8pt;line-height:1.45}
+.sp-cat.appx-lab .apx-tip{margin-top:0}
+
+/* 고양이 안과·요검사: FLUTD 박스가 있어 조금 줄여 여유 확보 */
+.sp-cat.appx-eye .apx-head{margin-bottom:3.6mm}
+.sp-cat.appx-eye .apx-sec{margin:3.5mm 0 2.2mm}
+.sp-cat.appx-eye .lab-intro{font-size:7.35pt;padding:2.1mm 3mm;margin-bottom:2.1mm}
+.sp-cat.appx-eye .eye-card{padding:3.1mm 3.4mm}
+.sp-cat.appx-eye .eye-ico{width:15.2mm;height:15.2mm}
+.sp-cat.appx-eye .eye-ico svg{width:10.8mm;height:10.8mm}
+.sp-cat.appx-eye .eye-tx p{font-size:7.6pt;line-height:1.54;margin-top:.9mm}
+.sp-cat.appx-eye .flutd-box{padding:2.8mm 3.3mm 2.7mm;margin-top:2.8mm}
+.sp-cat.appx-eye .flutd-item b{font-size:7.55pt;margin-bottom:.45mm}
+.sp-cat.appx-eye .flutd-item p{font-size:7.05pt;line-height:1.5}
+.sp-cat.appx-eye .flutd-grid{gap:1.9mm 2.8mm}
+.sp-cat.appx-eye .urine-card{padding:2.9mm 3.1mm}
+.sp-cat.appx-eye .u-ico{width:13.2mm;height:13.2mm}
+.sp-cat.appx-eye .u-ico svg{width:9.5mm;height:9.5mm}
+.sp-cat.appx-eye .u-tx b{font-size:9.4pt}
+.sp-cat.appx-eye .u-tx p{font-size:7.55pt;line-height:1.52}
+.sp-cat.appx-eye .urine-grid{gap:2.5mm}
+.sp-cat.appx-eye .apx-tip{font-size:7.3pt;padding:2.3mm 3.1mm;margin-top:2.8mm}
+.sp-cat.appx-eye .contact-card{padding:4.8mm 5.4mm;margin-top:3.6mm}
+.sp-cat.appx-eye .cc-msg{font-size:7.5pt;line-height:1.58;margin-top:2.4mm}
+.sp-cat.appx-eye .cc-right{gap:1.4mm}
+.sp-cat.appx-eye .cc-row{font-size:7.8pt}
+.sp-cat.appx-eye .cc-row b{font-size:9pt}
+.sp-cat.appx-eye .cc-addr,.sp-cat.appx-eye .cc-hours{font-size:7.05pt}
+.sp-cat.appx-eye .cc-hours b{font-size:7.05pt}
+</style>
+
+</head>
 <body>
 
 <div class="toolbar" id="toolbar">
@@ -854,6 +1407,17 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
         </div>
       </div>
     </div>
+    <div class="tb-group tb-appx">
+      <span class="tb-appx-lbl">📎 보호자 안내서</span>
+      <label title="보호자 안내서 부록 선택 — 자동(품종·검사지 연동) / 강아지 / 고양이 / 끄기">
+        <select class="tb-appx-sel" id="appendixSel" aria-label="보호자 안내서 부록 선택">
+          <option value="auto">📎 자동</option>
+          <option value="dog">🐶 강아지</option>
+          <option value="cat">🐱 고양이</option>
+          <option value="off">끄기</option>
+        </select>
+      </label>
+    </div>
     <button class="tb-btn primary" id="btnPrint">🖨 인쇄<span class="tb-sub"> / PDF 저장</span></button>
     <div class="tb-group tb-more">
       <button class="tb-btn ghost" id="btnMore" aria-haspopup="true" aria-expanded="false" title="그 밖의 도구 — 사진 섹션·소견·파일·보관함·새로 작성">▾ 도구</button>
@@ -872,6 +1436,11 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
         <button class="tb-mi" id="btnSaveFile" title="입력 내용과 사진을 JSON 파일로 내려받기">💾 파일로 저장 (.json)</button>
         <button class="tb-mi" id="btnLoadFile" title="저장한 JSON 파일 불러오기">📂 파일 불러오기</button>
         <button class="tb-mi" id="btnArchive" title="브라우저에 보관된 최근 작성 목록">📁 보관함</button>
+        <div class="tb-mih">보호자 안내서 부록</div>
+        <button class="tb-mi" data-appx="auto" title="품종·검사지 종에 맞춰 강아지/고양이 안내서를 자동으로 고릅니다">📎 자동 (품종·검사지 연동)</button>
+        <button class="tb-mi" data-appx="dog">🐶 강아지 (5장)</button>
+        <button class="tb-mi" data-appx="cat">🐱 고양이 (4장)</button>
+        <button class="tb-mi" data-appx="off">끄기 (인쇄에 미포함)</button>
         <div class="tb-mih">문서</div>
         <button class="tb-mi" id="btnExample">📝 예시 불러오기</button>
         <button class="tb-mi" id="btnReset">🔄 새로 작성</button>
@@ -886,7 +1455,20 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><span id="cloudBarText">☁️ 클라우드 미연결</span></button>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261220-6</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261221-1</span></div>
+</div>
+
+<div class="appx-bar screen-only no-print" id="appendixBar">
+  <span class="appx-badge" id="appendixBadge">🐶 강아지 안내서 5p 포함</span>
+  <span class="appx-how" id="appendixHow">자동 · 품종·검사지 연동</span>
+  <span class="appx-sp"></span>
+  <select class="appx-sel-sm" id="appendixSelSm" aria-label="보호자 안내서 부록 선택">
+    <option value="auto">📎 자동 (품종·검사지 연동)</option>
+    <option value="dog">🐶 강아지</option>
+    <option value="cat">🐱 고양이</option>
+    <option value="off">끄기</option>
+  </select>
+  <button type="button" class="appx-toggle" id="appendixToggle" aria-expanded="false" aria-controls="appendixPages">미리보기 펼치기 ▾</button>
 </div>
 
 <dialog class="wc-compose screen-only no-print" id="macroDialog" aria-labelledby="macroTitle">
@@ -1268,6 +1850,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 
   <div id="flowPages"></div>
   <div id="photoPages"></div>
+  <div id="appendixPages"></div>
 </div>
 
 <!-- ================= flow source (page 2 blocks) ================= -->
@@ -1505,6 +2088,640 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 <input type="file" id="jsonInput" accept=".json,application/json" hidden>
 <div id="toast"></div>
 
+<!-- ================= 보호자 안내서 부록 templates ================= -->
+<template id="tplAppendixDog">
+
+<section class="page appx-page appx-bcs sp-dog" data-appx-page="bcs-1">
+  
+  <div class="apx-band">
+    <div class="brand">
+      <span class="logo"></span>
+      <div>
+        <div class="brand-kr">위케어 동물의료센터</div>
+        <div class="brand-en">WECARE ANIMAL MEDICAL CENTER</div>
+      </div>
+    </div>
+    <div class="apx-band-r">
+      <span class="apx-tag">부록 · BCS</span>
+      <span class="apx-band-kr">건강검진 결과안내서 · <em>강아지 보호자 안내서</em></span>
+    </div>
+  </div>
+  <div class="apx-body">
+    
+    <div class="apx-head">
+      <span class="apx-no">A1</span>
+      <div class="apx-hgroup">
+        <div class="apx-kicker">APPENDIX 01 · 강아지 보호자 안내서</div>
+        <h2 class="apx-title">Body Condition Score (BCS) <span>비만도와 체중 관리</span></h2>
+        <p class="apx-sub">9단계(BCS 1–9) 중 4–5가 정상이에요. 손으로 만져 보고 위에서 내려다보며 아이의 체형을 확인해 보세요. 긴 털·두꺼운 털은 겉보기를 가리니 반드시 촉감으로 판단하세요.</p>
+      </div>
+    </div><div class="bcs-strip">
+      <div class="bcs-card tone-red">
+        <div class="bcs-top">
+          <div class="bcs-name">너무 마름</div>
+          <div class="bcs-meta"><span class="bcs-bcs">BCS 1–3</span><span class="bcs-fat">체지방 5% 이하</span></div>
+        </div>
+        <div class="bcs-view"><svg viewBox="0 0 168 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M91,53 C90,68 91,76 93,86 C94,90 101,90 102,86 L104,54 Z" fill="#27578a"/><path d="M43,42 C37,58 39,74 45,84 L47,88 C48,91 55,91 56,88 L58,72 L62,88 C63,91 69,91 70,88 L72,46 Z" fill="#27578a"/><path d="M31,41 C20,35 14,25 12,13 C18,23 26,31 34,33 Z" fill="#245285"/><path d="M102,31 C86,30 62,31 44,33 C34,34 28,41 27,49 C26,44 30,50 36,52 C52,53 68,46 76,46 C86,46 96,56 102,58 C110,52 113,47 108,38 C106,34 104,32 102,31 Z"/><path d="M94,33 C102,27 112,21 121,23 L130,40 C124,48 114,52 104,52 Z"/><path d="M119,24 C110,27 106,37 109,47 C114,41 121,33 124,26 Z" fill="#245285"/><ellipse cx="129" cy="34" rx="13.2" ry="11.2"/><path d="M137,30 C147,30 157,34 158,39 C158,43 150,44 136,43 Z"/></g><g fill="none" stroke="#cfe3f8" stroke-width="1.7" opacity=".95" stroke-linecap="round"><path d="M70,40 C66,46 66,52 70,58"/><path d="M78,38 C74,45 74,52 78,59"/><path d="M86,37 C82,44 82,51 86,58"/></g><circle cx="42" cy="44" r="3.6" fill="#cfe3f8" opacity=".9"/><circle cx="156" cy="37" r="2.3" fill="#10335e"/><circle cx="133" cy="32" r="1.6" fill="#10335e"/></svg></div>
+        <div class="bcs-topview"><svg viewBox="0 0 118 58" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M19,29 C11,29 5,25 2,16 C8,22 14,25 21,25 Z" fill="#245285"/><path d="M92,18 C86,13 82,12 76,12 C66,12 60,22 54,22 C48,22 42,12 32,12 C24,12 18,20 18,29 C18,38 24,46 32,46 C42,46 48,36 54,36 C60,36 66,46 76,46 C82,46 86,45 92,40 Z"/><circle cx="103" cy="29" r="8"/><path d="M94,22 L96,13 L101,21 Z M91,36 L95,45 L99,37 Z" fill="#245285"/></g><circle cx="109" cy="29" r="1.7" fill="#10335e"/></svg></div>
+        <div class="bcs-info">
+          <p><span class="bcs-k">촉진</span>갈비뼈·골반뼈가 툭 튀어나와 보이고 만지지 않아도 윤곽이 드러나요. 지방층이 거의 없어요.</p>
+          <p><span class="bcs-k">위에서</span>위에서 보면 허리가 심하게 들어가고 척추·골반뼈가 도드라져요.</p>
+        </div>
+        <div class="bcs-state">원인 확인 필요 — 소화기 질환·기생충·신장·종양 등</div>
+      </div>
+      <div class="bcs-card tone-amber">
+        <div class="bcs-top">
+          <div class="bcs-name">마른 편</div>
+          <div class="bcs-meta"><span class="bcs-bcs">BCS 4</span><span class="bcs-fat">체지방 5–15%</span></div>
+        </div>
+        <div class="bcs-view"><svg viewBox="0 0 168 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M91,55 C90,70 91,76 93,86 C94,90 101,90 102,86 L104,56 Z" fill="#27578a"/><path d="M43,44 C37,60 39,74 45,84 L47,88 C48,91 55,91 56,88 L58,72 L62,88 C63,91 69,91 70,88 L72,48 Z" fill="#27578a"/><path d="M31,42 C20,36 14,26 12,14 C18,24 26,32 34,34 Z" fill="#245285"/><path d="M102,32 C86,31 62,32 44,34 C34,35 28,42 27,50 C26,46 30,52 36,54 C52,55 68,50 76,50 C86,50 96,58 102,60 C110,54 113,48 108,39 C106,35 104,33 102,32 Z"/><path d="M94,34 C102,28 112,22 121,24 L130,41 C124,49 114,54 104,54 Z"/><path d="M119,25 C110,28 106,38 109,48 C114,42 121,34 124,27 Z" fill="#245285"/><ellipse cx="129" cy="35" rx="13.2" ry="11.2"/><path d="M137,31 C147,31 157,35 158,40 C158,44 150,45 136,44 Z"/></g><g fill="none" stroke="#cfe3f8" stroke-width="1.7" opacity=".6" stroke-linecap="round"><path d="M70,41 C66,47 66,53 70,59"/><path d="M78,39 C74,46 74,53 78,60"/><path d="M86,38 C82,45 82,52 86,59"/></g><circle cx="156" cy="38" r="2.3" fill="#10335e"/><circle cx="133" cy="33" r="1.6" fill="#10335e"/></svg></div>
+        <div class="bcs-topview"><svg viewBox="0 0 118 58" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M19,29 C11,29 5,25 2,16 C8,22 14,25 21,25 Z" fill="#245285"/><path d="M92,18 C86,13 82,12 76,12 C66,12 60,18 54,18 C48,18 42,12 32,12 C24,12 18,20 18,29 C18,38 24,46 32,46 C42,46 48,40 54,40 C60,40 66,46 76,46 C82,46 86,45 92,40 Z"/><circle cx="103" cy="29" r="8"/><path d="M94,22 L96,13 L101,21 Z M91,36 L95,45 L99,37 Z" fill="#245285"/></g><circle cx="109" cy="29" r="1.7" fill="#10335e"/></svg></div>
+        <div class="bcs-info">
+          <p><span class="bcs-k">촉진</span>갈비뼈가 쉽게 만져지고, 살짝 눌러야 뼈 윤곽이 느껴질 만큼 지방이 얇아요.</p>
+          <p><span class="bcs-k">위에서</span>허리선이 보이고 골반뼈가 약간 도드라져요.</p>
+        </div>
+        <div class="bcs-state">근육량 확인 — 노령견은 근감소에 주의해요</div>
+      </div>
+      <div class="bcs-card tone-green">
+        <div class="bcs-top">
+          <div class="bcs-name">이상적</div>
+          <div class="bcs-meta"><span class="bcs-bcs">BCS 4–5</span><span class="bcs-fat">체지방 16–25%</span></div>
+        </div>
+        <div class="bcs-view"><svg viewBox="0 0 168 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M91,57 C90,72 91,76 93,86 C94,90 101,90 102,86 L104,58 Z" fill="#27578a"/><path d="M43,47 C37,63 39,74 45,84 L47,88 C48,91 55,91 56,88 L58,72 L62,88 C63,91 69,91 70,88 L72,51 Z" fill="#27578a"/><path d="M31,43 C20,37 14,27 12,15 C18,25 26,33 34,35 Z" fill="#245285"/><path d="M102,33 C86,32 62,33 44,35 C34,36 28,43 27,51 C26,49 30,55 36,57 C52,58 68,55 76,55 C86,55 96,60 102,62 C110,56 113,49 108,40 C106,36 104,34 102,33 Z"/><path d="M94,35 C102,29 112,23 121,25 L130,42 C124,50 114,56 104,56 Z"/><path d="M119,26 C110,29 106,39 109,49 C114,43 121,35 124,28 Z" fill="#245285"/><ellipse cx="129" cy="36" rx="13.2" ry="11.2"/><path d="M137,32 C147,32 157,36 158,41 C158,45 150,46 136,45 Z"/></g><circle cx="156" cy="39" r="2.3" fill="#10335e"/><circle cx="133" cy="34" r="1.6" fill="#10335e"/></svg></div>
+        <div class="bcs-topview"><svg viewBox="0 0 118 58" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M19,29 C11,29 5,25 2,16 C8,22 14,25 21,25 Z" fill="#245285"/><path d="M92,18 C86,13 82,12 76,12 C66,12 60,14 54,14 C48,14 42,12 32,12 C24,12 18,20 18,29 C18,38 24,46 32,46 C42,46 48,44 54,44 C60,44 66,46 76,46 C82,46 86,45 92,40 Z"/><circle cx="103" cy="29" r="8"/><path d="M94,22 L96,13 L101,21 Z M91,36 L95,45 L99,37 Z" fill="#245285"/></g><circle cx="109" cy="29" r="1.7" fill="#10335e"/></svg></div>
+        <div class="bcs-info">
+          <p><span class="bcs-k">촉진</span>살짝 눌러야 갈비뼈가 느껴지고, 갈비뼈 위를 덮는 지방층이 얇고 고른 촉감이에요.</p>
+          <p><span class="bcs-k">위에서</span>위에서 보면 뚜렷한 허리선이 있고, 옆에서 보면 배가 살짝 올라가요.</p>
+        </div>
+        <div class="bcs-state">이대로 유지하는 것이 목표! (정상 범위 4–5/9)</div>
+      </div>
+      <div class="bcs-card tone-amber">
+        <div class="bcs-top">
+          <div class="bcs-name">과체중</div>
+          <div class="bcs-meta"><span class="bcs-bcs">BCS 6–7</span><span class="bcs-fat">체지방 26–35%</span></div>
+        </div>
+        <div class="bcs-view"><svg viewBox="0 0 168 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M91,60 C90,75 91,76 93,86 C94,90 101,90 102,86 L104,61 Z" fill="#27578a"/><path d="M43,51 C37,67 39,74 45,84 L47,88 C48,91 55,91 56,88 L58,72 L62,88 C63,91 69,91 70,88 L72,55 Z" fill="#27578a"/><path d="M31,44 C20,38 14,28 12,16 C18,26 26,34 34,36 Z" fill="#245285"/><path d="M102,34 C86,33 62,34 44,36 C34,37 28,44 27,52 C26,53 30,59 36,61 C52,62 68,62 76,62 C86,62 96,63 102,65 C110,59 113,50 108,41 C106,37 104,35 102,34 Z"/><path d="M94,36 C102,30 112,24 121,26 L130,43 C124,51 114,59 104,59 Z"/><path d="M119,27 C110,30 106,40 109,50 C114,44 121,36 124,29 Z" fill="#245285"/><ellipse cx="129" cy="37" rx="13.2" ry="11.2"/><path d="M137,33 C147,33 157,37 158,42 C158,46 150,47 136,46 Z"/></g><path d="M66,59 C72,63 80,63 86,58" fill="none" stroke="#1c4a80" stroke-width="1.6" stroke-linecap="round" opacity=".55"/><circle cx="156" cy="40" r="2.3" fill="#10335e"/><circle cx="133" cy="35" r="1.6" fill="#10335e"/></svg></div>
+        <div class="bcs-topview"><svg viewBox="0 0 118 58" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M19,29 C11,29 5,25 2,16 C8,22 14,25 21,25 Z" fill="#245285"/><path d="M92,18 C86,13 82,12 76,12 C66,12 60,8 54,8 C48,8 42,12 32,12 C24,12 18,20 18,29 C18,38 24,46 32,46 C42,46 48,50 54,50 C60,50 66,46 76,46 C82,46 86,45 92,40 Z"/><circle cx="103" cy="29" r="8"/><path d="M94,22 L96,13 L101,21 Z M91,36 L95,45 L99,37 Z" fill="#245285"/></g><circle cx="109" cy="29" r="1.7" fill="#10335e"/></svg></div>
+        <div class="bcs-info">
+          <p><span class="bcs-k">촉진</span>꾹 눌러야 갈비뼈가 겨우 느껴지고, 등·허리에 지방층이 두껍게 덮여 있어요.</p>
+          <p><span class="bcs-k">위에서</span>허리선이 희미해지고 꼬리 아래·허리 지방이 두꺼워요.</p>
+        </div>
+        <div class="bcs-state">관절·심장 부담 증가 — 지금부터 천천히 감량해요</div>
+      </div>
+      <div class="bcs-card tone-red">
+        <div class="bcs-top">
+          <div class="bcs-name">비만</div>
+          <div class="bcs-meta"><span class="bcs-bcs">BCS 8–9</span><span class="bcs-fat">체지방 35% 이상</span></div>
+        </div>
+        <div class="bcs-view"><svg viewBox="0 0 168 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M91,63 C90,78 91,76 93,86 C94,90 101,90 102,86 L104,64 Z" fill="#27578a"/><path d="M43,56 C37,72 39,74 45,84 L47,88 C48,91 55,91 56,88 L58,72 L62,88 C63,91 69,91 70,88 L72,60 Z" fill="#27578a"/><path d="M31,46 C20,40 14,30 12,18 C18,28 26,36 34,38 Z" fill="#245285"/><path d="M102,36 C86,35 62,36 44,38 C34,39 28,46 27,54 C26,58 30,64 36,66 C52,67 68,71 76,71 C86,71 96,66 102,68 C110,62 113,52 108,43 C106,39 104,37 102,36 Z"/><path d="M94,38 C102,32 112,26 121,28 L130,45 C124,53 114,62 104,62 Z"/><path d="M119,29 C110,32 106,42 109,52 C114,46 121,38 124,31 Z" fill="#245285"/><ellipse cx="129" cy="39" rx="13.2" ry="11.2"/><path d="M137,35 C147,35 157,39 158,44 C158,48 150,49 136,48 Z"/></g><path d="M66,68 C72,72 80,72 86,67" fill="none" stroke="#1c4a80" stroke-width="1.6" stroke-linecap="round" opacity=".55"/><circle cx="156" cy="42" r="2.3" fill="#10335e"/><circle cx="133" cy="37" r="1.6" fill="#10335e"/></svg></div>
+        <div class="bcs-topview"><svg viewBox="0 0 118 58" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M19,29 C11,29 5,25 2,16 C8,22 14,25 21,25 Z" fill="#245285"/><path d="M92,18 C86,13 82,12 76,12 C66,12 60,1 54,1 C48,1 42,12 32,12 C24,12 18,20 18,29 C18,38 24,46 32,46 C42,46 48,57 54,57 C60,57 66,46 76,46 C82,46 86,45 92,40 Z"/><circle cx="103" cy="29" r="8"/><path d="M94,22 L96,13 L101,21 Z M91,36 L95,45 L99,37 Z" fill="#245285"/></g><circle cx="109" cy="29" r="1.7" fill="#10335e"/></svg></div>
+        <div class="bcs-info">
+          <p><span class="bcs-k">촉진</span>아무리 눌러도 갈비뼈가 느껴지지 않고, 복부·허리 지방이 두꺼워요.</p>
+          <p><span class="bcs-k">위에서</span>허리선이 거의 없거나 배가 등보다 넓고, 복부가 처져요.</p>
+        </div>
+        <div class="bcs-state">관절염·당뇨·심장병·마취 위험↑ — 병원과 함께 감량</div>
+      </div></div><div class="bcs-lower"><div class="chk-wrap"><div class="chk-title"><b>보호자 자가 체크</b><span>손으로 갈비뼈를 만졌을 때 느낌과 위에서 본 허리선에 표시해 보세요</span></div><table class="bcs-table"><thead><tr><th class="tick">체크</th><th>갈비뼈를 만졌을 때</th><th>위에서 본 허리선</th><th>체형 상태</th></tr></thead><tbody><tr class=""><td class="tick"><span></span></td><td>뼈가 툭 튀어나와 쉽게 만져짐</td><td>심하게 들어가 있음</td><td class="res">너무 말랐어요 (BCS 1–3)</td></tr><tr class=""><td class="tick"><span></span></td><td>살짝 만져도 뼈가 쉽게 느껴짐</td><td>들어가 있음</td><td class="res">마른 편 (BCS 4)</td></tr><tr class="ideal"><td class="tick"><span></span></td><td>살짝 눌러야 뼈가 느껴짐</td><td>뚜렷한 허리선</td><td class="res">딱 좋아요 (BCS 4–5)</td></tr><tr class=""><td class="tick"><span></span></td><td>꾹 눌러야 뼈가 겨우 느껴짐</td><td>허리선이 희미함</td><td class="res">살이 쪘어요 (BCS 6–7)</td></tr><tr class=""><td class="tick"><span></span></td><td>아무리 눌러도 뼈가 안 느껴짐</td><td>허리선이 거의 없음</td><td class="res">많이 쪘어요 (BCS 8–9)</td></tr></tbody></table></div><div class="bcs-note"><b>참고</b> BCS는 견종·체모에 따라 겉보기와 다를 수 있으니 손으로 만져 느끼는 촉감으로 판단하세요. 감량·증량은 천천히, 체중 변화가 2주 이상 이어지면 병원에 상담하세요.</div></div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">체중 관리 실천 루틴</span><span class="apx-sec-en">Weight Management</span><span class="apx-sec-rule"></span></div><div class="rt-grid"><div class="rt-card lose"><div class="rt-head"><span class="tri-down">▼</span><b>살을 빼야 할 때</b><span class="rt-tag">BCS 6–9</span></div><ul><li><b>갑자기 굶기지 마세요.</b> 목표 체중 기준 급여량을 병원에서 계산해 2~4주에 걸쳐 천천히 줄여요.</li><li><b>간식은 하루 열량의 10% 이내</b> — 당근·오이·콜리플라워 같은 저열량 채소로 바꿔요.</li><li><b>사람 음식·기름진 음식·식탁 간식은 금지</b>해요.</li><li><b>하루 30분 이상 산책</b> — 관절이 약하면 짧게 여러 번 나눠서, 수영도 좋아요.</li><li><b>2주에 한 번 체중 측정</b> · 목표는 주당 체중의 약 1% 내외 감량이에요.</li></ul></div><div class="rt-card gain"><div class="rt-head"><span class="tri-up">▲</span><b>살을 찌워야 할 때</b><span class="rt-tag">BCS 1–4</span></div><ul><li><b>먼저 병원에서 원인을 확인!</b> 소화기 질환·기생충·신장·갑상선·종양 등 아파서 마른 경우가 있어요.</li><li><b>하루 3~4번 소량씩 자주</b> 급여해요.</li><li><b>닭가슴살·삶은 달걀 같은 단백질</b>을 사료에 조금 더해요 (간식은 하루 열량 10% 이내).</li><li><b>급격히 늘리면 배탈</b>이 나므로 2주 단위로 조금씩 늘려요.</li><li><b>2주에 한 번 체중·체형을 기록</b>하고, 증가가 멈추면 병원과 상담해요.</li></ul></div></div>
+  </div>
+  
+    <div class="foot">
+      <div class="foot-l">
+        <span class="logo"></span>
+        <div>
+          <div class="foot-name">위케어동물의료센터</div>
+          <div class="foot-en">WECARE ANIMAL MEDICAL CENTER</div>
+        </div>
+      </div>
+      <div class="foot-info">
+        경기도 고양시 일산동구 위시티4로 46, 상가동 302·303·303A·304호 (식사동)<br>
+        <b>Tel. 031-994-6346</b> · 진료 월·화·목·토·일 10:00–20:00, 금 10:00–16:00 · <b>수요일 정기휴무</b>
+      </div>
+    </div>
+  <div class="pgno"></div>
+</section>
+<section class="page appx-page appx-breed sp-dog" data-appx-page="breed-2">
+  
+  <div class="apx-band">
+    <div class="brand">
+      <span class="logo"></span>
+      <div>
+        <div class="brand-kr">위케어 동물의료센터</div>
+        <div class="brand-en">WECARE ANIMAL MEDICAL CENTER</div>
+      </div>
+    </div>
+    <div class="apx-band-r">
+      <span class="apx-tag">부록 · 견종 질환</span>
+      <span class="apx-band-kr">건강검진 결과안내서 · <em>강아지 보호자 안내서</em></span>
+    </div>
+  </div>
+  <div class="apx-body">
+    
+    <div class="apx-head">
+      <span class="apx-no">A2</span>
+      <div class="apx-hgroup">
+        <div class="apx-kicker">APPENDIX 02 · 강아지 보호자 안내서</div>
+        <h2 class="apx-title">견종별 자주 보이는 주의 질환</h2>
+        <p class="apx-sub">같은 품종이라도 모두가 걸리는 것은 아니에요. 품종별로 흔한 질환을 미리 알아 두면 검진과 일상에서 챙기기 좋아요. 품종 입력란의 이름과 일치하면 해당 카드에 <b>‘우리 아이 품종’</b> 배지가 자동으로 표시돼요.</p>
+      </div>
+    </div><div class="breed-grid">
+      <article class="breed-card" data-match="말티즈|말티스|maltese">
+        <div class="breed-top"><div class="breed-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="10" cy="30" rx="5" ry="13" fill="#e6e0d6" transform="rotate(8 10 30)"/><ellipse cx="38" cy="30" rx="5" ry="13" fill="#e6e0d6" transform="rotate(-8 38 30)"/><ellipse cx="24" cy="25" rx="13" ry="12" fill="#fbfaf7"/><ellipse cx="24" cy="31" rx="7" ry="5.5" fill="#fffdf8"/><circle cx="19" cy="24" r="1.8" fill="#2b3a4d"/><circle cx="29" cy="24" r="1.8" fill="#2b3a4d"/><ellipse cx="24" cy="29" rx="2.6" ry="1.9" fill="#3a2c2c"/><path d="M24 31 v3 M24 34 q-3 2 -5 0 M24 34 q3 2 5 0" stroke="#3a2c2c" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg></div>
+          <div class="breed-nm"><div class="breed-name">말티즈</div><div class="breed-en">Maltese</div></div>
+          <span class="mine-badge">우리 아이 품종</span>
+        </div>
+        <ul class="breed-risk"><li><b>슬개골 탈구</b> — 무릎뼈가 제자리에서 벗어나 다리를 들거나 절뚝여요.</li><li><b>눈물 과다·안구건조</b> — 눈물배출관이 막히기 쉬워 눈물 자국·눈곱이 생겨요.</li><li><b>기관 허탈</b> — 기도가 약해져 ‘거위 울음’ 같은 마른 기침이 나요.</li></ul>
+      </article>
+      <article class="breed-card" data-match="포메|pome">
+        <div class="breed-top"><div class="breed-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#e39a4c"><circle cx="24" cy="22" r="17"/><circle cx="10" cy="18" r="7"/><circle cx="38" cy="18" r="7"/><circle cx="13" cy="33" r="7"/><circle cx="35" cy="33" r="7"/><circle cx="24" cy="9" r="6"/></g><ellipse cx="24" cy="26" rx="11" ry="10.5" fill="#f0b36a"/><path d="M13,15 L14,6 L21,13 Z M35,15 L34,6 L27,13 Z" fill="#d9863a"/><ellipse cx="24" cy="31" rx="6" ry="4.8" fill="#fbe8d2"/><circle cx="19.5" cy="24" r="1.8" fill="#2b3a4d"/><circle cx="28.5" cy="24" r="1.8" fill="#2b3a4d"/><ellipse cx="24" cy="29" rx="2.4" ry="1.8" fill="#3a2c2c"/><path d="M24 31 v3 M24 34 q-2.6 1.8 -4.5 0 M24 34 q2.6 1.8 4.5 0" stroke="#3a2c2c" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg></div>
+          <div class="breed-nm"><div class="breed-name">포메라니안</div><div class="breed-en">Pomeranian</div></div>
+          <span class="mine-badge">우리 아이 품종</span>
+        </div>
+        <ul class="breed-risk"><li><b>슬개골 탈구</b> — 소형견 특성상 무릎관절에 부담이 커요.</li><li><b>알로페시아 X</b> — 털이 빠지고 피부가 검게 변하는 탈모 질환이에요.</li><li><b>치아·잇몸 질환</b> — 턱이 작아 치석·치은염·치아 빠짐이 흔해요.</li></ul>
+      </article>
+      <article class="breed-card" data-match="푸들|poodle">
+        <div class="breed-top"><div class="breed-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#d9a978"><circle cx="12" cy="17" r="7.5"/><circle cx="36" cy="17" r="7.5"/><circle cx="24" cy="10" r="7.5"/><circle cx="17" cy="11" r="5.5"/><circle cx="31" cy="11" r="5.5"/></g><ellipse cx="24" cy="27" rx="11.5" ry="11.5" fill="#e3b888"/><g fill="#c9945f"><ellipse cx="12" cy="29" rx="4.5" ry="8"/><ellipse cx="36" cy="29" rx="4.5" ry="8"/></g><ellipse cx="24" cy="32" rx="6.5" ry="5" fill="#f4dcbc"/><circle cx="19.5" cy="25" r="1.9" fill="#2b3a4d"/><circle cx="28.5" cy="25" r="1.9" fill="#2b3a4d"/><ellipse cx="24" cy="30" rx="2.5" ry="1.8" fill="#3a2c2c"/><path d="M24 32 v3 M24 35 q-2.6 1.8 -4.5 0 M24 35 q2.6 1.8 4.5 0" stroke="#3a2c2c" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg></div>
+          <div class="breed-nm"><div class="breed-name">푸들</div><div class="breed-en">Poodle</div></div>
+          <span class="mine-badge">우리 아이 품종</span>
+        </div>
+        <ul class="breed-risk"><li><b>귀·외이염</b> — 귀 안 털과 습기로 염증이 자주 생겨요.</li><li><b>백내장·망막위축</b> — 눈이 뿌옇거나 어두운 곳에서 잘 찾지 못해요.</li><li><b>부신피질기능항진증</b> — 물을 많이 마시고 배가 불러요 (쿠싱 증후군).</li></ul>
+      </article>
+      <article class="breed-card" data-match="비숑|bichon">
+        <div class="breed-top"><div class="breed-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#f7f4ee"><circle cx="24" cy="24" r="18"/><circle cx="10" cy="20" r="8"/><circle cx="38" cy="20" r="8"/><circle cx="12" cy="34" r="8"/><circle cx="36" cy="34" r="8"/><circle cx="24" cy="8" r="8"/></g><ellipse cx="24" cy="26" rx="11" ry="10.5" fill="#fffdf9"/><circle cx="19" cy="24" r="1.9" fill="#2b3a4d"/><circle cx="29" cy="24" r="1.9" fill="#2b3a4d"/><ellipse cx="24" cy="29.5" rx="2.5" ry="1.9" fill="#3a2c2c"/><path d="M24 31.5 v2.8 M24 34.3 q-2.6 1.8 -4.5 0 M24 34.3 q2.6 1.8 4.5 0" stroke="#3a2c2c" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg></div>
+          <div class="breed-nm"><div class="breed-name">비숑 프리제</div><div class="breed-en">Bichon Frise</div></div>
+          <span class="mine-badge">우리 아이 품종</span>
+        </div>
+        <ul class="breed-risk"><li><b>알레르기성 피부염</b> — 가려움·발바닥·귀 염증이 반복돼요.</li><li><b>방광·요로결석</b> — 유전·식이 요인으로 결석이 생길 수 있어요.</li><li><b>슬개골 탈구</b> — 무릎뼈가 자주 빠져 다리를 들고 걸어요.</li></ul>
+      </article>
+      <article class="breed-card" data-match="닥스|dachshund">
+        <div class="breed-top"><div class="breed-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="10" cy="30" rx="5" ry="13" fill="#7a4522" transform="rotate(8 10 30)"/><ellipse cx="38" cy="30" rx="5" ry="13" fill="#7a4522" transform="rotate(-8 38 30)"/><ellipse cx="24" cy="25" rx="12" ry="11" fill="#ad6a3c"/><ellipse cx="24" cy="31" rx="8" ry="6" fill="#d7a274"/><circle cx="19" cy="23" r="1.8" fill="#2b3a4d"/><circle cx="29" cy="23" r="1.8" fill="#2b3a4d"/><ellipse cx="24" cy="28" rx="3.2" ry="2.2" fill="#2b2020"/><path d="M24 30.5 v3 M24 33.5 q-3 2 -5.5 0.4 M24 33.5 q3 2 5.5 0.4" stroke="#2b2020" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg></div>
+          <div class="breed-nm"><div class="breed-name">닥스훈트</div><div class="breed-en">Dachshund</div></div>
+          <span class="mine-badge">우리 아이 품종</span>
+        </div>
+        <ul class="breed-risk"><li><b>척추간판질환 (IVDD)</b> — 긴 허리·짧은 다리 — 계단·점프 주의, 마비 위험도 있어요.</li><li><b>슬개골 탈구</b> — 무릎관절에 부담이 커질 수 있어요.</li><li><b>비만 주의</b> — 허리 부담이 커져 디스크 위험이 더 높아져요.</li></ul>
+      </article>
+      <article class="breed-card" data-match="시츄|시추|shih">
+        <div class="breed-top"><div class="breed-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#e8d8c2"><circle cx="24" cy="12" r="8"/><circle cx="12" cy="18" r="7.5"/><circle cx="36" cy="18" r="7.5"/><circle cx="11" cy="32" r="8"/><circle cx="37" cy="32" r="8"/></g><ellipse cx="24" cy="26" rx="11.5" ry="11.5" fill="#f3e7d5"/><g fill="#d4b892"><ellipse cx="12" cy="30" rx="4.5" ry="9"/><ellipse cx="36" cy="30" rx="4.5" ry="9"/></g><ellipse cx="24" cy="29" rx="7" ry="5.5" fill="#fbf3e7"/><circle cx="19" cy="25" r="2" fill="#2b3a4d"/><circle cx="29" cy="25" r="2" fill="#2b3a4d"/><ellipse cx="24" cy="28.5" rx="2.6" ry="1.9" fill="#3a2c2c"/><path d="M24 30.5 v2.8 M18 34 q6 3 12 0" stroke="#3a2c2c" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg></div>
+          <div class="breed-nm"><div class="breed-name">시츄</div><div class="breed-en">Shih Tzu</div></div>
+          <span class="mine-badge">우리 아이 품종</span>
+        </div>
+        <ul class="breed-risk"><li><b>단두종 기도협착</b> — 코가 짧아 호흡곤란·코골이가 심해질 수 있어요.</li><li><b>안구질환</b> — 돌출된 눈으로 안구건조·각막염이 잘 생겨요.</li><li><b>치아·잇몸 질환</b> — 촘촘한 치아로 치석·치아 빠짐이 흔해요.</li></ul>
+      </article>
+      <article class="breed-card" data-match="불독|bulldog">
+        <div class="breed-top"><div class="breed-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="24" cy="26" rx="15" ry="13" fill="#b98c64"/><path d="M11,18 L9,9 L20,15 Z M37,18 L39,9 L28,15 Z" fill="#9a704b"/><ellipse cx="24" cy="33" rx="10" ry="7" fill="#f0dcc4"/><path d="M13,25 C16,22 20,22 22,24 M26,24 C28,22 32,22 35,25" stroke="#8a623f" stroke-width="1.6" fill="none" stroke-linecap="round"/><circle cx="18.5" cy="25" r="1.9" fill="#2b3a4d"/><circle cx="29.5" cy="25" r="1.9" fill="#2b3a4d"/><ellipse cx="24" cy="30" rx="3" ry="2.2" fill="#3a2c2c"/><path d="M19,35 q5 3 10 0 M22,35 l1,3 M26,35 l-1,3" stroke="#3a2c2c" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg></div>
+          <div class="breed-nm"><div class="breed-name">불독</div><div class="breed-en">Bulldog</div></div>
+          <span class="mine-badge">우리 아이 품종</span>
+        </div>
+        <ul class="breed-risk"><li><b>단두종 증후군</b> — 납작한 얼굴·좁은 기도로 호흡곤란 위험이 높아요.</li><li><b>피부 접힘염</b> — 주름 사이 습기·세균으로 염증이 자주 생겨요.</li><li><b>안구질환</b> — 안검내반·외반·안구건조증이 잘 생겨요.</li></ul>
+      </article>
+      <article class="breed-card" data-match="이탈리안|그레이하운드|이그|italian|iggy">
+        <div class="breed-top"><div class="breed-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="24" cy="25" rx="10.5" ry="11.5" fill="#8f98a6"/><path d="M13,17 L12,8 L20,14 Z M35,17 L36,8 L28,14 Z" fill="#77818f"/><path d="M20,29 C20,37 28,37 28,29 C28,27 20,27 20,29 Z" fill="#b7bfcb"/><ellipse cx="24" cy="31" rx="5.5" ry="5.5" fill="#cbd2dc"/><circle cx="19.5" cy="23" r="1.7" fill="#2b3a4d"/><circle cx="28.5" cy="23" r="1.7" fill="#2b3a4d"/><ellipse cx="24" cy="29" rx="2.2" ry="1.6" fill="#2b2020"/><path d="M24 30.5 v2 M24 32.5 q-2.4 1.6 -4 0 M24 32.5 q2.4 1.6 4 0" stroke="#2b2020" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg></div>
+          <div class="breed-nm"><div class="breed-name">이탈리안 그레이하운드</div><div class="breed-en">Italian Greyhound</div></div>
+          <span class="mine-badge">우리 아이 품종</span>
+        </div>
+        <ul class="breed-risk"><li><b>골절</b> — 뼈가 매우 가늘어 낙상·점프 시 앞다리 골절이 흔해요.</li><li><b>치아·잇몸 질환</b> — 턱이 좁아 치석·잇몸염이 잘 생겨요.</li><li><b>슬개골 탈구</b> — 무릎뼈가 빠져 다리를 들고 걷기도 해요.</li></ul>
+      </article>
+      <article class="breed-card" data-match="골든|golden">
+        <div class="breed-top"><div class="breed-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><ellipse cx="11" cy="27" rx="5.5" ry="10" fill="#c78f42" transform="rotate(12 11 27)"/><ellipse cx="37" cy="27" rx="5.5" ry="10" fill="#c78f42" transform="rotate(-12 37 27)"/><ellipse cx="24" cy="25" rx="13" ry="12" fill="#e2ae60"/><ellipse cx="24" cy="31" rx="7.5" ry="6" fill="#f7e6cc"/><circle cx="19" cy="24" r="1.8" fill="#2b3a4d"/><circle cx="29" cy="24" r="1.8" fill="#2b3a4d"/><ellipse cx="24" cy="29" rx="2.7" ry="2" fill="#3a2c2c"/><path d="M24 31 v3 M24 34 q-3 2 -5 0 M24 34 q3 2 5 0" stroke="#3a2c2c" stroke-width="1.2" fill="none" stroke-linecap="round"/></svg></div>
+          <div class="breed-nm"><div class="breed-name">골든리트리버</div><div class="breed-en">Golden Retriever</div></div>
+          <span class="mine-badge">우리 아이 품종</span>
+        </div>
+        <ul class="breed-risk"><li><b>고관절·팔꿈치 이형성</b> — 절뚝임·통증, 일어날 때 뻣뻣함이 있어요.</li><li><b>암 발생률 높음</b> — 림프종·혈관육종 등 — 덩이·체중 변화를 촉진으로 확인하세요.</li><li><b>갑상선 기능저하증</b> — 체중 증가·털 빠짐·무기력이 나타날 수 있어요.</li></ul>
+      </article>
+      <article class="breed-card" data-match="허스키|husky">
+        <div class="breed-top"><div class="breed-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12,20 L12,6 L22,15 Z" fill="#5d6c7e"/><path d="M36,20 L36,6 L26,15 Z" fill="#5d6c7e"/><ellipse cx="24" cy="25" rx="13" ry="12" fill="#7c8c9e"/><path d="M24,14 C18,14 14,20 14,27 C14,32 18,35 20,36 C20,29 22,24 24,21 C26,24 28,29 28,36 C30,35 34,32 34,27 C34,20 30,14 24,14 Z" fill="#f2f6fa"/><path d="M13,22 C17,21 21,22 24,25 C21,28 17,29 13,27 Z M35,22 C31,21 27,22 24,25 C27,28 31,29 35,27 Z" fill="#f2f6fa"/><ellipse cx="24" cy="31" rx="6.5" ry="5" fill="#fff"/><circle cx="18.5" cy="24" r="1.9" fill="#2f5b9a"/><circle cx="29.5" cy="24" r="1.9" fill="#2f5b9a"/><ellipse cx="24" cy="29" rx="2.5" ry="1.8" fill="#2b2020"/><path d="M24 30.5 v2.6 M24 33.1 q-2.4 1.6 -4 0 M24 33.1 q2.4 1.6 4 0" stroke="#2b2020" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg></div>
+          <div class="breed-nm"><div class="breed-name">허스키</div><div class="breed-en">Siberian Husky</div></div>
+          <span class="mine-badge">우리 아이 품종</span>
+        </div>
+        <ul class="breed-risk"><li><b>아연 반응성 피부염</b> — 입·눈 주위 각질, 탈모, 피부 염증이 생겨요.</li><li><b>안구질환</b> — 진행성 망막위축·백내장이 생길 수 있어요.</li><li><b>외이염</b> — 귀를 자주 긁거나 머리를 흔들면 확인이 필요해요.</li></ul>
+      </article>
+      <article class="breed-card" data-match="보더|border">
+        <div class="breed-top"><div class="breed-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12,18 L10,9 L19,15 Z" fill="#2b3037"/><path d="M36,18 L38,9 L29,15 Z" fill="#2b3037"/><ellipse cx="24" cy="25" rx="13" ry="12" fill="#3a3f47"/><path d="M24,13 C21,16 20,20 21,24 L17,24 C17,20 18,16 20,14 M24,13 C27,16 28,20 27,24 L31,24 C31,20 30,16 28,14 Z" fill="#f5f7fa"/><path d="M24,24 L24,36 M19,29 C18,33 20,36 24,37 C28,36 30,33 29,29 C27,30 26,31 24,31 C22,31 21,30 19,29 Z" fill="#f5f7fa"/><circle cx="18.5" cy="24" r="1.8" fill="#1d2229"/><circle cx="29.5" cy="24" r="1.8" fill="#1d2229"/><ellipse cx="24" cy="30" rx="2.4" ry="1.7" fill="#1d2229"/><path d="M24 31.5 v2.4 M24 33.9 q-2.2 1.5 -3.8 0 M24 33.9 q2.2 1.5 3.8 0" stroke="#1d2229" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg></div>
+          <div class="breed-nm"><div class="breed-name">보더콜리</div><div class="breed-en">Border Collie</div></div>
+          <span class="mine-badge">우리 아이 품종</span>
+        </div>
+        <ul class="breed-risk"><li><b>MDR1 유전자 변이</b> — 일부 구충·마취약에 과민 — 약을 쓰기 전에 꼭 알려 주세요.</li><li><b>슬개골 탈구</b> — 무릎뼈가 빠져 다리를 들고 걷기도 해요.</li><li><b>선천성 안과질환</b> — 망막·시신경 이상으로 시력이 떨어질 수 있어요.</li></ul>
+      </article>
+      <article class="breed-card" data-match="시바|shiba">
+        <div class="breed-top"><div class="breed-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M12,20 L12,6 L22,15 Z" fill="#b56622"/><path d="M36,20 L36,6 L26,15 Z" fill="#b56622"/><ellipse cx="24" cy="25" rx="13" ry="12" fill="#d98a3e"/><path d="M24,33 C17,33 13,29 12,24 C16,26 20,27 24,27 C28,27 32,26 36,24 C35,29 31,33 24,33 Z" fill="#fbf4e8"/><ellipse cx="24" cy="31" rx="7" ry="5.5" fill="#fffaf0"/><circle cx="19" cy="23" r="1.8" fill="#2b3a4d"/><circle cx="29" cy="23" r="1.8" fill="#2b3a4d"/><path d="M17,20 q2 -1.4 4 0 M27,20 q2 -1.4 4 0" stroke="#fbf4e8" stroke-width="1.3" fill="none" stroke-linecap="round"/><ellipse cx="24" cy="29" rx="2.6" ry="1.9" fill="#2b2020"/><path d="M24 31 v2.8 M24 33.8 q-2.6 1.8 -4.5 0 M24 33.8 q2.6 1.8 4.5 0" stroke="#2b2020" stroke-width="1.1" fill="none" stroke-linecap="round"/></svg></div>
+          <div class="breed-nm"><div class="breed-name">시바견</div><div class="breed-en">Shiba Inu</div></div>
+          <span class="mine-badge">우리 아이 품종</span>
+        </div>
+        <ul class="breed-risk"><li><b>알레르기성 피부염</b> — 가려움·피부·귀 염증이 반복돼요.</li><li><b>슬개골 탈구</b> — 무릎뼈가 제자리에서 벗어날 수 있어요.</li><li><b>외이염</b> — 피부 알레르기와 함께 귀 염증이 잘 생겨요.</li></ul>
+      </article></div><div class="apx-tip"><b>품종 성향은 참고 정보예요.</b> 정기 건강검진·체중 관리·구강 관리가 가장 확실한 예방입니다. 아이에게 맞는 검진 주기와 주의 사항은 담당 수의사와 상담하세요.</div>
+  </div>
+  
+    <div class="foot">
+      <div class="foot-l">
+        <span class="logo"></span>
+        <div>
+          <div class="foot-name">위케어동물의료센터</div>
+          <div class="foot-en">WECARE ANIMAL MEDICAL CENTER</div>
+        </div>
+      </div>
+      <div class="foot-info">
+        경기도 고양시 일산동구 위시티4로 46, 상가동 302·303·303A·304호 (식사동)<br>
+        <b>Tel. 031-994-6346</b> · 진료 월·화·목·토·일 10:00–20:00, 금 10:00–16:00 · <b>수요일 정기휴무</b>
+      </div>
+    </div>
+  <div class="pgno"></div>
+</section>
+<section class="page appx-page appx-dental sp-dog" data-appx-page="dental-3">
+  
+  <div class="apx-band">
+    <div class="brand">
+      <span class="logo"></span>
+      <div>
+        <div class="brand-kr">위케어 동물의료센터</div>
+        <div class="brand-en">WECARE ANIMAL MEDICAL CENTER</div>
+      </div>
+    </div>
+    <div class="apx-band-r">
+      <span class="apx-tag">부록 · 치아·금기 음식</span>
+      <span class="apx-band-kr">건강검진 결과안내서 · <em>강아지 보호자 안내서</em></span>
+    </div>
+  </div>
+  <div class="apx-body">
+    
+    <div class="apx-head">
+      <span class="apx-no">A3</span>
+      <div class="apx-hgroup">
+        <div class="apx-kicker">APPENDIX 03 · 강아지 보호자 안내서</div>
+        <h2 class="apx-title">강아지 치아·양치 관리 &amp; 주면 안 되는 음식</h2>
+        <p class="apx-sub">강아지는 3살 무렵 80% 이상이 치과 질환의 징후를 보여요. 치태는 매일 닦아 내는 것이 가장 확실한 예방이고, 음식은 조금만 먹어도 위험한 것들이 있어요.</p>
+      </div>
+    </div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">치아 문제는 이렇게 빨리 진행돼요</span><span class="apx-sec-en">Dental Disease Progression</span><span class="apx-sec-rule"></span></div><div class="dt-timeline"><div class="dt-step"><div class="dt-svg"><svg viewBox="0 0 120 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="12" y="56" width="96" height="34" rx="7" fill="#eef4fb"/><path d="M22,66 C40,62 80,62 98,66" stroke="#d5e2f0" stroke-width="1.4" fill="none"/><path d="M10,50 C26,43 40,51 60,49 C80,47 94,43 110,50 L110,64 C94,58 80,64 60,63 C40,64 26,58 10,64 Z" fill="#f6c3c3"/><path d="M10,50 C26,43 40,51 60,49 C80,47 94,43 110,50" stroke="#e9a9a9" stroke-width="2" fill="none"/><path d="M40,16 C44,8 76,8 80,16 C82,24 81,40 78,48 L76,48 C76,60 74,80 69,86 C66,89 63,86 63,81 L63,52 L57,52 L57,81 C57,86 54,89 51,86 C46,80 44,60 44,48 L42,48 C39,40 38,24 40,16 Z" fill="#fff" stroke="#b6c8dc" stroke-width="1.4"/><path d="M50,28 C50,22 54,18 58,18" stroke="#e6eef7" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="46" cy="46" r="1.5" fill="#e8c66a"/><circle cx="52" cy="48" r="1.5" fill="#e8c66a"/><circle cx="60" cy="47" r="1.5" fill="#e8c66a"/><circle cx="68" cy="48" r="1.5" fill="#e8c66a"/><circle cx="74" cy="46" r="1.5" fill="#e8c66a"/><path d="M96,16 l2.6,5 5,2.6 -5,2.6 -2.6,5 -2.6,-5 -5,-2.6 5,-2.6 Z" fill="#9dc4ee" opacity=".85"/><path d="M22,26 l1.8,3.4 3.4,1.8 -3.4,1.8 -1.8,3.4 -1.8,-3.4 -3.4,-1.8 3.4,-1.8 Z" fill="#9dc4ee" opacity=".7"/></svg></div><div class="dt-n"><span class="dt-no">1</span><b>치태</b><span class="dt-time">0–24시간</span></div><p>음식물 찌꺼기와 세균막이 치아에 끈적하게 붙은 단계. 칫솔질로 쉽게 제거돼요.</p></div><div class="dt-step"><div class="dt-svg"><svg viewBox="0 0 120 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="12" y="56" width="96" height="34" rx="7" fill="#eef4fb"/><path d="M22,66 C40,62 80,62 98,66" stroke="#d5e2f0" stroke-width="1.4" fill="none"/><path d="M10,50 C26,43 40,51 60,49 C80,47 94,43 110,50 L110,64 C94,58 80,64 60,63 C40,64 26,58 10,64 Z" fill="#f6c3c3"/><path d="M10,50 C26,43 40,51 60,49 C80,47 94,43 110,50" stroke="#e9a9a9" stroke-width="2" fill="none"/><path d="M40,16 C44,8 76,8 80,16 C82,24 81,40 78,48 L76,48 C76,60 74,80 69,86 C66,89 63,86 63,81 L63,52 L57,52 L57,81 C57,86 54,89 51,86 C46,80 44,60 44,48 L42,48 C39,40 38,24 40,16 Z" fill="#fff" stroke="#b6c8dc" stroke-width="1.4"/><path d="M50,28 C50,22 54,18 58,18" stroke="#e6eef7" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M42,40 C50,44 70,44 78,40 L78,49 C70,52 50,52 42,49 Z" fill="#d4a03c"/><circle cx="47" cy="47" r="2.4" fill="#b47d22"/><circle cx="54" cy="49" r="2.8" fill="#b47d22"/><circle cx="61" cy="47" r="2.2" fill="#b47d22"/><circle cx="68" cy="49" r="2.8" fill="#b47d22"/><circle cx="74" cy="46" r="2.1" fill="#b47d22"/><circle cx="58" cy="34" r="1.4" fill="#d4a03c"/><circle cx="66" cy="30" r="1.2" fill="#d4a03c"/></svg></div><div class="dt-n"><span class="dt-no">2</span><b>치석</b><span class="dt-time">3일~1주</span></div><p>치태가 침 속 미네랄과 굳어 단단해진 상태. 양치로는 지워지지 않아 스케일링이 필요해요.</p></div><div class="dt-step"><div class="dt-svg"><svg viewBox="0 0 120 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="12" y="56" width="96" height="34" rx="7" fill="#eef4fb"/><path d="M22,66 C40,62 80,62 98,66" stroke="#d5e2f0" stroke-width="1.4" fill="none"/><path d="M10,50 C26,43 40,51 60,49 C80,47 94,43 110,50 L110,64 C94,58 80,64 60,63 C40,64 26,58 10,64 Z" fill="#e58f8f"/><path d="M10,50 C26,43 40,51 60,49 C80,47 94,43 110,50" stroke="#d16565" stroke-width="2" fill="none"/><path d="M12,48 C28,40 42,49 60,47 C78,45 92,40 108,48" stroke="#c95454" stroke-width="3" fill="none" stroke-linecap="round" opacity=".75"/><path d="M40,16 C44,8 76,8 80,16 C82,24 81,40 78,48 L76,48 C76,60 74,80 69,86 C66,89 63,86 63,81 L63,52 L57,52 L57,81 C57,86 54,89 51,86 C46,80 44,60 44,48 L42,48 C39,40 38,24 40,16 Z" fill="#fff" stroke="#b6c8dc" stroke-width="1.4"/><path d="M50,28 C50,22 54,18 58,18" stroke="#e6eef7" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M42,40 C50,44 70,44 78,40 L78,50 C70,53 50,53 42,50 Z" fill="#c9932f"/><circle cx="47" cy="47" r="2.2" fill="#9f6a1a"/><circle cx="55" cy="49" r="2.6" fill="#9f6a1a"/><circle cx="63" cy="47" r="2.2" fill="#9f6a1a"/><circle cx="70" cy="49" r="2.6" fill="#9f6a1a"/><circle cx="75" cy="46" r="2.0" fill="#9f6a1a"/><path d="M44,38 C52,34 68,34 76,38" stroke="#c95454" stroke-width="1.6" fill="none" stroke-linecap="round" opacity=".7"/></svg></div><div class="dt-n"><span class="dt-no">3</span><b>치은염</b><span class="dt-time">2주 내외</span></div><p>잇몸 가장자리가 붉어지고 피가 나거나 입 냄새가 나요. 아직 되돌릴 수 있는 단계예요.</p></div><div class="dt-step"><div class="dt-svg"><svg viewBox="0 0 120 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="12" y="56" width="96" height="34" rx="7" fill="#eef4fb"/><path d="M22,66 C40,62 80,62 98,66" stroke="#d5e2f0" stroke-width="1.4" fill="none"/><path d="M10,64 C26,58 38,66 52,64 C58,63 62,63 68,64 C82,66 94,58 110,64 L110,78 C94,72 82,80 68,78 C62,77 58,77 52,78 C38,80 26,72 10,78 Z" fill="#e08585"/><path d="M24,42 C24,54 34,58 44,58 L44,66 C34,66 20,62 20,46 Z" fill="#d96f6f" opacity=".9"/><path d="M96,42 C96,54 86,58 76,58 L76,66 C86,66 100,62 100,46 Z" fill="#d96f6f" opacity=".9"/><path d="M40,16 C44,8 76,8 80,16 C82,24 81,40 78,48 L76,48 C76,60 74,80 69,86 C66,89 63,86 63,81 L63,52 L57,52 L57,81 C57,86 54,89 51,86 C46,80 44,60 44,48 L42,48 C39,40 38,24 40,16 Z" fill="#fffaf0" stroke="#b6c8dc" stroke-width="1.4"/><path d="M43,44 C48,49 52,52 57,52 L57,62 C52,61 47,58 44,52 Z" fill="#c9932f"/><path d="M77,44 C72,49 68,52 63,52 L63,62 C68,61 73,58 76,52 Z" fill="#c9932f"/><path d="M38,66 C48,72 54,72 58,68 M82,66 C72,72 66,72 62,68" stroke="#b23a2b" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M84,20 C90,24 91,34 88,42 M34,20 C28,24 27,34 30,42" stroke="#b23a2b" stroke-width="1.4" fill="none" stroke-linecap="round" opacity=".55"/></svg></div><div class="dt-n"><span class="dt-no">4</span><b>치주질환</b><span class="dt-time">수개월~수년</span></div><p>잇몸뼈·치주인대가 녹아 치아가 흔들리고 빠져요. 세균이 혈관을 타고 심장·간·신장에도 부담을 줘요.</p></div></div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">7일 양치 적응 코스</span><span class="apx-sec-en">7-Day Training</span><span class="apx-sec-rule"></span><span class="apx-sec-side">하루 1~2회 · 짧게 끝내고 칭찬·보상</span></div><div class="day-row"><div class="day-step"><span class="day-badge">D1</span><b>치약 맛보기</b><span>손가락에 짜먹는 효소 치약을 묻혀 핥게 해요.</span></div><div class="day-step"><span class="day-badge">D2</span><b>입 주변 만지기</b><span>손가락으로 입술·볼을 살짝 만지고 보상해요.</span></div><div class="day-step"><span class="day-badge">D3</span><b>거즈로 앞니</b><span>거즈에 치약을 묻혀 앞니를 가볍게 닦아요.</span></div><div class="day-step"><span class="day-badge">D4</span><b>손가락 칫솔 앞니</b><span>앞니와 송곳니만 짧게 닦고 칭찬해요.</span></div><div class="day-step"><span class="day-badge">D5</span><b>손가락 칫솔 확장</b><span>앞어금니 쪽까지 천천히 닦아요.</span></div><div class="day-step"><span class="day-badge">D6</span><b>칫솔로 한쪽 입술</b><span>강아지 전용 칫솔로 한쪽 위·아래를 닦아요.</span></div><div class="day-step"><span class="day-badge">D7</span><b>칫솔로 전체 30초</b><span>이제 매일 30초! 짧게 끝내고 보상해요.</span></div></div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">30초 양치 루틴</span><span class="apx-sec-en">30-Second Routine</span><span class="apx-sec-rule"></span><span class="apx-sec-side">한 번에 30초, 하루 1~2회</span></div><div class="brush-row"><div class="brush-zone"><span class="bz-no">1</span><b>바깥 위쪽</b><span class="bz-t">10초</span><p>송곳니부터 어금니까지 바깥면을 닦아요.</p></div><div class="brush-zone"><span class="bz-no">2</span><b>바깥 아래쪽</b><span class="bz-t">10초</span><p>아래 송곳니부터 어금니까지 바깥면을 닦아요.</p></div><div class="brush-zone"><span class="bz-no">3</span><b>안쪽·맞물림면</b><span class="bz-t">10초</span><p>어금니 안쪽과 씹는 면을 가볍게 닦아요.</p></div><div class="brush-tips"><b>양치 꿀팁</b><ul><li>사람용 치약은 금지 — 불소·자일리톨이 독성이에요.</li><li>강아지 전용 효소 치약과 부드러운 칫솔을 써요.</li><li>1년에 한 번 치과 검진, 필요하면 스케일링을 해요.</li></ul></div></div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">강아지에게 주면 안 되는 음식 8가지</span><span class="apx-sec-en">Never Feed</span><span class="apx-sec-rule"></span><span class="apx-sec-side">섭취 즉시 병원에 연락</span></div><div class="food-grid"><div class="food-card"><div class="food-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="8" y="14" width="32" height="22" rx="5" fill="#bfe7e1" stroke="#2f8f83" stroke-width="1.6"/><rect x="8" y="20" width="32" height="4" fill="#2f8f83" opacity=".55"/><circle cx="24" cy="29" r="6" fill="#fff" stroke="#2f8f83" stroke-width="1.4"/><path d="M21.5,26.5 l5,5 M26.5,26.5 l-5,5" stroke="#2f8f83" stroke-width="1.8" stroke-linecap="round"/><circle cx="13" cy="11" r="3.4" fill="#fff" stroke="#9cbad9" stroke-width="1.2"/></svg></div><div class="food-tx"><div class="food-n">자일리톨</div><div class="food-c">껌·무가당 사탕·무설탕 땅콩버터</div><div class="food-r">인슐린 급분비 → 저혈당(구토·무기력·경련)·간 손상. 소량도 위험!</div></div></div><div class="food-card"><div class="food-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M29,10 C34,8 38,11 37,15 C33,16 30,14 29,10 Z" fill="#4c9d70"/><path d="M24,17 C24,13 26,11 29,10" stroke="#6b4b2a" stroke-width="1.6" fill="none" stroke-linecap="round"/><g fill="#7b4ba3" stroke="#5a337c" stroke-width="1"><circle cx="24" cy="19" r="4.2"/><circle cx="18" cy="24" r="4.2"/><circle cx="30" cy="24" r="4.2"/><circle cx="24" cy="28" r="4.2"/><circle cx="16" cy="32" r="4.2"/><circle cx="32" cy="32" r="4.2"/><circle cx="20" cy="37" r="4.2"/><circle cx="28" cy="37" r="4.2"/><circle cx="24" cy="41" r="3.8"/></g><circle cx="22.5" cy="22.5" r="1" fill="#c9a8e0"/><circle cx="29" cy="30.5" r="1" fill="#c9a8e0"/></svg></div><div class="food-tx"><div class="food-n">포도·건포도</div><div class="food-c">과일·빵·요거트 토핑</div><div class="food-r">급성 신장 손상 → 구토·설사·무기력, 수일 뒤 신부전. 조금도 금지!</div></div></div><div class="food-card"><div class="food-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="9" y="13" width="30" height="23" rx="3" fill="#7a4a2b" stroke="#5b3520" stroke-width="1.4"/><path d="M19,13 V36 M29,13 V36 M9,21 H39 M9,28 H39" stroke="#a06a42" stroke-width="1.4"/><path d="M30,13 l4,-5 l5,2 l-2,5 Z" fill="#f3e3cf" stroke="#c9b49a" stroke-width="1"/><rect x="11.5" y="15.5" width="5" height="4" rx="1" fill="#8f5a37"/></svg></div><div class="food-tx"><div class="food-n">초콜릿</div><div class="food-c">다크·쿠킹 초콜릿일수록 위험</div><div class="food-r">테오브로민·카페인 → 과흥분·구토·부정맥·발작.</div></div></div><div class="food-card"><div class="food-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M24,13 C18,17 13,23 14,31 C15,38 19,41 24,41 C29,41 33,38 34,31 C35,23 30,17 24,13 Z" fill="#edd6b8" stroke="#b98e62" stroke-width="1.4"/><path d="M24,13 C22,10 21,7 20,5 M24,13 C25,9 27,7 29,6" stroke="#4c9d70" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M20,19 C17,24 17,32 20,37 M28,19 C31,24 31,32 28,37" stroke="#c9a377" stroke-width="1.2" fill="none"/><path d="M33,30 C37,27 41,29 42,33 C42,37 38,40 34,40 C33,37 33,33 33,30 Z" fill="#fff" stroke="#cfd9e4" stroke-width="1.2"/></svg></div><div class="food-tx"><div class="food-n">양파·파·마늘</div><div class="food-c">양념·국물·사료 내 분말 포함</div><div class="food-r">적혈구 파괴 → 용혈성 빈혈(창백·혈뇨). 익혀도 독소가 남아요.</div></div></div><div class="food-card"><div class="food-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g transform="rotate(-28 24 24)"><path d="M13,19 C9,15 10,11 14,10 C17,9 19,11 20,13 L28,13 C29,11 31,9 34,10 C38,11 39,15 35,19 C39,23 38,27 34,28 C31,29 29,27 28,25 L20,25 C19,27 17,29 14,28 C10,27 9,23 13,19 Z" fill="#fff8e8" stroke="#c7b592" stroke-width="1.5"/><path d="M22,15 l3,4 -3,4 3,4" stroke="#b23a2b" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></g></svg></div><div class="food-tx"><div class="food-n">익힌 뼈</div><div class="food-c">닭뼈·돼지뼈·갈비뼈</div><div class="food-r">쪼개져 위·장 천공·장폐색·혈변. 날카로운 조각이 위험해요.</div></div></div><div class="food-card"><div class="food-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M24,10 C34,10 41,17 41,25 C41,35 33,42 24,42 C15,42 7,35 7,25 C7,17 14,10 24,10 Z" fill="#e58f74" stroke="#c96e55" stroke-width="1.4"/><path d="M24,13 C32,13 37,19 37,25 C37,33 31,38 24,38 C17,38 11,33 11,25 C11,19 16,13 24,13 Z" fill="#fbe3c8"/><ellipse cx="20" cy="25" rx="2.3" ry="4" transform="rotate(-22 20 25)" fill="#6b3d20"/><ellipse cx="28" cy="25" rx="2.3" ry="4" transform="rotate(22 28 25)" fill="#6b3d20"/><ellipse cx="24" cy="31" rx="2.1" ry="3.6" fill="#6b3d20"/><path d="M24,10 C24,7 26,5 29,4" stroke="#4c9d70" stroke-width="2" fill="none" stroke-linecap="round"/></svg></div><div class="food-tx"><div class="food-n">과일 씨앗·핵과류</div><div class="food-c">복숭아·자두·체리·사과 씨</div><div class="food-r">시안화물 중독·기도 막힘·장폐색. 씨는 모두 제거해요.</div></div></div><div class="food-card"><div class="food-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M14,8 H34 L31,22 C30,27 27,29 24,29 C21,29 18,27 17,22 Z" fill="#eef5fd" stroke="#7a97b8" stroke-width="1.5"/><path d="M17,17 H31 L29.5,22 C28.5,26 26.5,27 24,27 C21.5,27 19.5,26 18.5,22 Z" fill="#b23a2b" opacity=".85"/><path d="M24,29 V40 M16,41 H32" stroke="#7a97b8" stroke-width="2" stroke-linecap="round"/><circle cx="21" cy="11.5" r="1.2" fill="#fff" opacity=".9"/></svg></div><div class="food-tx"><div class="food-n">술·알코올</div><div class="food-c">술·반죽·티라미수·발효 음식</div><div class="food-r">분해하지 못해 저혈당·중독·신경계 이상·호흡 저하.</div></div></div><div class="food-card"><div class="food-ico"><svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M11,18 H34 V30 C34,36 29,40 23,40 C17,40 11,36 11,30 Z" fill="#fff" stroke="#7a97b8" stroke-width="1.6"/><path d="M34,21 H37 C40,21 41,24 41,26 C41,29 39,31 34,31" fill="none" stroke="#7a97b8" stroke-width="2"/><ellipse cx="22.5" cy="18" rx="11.5" ry="3.2" fill="#8f5a37"/><path d="M16,12 C14,9 17,8 16,5 M23,12 C21,9 24,8 23,5 M30,12 C28,9 31,8 30,5" stroke="#9cbad9" stroke-width="1.8" fill="none" stroke-linecap="round"/><path d="M9,43 H37" stroke="#7a97b8" stroke-width="2" stroke-linecap="round"/></svg></div><div class="food-tx"><div class="food-n">카페인 음료</div><div class="food-c">커피·차·에너지드링크·초콜릿</div><div class="food-r">심박 상승·과흥분·부정맥·경련을 일으킬 수 있어요.</div></div></div></div><div class="food-warn"><b>섭취를 알아챈 즉시 위케어 031-994-6346 또는 가까운 동물병원에 연락하세요.</b> 구토를 억지로 유도하지 말고, 증상이 없어도 위험한 음식이 있어요.</div>
+  </div>
+  
+    <div class="foot">
+      <div class="foot-l">
+        <span class="logo"></span>
+        <div>
+          <div class="foot-name">위케어동물의료센터</div>
+          <div class="foot-en">WECARE ANIMAL MEDICAL CENTER</div>
+        </div>
+      </div>
+      <div class="foot-info">
+        경기도 고양시 일산동구 위시티4로 46, 상가동 302·303·303A·304호 (식사동)<br>
+        <b>Tel. 031-994-6346</b> · 진료 월·화·목·토·일 10:00–20:00, 금 10:00–16:00 · <b>수요일 정기휴무</b>
+      </div>
+    </div>
+  <div class="pgno"></div>
+</section>
+<section class="page appx-page appx-lab sp-dog" data-appx-page="lab-A4">
+  
+  <div class="apx-band">
+    <div class="brand">
+      <span class="logo"></span>
+      <div>
+        <div class="brand-kr">위케어 동물의료센터</div>
+        <div class="brand-en">WECARE ANIMAL MEDICAL CENTER</div>
+      </div>
+    </div>
+    <div class="apx-band-r">
+      <span class="apx-tag">부록 · 혈액검사 항목</span>
+      <span class="apx-band-kr">건강검진 결과안내서 · <em>강아지 보호자 안내서</em></span>
+    </div>
+  </div>
+  <div class="apx-body">
+    
+    <div class="apx-head">
+      <span class="apx-no">A4</span>
+      <div class="apx-hgroup">
+        <div class="apx-kicker">APPENDIX 04 · 강아지 보호자 안내서</div>
+        <h2 class="apx-title">혈액검사 항목 안내 <span>강아지 맞춤</span></h2>
+        <p class="apx-sub">검사 결과지의 수치가 무엇을 보는 항목인지 보호자 눈높이로 정리했어요. 참고 범위는 장비·연령·품종·수화 상태에 따라 달라지므로 담당 수의사가 결과와 함께 해석합니다.</p>
+      </div>
+    </div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">CBC · 완전혈구검사 (Complete Blood Count)</span><span class="apx-sec-en">Complete Blood Count</span><span class="apx-sec-rule"></span></div><div class="lab-intro"><b>CBC는</b> 수화 상태·빈혈·감염·혈액 응고·면역계 반응을 종합적으로 보여 주는 기본 검사예요. 발열·구토·설사·쇠약·창백한 잇몸·식욕 저하가 보이는 반려동물에게 꼭 필요하며, 수술·마취 전에도 확인합니다.</div><div class="cbc-grid"><div class="cbc-tile"><div class="ct-head"><b>HCT</b><span>헤마토크릿</span></div><p>혈액에서 적혈구가 차지하는 비율 — 빈혈과 탈수(수화 상태)를 보여줘요.</p></div><div class="cbc-tile"><div class="ct-head"><b>Hb</b><span>헤모글로빈</span></div><p>산소를 운반하는 적혈구 속 단백질 — 양과 농도로 빈혈을 판단해요.</p></div><div class="cbc-tile"><div class="ct-head"><b>MCHC</b><span>평균적혈구혈색소농도</span></div><p>적혈구의 헤모글로빈 농도 — 빈혈의 종류를 감별하는 데 도움이 돼요.</p></div><div class="cbc-tile"><div class="ct-head"><b>WBC</b><span>백혈구</span></div><p>감염·염증과 싸우는 면역세포 — 세균 감염·염증·종양·스트레스에서 변해요.</p></div><div class="cbc-tile"><div class="ct-head"><b>PLT</b><span>혈소판</span></div><p>혈관 손상 시 뭉쳐 출혈을 막는 세포 — 감소하면 멍·출혈 위험이 커져요.</p></div><div class="cbc-tile"><div class="ct-head"><b>RBC·감별</b><span>적혈구 수·백혈구 감별</span></div><p>적혈구 수(RBC)와 호중구·림프구·단구·호산구·호염기구 비율을 함께 봐요.</p></div></div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">혈청 화학 검사 (Serum Chemistry)</span><span class="apx-sec-en">Serum Chemistry</span><span class="apx-sec-rule"></span></div><div class="lab-intro"><b>혈청 화학 검사는</b> 간·신장 같은 장기의 기능, 단백질·혈당·지질·호르몬 균형을 평가해요. 노령견, 구토·설사, 독성 물질 노출, 장기 약물 복용, 마취 전 건강 평가에 중요합니다.</div><div class="chem-grid"><div class="chem-col"><div class="chem-h">간·담도</div><ul class="chem-list"><li><div class="ch-t"><b>ALT</b><span>Alanine Aminotransferase</span></div><p>간세포가 손상되면 증가 — 민감도는 높지만 원인은 알려 주지 못해요.</p></li><li><div class="ch-t"><b>ALKP</b><span>Alkaline Phosphatase</span></div><p>담즙 정체·간 손상·쿠싱·스테로이드·어린 개의 뼈 성장에서 증가. 개에서 특히 민감해요.</p></li><li><div class="ch-t"><b>AST</b><span>Aspartate Aminotransferase</span></div><p>간·심장·골격근 손상 시 증가 — 간 특이성이 낮아 ALT와 함께 봐요.</p></li><li><div class="ch-t"><b>GGT</b><span>Gamma Glutamyl Transferase</span></div><p>담도계 효소 — 담즙 정체·담도 질환에서 증가, ALKP와 함께 판단해요.</p></li><li><div class="ch-t"><b>TBIL</b><span>Total Bilirubin</span></div><p>간 질환·담도 폐쇄·용혈성 빈혈에서 증가 — 황달의 원인을 감별해요.</p></li></ul></div><div class="chem-col"><div class="chem-h">신장·인</div><ul class="chem-list"><li><div class="ch-t"><b>BUN</b><span>Blood Urea Nitrogen</span></div><p>단백질 대사 노폐물 — 신장 질환·탈수·요도 폐쇄·쇼크·위장관 출혈에서 증가해요.</p></li><li><div class="ch-t"><b>CREA</b><span>Creatinine</span></div><p>신장의 여과 기능을 반영 — BUN과 함께 신장성·비신장성 원인을 구분해요.</p></li><li><div class="ch-t"><b>PHOS</b><span>Phosphorus</span></div><p>신장 질환에서 증가 — 어린 개의 뼈 성장, 비타민D 과다, 영양·호르몬 문제에서도 변해요.</p></li></ul></div><div class="chem-col"><div class="chem-h">단백질·혈당·지질</div><ul class="chem-list"><li><div class="ch-t"><b>TP</b><span>Total Protein</span></div><p>총단백질 — 수화 상태와 간·신장·염증성 질환을 평가해요.</p></li><li><div class="ch-t"><b>ALB</b><span>Albumin</span></div><p>간에서 만드는 혈청 단백질 — 출혈·간·장·신장 질환(단백 소실)을 살펴요.</p></li><li><div class="ch-t"><b>GLOB</b><span>Globulin</span></div><p>면역 단백질 — 만성 염증·감염·특정 질환에서 증가해요.</p></li><li><div class="ch-t"><b>GLU</b><span>Glucose</span></div><p>높으면 당뇨·스트레스, 낮으면 기절·발작·혼수 위험 — 낮은 수치는 특히 주의!</p></li><li><div class="ch-t"><b>CHOL · TG</b><span>Cholesterol · Triglyceride</span></div><p>공복 고지혈증 — 갑상선 기능저하증, 쿠싱, 당뇨, 간 질환, 췌장염 등에서 상승해요.</p></li></ul></div></div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">강아지 특화 바이오마커</span><span class="apx-sec-en">Biomarkers</span><span class="apx-sec-rule"></span><span class="apx-sec-side">개 전용 — 고양이는 CRP·cPL 대신 SAA·fPL을 사용해요</span></div><div class="bio-grid"><div class="bio-card"><b class="bio-k">CRP</b><span class="bio-en">C-Reactive Protein</span><p>개의 급성 염증 단백질 — 급성 염증·조직 괴사에서 상승해 중증도와 예후를 판단해요.</p></div><div class="bio-card"><b class="bio-k">cPL</b><span class="bio-en">Canine Pancreatic Lipase</span><p>개 췌장염에 특이적인 리파아제 — 급성·만성 췌장염 진단에 활용해요.</p></div><div class="bio-card"><b class="bio-k">SDMA</b><span class="bio-en">Symmetric Dimethylarginine</span><p>신장 기능이 약 25~40% 저하될 때부터 상승하는 조기 신장 지표 — CREA보다 먼저 알려요.</p></div><div class="bio-card"><b class="bio-k">proBNP</b><span class="bio-en">NT-proBNP</span><p>심장근육의 신전·스트레스 바이오마커 — 이상이면 심장초음파로 정밀 확인해요.</p></div><div class="bio-card"><b class="bio-k">D-dimer</b><span class="bio-en">D-다이머</span><p>혈전이 녹을 때 생기는 단백질 — 폐혈전색전증 등 응고 관련 질환 평가에 사용해요.</p></div></div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">전해질·혈액가스 검사 (Electrolytes &amp; Blood Gas)</span><span class="apx-sec-en">Electrolytes</span><span class="apx-sec-rule"></span></div><div class="elec-grid"><div class="elec-card"><div class="ec-h"><b>Na · Cl</b><span>나트륨 · 염소</span></div><p>구토·설사·신장 손실로 나트륨이 감소; 탈수·대사성 산증에서 염소가 증가해요.</p></div><div class="elec-card"><div class="ec-h"><b>K</b><span>칼륨</span></div><p>신장 질환·요로 폐쇄·조직 손상에서 상승(생명 위험!); 구토·설사·신장 손실로 감소해요.</p></div><div class="elec-card"><div class="ec-h"><b>iCa</b><span>이온화 칼슘</span></div><p>신장 질환·칼슘/인 불균형으로 감소; 종양·부갑상선 문제로 증가해요.</p></div><div class="elec-card"><div class="ec-h"><b>pH</b><span>산·염기 균형</span></div><p>탈수, 신장 기능 손상, 중독, 호흡기 문제에서 달라져요.</p></div></div>
+  </div>
+  
+    <div class="foot">
+      <div class="foot-l">
+        <span class="logo"></span>
+        <div>
+          <div class="foot-name">위케어동물의료센터</div>
+          <div class="foot-en">WECARE ANIMAL MEDICAL CENTER</div>
+        </div>
+      </div>
+      <div class="foot-info">
+        경기도 고양시 일산동구 위시티4로 46, 상가동 302·303·303A·304호 (식사동)<br>
+        <b>Tel. 031-994-6346</b> · 진료 월·화·목·토·일 10:00–20:00, 금 10:00–16:00 · <b>수요일 정기휴무</b>
+      </div>
+    </div>
+  <div class="pgno"></div>
+</section>
+<section class="page appx-page appx-eye sp-dog" data-appx-page="eye-A5">
+  
+  <div class="apx-band">
+    <div class="brand">
+      <span class="logo"></span>
+      <div>
+        <div class="brand-kr">위케어 동물의료센터</div>
+        <div class="brand-en">WECARE ANIMAL MEDICAL CENTER</div>
+      </div>
+    </div>
+    <div class="apx-band-r">
+      <span class="apx-tag">부록 · 안과·요검사</span>
+      <span class="apx-band-kr">건강검진 결과안내서 · <em>강아지 보호자 안내서</em></span>
+    </div>
+  </div>
+  <div class="apx-body">
+    
+    <div class="apx-head">
+      <span class="apx-no">A5</span>
+      <div class="apx-hgroup">
+        <div class="apx-kicker">APPENDIX 05 · 강아지 보호자 안내서</div>
+        <h2 class="apx-title">안과 · 요검사 항목 안내</h2>
+        <p class="apx-sub">안압·눈물량으로 눈 건강을, 소변으로 신장과 요로의 상태를 살펴봐요. 검사 항목이 무엇을 보는지 보호자 눈높이로 정리했습니다.</p>
+      </div>
+    </div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">안과 검사</span><span class="apx-sec-en">Ophthalmic Examination</span><span class="apx-sec-rule"></span></div><div class="lab-intro"><b>안과 검사는</b> 눈의 압력과 눈물 분비를 확인해 녹내장·안구건조증 같은 질환을 조기에 찾아요. 눈을 자주 비비거나 눈곱·충혈이 잦으면 꼭 받아 보세요.</div><div class="eye-grid"><div class="eye-card"><div class="eye-ico"><svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M3 18 C8 10 28 10 33 18 C28 26 8 26 3 18 Z" fill="#eef5fd" stroke="#2f6299" stroke-width="1.6"/><circle cx="18" cy="18" r="5.6" fill="#2f6299"/><circle cx="18" cy="18" r="2.4" fill="#0b294c"/><circle cx="20.2" cy="16" r="1.3" fill="#fff"/></svg></div><div class="eye-tx"><div class="eye-h"><b>안압 검사</b><span>Tonometry</span></div><p>눈 속 방수의 생산과 배출 균형을 봐요. 높으면 녹내장(시력 손상 위험), 낮으면 포도막염을 의심해요. 정상은 대개 10~20 mmHg 내외지만 장비·개체차가 있어요.</p></div></div><div class="eye-card"><div class="eye-ico"><svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M18 4 C18 4 8 15 8 22 C8 27.5 12.5 32 18 32 C23.5 32 28 27.5 28 22 C28 15 18 4 18 4 Z" fill="#bfe0fa" stroke="#2f6299" stroke-width="1.6"/><path d="M13.5 22 C13.5 25 15.5 27 18 27" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div><div class="eye-tx"><div class="eye-h"><b>눈물량 검사</b><span>Schirmer Tear Test</span></div><p>눈물샘 분비량을 재요. 줄면 안구건조증(각막 궤양·점액 분비물), 늘면 결막염·이물·자극을 의심해요. 검진에서 눈곱이 잦거나 눈을 자주 비비면 꼭 확인해요.</p></div></div></div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">요검사</span><span class="apx-sec-en">Urinalysis</span><span class="apx-sec-rule"></span></div><div class="lab-intro"><b>요검사는</b> 소변으로 신장·요로의 상태를 살펴보는 검사예요. 혈액검사에서 신장 수치가 정상이어도 요검사에서 먼저 이상이 보일 수 있어 함께 확인합니다.</div><div class="urine-grid"><div class="urine-card"><div class="u-ico"><svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M8 6 H28 M10 6 V14 C10 20 6 23 6 27 C6 31 10 33 18 33 C26 33 30 31 30 27 C30 23 26 20 26 14 V6" fill="#fff7c8" stroke="#2f6299" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 25 H29" stroke="#2f6299" stroke-width="1.2" stroke-dasharray="2 2"/><circle cx="15" cy="28" r="1.4" fill="#e8b23a"/><circle cx="21" cy="27" r="1.1" fill="#e8b23a"/></svg></div><div class="u-tx"><b>요비중 (SG)</b><p>소변을 얼마나 농축하는지 보는 신장 기능의 초기 지표예요. 물·소변량과 탈수 상태에 영향을 받아요.</p></div></div><div class="urine-card"><div class="u-ico"><svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="5" y="10" width="26" height="19" rx="4" fill="#eef5fd" stroke="#2f6299" stroke-width="1.6"/><path d="M11 22 C13 16 16 26 18 20 C20 14 23 24 25 18" stroke="#b23a2b" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 15 H31" stroke="#cfe0f2" stroke-width="1.4"/></svg></div><div class="u-tx"><b>요단백 (UPC)</b><p>소변으로 빠져나가는 단백질 양을 평가해요 — 신장 질환(단백소실병증), 고혈압을 확인하고 추적해요.</p></div></div><div class="urine-card"><div class="u-ico"><svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="6" y="4" width="9" height="28" rx="2" fill="#fff" stroke="#2f6299" stroke-width="1.5"/><rect x="8" y="14" width="5" height="4" fill="#e8b23a"/><rect x="8" y="21" width="5" height="4" fill="#8fbfe8"/><rect x="20" y="8" width="10" height="24" rx="2" fill="#eef5fd" stroke="#2f6299" stroke-width="1.5"/><path d="M22 14 H28 M22 19 H28 M22 24 H28" stroke="#9cbad9" stroke-width="1.5" stroke-linecap="round"/></svg></div><div class="u-tx"><b>요 스틱 (Dipstick)</b><p>요당(당뇨·세뇨관 손상), 케톤, 빌리루빈, 잠혈, pH, 단백, 백혈구를 빠르게 선별해요.</p></div></div><div class="urine-card"><div class="u-ico"><svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M18 4 L26 14 V22 C26 27 22 31 18 32 C14 31 10 27 10 22 V14 Z" fill="#eef5fd" stroke="#2f6299" stroke-width="1.6"/><path d="M12 6 H24" stroke="#2f6299" stroke-width="2" stroke-linecap="round"/><circle cx="15" cy="20" r="2" fill="#b23a2b" opacity=".7"/><circle cx="21" cy="24" r="2.4" fill="#2f6299" opacity=".6"/><circle cx="19" cy="17" r="1.4" fill="#e8b23a"/></svg></div><div class="u-tx"><b>요 현미경 검사</b><p>결정(결석 종류), 세균, 염증세포·적혈구, 원주를 봐요 — 방광염·결석·신장 질환을 확인해요.</p></div></div></div><div class="apx-tip"><b>※</b> 이 밖의 문의 사항은 담당 진료 수의사를 통해 자세히 안내받으실 수 있어요. 검사 결과는 검진 당일의 컨디션·수화 상태에 따라 달라질 수 있습니다.</div>
+    <div class="contact-card">
+      <div class="cc-left">
+        <div class="cc-brand"><span class="logo"></span><div><div class="cc-kr">위케어동물의료센터</div><div class="cc-en">WECARE ANIMAL MEDICAL CENTER</div></div></div>
+        <div class="cc-msg">검진 결과에 대한 궁금한 점이나 추가 검사가 필요하면 언제든 문의해 주세요.<br>담당 수의사와 함께 자세히 안내해 드립니다.</div>
+      </div>
+      <div class="cc-right">
+        <div class="cc-row"><span class="cc-k">Tel</span><b>031-994-6346</b></div>
+        <div class="cc-row"><span class="cc-k">E-mail</span><b>wecarevet@naver.com</b></div>
+        <div class="cc-row cc-addr"><span class="cc-k">주소</span><span>경기도 고양시 일산동구 위시티4로 46,<br>상가동 302, 303, 303A, 304호<br>(식사동, 위시티일산자이2단지)</span></div>
+        <div class="cc-row cc-hours"><span class="cc-k">진료</span><span>월·화·목·토·일 10:00–20:00 · 금 10:00–16:00<br><b>수요일 정기휴무</b></span></div>
+      </div>
+    </div>
+  </div>
+  
+    <div class="foot">
+      <div class="foot-l">
+        <span class="logo"></span>
+        <div>
+          <div class="foot-name">위케어동물의료센터</div>
+          <div class="foot-en">WECARE ANIMAL MEDICAL CENTER</div>
+        </div>
+      </div>
+      <div class="foot-info">
+        경기도 고양시 일산동구 위시티4로 46, 상가동 302·303·303A·304호 (식사동)<br>
+        <b>Tel. 031-994-6346</b> · 진료 월·화·목·토·일 10:00–20:00, 금 10:00–16:00 · <b>수요일 정기휴무</b>
+      </div>
+    </div>
+  <div class="pgno"></div>
+</section>
+</template>
+<template id="tplAppendixCat">
+
+<section class="page appx-page appx-bcs sp-cat" data-appx-page="bcs-1">
+  
+  <div class="apx-band">
+    <div class="brand">
+      <span class="logo"></span>
+      <div>
+        <div class="brand-kr">위케어 동물의료센터</div>
+        <div class="brand-en">WECARE ANIMAL MEDICAL CENTER</div>
+      </div>
+    </div>
+    <div class="apx-band-r">
+      <span class="apx-tag">부록 · BCS</span>
+      <span class="apx-band-kr">건강검진 결과안내서 · <em>고양이 보호자 안내서</em></span>
+    </div>
+  </div>
+  <div class="apx-body">
+    
+    <div class="apx-head">
+      <span class="apx-no">B1</span>
+      <div class="apx-hgroup">
+        <div class="apx-kicker">APPENDIX 01 · 고양이 보호자 안내서</div>
+        <h2 class="apx-title">Body Condition Score (BCS) <span>비만도와 체중 관리</span></h2>
+        <p class="apx-sub">9단계(BCS 1–9) 중 4–5가 정상이에요. 손으로 만져 보고 위에서 내려다보며 아이의 체형을 확인해 보세요. 고양이 아랫배의 늘어진 피부(원시 주머니)는 정상 구조이니 지방과 헷갈리지 마세요.</p>
+      </div>
+    </div><div class="bcs-strip">
+      <div class="bcs-card tone-red">
+        <div class="bcs-top">
+          <div class="bcs-name">너무 마름</div>
+          <div class="bcs-meta"><span class="bcs-bcs">BCS 1–3</span><span class="bcs-fat">체지방 5% 이하</span></div>
+        </div>
+        <div class="bcs-view"><svg viewBox="0 0 172 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M94,53 C93,67 94,77 96,87 C97,90 102,90 103,87 L105,54 Z" fill="#27578a"/><path d="M85,55 C84,66 85,74 87,82 L89,88 C90,91 95,91 96,88 L98,56 Z" fill="#3b73a8"/><path d="M43,41 C37,57 39,73 45,83 L47,88 C48,91 54,91 55,88 L56,73 L60,88 C61,91 66,91 67,88 L70,45 Z" fill="#27578a"/><path d="M30,42 C16,43 6,29 5,9 C12,23 22,32 34,34 Z" fill="#245285"/><path d="M104,31 C88,29 62,30 44,33 C34,35 28,42 27,49 C26,44 30,50 36,52 C52,53 68,47 78,47 C90,47 98,56 104,58 C112,53 113,46 108,38 C106,34 105,32 104,31 Z"/><path d="M96,34 C104,28 114,22 123,24 L130,39 C124,46 114,51 106,52 Z"/><path d="M120,24 L121,11 L129,22 Z M131,22 L138,11 L140,24 Z" fill="#245285"/><path d="M122,23 L123,15 L127,22 Z" fill="#8fc0ea"/><ellipse cx="130" cy="33" rx="11.6" ry="9.8"/><path d="M136,30 C143,30 149,33 149,37 C149,41 142,42 135,41 Z"/></g><g fill="none" stroke="#cfe3f8" stroke-width="1.6" opacity=".95" stroke-linecap="round"><path d="M72,40 C68,46 68,52 72,58"/><path d="M80,38 C76,45 76,52 80,59"/><path d="M88,37 C84,44 84,51 88,58"/></g><circle cx="42" cy="44" r="3.2" fill="#cfe3f8" opacity=".9"/><circle cx="147.5" cy="35.5" r="1.7" fill="#10335e"/><circle cx="133" cy="31" r="1.4" fill="#10335e"/><g stroke="#cfe3f8" stroke-width="1" opacity=".8" stroke-linecap="round"><path d="M144,38 L158,36"/><path d="M144,39.5 L157,42"/></g></svg></div>
+        <div class="bcs-topview"><svg viewBox="0 0 118 58" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M19,29 C9,29 3,24 2,14 C8,21 14,24 21,25 Z" fill="#245285"/><path d="M92,19 C86,14 82,13 76,13 C66,13 60,23 54,23 C48,23 42,13 32,13 C24,13 18,20 18,29 C18,38 24,45 32,45 C42,45 48,35 54,35 C60,35 66,45 76,45 C82,45 86,44 92,39 Z"/><circle cx="103" cy="29" r="7"/><path d="M95,20 L97,10 L101,20 Z M95,38 L98,48 L101,38 Z" fill="#245285"/></g><circle cx="109" cy="29" r="1.5" fill="#10335e"/></svg></div>
+        <div class="bcs-info">
+          <p><span class="bcs-k">촉진</span>갈비뼈·척추·골반뼈가 뚜렷하게 보이고 쉽게 만져져요. 지방층이 거의 없어요.</p>
+          <p><span class="bcs-k">위에서</span>위에서 보면 허리가 심하게 들어가고 척추·골반뼈가 도드라져요.</p>
+        </div>
+        <div class="bcs-state">원인 확인 필요 — 신장병·갑상선 항진증·치아 통증·소화기 질환 등</div>
+      </div>
+      <div class="bcs-card tone-amber">
+        <div class="bcs-top">
+          <div class="bcs-name">마른 편</div>
+          <div class="bcs-meta"><span class="bcs-bcs">BCS 4</span><span class="bcs-fat">체지방 5–15%</span></div>
+        </div>
+        <div class="bcs-view"><svg viewBox="0 0 172 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M94,55 C93,69 94,77 96,87 C97,90 102,90 103,87 L105,56 Z" fill="#27578a"/><path d="M85,57 C84,68 85,74 87,82 L89,88 C90,91 95,91 96,88 L98,58 Z" fill="#3b73a8"/><path d="M43,43 C37,59 39,73 45,83 L47,88 C48,91 54,91 55,88 L56,73 L60,88 C61,91 66,91 67,88 L70,47 Z" fill="#27578a"/><path d="M30,43 C16,44 6,30 5,10 C12,24 22,33 34,35 Z" fill="#245285"/><path d="M104,32 C88,30 62,31 44,34 C34,36 28,43 27,50 C26,46 30,52 36,54 C52,55 68,51 78,51 C90,51 98,58 104,60 C112,55 113,47 108,39 C106,35 105,33 104,32 Z"/><path d="M96,35 C104,29 114,23 123,25 L130,40 C124,47 114,53 106,54 Z"/><path d="M120,25 L121,12 L129,23 Z M131,23 L138,12 L140,25 Z" fill="#245285"/><path d="M122,24 L123,16 L127,23 Z" fill="#8fc0ea"/><ellipse cx="130" cy="34" rx="11.6" ry="9.8"/><path d="M136,31 C143,31 149,34 149,38 C149,42 142,43 135,42 Z"/></g><g fill="none" stroke="#cfe3f8" stroke-width="1.6" opacity=".55" stroke-linecap="round"><path d="M72,41 C68,47 68,53 72,59"/><path d="M80,39 C76,46 76,53 80,60"/><path d="M88,38 C84,45 84,52 88,59"/></g><circle cx="147.5" cy="36.5" r="1.7" fill="#10335e"/><circle cx="133" cy="32" r="1.4" fill="#10335e"/><g stroke="#cfe3f8" stroke-width="1" opacity=".8" stroke-linecap="round"><path d="M144,39 L158,37"/><path d="M144,40.5 L157,43"/></g></svg></div>
+        <div class="bcs-topview"><svg viewBox="0 0 118 58" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M19,29 C9,29 3,24 2,14 C8,21 14,24 21,25 Z" fill="#245285"/><path d="M92,19 C86,14 82,13 76,13 C66,13 60,19 54,19 C48,19 42,13 32,13 C24,13 18,20 18,29 C18,38 24,45 32,45 C42,45 48,39 54,39 C60,39 66,45 76,45 C82,45 86,44 92,39 Z"/><circle cx="103" cy="29" r="7"/><path d="M95,20 L97,10 L101,20 Z M95,38 L98,48 L101,38 Z" fill="#245285"/></g><circle cx="109" cy="29" r="1.5" fill="#10335e"/></svg></div>
+        <div class="bcs-info">
+          <p><span class="bcs-k">촉진</span>살짝 만져도 갈비뼈 윤곽이 느껴질 만큼 지방이 얇고, 갈비뼈가 쉽게 만져져요.</p>
+          <p><span class="bcs-k">위에서</span>허리선이 보이고 골반뼈가 약간 도드라져요.</p>
+        </div>
+        <div class="bcs-state">노령묘는 근육량(등·허벅지)을 함께 확인해요</div>
+      </div>
+      <div class="bcs-card tone-green">
+        <div class="bcs-top">
+          <div class="bcs-name">이상적</div>
+          <div class="bcs-meta"><span class="bcs-bcs">BCS 4–5</span><span class="bcs-fat">체지방 16–25%</span></div>
+        </div>
+        <div class="bcs-view"><svg viewBox="0 0 172 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M94,57 C93,71 94,77 96,87 C97,90 102,90 103,87 L105,58 Z" fill="#27578a"/><path d="M85,59 C84,70 85,74 87,82 L89,88 C90,91 95,91 96,88 L98,60 Z" fill="#3b73a8"/><path d="M43,46 C37,62 39,73 45,83 L47,88 C48,91 54,91 55,88 L56,73 L60,88 C61,91 66,91 67,88 L70,50 Z" fill="#27578a"/><path d="M30,44 C16,45 6,31 5,11 C12,25 22,34 34,36 Z" fill="#245285"/><path d="M104,33 C88,31 62,32 44,35 C34,37 28,44 27,51 C26,49 30,55 36,57 C52,58 68,56 78,56 C90,56 98,60 104,62 C112,57 113,48 108,40 C106,36 105,34 104,33 Z"/><path d="M96,36 C104,30 114,24 123,26 L130,41 C124,48 114,55 106,56 Z"/><path d="M120,26 L121,13 L129,24 Z M131,24 L138,13 L140,26 Z" fill="#245285"/><path d="M122,25 L123,17 L127,24 Z" fill="#8fc0ea"/><ellipse cx="130" cy="35" rx="11.6" ry="9.8"/><path d="M136,32 C143,32 149,35 149,39 C149,43 142,44 135,43 Z"/></g><circle cx="147.5" cy="37.5" r="1.7" fill="#10335e"/><circle cx="133" cy="33" r="1.4" fill="#10335e"/><g stroke="#cfe3f8" stroke-width="1" opacity=".8" stroke-linecap="round"><path d="M144,40 L158,38"/><path d="M144,41.5 L157,44"/></g></svg></div>
+        <div class="bcs-topview"><svg viewBox="0 0 118 58" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M19,29 C9,29 3,24 2,14 C8,21 14,24 21,25 Z" fill="#245285"/><path d="M92,19 C86,14 82,13 76,13 C66,13 60,15 54,15 C48,15 42,13 32,13 C24,13 18,20 18,29 C18,38 24,45 32,45 C42,45 48,43 54,43 C60,43 66,45 76,45 C82,45 86,44 92,39 Z"/><circle cx="103" cy="29" r="7"/><path d="M95,20 L97,10 L101,20 Z M95,38 L98,48 L101,38 Z" fill="#245285"/></g><circle cx="109" cy="29" r="1.5" fill="#10335e"/></svg></div>
+        <div class="bcs-info">
+          <p><span class="bcs-k">촉진</span>살짝 눌러야 갈비뼈가 느껴지고, 갈비뼈 위 지방층이 얇고 고르게 덮여 있어요.</p>
+          <p><span class="bcs-k">위에서</span>위에서 보면 뚜렷한 허리선, 옆에서 보면 배가 살짝 올라가요.</p>
+        </div>
+        <div class="bcs-state">이 체형을 유지하는 것이 목표! (정상 범위 4–5/9)</div>
+      </div>
+      <div class="bcs-card tone-amber">
+        <div class="bcs-top">
+          <div class="bcs-name">과체중</div>
+          <div class="bcs-meta"><span class="bcs-bcs">BCS 6–7</span><span class="bcs-fat">체지방 26–35%</span></div>
+        </div>
+        <div class="bcs-view"><svg viewBox="0 0 172 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M94,60 C93,74 94,77 96,87 C97,90 102,90 103,87 L105,61 Z" fill="#27578a"/><path d="M85,62 C84,73 85,74 87,82 L89,88 C90,91 95,91 96,88 L98,63 Z" fill="#3b73a8"/><path d="M43,50 C37,66 39,73 45,83 L47,88 C48,91 54,91 55,88 L56,73 L60,88 C61,91 66,91 67,88 L70,54 Z" fill="#27578a"/><path d="M30,45 C16,46 6,32 5,12 C12,26 22,35 34,37 Z" fill="#245285"/><path d="M104,34 C88,32 62,33 44,36 C34,38 28,45 27,52 C26,53 30,59 36,61 C52,62 68,63 78,63 C90,63 98,63 104,65 C112,60 113,49 108,41 C106,37 105,35 104,34 Z"/><path d="M96,37 C104,31 114,25 123,27 L130,42 C124,49 114,58 106,59 Z"/><path d="M120,27 L121,14 L129,25 Z M131,25 L138,14 L140,27 Z" fill="#245285"/><path d="M122,26 L123,18 L127,25 Z" fill="#8fc0ea"/><ellipse cx="130" cy="36" rx="11.6" ry="9.8"/><path d="M136,33 C143,33 149,36 149,40 C149,44 142,45 135,44 Z"/></g><path d="M68,60 C74,64 82,64 88,59" fill="none" stroke="#1c4a80" stroke-width="1.5" stroke-linecap="round" opacity=".55"/><circle cx="147.5" cy="38.5" r="1.7" fill="#10335e"/><circle cx="133" cy="34" r="1.4" fill="#10335e"/><g stroke="#cfe3f8" stroke-width="1" opacity=".8" stroke-linecap="round"><path d="M144,41 L158,39"/><path d="M144,42.5 L157,45"/></g></svg></div>
+        <div class="bcs-topview"><svg viewBox="0 0 118 58" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M19,29 C9,29 3,24 2,14 C8,21 14,24 21,25 Z" fill="#245285"/><path d="M92,19 C86,14 82,13 76,13 C66,13 60,9 54,9 C48,9 42,13 32,13 C24,13 18,20 18,29 C18,38 24,45 32,45 C42,45 48,49 54,49 C60,49 66,45 76,45 C82,45 86,44 92,39 Z"/><circle cx="103" cy="29" r="7"/><path d="M95,20 L97,10 L101,20 Z M95,38 L98,48 L101,38 Z" fill="#245285"/></g><circle cx="109" cy="29" r="1.5" fill="#10335e"/></svg></div>
+        <div class="bcs-info">
+          <p><span class="bcs-k">촉진</span>꾹 눌러야 갈비뼈가 겨우 느껴져요. 복부·허리 지방이 두꺼워요.</p>
+          <p><span class="bcs-k">위에서</span>허리선이 희미하고 꼬리 아래·복부가 불룩해요.</p>
+        </div>
+        <div class="bcs-state">당뇨·관절·요로 질환 위험↑ — 지금부터 천천히 감량</div>
+      </div>
+      <div class="bcs-card tone-red">
+        <div class="bcs-top">
+          <div class="bcs-name">비만</div>
+          <div class="bcs-meta"><span class="bcs-bcs">BCS 8–9</span><span class="bcs-fat">체지방 35% 이상</span></div>
+        </div>
+        <div class="bcs-view"><svg viewBox="0 0 172 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M94,63 C93,77 94,77 96,87 C97,90 102,90 103,87 L105,64 Z" fill="#27578a"/><path d="M85,65 C84,76 85,74 87,82 L89,88 C90,91 95,91 96,88 L98,66 Z" fill="#3b73a8"/><path d="M43,54 C37,70 39,73 45,83 L47,88 C48,91 54,91 55,88 L56,73 L60,88 C61,91 66,91 67,88 L70,58 Z" fill="#27578a"/><path d="M30,47 C16,48 6,34 5,14 C12,28 22,37 34,39 Z" fill="#245285"/><path d="M104,36 C88,34 62,35 44,38 C34,40 28,47 27,54 C26,57 30,63 36,65 C52,66 68,72 78,72 C90,72 98,66 104,68 C112,63 113,51 108,43 C106,39 105,37 104,36 Z"/><path d="M96,39 C104,33 114,27 123,29 L130,44 C124,51 114,61 106,62 Z"/><path d="M120,29 L121,16 L129,27 Z M131,27 L138,16 L140,29 Z" fill="#245285"/><path d="M122,28 L123,20 L127,27 Z" fill="#8fc0ea"/><ellipse cx="130" cy="38" rx="11.6" ry="9.8"/><path d="M136,35 C143,35 149,38 149,42 C149,46 142,47 135,46 Z"/></g><path d="M68,69 C74,73 82,73 88,68" fill="none" stroke="#1c4a80" stroke-width="1.5" stroke-linecap="round" opacity=".55"/><circle cx="147.5" cy="40.5" r="1.7" fill="#10335e"/><circle cx="133" cy="36" r="1.4" fill="#10335e"/><g stroke="#cfe3f8" stroke-width="1" opacity=".8" stroke-linecap="round"><path d="M144,43 L158,41"/><path d="M144,44.5 L157,47"/></g></svg></div>
+        <div class="bcs-topview"><svg viewBox="0 0 118 58" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M19,29 C9,29 3,24 2,14 C8,21 14,24 21,25 Z" fill="#245285"/><path d="M92,19 C86,14 82,13 76,13 C66,13 60,2 54,2 C48,2 42,13 32,13 C24,13 18,20 18,29 C18,38 24,45 32,45 C42,45 48,56 54,56 C60,56 66,45 76,45 C82,45 86,44 92,39 Z"/><circle cx="103" cy="29" r="7"/><path d="M95,20 L97,10 L101,20 Z M95,38 L98,48 L101,38 Z" fill="#245285"/></g><circle cx="109" cy="29" r="1.5" fill="#10335e"/></svg></div>
+        <div class="bcs-info">
+          <p><span class="bcs-k">촉진</span>아무리 눌러도 갈비뼈가 느껴지지 않아요. 복부·등 지방이 두껍습니다.</p>
+          <p><span class="bcs-k">위에서</span>허리선이 거의 없고 배가 옆으로 넓어지며 복부가 처져요.</p>
+        </div>
+        <div class="bcs-state">지방간·당뇨·관절염·마취 위험↑ — 병원과 함께 감량</div>
+      </div></div><div class="bcs-warn"><span class="bcs-warn-ico">!</span><div><b>고양이는 며칠만 못 먹어도 지방간(간 지질증) 위험이 커져요.</b> 굶기는 감량은 절대 금지! 하루 사료량을 0으로 만들지 말고 주당 체중의 0.5~1% 이내로 천천히 줄이세요. 24시간 이상 식욕이 없으면 바로 병원에 오세요.</div></div><div class="bcs-lower"><div class="chk-wrap"><div class="chk-title"><b>보호자 자가 체크</b><span>손으로 갈비뼈를 만졌을 때 느낌과 위에서 본 허리선에 표시해 보세요</span></div><table class="bcs-table"><thead><tr><th class="tick">체크</th><th>갈비뼈를 만졌을 때</th><th>위에서 본 허리선</th><th>체형 상태</th></tr></thead><tbody><tr class=""><td class="tick"><span></span></td><td>뼈가 툭 튀어나와 쉽게 만져짐</td><td>심하게 들어가 있음</td><td class="res">너무 말랐어요 (BCS 1–3)</td></tr><tr class=""><td class="tick"><span></span></td><td>살짝 만져도 뼈가 쉽게 느껴짐</td><td>들어가 있음</td><td class="res">마른 편 (BCS 4)</td></tr><tr class="ideal"><td class="tick"><span></span></td><td>살짝 눌러야 뼈가 느껴짐</td><td>뚜렷한 허리선</td><td class="res">딱 좋아요 (BCS 4–5)</td></tr><tr class=""><td class="tick"><span></span></td><td>꾹 눌러야 뼈가 겨우 느껴짐</td><td>허리선이 희미함</td><td class="res">살이 쪘어요 (BCS 6–7)</td></tr><tr class=""><td class="tick"><span></span></td><td>아무리 눌러도 뼈가 안 느껴짐</td><td>허리선이 거의 없음</td><td class="res">많이 쪘어요 (BCS 8–9)</td></tr></tbody></table></div><div class="bcs-note"><b>참고</b> BCS는 털 길이·체형에 따라 겉보기와 다를 수 있으니 손으로 만져 느끼는 촉감으로 판단하세요. 급격한 체중 변화는 질환의 신호일 수 있어 2주 이상 이어지면 병원에 상담하세요.</div></div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">체중 관리 실천 루틴</span><span class="apx-sec-en">Weight Management</span><span class="apx-sec-rule"></span></div><div class="rt-grid"><div class="rt-card lose"><div class="rt-head"><span class="tri-down">▼</span><b>살을 빼야 할 때</b><span class="rt-tag">BCS 6–9</span></div><ul><li><b>굶기지 마세요!</b> 3일 이상 굶으면 간에 지방이 쌓이는 지방간이 생길 수 있어요.</li><li><b>목표 체중 기준 급여량</b>을 병원에서 계산해 하루 사료를 계량하고, 2~4주에 걸쳐 천천히 줄여요.</li><li><b>소량씩 여러 번(하루 4~6회)</b> — 2~3g씩 나눠 주거나 자동 급식기를 활용해요.</li><li><b>간식은 하루 열량의 10% 이내</b>, 사람 음식·생선 통조림 국물은 금지해요.</li><li><b>하루 15~20분 사냥놀이 2회 이상</b> · 2주에 한 번 체중 측정, 주당 0.5~1% 감량을 목표로 해요.</li></ul></div><div class="rt-card gain"><div class="rt-head"><span class="tri-up">▲</span><b>살을 찌워야 할 때</b><span class="rt-tag">BCS 1–4</span></div><ul><li><b>먼저 원인 확인!</b> 7세 이상은 만성 신장병·갑상선 항진증, 그 밖에 치아 통증·염증성 장질환·기생충·종양도 체중 감소 원인이 돼요.</li><li><b>고열량·고소화성 처방식</b>으로 하루 3~5회 소량씩 자주 급여해요.</li><li><b>급격히 늘리면 구토·설사</b>가 나므로 2주 단위로 조금씩 늘려요.</li><li><b>2주에 한 번 체중·식욕·활력을 기록</b>하고, 노령묘는 체중보다 근육량(등·허벅지)을 함께 봐요.</li><li><b>식욕 부진·구토·다뇨다갈</b>이 함께 있으면 살찌우기 전에 검진부터 받아요.</li></ul></div></div>
+  </div>
+  
+    <div class="foot">
+      <div class="foot-l">
+        <span class="logo"></span>
+        <div>
+          <div class="foot-name">위케어동물의료센터</div>
+          <div class="foot-en">WECARE ANIMAL MEDICAL CENTER</div>
+        </div>
+      </div>
+      <div class="foot-info">
+        경기도 고양시 일산동구 위시티4로 46, 상가동 302·303·303A·304호 (식사동)<br>
+        <b>Tel. 031-994-6346</b> · 진료 월·화·목·토·일 10:00–20:00, 금 10:00–16:00 · <b>수요일 정기휴무</b>
+      </div>
+    </div>
+  <div class="pgno"></div>
+</section>
+<section class="page appx-page appx-plants sp-cat" data-appx-page="plants-2">
+  
+  <div class="apx-band">
+    <div class="brand">
+      <span class="logo"></span>
+      <div>
+        <div class="brand-kr">위케어 동물의료센터</div>
+        <div class="brand-en">WECARE ANIMAL MEDICAL CENTER</div>
+      </div>
+    </div>
+    <div class="apx-band-r">
+      <span class="apx-tag">부록 · 위험한 식물</span>
+      <span class="apx-band-kr">건강검진 결과안내서 · <em>고양이 보호자 안내서</em></span>
+    </div>
+  </div>
+  <div class="apx-body">
+    
+    <div class="apx-head">
+      <span class="apx-no">B2</span>
+      <div class="apx-hgroup">
+        <div class="apx-kicker">APPENDIX 02 · 고양이 보호자 안내서</div>
+        <h2 class="apx-title">고양이가 절대 조심해야 할 식물 9종</h2>
+        <p class="apx-sub">고양이는 식물 잎을 씹거나 꽃가루를 핥기 쉬워요. 아래 식물은 집에 들이지 않는 것이 가장 안전합니다. 꽃다발·화분을 새로 들이기 전에 꼭 이름을 확인하세요.</p>
+      </div>
+    </div><div class="plant-grid"><article class="plant-card danger"><div class="plant-ico"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M32 58 C32 46 32 38 32 30" stroke="#3d8a5f" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M32 45 C22 45 14 39 11 31 C20 32 28 37 32 43 Z" fill="#4c9d70"/><path d="M32 49 C42 49 50 43 53 35 C44 36 36 41 32 47 Z" fill="#63ae7f"/><g fill="#fff" stroke="#cfdcea" stroke-width="1.3"><path d="M32 28 C26 22 24 13 32 6 C40 13 38 22 32 28 Z"/><path d="M32 28 C24 26 16 28 11 34 C19 36 28 34 32 28 Z"/><path d="M32 28 C40 26 48 28 53 34 C45 36 36 34 32 28 Z"/><path d="M32 30 C24 34 20 42 25 48 C31 44 32 36 32 30 Z"/><path d="M32 30 C40 34 44 42 39 48 C33 44 32 36 32 30 Z"/></g><path d="M32 29 L32 18 M32 29 L24 24 M32 29 L40 24" stroke="#e0a020" stroke-width="1.4" stroke-linecap="round"/><circle cx="32" cy="17" r="1.6" fill="#e0a020"/><circle cx="23.5" cy="23.5" r="1.6" fill="#e0a020"/><circle cx="40.5" cy="23.5" r="1.6" fill="#e0a020"/></svg></div><div class="plant-tx"><div class="plant-top"><b class="plant-n">백합과 식물</b><span class="plant-en">Lily</span></div><span class="plant-risk">최고 위험 · 1순위</span><p>꽃가루·잎·꽃·물그릇에 떨어진 꽃가루만 접촉해도 급성 신장 손상(신부전)을 일으켜요. 구토·무기력·식욕 저하 후 수일 뒤 신부전이 올 수 있어요. 꽃다발·꽃가루가 옷에 묻어도 위험합니다.</p></div></article><article class="plant-card warn"><div class="plant-ico"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M32 58 C32 48 30 40 24 32 M32 58 C32 46 35 38 42 28" stroke="#3d8a5f" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M24 34 C14 34 8 26 9 16 C19 17 26 24 24 34 Z" fill="#3f9668"/><path d="M24 34 C22 27 16 21 12 19 C13 24 17 30 24 34 Z" fill="#dff0d2"/><path d="M42 30 C50 28 56 20 54 10 C44 12 38 20 42 30 Z" fill="#4c9d70"/><path d="M42 30 C43 22 48 16 52 13 C51 19 48 25 42 30 Z" fill="#e6f3da"/><path d="M32 46 C24 42 20 34 22 24 C31 27 35 36 32 46 Z" fill="#57a97a"/><path d="M32 46 C30 38 27 32 23 27 C25 33 28 40 32 46 Z" fill="#eef7e3"/></svg></div><div class="plant-tx"><div class="plant-top"><b class="plant-n">디펜바키아</b><span class="plant-en">Dieffenbachia</span></div><span class="plant-risk">입 점막 자극</span><p>칼슘옥살레이트 침상 결정이 입안 점막을 강하게 자극해요. 입안 통증·침 흘림·얼굴 부기·구토가 생겨요.</p></div></article><article class="plant-card danger"><div class="plant-ico"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M27 58 L29 40 H35 L37 58 Z" fill="#8a6a48"/><path d="M28 44 H36 M28 49 H36 M27 54 H37" stroke="#6f5336" stroke-width="1.2"/><g stroke="#3d8a5f" stroke-width="2.6" fill="none" stroke-linecap="round"><path d="M32 40 C30 28 22 18 10 14"/><path d="M32 40 C32 27 32 16 32 8"/><path d="M32 40 C34 28 42 18 54 14"/><path d="M32 40 C22 34 14 30 6 28"/><path d="M32 40 C42 34 50 30 58 28"/></g><g stroke="#63ae7f" stroke-width="1.5" stroke-linecap="round"><path d="M24 30 l-3 -5 M19 23 l-4 -4 M27 34 l-4 -5 M39 30 l3 -5 M44 23 l4 -4 M37 34 l4 -5"/><path d="M32 26 l-3 -4 M32 18 l-3 -4 M32 26 l3 -4 M32 18 l3 -4"/><path d="M18 36 l-4 -4 M14 32 l-5 -1 M46 36 l4 -4 M50 32 l5 -1"/></g></svg></div><div class="plant-tx"><div class="plant-top"><b class="plant-n">소철</b><span class="plant-en">Sago Palm</span></div><span class="plant-risk">간 손상·혈변</span><p>사이카신이라는 독소가 간을 손상시켜 구토·혈변을 일으켜요. 특히 씨앗이 가장 독해요.</p></div></article><article class="plant-card warn"><div class="plant-ico"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#6fae86" stroke="#3d8a5f" stroke-width="1.3"><path d="M32 56 C22 50 14 38 14 24 C24 28 30 40 32 56 Z"/><path d="M32 56 C42 50 50 38 50 24 C40 28 34 40 32 56 Z"/><path d="M32 56 C26 46 24 30 32 12 C40 30 38 46 32 56 Z"/></g><g fill="#9bd0ab"><circle cx="18" cy="30" r="1.3"/><circle cx="22" cy="40" r="1.3"/><circle cx="46" cy="30" r="1.3"/><circle cx="42" cy="40" r="1.3"/><circle cx="29" cy="24" r="1.3"/><circle cx="35" cy="24" r="1.3"/><circle cx="32" cy="36" r="1.3"/></g><path d="M26 58 H38 L36 50 H28 Z" fill="#c9d6e4"/></svg></div><div class="plant-tx"><div class="plant-top"><b class="plant-n">알로에</b><span class="plant-en">Aloe</span></div><span class="plant-risk">장 자극</span><p>알로인·안트라퀴논이 장을 자극해 구토·설사·무기력이 생기고, 피부에 닿으면 자극이 돼요.</p></div></article><article class="plant-card danger"><div class="plant-ico"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M32 58 C30 44 28 36 24 26 M32 58 C34 44 38 36 42 28" stroke="#3d8a5f" stroke-width="2.2" fill="none" stroke-linecap="round"/><g fill="#4c9d70"><path d="M29 48 C20 46 15 40 15 32 C23 34 28 40 29 48 Z"/><path d="M34 46 C43 44 48 38 48 30 C40 32 35 38 34 46 Z"/><path d="M31 38 C24 34 20 26 22 18 C29 22 32 30 31 38 Z"/></g><g><circle cx="24" cy="20" r="4.2" fill="#ec7fa5"/><circle cx="33" cy="16" r="4.2" fill="#ec7fa5"/><circle cx="33" cy="26" r="4.2" fill="#ec7fa5"/><circle cx="17" cy="26" r="4.2" fill="#ec7fa5"/><circle cx="24" cy="32" r="4" fill="#ec7fa5"/><circle cx="25" cy="24" r="4" fill="#f3a1bf"/><circle cx="33" cy="21" r="4" fill="#f3a1bf"/><circle cx="23" cy="35" r="3.5" fill="#f3a1bf"/><circle cx="24" cy="24" r="1.8" fill="#b23a6a"/><circle cx="33" cy="21" r="1.8" fill="#b23a6a"/><circle cx="23" cy="35" r="1.6" fill="#b23a6a"/></g><circle cx="41" cy="24" r="4" fill="#ec7fa5"/><circle cx="47" cy="22" r="4" fill="#ec7fa5"/><circle cx="45" cy="30" r="4" fill="#ec7fa5"/><circle cx="44" cy="26" r="2.8" fill="#f3a1bf"/></svg></div><div class="plant-tx"><div class="plant-top"><b class="plant-n">협죽도</b><span class="plant-en">Oleander</span></div><span class="plant-risk">심장 독성</span><p>심장 배당체(올레안드린)가 부정맥·저혈압·심정지를 일으킬 수 있어 아주 위험한 식물이에요.</p></div></article><article class="plant-card warn"><div class="plant-ico"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M32 58 C32 46 32 38 32 30" stroke="#3d8a5f" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M32 46 C23 44 17 38 16 30 C24 32 30 38 32 46 Z" fill="#4c9d70"/><path d="M32 50 C41 48 47 42 48 34 C40 36 34 42 32 50 Z" fill="#63ae7f"/><g fill="#f2c230" stroke="#d9a21c" stroke-width="1"><ellipse cx="32" cy="12" rx="3.4" ry="7"/><ellipse cx="32" cy="44" rx="3.4" ry="7"/><ellipse cx="16" cy="28" rx="7" ry="3.4"/><ellipse cx="48" cy="28" rx="7" ry="3.4"/><ellipse cx="21" cy="17" rx="3.4" ry="7" transform="rotate(45 21 17)"/><ellipse cx="43" cy="17" rx="3.4" ry="7" transform="rotate(-45 43 17)"/><ellipse cx="21" cy="39" rx="3.4" ry="7" transform="rotate(-45 21 39)"/><ellipse cx="43" cy="39" rx="3.4" ry="7" transform="rotate(45 43 39)"/></g><g fill="#f8d864"><ellipse cx="32" cy="19" rx="3" ry="5.5"/><ellipse cx="32" cy="37" rx="3" ry="5.5"/><ellipse cx="23" cy="28" rx="5.5" ry="3"/><ellipse cx="41" cy="28" rx="5.5" ry="3"/></g><circle cx="32" cy="28" r="3.6" fill="#e0a020"/></svg></div><div class="plant-tx"><div class="plant-top"><b class="plant-n">국화</b><span class="plant-en">Chrysanthemum</span></div><span class="plant-risk">신경·피부 자극</span><p>피레트린·락톤 성분이 침 흘림·구토·설사·피부 자극을 일으켜요.</p></div></article><article class="plant-card danger"><div class="plant-ico"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M24 58 C26 46 28 36 32 26 M28 44 C20 40 16 32 16 24 C24 26 28 34 28 44 Z" stroke="#3d8a5f" stroke-width="2" fill="#4c9d70" stroke-linecap="round"/><path d="M33 42 C42 40 48 34 50 26 C42 28 36 34 33 42 Z" fill="#63ae7f"/><g fill="#e4568f"><circle cx="24" cy="16" r="4"/><circle cx="33" cy="15" r="4"/><circle cx="28.5" cy="24" r="4"/><circle cx="19" cy="23" r="3.6"/><circle cx="38" cy="22" r="3.6"/></g><circle cx="28.5" cy="20" r="3.2" fill="#f28bb4"/><circle cx="28.5" cy="20" r="1.3" fill="#a82a63"/><g fill="#e4568f"><circle cx="40" cy="14" r="3.6"/><circle cx="47" cy="16" r="3.6"/><circle cx="43" cy="22" r="3.4"/></g><circle cx="43" cy="18" r="2.4" fill="#f28bb4"/><circle cx="43" cy="18" r="1.1" fill="#a82a63"/></svg></div><div class="plant-tx"><div class="plant-top"><b class="plant-n">진달래</b><span class="plant-en">Azalea</span></div><span class="plant-risk">심장·신경계 중독</span><p>그레이아노톡신이 구토·설사·떨림·경련·혼수·심부정맥을 일으킬 수 있어요.</p></div></article><article class="plant-card warn"><div class="plant-ico"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M14 56 C20 48 20 40 26 34 C32 28 36 22 44 16 C48 13 50 11 52 8" stroke="#3d8a5f" stroke-width="2.2" fill="none" stroke-linecap="round"/><g fill="#2f7a52" stroke="#1f5a3a" stroke-width="1.2"><path d="M20 46 C12 44 8 38 10 30 C15 32 18 35 19 38 C22 34 28 33 32 36 C29 40 26 44 20 46 Z"/><path d="M34 32 C26 30 22 24 24 16 C29 18 32 21 33 24 C36 20 42 19 46 22 C43 26 40 30 34 32 Z"/><path d="M46 20 C42 14 44 8 50 5 C53 9 53 13 51 16 C55 16 59 19 60 23 C55 24 50 23 46 20 Z"/></g><g stroke="#9bd0ab" stroke-width="1.2" fill="none" stroke-linecap="round"><path d="M20 43 L20 35 M17 38 L20 40 L23 37"/><path d="M34 29 L35 21 M31 24 L35 26 L39 23"/><path d="M47 17 L50 11"/></g></svg></div><div class="plant-tx"><div class="plant-top"><b class="plant-n">잉글리시 아이비</b><span class="plant-en">English Ivy</span></div><span class="plant-risk">사포닌 자극</span><p>잎과 열매의 사포닌이 구토·복통·침 흘림·발진을 일으켜요.</p></div></article><article class="plant-card warn"><div class="plant-ico"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M22 58 H42 L39 44 H25 Z" fill="#c9d6e4" stroke="#9db1c6" stroke-width="1.4"/><path d="M32 50 C28 38 24 24 22 8 C30 20 33 36 34 50 Z" fill="#4d9a6f" stroke="#3d8a5f" stroke-width="1.2"/><path d="M32 50 C36 38 40 24 42 10 C35 22 32 36 31 50 Z" fill="#57a97a" stroke="#3d8a5f" stroke-width="1.2"/><path d="M31 50 C28 40 28 26 30 12 C33 26 33 40 32 50 Z" fill="#3d8a5f"/><g fill="#d9d06a"><path d="M24 14 l2 10 2 -10 z" opacity=".8"/><path d="M40 14 l-2 10 -2 -10 z" opacity=".8"/></g><path d="M25 45 H39" stroke="#d9d06a" stroke-width="1.6"/></svg></div><div class="plant-tx"><div class="plant-top"><b class="plant-n">산세비리아</b><span class="plant-en">Snake Plant</span></div><span class="plant-risk">타액·위장 자극</span><p>사포닌이 과도한 침 분비·통증·구토·설사를 일으켜요. 집에서 흔히 키우는 식물이라 더 주의해요.</p></div></article></div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">생활 속 주의 사항</span><span class="apx-sec-en">Everyday Precautions</span><span class="apx-sec-rule"></span></div><div class="life-grid"><div class="life-card danger"><div class="life-h">아세트아미노펜 (타이레놀)</div><p>고양이는 간에서 대사하지 못해 <b>소량도 치명적</b>이에요 — 메트헤모글로빈혈증·간 괴사. 해열진통제·감기약·사람용 약과 연고는 절대 주지 마세요.</p></div><div class="life-card danger"><div class="life-h">에센셜오일 · 디퓨저</div><p>티트리·페퍼민트·유칼립투스 등은 구토·침 흘림·무기력, 간·신경계 손상을 일으켜요. 고양이가 있는 집·방에서는 확산하지 마세요.</p></div><div class="life-card warn"><div class="life-h">그 밖의 독성 음식</div><p>초콜릿·카페인·양파·마늘·포도·술·자일리톨, 생선 뼈, 문어·오징어 생식(티아민 분해), 우유(유당불내증)도 조심해요.</p></div><div class="life-card ok"><div class="life-h">응급 대처법</div><p>섭취를 알아챈 즉시 병원에 연락하세요. <b>먹은 식물의 잎·꽃 사진</b>을 찍어 지참하면 동정과 치료에 큰 도움이 돼요. 구토 유도는 하지 마세요.</p></div><div class="life-card check"><div class="life-h">식물을 들이기 전 체크리스트</div><ul><li>꽃집 이름만 믿지 말고 <b>학명·종류</b>를 확인해요 (백합·나리·튤립 등).</li><li>반려동물 유해 식물 목록에서 꼭 검색해요.</li><li>꽃다발은 꽃가루와 물그릇까지 오염 — 고양이 방과 분리해요.</li><li>잎이 씹힌 흔적·구토·침 흘림이 보이면 즉시 병원에 연락해요 (031-994-6346).</li></ul></div></div>
+  </div>
+  
+    <div class="foot">
+      <div class="foot-l">
+        <span class="logo"></span>
+        <div>
+          <div class="foot-name">위케어동물의료센터</div>
+          <div class="foot-en">WECARE ANIMAL MEDICAL CENTER</div>
+        </div>
+      </div>
+      <div class="foot-info">
+        경기도 고양시 일산동구 위시티4로 46, 상가동 302·303·303A·304호 (식사동)<br>
+        <b>Tel. 031-994-6346</b> · 진료 월·화·목·토·일 10:00–20:00, 금 10:00–16:00 · <b>수요일 정기휴무</b>
+      </div>
+    </div>
+  <div class="pgno"></div>
+</section>
+<section class="page appx-page appx-lab sp-cat" data-appx-page="lab-B3">
+  
+  <div class="apx-band">
+    <div class="brand">
+      <span class="logo"></span>
+      <div>
+        <div class="brand-kr">위케어 동물의료센터</div>
+        <div class="brand-en">WECARE ANIMAL MEDICAL CENTER</div>
+      </div>
+    </div>
+    <div class="apx-band-r">
+      <span class="apx-tag">부록 · 혈액검사 항목</span>
+      <span class="apx-band-kr">건강검진 결과안내서 · <em>고양이 보호자 안내서</em></span>
+    </div>
+  </div>
+  <div class="apx-body">
+    
+    <div class="apx-head">
+      <span class="apx-no">B3</span>
+      <div class="apx-hgroup">
+        <div class="apx-kicker">APPENDIX 03 · 고양이 보호자 안내서</div>
+        <h2 class="apx-title">혈액검사 항목 안내 <span>고양이 맞춤</span></h2>
+        <p class="apx-sub">검사 결과지의 수치가 무엇을 보는 항목인지 보호자 눈높이로 정리했어요. 고양이는 스트레스에도 수치가 쉽게 변하고 품종·나이에 따라 해석이 달라지므로, 결과는 담당 수의사와 함께 읽는 것이 중요합니다.</p>
+      </div>
+    </div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">CBC · 완전혈구검사 (Complete Blood Count)</span><span class="apx-sec-en">Complete Blood Count</span><span class="apx-sec-rule"></span></div><div class="lab-intro"><b>CBC는</b> 수화 상태·빈혈·감염·혈액 응고·면역계 반응을 보여 주는 기본 검사예요 — 발열·구토·설사·쇠약·식욕 저하가 보이는 반려동물에게 꼭 필요합니다. 고양이는 병원 스트레스로 백혈구·혈당이 쉽게 올라가고, 빈혈은 망상적혈구(재생성 여부)를 함께 보는 것이 중요해요.</div><div class="cbc-grid"><div class="cbc-tile"><div class="ct-head"><b>HCT</b><span>헤마토크릿</span></div><p>혈액에서 적혈구가 차지하는 비율 — 빈혈과 탈수(수화 상태)를 보여줘요.</p></div><div class="cbc-tile"><div class="ct-head"><b>Hb</b><span>헤모글로빈</span></div><p>산소를 운반하는 적혈구 속 단백질 — 양과 농도로 빈혈을 판단해요.</p></div><div class="cbc-tile"><div class="ct-head"><b>MCHC</b><span>평균적혈구혈색소농도</span></div><p>적혈구의 헤모글로빈 농도 — 빈혈의 종류를 감별하는 데 도움이 돼요.</p></div><div class="cbc-tile"><div class="ct-head"><b>WBC</b><span>백혈구</span></div><p>감염·염증과 싸우는 면역세포 — 스트레스·염증·감염·종양에서 변해요.</p></div><div class="cbc-tile"><div class="ct-head"><b>PLT</b><span>혈소판</span></div><p>출혈을 막는 혈소판 — 감소하면 멍·출혈 위험. 고양이는 뭉침 때문에 수치가 낮게 나올 수도 있어요.</p></div><div class="cbc-tile"><div class="ct-head"><b>RBC·감별</b><span>적혈구 수·망상적혈구</span></div><p>적혈구 수와 백혈구 감별 비율, 망상적혈구(새 적혈구)로 빈혈의 회복력을 함께 봐요.</p></div></div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">혈청 화학 검사 (Serum Chemistry)</span><span class="apx-sec-en">Serum Chemistry</span><span class="apx-sec-rule"></span></div><div class="lab-intro"><b>혈청 화학 검사는</b> 간·신장 같은 장기의 기능, 단백질·혈당·지질·호르몬 균형을 평가해요. 고양이는 만성 신장병·간 지질증·갑상선 항진증이 흔해 7세부터는 매년 검진을 권장합니다.</div><div class="chem-grid"><div class="chem-col"><div class="chem-h">간·담도</div><ul class="chem-list"><li><div class="ch-t"><b>ALT</b><span>Alanine Aminotransferase</span></div><p>간세포 손상 시 증가 — 고양이는 ALT 반감기가 짧아 손상이 멈추면 빨리 내려가요. 정상이어도 간 질환을 배제하지 않아요.</p></li><li><div class="ch-t"><b>ALKP</b><span>Alkaline Phosphatase</span></div><p>고양이는 반감기가 짧고 스테로이드에 잘 반응하지 않아요(개와 다름). 수치가 오르면 담즙 정체·간 지질증·담도 질환을 의미할 수 있어 GGT와 함께 봐요.</p></li><li><div class="ch-t"><b>AST</b><span>Aspartate Aminotransferase</span></div><p>간·심장·골격근 손상 시 증가 — 간 특이성이 낮아 ALT와 함께 판단해요.</p></li><li><div class="ch-t"><b>GGT</b><span>Gamma Glutamyl Transferase</span></div><p>담도계 효소 — 담즙 정체·간 지질증에서 ALKP와 함께 유용해요.</p></li><li><div class="ch-t"><b>TBIL</b><span>Total Bilirubin</span></div><p>간 질환·담도 폐쇄·용혈에서 증가 — 고양이는 빌리루빈뇨가 황달보다 먼저 나타날 수 있어요.</p></li></ul></div><div class="chem-col"><div class="chem-h">신장·인</div><ul class="chem-list"><li><div class="ch-t"><b>BUN</b><span>Blood Urea Nitrogen</span></div><p>단백질 대사 노폐물 — 신장 질환·탈수·요도 폐쇄·쇼크·위장관 출혈에서 증가해요.</p></li><li><div class="ch-t"><b>CREA</b><span>Creatinine</span></div><p>신장 여과 기능 — 신장 기능이 많이 떨어질 때까지 정상일 수 있어 SDMA·요검사·혈압과 함께 봐요.</p></li><li><div class="ch-t"><b>PHOS</b><span>Phosphorus</span></div><p>만성 신장병에서 증가 — 신장 보호와 인 조절의 지표가 돼요. 어린 고양이는 성장 중 높을 수 있어요.</p></li></ul></div><div class="chem-col"><div class="chem-h">단백질·혈당·지질</div><ul class="chem-list"><li><div class="ch-t"><b>TP</b><span>Total Protein</span></div><p>총단백질 — 수화 상태와 간·신장·염증성 질환을 평가해요.</p></li><li><div class="ch-t"><b>ALB</b><span>Albumin</span></div><p>간에서 만드는 혈청 단백질 — 단백 소실(장·신장)·간 질환을 살펴요.</p></li><li><div class="ch-t"><b>GLOB</b><span>Globulin</span></div><p>면역 단백질 — 만성 염증·감염·FIP 등에서 증가, ALB와 함께 면역 질환을 감별해요.</p></li><li><div class="ch-t"><b>GLU</b><span>Glucose</span></div><p>스트레스로 쉽게 상승(스트레스성 고혈당) — 당뇨는 소변 당·과당뇨와 함께 판단해요. 낮으면 기절·발작 위험.</p></li><li><div class="ch-t"><b>CHOL · TG</b><span>Cholesterol · Triglyceride</span></div><p>고지혈증 — 당뇨, 간·담도 질환, 갑상선 항진증 등에서 변화해요.</p></li></ul></div></div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">고양이 특화 바이오마커</span><span class="apx-sec-en">Biomarkers</span><span class="apx-sec-rule"></span><span class="apx-sec-side">고양이는 SAA·fPL — 개 전용 CRP·cPL은 쓰지 않아요</span></div><div class="bio-grid"><div class="bio-card"><b class="bio-k">SAA</b><span class="bio-en">Serum Amyloid A</span><p>고양이의 급성 염증 단백질 — 급성 염증·조직 괴사에서 급상승해 중증도와 치료 반응을 판단해요. (고양이는 CRP 대신 SAA!)</p></div><div class="bio-card"><b class="bio-k">fPL</b><span class="bio-en">Feline Pancreatic Lipase</span><p>고양이 췌장염에 특이적인 리파아제 — 구토·식욕 부진·무기력이 있을 때 평가해요.</p></div><div class="bio-card"><b class="bio-k">SDMA</b><span class="bio-en">Symmetric Dimethylarginine</span><p>신장 기능이 약 25~40% 저하될 때부터 상승 — 고양이 만성 신장병 조기 발견에 유용해요.</p></div><div class="bio-card"><b class="bio-k">proBNP</b><span class="bio-en">NT-proBNP</span><p>심장 스트레스 바이오마커 — 고양이는 심근병증(HCM)이 흔해 호흡곤란·마취 전 평가에 유용하며 심장초음파로 확인해요.</p></div><div class="bio-card"><b class="bio-k">D-dimer</b><span class="bio-en">D-다이머</span><p>혈전이 녹을 때 생기는 단백질 — 심근병증에서 동맥 혈전색전증 위험 평가에 참고해요.</p></div></div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">전해질·혈액가스 검사 (Electrolytes &amp; Blood Gas)</span><span class="apx-sec-en">Electrolytes</span><span class="apx-sec-rule"></span></div><div class="elec-grid"><div class="elec-card"><div class="ec-h"><b>Na · Cl</b><span>나트륨 · 염소</span></div><p>구토·설사·신장 손실로 나트륨이 감소; 탈수·대사성 산증에서 염소가 변해요.</p></div><div class="elec-card"><div class="ec-h"><b>K</b><span>칼륨</span></div><p>신장 질환·요도 폐쇄·조직 손상에서 상승(생명 위험!); 만성 신장병·구토로 감소해 근무력·식욕 저하를 일으켜요.</p></div><div class="elec-card"><div class="ec-h"><b>iCa</b><span>이온화 칼슘</span></div><p>신장 질환·칼슘/인 불균형으로 감소; 종양·부갑상선 문제로 증가해요.</p></div><div class="elec-card"><div class="ec-h"><b>pH</b><span>산·염기 균형</span></div><p>탈수, 신장 기능 손상, 중독, 호흡기 문제에서 달라져요.</p></div></div>
+    <div class="apx-tip cat-lab-note"><b>기억하세요.</b> 개 CRP·cPL은 고양이 검사에 포함되지 않아요 — 고양이는 <b>SAA</b>(급성 염증)와 <b>fPL</b>(췌장염)로 평가합니다. 고양이 췌장염은 간·장 염증과 함께 오는 경우가 많아 ALT·ALKP·TBIL·엽산·B12(필요 시)를 함께 보기도 해요.</div>
+  </div>
+  
+    <div class="foot">
+      <div class="foot-l">
+        <span class="logo"></span>
+        <div>
+          <div class="foot-name">위케어동물의료센터</div>
+          <div class="foot-en">WECARE ANIMAL MEDICAL CENTER</div>
+        </div>
+      </div>
+      <div class="foot-info">
+        경기도 고양시 일산동구 위시티4로 46, 상가동 302·303·303A·304호 (식사동)<br>
+        <b>Tel. 031-994-6346</b> · 진료 월·화·목·토·일 10:00–20:00, 금 10:00–16:00 · <b>수요일 정기휴무</b>
+      </div>
+    </div>
+  <div class="pgno"></div>
+</section>
+<section class="page appx-page appx-eye sp-cat" data-appx-page="eye-B4">
+  
+  <div class="apx-band">
+    <div class="brand">
+      <span class="logo"></span>
+      <div>
+        <div class="brand-kr">위케어 동물의료센터</div>
+        <div class="brand-en">WECARE ANIMAL MEDICAL CENTER</div>
+      </div>
+    </div>
+    <div class="apx-band-r">
+      <span class="apx-tag">부록 · 안과·요검사</span>
+      <span class="apx-band-kr">건강검진 결과안내서 · <em>고양이 보호자 안내서</em></span>
+    </div>
+  </div>
+  <div class="apx-body">
+    
+    <div class="apx-head">
+      <span class="apx-no">B4</span>
+      <div class="apx-hgroup">
+        <div class="apx-kicker">APPENDIX 04 · 고양이 보호자 안내서</div>
+        <h2 class="apx-title">안과 · 요검사 항목 안내</h2>
+        <p class="apx-sub">안압·눈물량으로 눈 건강을, 소변으로 신장과 하부요로기(FLUTD)를 집중적으로 살펴봐요. 검사 항목이 무엇을 보는지 보호자 눈높이로 정리했습니다.</p>
+      </div>
+    </div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">안과 검사</span><span class="apx-sec-en">Ophthalmic Examination</span><span class="apx-sec-rule"></span></div><div class="lab-intro"><b>안과 검사는</b> 눈의 압력과 눈물 분비를 확인해요. 고양이는 포도막염·각막 질환의 원인이 다양해 눈 검사와 함께 전신 상태도 확인하는 경우가 많아요.</div><div class="eye-grid"><div class="eye-card"><div class="eye-ico"><svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M3 18 C8 10 28 10 33 18 C28 26 8 26 3 18 Z" fill="#eef5fd" stroke="#2f6299" stroke-width="1.6"/><circle cx="18" cy="18" r="5.6" fill="#2f6299"/><circle cx="18" cy="18" r="2.4" fill="#0b294c"/><circle cx="20.2" cy="16" r="1.3" fill="#fff"/></svg></div><div class="eye-tx"><div class="eye-h"><b>안압 검사</b><span>Tonometry</span></div><p>눈 속 방수의 생산·배출 균형을 봐요. 높으면 녹내장, 낮으면 포도막염을 의심해요. 고양이 포도막염은 FIP·감염·외상 등 원인이 다양해 전신 검사가 필요할 수 있어요.</p></div></div><div class="eye-card"><div class="eye-ico"><svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M18 4 C18 4 8 15 8 22 C8 27.5 12.5 32 18 32 C23.5 32 28 27.5 28 22 C28 15 18 4 18 4 Z" fill="#bfe0fa" stroke="#2f6299" stroke-width="1.6"/><path d="M13.5 22 C13.5 25 15.5 27 18 27" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/></svg></div><div class="eye-tx"><div class="eye-h"><b>눈물량 검사</b><span>Schirmer Tear Test</span></div><p>눈물 분비량을 재요. 감소 시 안구건조증(개보다 드물어요), 증가 시 결막염·각막 자극(허피스바이러스 각막염 등)을 의심해요.</p></div></div></div>
+    <div class="flutd-box">
+      <div class="flutd-h"><span class="flutd-ico">!</span><b>고양이 하부요로기(FLUTD)와 신장 — 집중 관리 포인트</b></div>
+      <div class="flutd-grid">
+        <div class="flutd-item"><b>하부요로기 증후군</b><p>스트레스성 방광염(FIC), 결석(스트루바이트·칼슘옥살레이트), 요도 마개 — 잦은 화장실·혈뇨·소변 볼 때 울음·화장실 밖 배뇨가 신호예요.</p></div>
+        <div class="flutd-item danger"><b>수컷이 소변을 못 보면 응급!</b><p>요도 폐쇄는 24~48시간 안에 생명을 위협하고 고칼륨혈증을 일으켜요. 한 방울도 안 나오면 즉시 병원으로 오세요.</p></div>
+        <div class="flutd-item"><b>만성 신장병(CKD)</b><p>7세 이상 고양이에게 흔해요 — 다뇨·다갈·체중 감소·식욕 저하. 매년 혈액·요검사·혈압을 확인하고, 물을 많이 마시게 해 주세요.</p></div>
+        <div class="flutd-item ok"><b>집에서 이렇게 챙겨요</b><p>흐르는 물·여러 그릇·습식 사료로 수분 보충, 화장실은 고양이 수 + 1개, 숨을 곳·놀이로 스트레스 줄이기, 체중 관리.</p></div>
+      </div>
+    </div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">요검사</span><span class="apx-sec-en">Urinalysis</span><span class="apx-sec-rule"></span></div><div class="lab-intro"><b>요검사는</b> 고양이 건강검진의 핵심이에요. 하부요로기 증후군(FLUTD)과 만성 신장병(CKD)은 초기 증상이 뚜렷하지 않아 소변 검사에서 먼저 발견되는 경우가 많습니다.</div><div class="urine-grid"><div class="urine-card"><div class="u-ico"><svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M8 6 H28 M10 6 V14 C10 20 6 23 6 27 C6 31 10 33 18 33 C26 33 30 31 30 27 C30 23 26 20 26 14 V6" fill="#fff7c8" stroke="#2f6299" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 25 H29" stroke="#2f6299" stroke-width="1.2" stroke-dasharray="2 2"/><circle cx="15" cy="28" r="1.4" fill="#e8b23a"/><circle cx="21" cy="27" r="1.1" fill="#e8b23a"/></svg></div><div class="u-tx"><b>요비중 (SG)</b><p>소변 농축 능력 — 신장 기능의 초기 지표예요. 고양이는 소변이 진한 편이지만, 묽은 소변(등농축뇨)이 계속되면 신장 질환을 의심해요.</p></div></div><div class="urine-card"><div class="u-ico"><svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="5" y="10" width="26" height="19" rx="4" fill="#eef5fd" stroke="#2f6299" stroke-width="1.6"/><path d="M11 22 C13 16 16 26 18 20 C20 14 23 24 25 18" stroke="#b23a2b" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 15 H31" stroke="#cfe0f2" stroke-width="1.4"/></svg></div><div class="u-tx"><b>요단백 (UPC)</b><p>단백 소실 정도를 평가해요. 고양이는 0.4 이하가 정상 범위 — 단백뇨는 만성 신장병의 진행·예후 지표이고, 전신 고혈압 확인이 필요해요.</p></div></div><div class="urine-card"><div class="u-ico"><svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="6" y="4" width="9" height="28" rx="2" fill="#fff" stroke="#2f6299" stroke-width="1.5"/><rect x="8" y="14" width="5" height="4" fill="#e8b23a"/><rect x="8" y="21" width="5" height="4" fill="#8fbfe8"/><rect x="20" y="8" width="10" height="24" rx="2" fill="#eef5fd" stroke="#2f6299" stroke-width="1.5"/><path d="M22 14 H28 M22 19 H28 M22 24 H28" stroke="#9cbad9" stroke-width="1.5" stroke-linecap="round"/></svg></div><div class="u-tx"><b>요 스틱 (Dipstick)</b><p>요당·케톤(당뇨), 빌리루빈(간·담도), 잠혈, pH, 단백, 백혈구를 빠르게 선별해요. 스트레스성 고혈당은 소변 당이 대개 음성이에요.</p></div></div><div class="urine-card"><div class="u-ico"><svg viewBox="0 0 36 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M18 4 L26 14 V22 C26 27 22 31 18 32 C14 31 10 27 10 22 V14 Z" fill="#eef5fd" stroke="#2f6299" stroke-width="1.6"/><path d="M12 6 H24" stroke="#2f6299" stroke-width="2" stroke-linecap="round"/><circle cx="15" cy="20" r="2" fill="#b23a2b" opacity=".7"/><circle cx="21" cy="24" r="2.4" fill="#2f6299" opacity=".6"/><circle cx="19" cy="17" r="1.4" fill="#e8b23a"/></svg></div><div class="u-tx"><b>요 현미경 검사</b><p>결정(스트루바이트·칼슘옥살레이트), 세균, 염증세포·적혈구(FIC에서 흔함), 원주를 봐요 — 방광염·결석·신장 질환을 확인해요.</p></div></div></div><div class="apx-tip"><b>※</b> 이 밖의 문의 사항은 담당 진료 수의사를 통해 자세히 안내받으실 수 있어요. 검사 결과는 검진 당일의 컨디션·수화 상태에 따라 달라질 수 있습니다.</div>
+    <div class="contact-card">
+      <div class="cc-left">
+        <div class="cc-brand"><span class="logo"></span><div><div class="cc-kr">위케어동물의료센터</div><div class="cc-en">WECARE ANIMAL MEDICAL CENTER</div></div></div>
+        <div class="cc-msg">검진 결과에 대한 궁금한 점이나 추가 검사가 필요하면 언제든 문의해 주세요.<br>담당 수의사와 함께 자세히 안내해 드립니다.</div>
+      </div>
+      <div class="cc-right">
+        <div class="cc-row"><span class="cc-k">Tel</span><b>031-994-6346</b></div>
+        <div class="cc-row"><span class="cc-k">E-mail</span><b>wecarevet@naver.com</b></div>
+        <div class="cc-row cc-addr"><span class="cc-k">주소</span><span>경기도 고양시 일산동구 위시티4로 46,<br>상가동 302, 303, 303A, 304호<br>(식사동, 위시티일산자이2단지)</span></div>
+        <div class="cc-row cc-hours"><span class="cc-k">진료</span><span>월·화·목·토·일 10:00–20:00 · 금 10:00–16:00<br><b>수요일 정기휴무</b></span></div>
+      </div>
+    </div>
+  </div>
+  
+    <div class="foot">
+      <div class="foot-l">
+        <span class="logo"></span>
+        <div>
+          <div class="foot-name">위케어동물의료센터</div>
+          <div class="foot-en">WECARE ANIMAL MEDICAL CENTER</div>
+        </div>
+      </div>
+      <div class="foot-info">
+        경기도 고양시 일산동구 위시티4로 46, 상가동 302·303·303A·304호 (식사동)<br>
+        <b>Tel. 031-994-6346</b> · 진료 월·화·목·토·일 10:00–20:00, 금 10:00–16:00 · <b>수요일 정기휴무</b>
+      </div>
+    </div>
+  <div class="pgno"></div>
+</section>
+</template>
+
 <script>
 (function(){
 'use strict';
@@ -1519,7 +2736,8 @@ var state = { fields:{}, photos:[], photoVisible:true, pd:[], labs:[],
               labsDesc:true,          /* 04 혈액검사 표에 보호자용 한 줄 설명을 함께 찍는다 */
               labNotes:null,          /* 이상 수치 보호자 안내문 글 — 직접 고칠 수 있다 (null = 아직 안 만듦) */
               labNotesAuto:null,      /* 마지막으로 자동 생성한 글 — 이와 같으면(=안 고쳤으면) 수치가 바뀔 때 다시 만든다 */
-              labNotesOn:true };      /* 안내문을 인쇄에 넣을지 */
+              labNotesOn:true,        /* 안내문을 인쇄에 넣을지 */
+              appendixMode:'auto' };  /* 보호자 안내서 부록: auto | dog | cat | off */
 var blocks = null;
 var migrated = false;
 
@@ -1681,7 +2899,7 @@ function buildPayload(){
   var raw = String(f.pt_date || '').trim();
   return { v:2, app:'wecare-checkup-editor', savedAt:new Date().toISOString(),
            name:String(f.pt_name || '').trim(), dateRaw:raw, dateKey:dateKey(raw),
-           fields:f, photoVisible:state.photoVisible, labs:(state.labs || []).slice(),
+           fields:f, photoVisible:state.photoVisible, appendixMode:appendixMode(), labs:(state.labs || []).slice(),
            labsDesc:state.labsDesc !== false, labNotes:(state.labNotes == null ? null : String(state.labNotes)),
            labNotesAuto:(state.labNotesAuto == null ? null : String(state.labNotesAuto)),
            labNotesOn:state.labNotesOn !== false, examLocked:!!examDateLocked,
@@ -1742,7 +2960,7 @@ function writeAuto(payload){
     try{
       var slim = { v:payload.v, app:payload.app, savedAt:payload.savedAt, name:payload.name, dateRaw:payload.dateRaw,
                    dateKey:payload.dateKey, fields:payload.fields, labs:payload.labs || [], photos:[],
-                   photoVisible:payload.photoVisible, firstSeen:payload.firstSeen, d:1, photosSkipped:true,
+                   photoVisible:payload.photoVisible, appendixMode:payload.appendixMode, firstSeen:payload.firstSeen, d:1, photosSkipped:true,
                    pd:(payload.pd || []).map(function(b){ return { id:b.id, desc:b.desc, photos:[] }; }) };
       localStorage.setItem(KEY, JSON.stringify(slim));
       status('사진은 용량 초과로 임시저장 안 됨 · 💾 파일 저장으로 보관', true);
@@ -1831,6 +3049,7 @@ function applyPayload(d){
     return { id: p.id || ('p' + i + uid()), src: p.src, title: p.title || '', cap: p.cap || '' };
   });
   state.photoVisible = d.photoVisible !== false;
+  state.appendixMode = (d.appendixMode === 'dog' || d.appendixMode === 'cat' || d.appendixMode === 'off') ? d.appendixMode : 'auto';
   state.labsDesc = d.labsDesc !== false;
   state.labNotes = (d.labNotes == null ? null : String(d.labNotes));
   state.labNotesAuto = (d.labNotesAuto == null ? state.labNotes : String(d.labNotesAuto));
@@ -1848,6 +3067,7 @@ function applyPayload(d){
                return { id: ph.id || uid(), src: ph.src }; }) };
   });
   syncPhotoBtn(); syncPid(); renderPd(); syncMetricBlank(); snipResetState();
+  renderAppendix();
   return true;
 }
 
@@ -1866,7 +3086,7 @@ function retainAuto(){
   }
   tempAll().then(function(list){
     function same(a,b){
-      return ['fields','photos','pd','labs','labNotes','labNotesOn','labsDesc','photoVisible','examLocked'].every(function(k){
+      return ['fields','photos','pd','labs','labNotes','labNotesOn','labsDesc','photoVisible','appendixMode','examLocked'].every(function(k){
         return JSON.stringify(a[k])===JSON.stringify(b[k]);
       });
     }
@@ -2398,7 +3618,7 @@ function layoutPhotos(){
   syncPid(); numberPages(); restoreFocus(f);
 }
 
-function layoutAll(){ renderLabDoc(); layoutFlow(); layoutPhotos(); }
+function layoutAll(){ renderLabDoc(); layoutFlow(); layoutPhotos(); renderAppendix(); }
 
 /* 사진 칸 높이만 바뀌었을 때: 카드를 다시 만들지 않고 줄만 다시 나눈다(입력 포커스 유지) */
 function reflowPhotos(){
@@ -3429,6 +4649,7 @@ doc.addEventListener('input', function(e){
     scheduleSave();
     var fk = el.getAttribute('data-k');
     if(fk.indexOf('pt_') === 0) syncPid();
+    if(fk === 'pt_breed') scheduleAppendix();
     if(METRIC_KEYS.indexOf(fk) >= 0){
       if(asmChip(fk) === '0' && (!el.value.trim() || metricDirection(fk,el.value,asmRefs()))) setChip(fk,'');
       syncMetricBlank();
@@ -3524,6 +4745,7 @@ $('#btnReset').addEventListener('click', function(){
   syncMetricBlank();
   state.photos = [];
   state.photoVisible = true;
+  state.appendixMode = 'auto'; appendixOpen = false;
   state.pd = [];
   state.labs = [];
   state.labNotes = null;
@@ -5483,6 +6705,7 @@ if(labPatModeBtn) labPatModeBtn.addEventListener('click', function(){
 labSpeciesSel.addEventListener('change', function(){
   labItems.forEach(function(it){ labRejudge(it, labSpecies()); });
   labRenderTable();
+  renderAppendix();
 });
 labModeSel.addEventListener('change', function(){
   var all = labModeSel.value === 'all';
@@ -7911,6 +9134,160 @@ doc.addEventListener('keydown',e=>{
 window.addEventListener('resize',()=>{if(box.open)$$('textarea',preview).forEach(resize);});
 return {reset};
 })();
+/* ================= 📎 보호자 안내서 부록 (2026-12-21) =================
+   검진 결과안내서 뒤에 이어 인쇄되는 A4 부록(강아지 5장 · 고양이 4장).
+   · 상태: state.appendixMode = 'auto'(기본) | 'dog' | 'cat' | 'off'
+     - auto: pt_breed 에 고양이 품종 키워드가 있거나 검사지 종(labSpecies)이 cat 이면
+             고양이 안내서, 그 밖에는 강아지 안내서.
+   · 화면에서는 접어 두되(#appendixPages.open 일 때만 보임), @media print 에서는
+     접힘 여부와 상관없이 항상 펼쳐져 인쇄·PDF 에 포함된다. 'off' 는 페이지를 만들지 않는다.
+   · 쪽수(numberPages)는 .page 를 세므로 부록 쪽수까지 자동으로 이어진다. */
+var APPX_CAT_RE = /코숏|코리안|러시안|페르시안|브리티시|스코티시|아메리칸|샴|노르웨이|랙돌|벵갈|먼치킨|스핑크스|터키시|아비시니안|고양이|cat|feline|냥/i;
+var appendixHost = $('#appendixPages');
+var appendixCur = '';
+var appendixOpen = false;
+var appendixTimer = null;
+
+function appendixMode(){
+  var m = state.appendixMode;
+  return (m === 'dog' || m === 'cat' || m === 'off') ? m : 'auto';
+}
+function appendixResolved(){
+  var m = appendixMode();
+  if(m !== 'auto') return m;
+  var breed = String(asmField('pt_breed') || '');
+  if(APPX_CAT_RE.test(breed) || labSpecies() === 'cat') return 'cat';
+  return 'dog';
+}
+function appendixHow(){
+  var m = appendixMode();
+  if(m === 'off') return '부록 꺼짐 · 인쇄·PDF에 포함되지 않아요';
+  if(m === 'dog') return '수동 선택 · 강아지 보호자 안내서';
+  if(m === 'cat') return '수동 선택 · 고양이 보호자 안내서';
+  var breed = String(asmField('pt_breed') || '').trim();
+  if(APPX_CAT_RE.test(breed)) return '자동 · 품종 ‘' + breed + '’에서 고양이 감지';
+  if(labSpecies() === 'cat') return '자동 · 검사지 종(고양이)으로 감지';
+  return '자동 · 품종·검사지 연동' + (breed ? ' · ‘' + breed + '’' : ' · 강아지 기본');
+}
+function appendixPagesCount(){
+  return appendixHost ? appendixHost.querySelectorAll('.page.appx-page').length : 0;
+}
+function highlightAppendixBreed(){
+  if(!appendixHost) return;
+  var breed = String(asmField('pt_breed') || '').trim();
+  $$('.breed-card', appendixHost).forEach(function(card){
+    var pat = card.getAttribute('data-match') || '';
+    var hit = false;
+    if(breed && pat){
+      try{ hit = new RegExp(pat, 'i').test(breed); }catch(e){ hit = false; }
+    }
+    card.classList.toggle('mine', hit);
+  });
+}
+function syncAppendixUi(){
+  var m = appendixMode();
+  ['appendixSel', 'appendixSelSm'].forEach(function(id){
+    var el = $('#' + id);
+    if(el && el.value !== m) el.value = m;
+  });
+  $$('#morePanel [data-appx]').forEach(function(b){
+    b.classList.toggle('on', b.getAttribute('data-appx') === m);
+  });
+  var res = appendixResolved();
+  var badge = $('#appendixBadge');
+  if(badge){
+    if(res === 'off'){ badge.textContent = '📎 보호자 안내서 끄기 · 인쇄에 미포함'; badge.classList.add('off'); }
+    else if(res === 'cat'){ badge.textContent = '🐱 고양이 안내서 ' + appendixPagesCount() + 'p 포함'; badge.classList.remove('off'); }
+    else { badge.textContent = '🐶 강아지 안내서 ' + appendixPagesCount() + 'p 포함'; badge.classList.remove('off'); }
+  }
+  var how = $('#appendixHow');
+  if(how) how.textContent = appendixHow();
+  var tg = $('#appendixToggle');
+  if(tg){
+    var can = res !== 'off';
+    tg.hidden = !can;
+    tg.setAttribute('aria-expanded', (appendixOpen && can) ? 'true' : 'false');
+    tg.textContent = (appendixOpen && can) ? '미리보기 접기 ▴' : '미리보기 펼치기 ▾';
+  }
+  if(appendixHost) appendixHost.classList.toggle('open', !!appendixOpen && res !== 'off');
+}
+function renderAppendix(){
+  if(!appendixHost) return;
+  var res = appendixResolved();
+  var host = $('#doc');
+  if(host) host.classList.toggle('appendix-off', res === 'off');
+  if(res === 'off'){
+    appendixHost.innerHTML = '';
+    appendixCur = 'off';
+    syncAppendixUi();
+    numberPages();
+    return;
+  }
+  if(appendixCur !== res || !appendixHost.querySelector('.page.appx-page')){
+    var tpl = document.getElementById(res === 'cat' ? 'tplAppendixCat' : 'tplAppendixDog');
+    appendixHost.innerHTML = '';
+    if(tpl){
+      var prev = doc.createElement('div');
+      prev.className = 'appx-prev-head screen-only';
+      prev.innerHTML = '<b>미리보기</b> · 이 보호자 안내서는 화면에서 접어 두어도 <b>🖨 인쇄 / PDF 저장</b> 때 검진 결과안내서 마지막 장 뒤에 자동으로 이어서 출력됩니다. '
+        + (res === 'cat' ? '고양이 안내서 4장' : '강아지 안내서 5장')
+        + ' · 품종·검사지 종에 따라 <b>자동</b>으로 바뀌어요.';
+      appendixHost.appendChild(prev);
+      appendixHost.appendChild(doc.importNode(tpl.content, true));
+    }
+    appendixCur = res;
+  }
+  highlightAppendixBreed();
+  syncAppendixUi();
+  numberPages();
+}
+function scheduleAppendix(){
+  clearTimeout(appendixTimer);
+  appendixTimer = setTimeout(function(){ renderAppendix(); }, 180);
+}
+function setAppendixMode(m, silent){
+  if(['auto', 'dog', 'cat', 'off'].indexOf(m) < 0) m = 'auto';
+  state.appendixMode = m;
+  renderAppendix();
+  scheduleSave();
+  if(!silent){
+    var res = appendixResolved();
+    var msg;
+    if(m === 'off') msg = '보호자 안내서 부록을 끕니다 (인쇄·PDF에서 제외)';
+    else if(m === 'auto') msg = '자동 — ' + (res === 'cat' ? '고양이' : '강아지') + ' 보호자 안내서 ' + appendixPagesCount() + '장을 붙입니다';
+    else msg = (res === 'cat' ? '고양이' : '강아지') + ' 보호자 안내서 ' + appendixPagesCount() + '장을 붙입니다';
+    toast(msg);
+  }
+}
+function bindAppendixUi(){
+  ['appendixSel', 'appendixSelSm'].forEach(function(id){
+    var el = $('#' + id);
+    if(el) el.addEventListener('change', function(){ setAppendixMode(this.value); });
+  });
+  $$('#morePanel [data-appx]').forEach(function(b){
+    b.addEventListener('click', function(e){
+      e.stopPropagation();
+      setAppendixMode(b.getAttribute('data-appx'));
+      moreOpen(false);
+    });
+  });
+  var tg = $('#appendixToggle');
+  if(tg) tg.addEventListener('click', function(){
+    appendixOpen = !appendixOpen;
+    syncAppendixUi();
+    if(appendixOpen && appendixHost){
+      try{ appendixHost.scrollIntoView({ behavior:'smooth', block:'start' }); }catch(e){}
+    }
+  });
+}
+bindAppendixUi();
+window.__wcAppendix = {
+  mode: appendixMode, resolved: appendixResolved, render: renderAppendix,
+  setMode: setAppendixMode, count: appendixPagesCount, how: appendixHow,
+  isOpen: function(){ return !!appendixOpen; }
+};
+
+
 /* ---------------- boot ---------------- */
 window.addEventListener('pagehide',function(){ if(saveTimer) save(); });
 window.addEventListener('pageshow',function(e){ if(e.persisted) window.location.reload(); });

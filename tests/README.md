@@ -10,6 +10,7 @@
     python3 tests/e2e_checkup_lab_notes.py   # 🩸 전체 혈액검사 47종·보호자 설명·이상 안내문·ChatGPT 복사·다음 검진일·RETIC(%) (51항목)
     python3 tests/e2e_checkup_legacy_cp.py    # 🧹 05 옛 자동 5줄 자동 정리 · 플러스벳 검사지 날짜 반영 (33항목)
     python3 tests/e2e_checkup_toolbar.py      # 상단 툴바 한 줄·▾ 도구 메뉴·☁️ 배지회 (1440/1280/673/360px · 43항목)
+    python3 tests/e2e_checkup_appendix.py     # 📎 보호자 안내서 부록(강아지 5장·고양이 4장) 자동 감지·견종 강조·인쇄 PDF·내용/오타·저장 (75항목)
     node tests/checkup_logic_test.mjs        # 체중 파서 · 소견 자동작성 회귀
     node tests/checkup_lab_test.mjs          # 혈액검사 사전(설명·높음/낮음)·망상적혈구/감별 % 읽기·안내문·프롬프트·다음 검진일 규칙 (60항목)
     node tests/checkup_meta_test.mjs         # 05 옛 5줄 정리 규칙 · 검사지 머리말 날짜(플러스벳 회색 띠) 해석 (31항목)

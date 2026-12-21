@@ -166,7 +166,9 @@ def main():
             txt_print = "\n".join(p.get_text() for p in doc)
             # v20261220-5 — 종합 소견 글이 비면 인쇄에서 빈 종합 소견 칸을 숨긴다.
             # 그래서 04 혈액검사 표 + '이상 소견 · 보호자 안내'가 한 쪽(2쪽)에 들어간다
-            check("인쇄 쪽수 (A4 2쪽 — 빈 종합소견 숨김 · 보호자 안내문 포함)", doc.page_count, 2)
+            # 20261221-1 — 검진 결과안내서 뒤에 보호자 안내서 부록(자동=강아지 5쪽)이 이어 붙는다
+            appx = page.evaluate("() => document.querySelectorAll('#appendixPages .page.appx-page').length")
+            check("인쇄 쪽수 (본문 A4 2쪽 + 보호자 안내서 부록 %d쪽)" % appx, doc.page_count - appx, 2)
             check_true("인쇄 — 빈 종합 소견 칸 없음", "종합 소견" not in txt_print,
                        txt_print[:120].replace("\n", " | "))
             check_true("인쇄 — 혈액검사 표·보호자 안내문은 그대로",
@@ -182,7 +184,7 @@ def main():
             pdf2 = os.path.join(SHOTS, "checkup_inline_print_note_off.pdf")
             page.pdf(path=pdf2, format="A4", print_background=True)
             doc2 = fitz.open(pdf2)
-            check("안내문 숨기면 A4 2쪽", doc2.page_count, 2)
+            check("안내문 숨기면 본문 A4 2쪽", doc2.page_count - appx, 2)
             doc2.close()
             page.emulate_media(media="screen")
             page.wait_for_timeout(300)

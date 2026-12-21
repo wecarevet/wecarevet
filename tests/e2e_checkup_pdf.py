@@ -367,7 +367,9 @@ def run(playwright, mobile=False):
     check_true("04 전체 빔 인쇄 — 05 다음 일정·서명은 그대로",
                "05" in txt_emp and "다음 내원 일정" in txt_emp and "수의사" in txt_emp,
                txt_emp[:160].replace("\n", " | "))
-    check_true("04 전체 빔 인쇄 — 빈 04 쪽 때문에 쪽수가 늘지 않음 (%d쪽)" % n_emp, n_emp <= 2, str(n_emp))
+    n_appx = page.evaluate("() => document.querySelectorAll('#appendixPages .page.appx-page').length")
+    check_true("04 전체 빔 인쇄 — 빈 04 쪽 때문에 쪽수가 늘지 않음 (본문 %d쪽 + 부록 %d쪽)" % (n_emp - n_appx, n_appx),
+               n_emp - n_appx <= 2, str(n_emp))
 
     # beforeprint(인쇄 준비)을 지나도 편집 화면은 그대로 — 빈 종합소견 숨김은 인쇄(@media print)에서만
     page.evaluate("() => window.dispatchEvent(new Event('beforeprint'))")
