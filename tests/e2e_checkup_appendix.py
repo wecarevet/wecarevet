@@ -13,6 +13,8 @@
  6) 지면 넘침 0 · 빈 쪽 0 · 쪽번호 연속 · Contact 정보 일치
  7) appentixMode 저장 — 자동저장(localStorage) · JSON 내보내기/불러오기 · 임시저장 불러오기 · 새로 작성
  8) PDF 와 각 쪽 렌더 이미지는 tests/shots/appendix/ 에 저장된다.
+ 9) BCS 선택(체중 카드 드롭다운 1~9) · 04 소견 정규식 보조 인식 · 강아지/고양이
+    BCS 카드·체크표·체중관리 박스 강조 · 저장/복원/초기화 · BCS PDF 렌더
 """
 import json
 import os
@@ -99,6 +101,52 @@ def page_numbers(page):
 
 def appx_text(page):
     return page.evaluate("""() => document.getElementById('appendixPages').textContent""")
+
+
+def bcs_state(page):
+    return page.evaluate("""() => {
+        const sel = document.querySelector('[data-k="bcs"]');
+        const mineCard = document.querySelector('#appendixPages .bcs-card.mine');
+        const badge = mineCard ? mineCard.querySelector('.bcs-mine-badge') : null;
+        const rowEls = Array.from(document.querySelectorAll('#appendixPages .bcs-table tbody tr'));
+        const rowIdx = rowEls.findIndex(t => t.classList.contains('bcs-mine'));
+        const rtMine = Array.from(document.querySelectorAll('#appendixPages .rt-card.mine'));
+        const cardEl = document.getElementById('wtCard');
+        const pill = document.getElementById('bcsPrint');
+        return {
+            value: sel ? sel.value : null,
+            tag: sel ? sel.tagName : null,
+            inWeight: !!(sel && sel.closest('.m') && sel.closest('.m').querySelector('[data-k="wt"]')),
+            wide: !!(sel && sel.closest('.m') && sel.closest('.m').classList.contains('m-wide')),
+            metrics: document.querySelectorAll('.metrics .m').length,
+            oldText: !!document.querySelector('.metrics input[type="text"][data-k="bcs"]'),
+            opts: sel ? Array.from(sel.options).map(o => [o.value, o.textContent.trim()]) : [],
+            cards: document.querySelectorAll('#appendixPages .bcs-card.mine').length,
+            cardName: mineCard ? mineCard.querySelector('.bcs-name').textContent.trim() : '',
+            badge: badge ? badge.textContent.trim() : '',
+            badgeDisplay: badge ? getComputedStyle(badge).display : 'none',
+            row: rowIdx,
+            rowRes: rowIdx >= 0 ? rowEls[rowIdx].querySelector('.res').textContent.trim() : '',
+            rt: rtMine.map(c => c.classList.contains('lose') ? 'lose' : (c.classList.contains('gain') ? 'gain' : '?')),
+            rtBadge: rtMine.length ? rtMine[0].querySelector('.rt-rec-badge').textContent.trim() : '',
+            rtBadgeDisplay: rtMine.length ? getComputedStyle(rtMine[0].querySelector('.rt-rec-badge')).display : 'none',
+            has: !!(cardEl && cardEl.classList.contains('has-bcs')),
+            pill: pill ? pill.textContent : '',
+            pillDisplay: pill ? getComputedStyle(pill).display : 'none',
+            resolved: window.__wcAppendix.bcs(),
+            pages: window.__wcAppendix.count(),
+            appendix: window.__wcAppendix.resolved()
+        };
+    }""")
+
+
+def set_op(page, text, wait=420):
+    page.evaluate("""(txt) => {
+        const op = document.querySelector('[data-k="op"]');
+        op.innerText = txt;
+        op.dispatchEvent(new Event('input', {bubbles: true}));
+    }""", text)
+    page.wait_for_timeout(wait)
 
 
 def print_pdf(page, tag):
@@ -451,6 +499,220 @@ def main():
             st_reset = appx_state(page)
             check("새로 작성 — appendixMode auto · 강아지 5장 복귀", [st_reset["mode"], st_reset["sel"], st_reset["resolved"], st_reset["count"]], ["auto", "auto", "dog", 5])
             check("새로 작성 — 자동저장도 auto", page.evaluate("() => JSON.parse(localStorage.getItem('wecare-checkup-editor-v1') || '{}').appendixMode"), "auto")
+
+            # ---------- G. BCS 선택 · 소견 파싱 · 부록 강조 ----------
+            g0 = bcs_state(page)
+            check("BCS 컨트롤 — 체중 카드 안 SELECT (data-k=bcs)", [g0["tag"], g0["inWeight"], g0["wide"], g0["oldText"]], ["SELECT", True, True, False])
+            check("BCS 옵션 — 미선택 + 1/9~9/9 10개", [len(g0["opts"]), g0["opts"][0], g0["opts"][1], g0["opts"][-1]],
+                  [10, ["", "미선택"], ["1", "1/9 (매우 마름)"], ["9", "9/9 (고도 비만)"]])
+            check("BCS 옵션 값 — 1..9", [o[0] for o in g0["opts"][1:]], [str(i) for i in range(1, 10)])
+            check("지표 카드 — 체중(2칸)+체온+심박+호흡+혈압 5개 (기존 비만도 카드 통합)", g0["metrics"], 5)
+
+            # 강아지 BCS 7/9 — 과체중 단계
+            set_breed(page, "말티즈")
+            page.select_option('[data-k="bcs"]', "7")
+            page.wait_for_timeout(120)
+            s7 = bcs_state(page)
+            check("BCS 7/9 강아지 — 과체중 카드 강조 · 우리 아이 (BCS 7/9) 배지",
+                  [s7["cards"], s7["cardName"], s7["badge"], s7["badgeDisplay"]],
+                  [1, "과체중", "우리 아이 (BCS 7/9)", "inline-flex"])
+            check("BCS 7/9 — 갈비뼈 체크표 4행 강조", [s7["row"], s7["rowRes"]], [3, "살이 쪘어요 (BCS 6–7)"])
+            check("BCS 7/9 — 체중관리 '살을 빼야 할 때 · 추천 관리' 강조", [s7["rt"], s7["rtBadge"], s7["rtBadgeDisplay"]],
+                  [["lose"], "추천 관리", "flex"])
+            check("BCS 7/9 — 인쇄용 BCS 7/9 · 화면에서는 숨김", [s7["has"], s7["pill"], s7["pillDisplay"]], [True, "BCS 7/9", "none"])
+
+            # 1~9 전체 매핑
+            EXPECT_BCS = {
+                "1": (0, "너무 마름", 0, "너무 말랐어요 (BCS 1–2)", ["gain"]),
+                "2": (0, "너무 마름", 0, "너무 말랐어요 (BCS 1–2)", ["gain"]),
+                "3": (1, "마른 편", 1, "마른 편 (BCS 3)", ["gain"]),
+                "4": (2, "이상적", 2, "딱 좋아요 (BCS 4–5)", []),
+                "5": (2, "이상적", 2, "딱 좋아요 (BCS 4–5)", []),
+                "6": (3, "과체중", 3, "살이 쪘어요 (BCS 6–7)", ["lose"]),
+                "7": (3, "과체중", 3, "살이 쪘어요 (BCS 6–7)", ["lose"]),
+                "8": (4, "비만", 4, "많이 쪘어요 (BCS 8–9)", ["lose"]),
+                "9": (4, "비만", 4, "많이 쪘어요 (BCS 8–9)", ["lose"]),
+            }
+            bad_map = []
+            for v, (ci, name, ri, rowres, rt) in EXPECT_BCS.items():
+                page.select_option('[data-k="bcs"]', v)
+                page.wait_for_timeout(40)
+                st = bcs_state(page)
+                card_idx = page.evaluate("() => Array.from(document.querySelectorAll('#appendixPages .bcs-card')).findIndex(c => c.classList.contains('mine'))")
+                if not (st["cards"] == 1 and card_idx == ci and st["cardName"] == name and st["badge"] == "우리 아이 (BCS %s/9)" % v
+                        and st["row"] == ri and st["rowRes"] == rowres and st["rt"] == rt
+                        and st["has"] is True and st["pill"] == "BCS %s/9" % v):
+                    bad_map.append(v + ":" + json.dumps([card_idx, st["cardName"], st["badge"], st["row"], st["rowRes"], st["rt"], st["pill"]], ensure_ascii=False))
+            check("BCS 1~9 전체 매핑 — 실루엣 카드·체크표·체중관리·인쇄값", bad_map, [])
+
+            page.select_option('[data-k="bcs"]', "")
+            page.wait_for_timeout(80)
+            sn = bcs_state(page)
+            check("BCS 미선택 — 강조 0 · 배지·인쇄값 숨김", [sn["cards"], sn["row"], sn["rt"], sn["has"], sn["pill"], sn["badgeDisplay"], sn["rtBadgeDisplay"]],
+                  [0, -1, [], False, "", "none", "none"])
+
+            # 소견 정규식 파싱 (단위)
+            parsed = page.evaluate("""() => [
+                ['BCS 7/9', 7], ['BCS 6', 6], ['비만도 7/9', 7], ['BCS 3점', 3], ['BCS: 8 / 9', 8], ['bcs 2', 2],
+                ['BCS 9/9로 비만 경향', 9], ['BCS 7/9, 이전 BCS 3/9', 7],
+                ['BCS 4–5 범위만', 0], ['BCS 10/9', 0], ['BCS 1~2', 0], ['BCS 언급 없음', 0]
+            ].map(r => [r[0], window.__wcAppendix.parseBcs(r[0]), r[1]])""")
+            check("BCS 소견 정규식 — BCS 7/9·BCS 6·비만도 7/9 인식, 범위(4–5)·10/9 제외",
+                  [x[0] for x in parsed if x[1] != x[2]], [])
+
+            # 04 종합소견에 적힌 BCS 보조 인식
+            set_op(page, "전반적으로 양호하며 BCS 7/9로 과체중 경향을 보입니다.")
+            so = bcs_state(page)
+            check("04 소견 'BCS 7/9' — 과체중 카드 보조 강조", [so["resolved"], so["cardName"], so["badge"], so["rt"]],
+                  [{"value": 7, "source": "op"}, "과체중", "우리 아이 (BCS 7/9)", ["lose"]])
+            check("소견만 인식 — 드롭다운 미선택이면 인쇄 체중카드 배지는 숨김", [so["value"], so["has"], so["pill"]], ["", False, ""])
+            set_op(page, "소견란에는 비만도 3/9 로 기재합니다.")
+            check("04 소견 '비만도 3/9' — 마른 편 강조", [bcs_state(page)["cardName"], bcs_state(page)["rt"]], ["마른 편", ["gain"]])
+            set_op(page, "체중은 BCS 4–5 범위 안에서 유지 중입니다.")
+            sd0 = bcs_state(page)
+            check("04 소견 'BCS 4–5' 범위는 단일 점수로 오인식하지 않음", [sd0["resolved"]["value"], sd0["cards"]], [0, 0])
+
+            # 드롭다운 선택값이 소견보다 우선
+            set_op(page, "소견에는 BCS 7/9 로 적혀 있음")
+            page.select_option('[data-k="bcs"]', "3")
+            page.wait_for_timeout(80)
+            sp = bcs_state(page)
+            check("드롭다운 우선 — 소견 BCS 7/9 보다 선택한 3/9", [sp["resolved"], sp["cardName"], sp["badge"], sp["row"], sp["rt"]],
+                  [{"value": 3, "source": "select"}, "마른 편", "우리 아이 (BCS 3/9)", 1, ["gain"]])
+            set_op(page, "")
+            page.select_option('[data-k="bcs"]', "")
+            page.wait_for_timeout(80)
+
+            # 고양이 BCS 3/9
+            set_breed(page, "코리안숏헤어")
+            page.select_option('[data-k="bcs"]', "3")
+            page.wait_for_timeout(120)
+            c3 = bcs_state(page)
+            check("고양이 BCS 3/9 — 4장 · 마른 편 · 우리 아이 (BCS 3/9)",
+                  [c3["appendix"], c3["pages"], c3["cards"], c3["cardName"], c3["badge"], c3["badgeDisplay"]],
+                  ["cat", 4, 1, "마른 편", "우리 아이 (BCS 3/9)", "inline-flex"])
+            check("고양이 BCS 3/9 — 체크표 2행 · '살을 찌워야 할 때 · 추천 관리'", [c3["row"], c3["rowRes"], c3["rt"], c3["rtBadge"], c3["rtBadgeDisplay"]],
+                  [1, "마른 편 (BCS 3)", ["gain"], "추천 관리", "flex"])
+
+            # 배지·강조 레이아웃 — 카드 안에 들어가고 이름과 겹치지 않는지
+            page.click("#appendixToggle"); page.wait_for_timeout(400)
+            fit = page.evaluate("""() => {
+                const c = document.querySelector('#appendixPages .bcs-card.mine');
+                const b = c.querySelector('.bcs-mine-badge');
+                const n = c.querySelector('.bcs-name');
+                const cr = c.getBoundingClientRect(), br = b.getBoundingClientRect(), nr = n.getBoundingClientRect();
+                const tr = document.querySelector('#appendixPages .bcs-table tr.bcs-mine');
+                const tick = tr.querySelector('td.tick span');
+                const after = getComputedStyle(tick, '::after').content;
+                return {
+                    inside: br.left >= cr.left - 1 && br.right <= cr.right + 1 && br.top >= cr.top - 1 && br.bottom <= cr.bottom + 1,
+                    noOverlap: br.bottom <= nr.top + 1,
+                    tick: after.indexOf('✓') >= 0
+                };
+            }""")
+            check("BCS 배지 — 카드 안 · 이름과 안 겹침 · 체크표 ✓ 표시", [fit["inside"], fit["noOverlap"], fit["tick"]], [True, True, True])
+            page.evaluate("() => document.querySelector('#appendixPages .sp-cat[data-appx-page=\"bcs-1\"]').scrollIntoView()")
+            page.wait_for_timeout(250)
+            page.screenshot(path=os.path.join(SHOTS, "bcs_screen_cat3.png"))
+            page.click("#appendixToggle"); page.wait_for_timeout(350)
+
+            # 저장 · 복원 — localStorage / JSON / 임시저장 / 초기화
+            set_breed(page, "말티즈")
+            page.fill('[data-k="wt"]', "5.4")
+            page.select_option('[data-k="bcs"]', "7")
+            page.wait_for_timeout(500)
+            check("자동저장 — fields.bcs '7'", page.evaluate("() => JSON.parse(localStorage.getItem('wecare-checkup-editor-v1') || '{}').fields.bcs"), "7")
+            page.click("#btnMore"); page.wait_for_timeout(200)
+            with page.expect_download() as dl:
+                page.click("#btnSaveFile")
+            jpath = os.path.join(SHOTS, "checkup_bcs_roundtrip.json")
+            dl.value.save_as(jpath)
+            payload_b = json.load(open(jpath, encoding="utf-8"))
+            check("JSON 내보내기 — fields.bcs '7'", payload_b.get("fields", {}).get("bcs"), "7")
+            page.keyboard.press("Escape"); page.wait_for_timeout(200)
+            page.select_option('[data-k="bcs"]', "2")
+            page.wait_for_timeout(80)
+            check("JSON 불러오기 전 — 2/9 너무 마름", bcs_state(page)["cardName"], "너무 마름")
+            page.set_input_files("#jsonInput", jpath)
+            page.wait_for_timeout(700)
+            jr = bcs_state(page)
+            check("JSON 불러오기 — bcs '7' 복원 · 과체중 강조", [jr["value"], jr["cardName"], jr["badge"]], ["7", "과체중", "우리 아이 (BCS 7/9)"])
+
+            page.fill('[data-k="pt_name"]', "BCS임시")
+            page.select_option('[data-k="bcs"]', "8")
+            page.wait_for_timeout(500)
+            page.click("#btnTempSave"); page.wait_for_timeout(900)
+            page.select_option('[data-k="bcs"]', "1"); page.wait_for_timeout(80)
+            check("임시저장 뒤 드롭다운 변경 — 1/9", bcs_state(page)["cardName"], "너무 마름")
+            page.click("#btnTempList")
+            page.wait_for_selector("#tmpList .arc-row", timeout=8000)
+            page.wait_for_timeout(500)
+            rowb = page.locator("#tmpList .arc-row", has_text="BCS임시").first
+            check("임시저장 목록 — 'BCS임시' 행 있음", rowb.count(), 1)
+            rowb.locator('button[data-act="load"]').click()
+            page.wait_for_timeout(900)
+            tr_ = bcs_state(page)
+            check("임시저장 불러오기 — bcs '8' 복원 · 비만 강조", [tr_["value"], tr_["cardName"], tr_["badge"]], ["8", "비만", "우리 아이 (BCS 8/9)"])
+
+            page.click("#btnMore"); page.wait_for_timeout(200)
+            page.click("#btnReset"); page.wait_for_timeout(900)
+            rs = bcs_state(page)
+            check("초기화 — bcs '' · 강조 0 · 자동저장도 빈 값",
+                  [rs["value"], rs["cards"], rs["row"], rs["rt"], rs["has"], rs["pill"],
+                   page.evaluate("() => JSON.parse(localStorage.getItem('wecare-checkup-editor-v1') || '{}').fields.bcs")],
+                  ["", 0, -1, [], False, "", ""])
+
+            # BCS PDF — 강아지 7/9 · 고양이 3/9 · 미선택
+            page.fill('[data-k="pt_name"]', "몽치")
+            page.fill('[data-k="wt"]', "5.4")
+            set_breed(page, "말티즈")
+            page.select_option('[data-k="bcs"]', "7")
+            page.wait_for_timeout(400)
+            pdf_bd, pages_bd, n_bd, over_bd = print_pdf(page, "bcs_dog7")
+            bd_txt = "\n".join(pages_bd)
+            print("저장:", pdf_bd, "(%d쪽)" % n_bd)
+            check("BCS 강아지 7/9 PDF — 7쪽 · 넘침 0 · 빈 쪽 0", [n_bd, over_bd, all(len(x.strip()) > 150 for x in pages_bd)], [7, [], True])
+            check("BCS 강아지 7/9 PDF — 1쪽 체중카드에 BCS 7/9 (선택 옵션 글자는 미포함)",
+                  ["BCS 7/9" in pages_bd[0], "1/9 (매우 마름)" in pages_bd[0], "미선택" in pages_bd[0]], [True, False, False])
+            bd_compact = re.sub(r"\s+", "", pages_bd[2])
+            check("BCS 강아지 7/9 PDF — 3쪽 과체중 카드 우리 아이 (BCS 7/9) · 추천 관리",
+                  ["우리아이(BCS7/9)" in bd_compact, pages_bd[2].count("추천 관리") == 1, "과체중" in pages_bd[2], "살을 빼야 할 때" in pages_bd[2]],
+                  [True, True, True, True])
+            check("BCS 강아지 7/9 PDF — 쪽번호 연속", page_numbers(page), ["%d / 7" % i for i in range(1, 8)])
+
+            set_breed(page, "코리안숏헤어")
+            page.select_option('[data-k="bcs"]', "3")
+            page.wait_for_timeout(400)
+            pdf_bc, pages_bc, n_bc, over_bc = print_pdf(page, "bcs_cat3")
+            print("저장:", pdf_bc, "(%d쪽)" % n_bc)
+            check("BCS 고양이 3/9 PDF — 6쪽 · 넘침 0 · 빈 쪽 0", [n_bc, over_bc, all(len(x.strip()) > 150 for x in pages_bc)], [6, [], True])
+            bc_compact = re.sub(r"\s+", "", pages_bc[2])
+            check("BCS 고양이 3/9 PDF — 1쪽 BCS 3/9 · 3쪽 마른 편 우리 아이 (BCS 3/9) · 추천 관리",
+                  ["BCS 3/9" in pages_bc[0], "우리아이(BCS3/9)" in bc_compact, pages_bc[2].count("추천 관리") == 1, "마른 편" in pages_bc[2]],
+                  [True, True, True, True])
+            check("BCS 고양이 3/9 PDF — 쪽번호 연속", page_numbers(page), ["%d / 6" % i for i in range(1, 7)])
+
+            set_breed(page, "말티즈")
+            page.select_option('[data-k="bcs"]', "")
+            page.wait_for_timeout(400)
+            pdf_bn, pages_bn, n_bn, over_bn = print_pdf(page, "bcs_none")
+            bn_appx = "\n".join(pages_bn[2:])
+            check("BCS 미선택 PDF — 본문에 BCS X/9 없음 · 부록 강조 없음",
+                  [n_bn, over_bn, re.findall(r"BCS [1-9]/9", pages_bn[0]), "우리 아이 (BCS" in bn_appx, "추천 관리" in bn_appx],
+                  [7, [], [], False, False])
+
+            # 화면 스크린샷 — 체중 카드 + 부록(강아지 BCS 7/9)
+            page.fill('[data-k="wt"]', "5.4")
+            page.select_option('[data-k="bcs"]', "7")
+            page.wait_for_timeout(300)
+            page.evaluate("() => window.scrollTo(0, 0)")
+            page.screenshot(path=os.path.join(SHOTS, "bcs_screen_weightcard.png"))
+            page.click("#appendixToggle"); page.wait_for_timeout(400)
+            page.evaluate("() => document.querySelector('#appendixPages .sp-dog[data-appx-page=\"bcs-1\"]').scrollIntoView()")
+            page.wait_for_timeout(250)
+            page.screenshot(path=os.path.join(SHOTS, "bcs_screen_dog7.png"))
+            page.click("#appendixToggle"); page.wait_for_timeout(300)
+            page.evaluate("() => window.scrollTo(0, 0)")
 
             real_errors = [e for e in errors if "favicon" not in e.lower() and "Failed to load resource" not in e]
             check("콘솔 오류 없음", real_errors[:3], [])

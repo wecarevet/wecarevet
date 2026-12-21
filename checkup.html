@@ -14,7 +14,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261221-1';
+window.CHECKUP_BUILD_VERSION = '20261221-2';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -201,6 +201,16 @@ html,body{margin:0;padding:0;background:#e9edf3;color:var(--ink);
   line-height:8.8mm;height:8.8mm;padding:0;outline:none}
 .m-v input:focus{border-bottom-color:var(--navy-3);background:#f7fbff}
 .m-ref{font-size:7pt;font-weight:500;color:#8b9bb0;line-height:1.4;height:6.6mm;margin-top:1.4mm}
+.m.m-wide{grid-column:span 2}
+/* 체중 카드 안 BCS 선택 (화면에서는 드롭다운, 인쇄에서는 선택값만 BCS X/9 로) */
+.bcs-row{display:flex;align-items:center;gap:2mm;margin-top:2.2mm;padding-top:2mm;border-top:1px dashed var(--line)}
+.bcs-l{font-size:8.4pt;font-weight:800;color:var(--navy);white-space:nowrap;line-height:1.2}
+.bcs-l i{font-style:normal;font-size:6.8pt;font-weight:600;color:#93a5bb;margin-left:1mm}
+.bcs-sel{flex:1;min-width:0;border:1px solid #c6d6e7;border-radius:1.6mm;background:#fff;color:var(--navy);
+  font:inherit;font-size:8.3pt;font-weight:700;padding:1.3mm 2mm;outline:none;cursor:pointer}
+.bcs-sel:focus{border-color:var(--navy-3);box-shadow:0 0 0 2px rgba(47,116,192,.14)}
+.bcs-sel.empty{color:#8d9db2;font-weight:600}
+.bcs-print{display:none}
 .chips{display:flex;gap:1.4mm}
 .chip{position:relative;flex:1;cursor:pointer;user-select:none}
 .chip input{position:absolute;opacity:0;width:1px;height:1px}
@@ -732,6 +742,12 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   .vbody{overflow:hidden}
   /* 수치를 비워 둔 카드(심박·호흡 등)는 빈 수치줄과 단위만 남기지 않는다 — 판정 칩만 깔끔하게 */
   .m.blank-v .m-v,.m.blank-v .m-u{display:none!important}
+  /* 체중 카드의 BCS — 선택했을 때만 BCS X/9 를 깔끔하게 인쇄하고, 미선택이면 행 자체를 숨긴다 */
+  .bcs-row{display:none!important}
+  .m.has-bcs .bcs-row{display:flex!important;align-items:center;gap:1.6mm;margin-top:1.8mm;padding-top:1.6mm;border-top:1px dashed var(--line)}
+  .m.has-bcs .bcs-row .bcs-l,.m.has-bcs .bcs-row .bcs-sel{display:none!important}
+  .m.has-bcs .bcs-row .bcs-print{display:inline-flex;align-items:center;font-size:8.4pt;font-weight:800;color:var(--navy);
+    background:var(--sky);border:1px solid var(--sky-2);border-radius:99px;padding:.9mm 2.8mm;line-height:1.2;letter-spacing:.01em}
   /* 04 종합 소견 — 글이 비어 있으면 인쇄에서 머리말·빈 칸을 숨긴다 (편집 화면에서는 그대로 입력) */
   #doc.op-empty #blkAssess > .sec,
   #doc.op-empty #blkAssess > .ruled{display:none!important}
@@ -912,6 +928,17 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 .bcs-card.tone-red{--tone:#b23a2b;--tone-bg:#fdf2ef;--tone-tx:#8e2c20}
 .bcs-card.tone-amber{--tone:#b17b2b;--tone-bg:#fff7e8;--tone-tx:#855a16}
 .bcs-card.tone-green{--tone:#1c7a5c;--tone-bg:#eef8f3;--tone-tx:#14614a}
+.bcs-card.mine{border-color:var(--navy-3);background:linear-gradient(180deg,#eaf5ff,#fff);
+  box-shadow:inset 0 0 0 1.3px var(--navy-3),0 4px 12px rgba(16,51,94,.16)}
+.bcs-mine-badge{display:none;margin:0 auto .9mm;align-items:center;justify-content:center;background:var(--navy);color:#fff;
+  font-size:5.9pt;font-weight:800;border-radius:99px;padding:.55mm 1.9mm;letter-spacing:.01em;line-height:1.3;white-space:nowrap;
+  box-shadow:0 2px 6px rgba(16,51,94,.25)}
+.bcs-card.mine .bcs-mine-badge{display:inline-flex}
+.bcs-table tr.bcs-mine td{background:#e8f3fe!important;color:var(--navy);font-weight:600}
+.bcs-table tr.bcs-mine td.res{color:var(--navy);font-weight:800}
+.bcs-table tr.bcs-mine td.tick span{position:relative;background:var(--navy);border-color:var(--navy)}
+.bcs-table tr.bcs-mine td.tick span::after{content:"✓";position:absolute;left:0;top:0;right:0;bottom:0;display:flex;align-items:center;
+  justify-content:center;color:#fff;font-size:6.2pt;font-weight:800;line-height:1}
 .bcs-top{padding:2.6mm 1.6mm 0;text-align:center}
 .bcs-name{font-size:9pt;font-weight:800;color:var(--navy)}
 .bcs-meta{display:flex;justify-content:center;gap:1mm;flex-wrap:wrap;margin-top:.9mm}
@@ -948,6 +975,11 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 .rt-card{border:1px solid var(--line);border-radius:2.4mm;padding:2.6mm 3.2mm 2.4mm;background:#fff}
 .rt-card.lose{border-color:#e9d2c4;background:linear-gradient(180deg,#fffaf7,#fff)}
 .rt-card.gain{border-color:#c9dcee;background:linear-gradient(180deg,#f7fbff,#fff)}
+.rt-card.mine{border-color:var(--navy-3);background:linear-gradient(180deg,#eaf5ff,#fff);
+  box-shadow:inset 0 0 0 1.2px var(--navy-3),0 4px 12px rgba(16,51,94,.14)}
+.rt-rec-badge{display:none;margin-left:1.4mm;align-items:center;background:var(--navy);color:#fff;font-size:5.9pt;font-weight:800;
+  border-radius:99px;padding:.5mm 1.8mm;line-height:1.3;white-space:nowrap}
+.rt-card.mine .rt-rec-badge{display:inline-flex}
 .rt-head{display:flex;align-items:center;gap:1.8mm;margin-bottom:1.6mm}
 .rt-head b{font-size:8.8pt;color:var(--navy)}
 .rt-tag{margin-left:auto;font-size:6.2pt;font-weight:700;border-radius:99px;padding:.5mm 1.8mm;background:var(--sky);color:var(--navy)}
@@ -1154,6 +1186,8 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 .appx-bcs .rt-tag{font-size:6.6pt}
 .appx-bcs .rt-card li{font-size:7.35pt;line-height:1.52;margin-bottom:1.6mm;padding-left:3.2mm}
 .appx-bcs .rt-card li::before{width:1.25mm;height:1.25mm;top:1.5mm}
+.appx-bcs .bcs-mine-badge{font-size:6.25pt;padding:.55mm 2.1mm}
+.appx-bcs .rt-rec-badge{font-size:6.25pt;padding:.55mm 2mm}
 
 /* 견종 카드 — 살짝 여유 */
 .appx-breed .breed-grid{gap:2.8mm}
@@ -1455,7 +1489,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><span id="cloudBarText">☁️ 클라우드 미연결</span></button>
-    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261221-1</span></div>
+    <span class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261221-2</span></div>
 </div>
 
 <div class="appx-bar screen-only no-print" id="appendixBar">
@@ -1707,7 +1741,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       </div>
 
       <div class="metrics">
-        <div class="m">
+        <div class="m m-wide" id="wtCard">
           <div class="m-top"><span class="m-l">체중</span><span class="m-u">kg</span></div>
           <div class="m-v"><input type="text" data-k="wt"></div>
           <div class="m-ref">참고 · 품종·체형 기준 (BCS 4–5/9)</div>
@@ -1715,6 +1749,22 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
             <label class="chip n"><input type="checkbox" data-chip="0"><span>정상</span></label>
             <label class="chip w"><input type="checkbox" data-chip="1"><span>주의</span></label>
             <label class="chip b"><input type="checkbox" data-chip="2"><span>이상</span></label>
+          </div>
+          <div class="bcs-row">
+            <label class="bcs-l" for="bcsSel">BCS<i>비만도</i></label>
+            <select class="bcs-sel" id="bcsSel" data-k="bcs" aria-label="BCS 비만도 점수 (1~9)">
+              <option value="">미선택</option>
+              <option value="1">1/9 (매우 마름)</option>
+              <option value="2">2/9 (마름)</option>
+              <option value="3">3/9 (약간 마름)</option>
+              <option value="4">4/9 (이상적)</option>
+              <option value="5">5/9 (이상적)</option>
+              <option value="6">6/9 (통통함)</option>
+              <option value="7">7/9 (과체중)</option>
+              <option value="8">8/9 (비만)</option>
+              <option value="9">9/9 (고도 비만)</option>
+            </select>
+            <span class="bcs-print" id="bcsPrint"></span>
           </div>
         </div>
         <div class="m">
@@ -1755,16 +1805,6 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
             <label class="chip n"><input type="checkbox" data-chip="0"><span>정상</span></label>
             <label class="chip w"><input type="checkbox" data-chip="1"><span>주의</span></label>
             <label class="chip b"><input type="checkbox" data-chip="2"><span>이상</span></label>
-          </div>
-        </div>
-        <div class="m">
-          <div class="m-top"><span class="m-l">비만도<i>BCS</i></span><span class="m-u">/ 9</span></div>
-          <div class="m-v"><input type="text" data-k="bcs"></div>
-          <div class="m-ref">참고 · 4–5 적정 · 6 이상 과체중</div>
-          <div class="chips" data-group="bcs" data-sel="">
-            <label class="chip n"><input type="checkbox" data-chip="0"><span>적정</span></label>
-            <label class="chip w"><input type="checkbox" data-chip="1"><span>과체중</span></label>
-            <label class="chip b"><input type="checkbox" data-chip="2"><span>저체중</span></label>
           </div>
         </div>
       </div>
@@ -2118,8 +2158,9 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     </div><div class="bcs-strip">
       <div class="bcs-card tone-red">
         <div class="bcs-top">
+          <span class="bcs-mine-badge"></span>
           <div class="bcs-name">너무 마름</div>
-          <div class="bcs-meta"><span class="bcs-bcs">BCS 1–3</span><span class="bcs-fat">체지방 5% 이하</span></div>
+          <div class="bcs-meta"><span class="bcs-bcs">BCS 1–2</span><span class="bcs-fat">체지방 5% 이하</span></div>
         </div>
         <div class="bcs-view"><svg viewBox="0 0 168 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M91,53 C90,68 91,76 93,86 C94,90 101,90 102,86 L104,54 Z" fill="#27578a"/><path d="M43,42 C37,58 39,74 45,84 L47,88 C48,91 55,91 56,88 L58,72 L62,88 C63,91 69,91 70,88 L72,46 Z" fill="#27578a"/><path d="M31,41 C20,35 14,25 12,13 C18,23 26,31 34,33 Z" fill="#245285"/><path d="M102,31 C86,30 62,31 44,33 C34,34 28,41 27,49 C26,44 30,50 36,52 C52,53 68,46 76,46 C86,46 96,56 102,58 C110,52 113,47 108,38 C106,34 104,32 102,31 Z"/><path d="M94,33 C102,27 112,21 121,23 L130,40 C124,48 114,52 104,52 Z"/><path d="M119,24 C110,27 106,37 109,47 C114,41 121,33 124,26 Z" fill="#245285"/><ellipse cx="129" cy="34" rx="13.2" ry="11.2"/><path d="M137,30 C147,30 157,34 158,39 C158,43 150,44 136,43 Z"/></g><g fill="none" stroke="#cfe3f8" stroke-width="1.7" opacity=".95" stroke-linecap="round"><path d="M70,40 C66,46 66,52 70,58"/><path d="M78,38 C74,45 74,52 78,59"/><path d="M86,37 C82,44 82,51 86,58"/></g><circle cx="42" cy="44" r="3.6" fill="#cfe3f8" opacity=".9"/><circle cx="156" cy="37" r="2.3" fill="#10335e"/><circle cx="133" cy="32" r="1.6" fill="#10335e"/></svg></div>
         <div class="bcs-topview"><svg viewBox="0 0 118 58" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M19,29 C11,29 5,25 2,16 C8,22 14,25 21,25 Z" fill="#245285"/><path d="M92,18 C86,13 82,12 76,12 C66,12 60,22 54,22 C48,22 42,12 32,12 C24,12 18,20 18,29 C18,38 24,46 32,46 C42,46 48,36 54,36 C60,36 66,46 76,46 C82,46 86,45 92,40 Z"/><circle cx="103" cy="29" r="8"/><path d="M94,22 L96,13 L101,21 Z M91,36 L95,45 L99,37 Z" fill="#245285"/></g><circle cx="109" cy="29" r="1.7" fill="#10335e"/></svg></div>
@@ -2131,8 +2172,9 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       </div>
       <div class="bcs-card tone-amber">
         <div class="bcs-top">
+          <span class="bcs-mine-badge"></span>
           <div class="bcs-name">마른 편</div>
-          <div class="bcs-meta"><span class="bcs-bcs">BCS 4</span><span class="bcs-fat">체지방 5–15%</span></div>
+          <div class="bcs-meta"><span class="bcs-bcs">BCS 3</span><span class="bcs-fat">체지방 5–15%</span></div>
         </div>
         <div class="bcs-view"><svg viewBox="0 0 168 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M91,55 C90,70 91,76 93,86 C94,90 101,90 102,86 L104,56 Z" fill="#27578a"/><path d="M43,44 C37,60 39,74 45,84 L47,88 C48,91 55,91 56,88 L58,72 L62,88 C63,91 69,91 70,88 L72,48 Z" fill="#27578a"/><path d="M31,42 C20,36 14,26 12,14 C18,24 26,32 34,34 Z" fill="#245285"/><path d="M102,32 C86,31 62,32 44,34 C34,35 28,42 27,50 C26,46 30,52 36,54 C52,55 68,50 76,50 C86,50 96,58 102,60 C110,54 113,48 108,39 C106,35 104,33 102,32 Z"/><path d="M94,34 C102,28 112,22 121,24 L130,41 C124,49 114,54 104,54 Z"/><path d="M119,25 C110,28 106,38 109,48 C114,42 121,34 124,27 Z" fill="#245285"/><ellipse cx="129" cy="35" rx="13.2" ry="11.2"/><path d="M137,31 C147,31 157,35 158,40 C158,44 150,45 136,44 Z"/></g><g fill="none" stroke="#cfe3f8" stroke-width="1.7" opacity=".6" stroke-linecap="round"><path d="M70,41 C66,47 66,53 70,59"/><path d="M78,39 C74,46 74,53 78,60"/><path d="M86,38 C82,45 82,52 86,59"/></g><circle cx="156" cy="38" r="2.3" fill="#10335e"/><circle cx="133" cy="33" r="1.6" fill="#10335e"/></svg></div>
         <div class="bcs-topview"><svg viewBox="0 0 118 58" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M19,29 C11,29 5,25 2,16 C8,22 14,25 21,25 Z" fill="#245285"/><path d="M92,18 C86,13 82,12 76,12 C66,12 60,18 54,18 C48,18 42,12 32,12 C24,12 18,20 18,29 C18,38 24,46 32,46 C42,46 48,40 54,40 C60,40 66,46 76,46 C82,46 86,45 92,40 Z"/><circle cx="103" cy="29" r="8"/><path d="M94,22 L96,13 L101,21 Z M91,36 L95,45 L99,37 Z" fill="#245285"/></g><circle cx="109" cy="29" r="1.7" fill="#10335e"/></svg></div>
@@ -2144,6 +2186,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       </div>
       <div class="bcs-card tone-green">
         <div class="bcs-top">
+          <span class="bcs-mine-badge"></span>
           <div class="bcs-name">이상적</div>
           <div class="bcs-meta"><span class="bcs-bcs">BCS 4–5</span><span class="bcs-fat">체지방 16–25%</span></div>
         </div>
@@ -2157,6 +2200,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       </div>
       <div class="bcs-card tone-amber">
         <div class="bcs-top">
+          <span class="bcs-mine-badge"></span>
           <div class="bcs-name">과체중</div>
           <div class="bcs-meta"><span class="bcs-bcs">BCS 6–7</span><span class="bcs-fat">체지방 26–35%</span></div>
         </div>
@@ -2170,6 +2214,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       </div>
       <div class="bcs-card tone-red">
         <div class="bcs-top">
+          <span class="bcs-mine-badge"></span>
           <div class="bcs-name">비만</div>
           <div class="bcs-meta"><span class="bcs-bcs">BCS 8–9</span><span class="bcs-fat">체지방 35% 이상</span></div>
         </div>
@@ -2180,7 +2225,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
           <p><span class="bcs-k">위에서</span>허리선이 거의 없거나 배가 등보다 넓고, 복부가 처져요.</p>
         </div>
         <div class="bcs-state">관절염·당뇨·심장병·마취 위험↑ — 병원과 함께 감량</div>
-      </div></div><div class="bcs-lower"><div class="chk-wrap"><div class="chk-title"><b>보호자 자가 체크</b><span>손으로 갈비뼈를 만졌을 때 느낌과 위에서 본 허리선에 표시해 보세요</span></div><table class="bcs-table"><thead><tr><th class="tick">체크</th><th>갈비뼈를 만졌을 때</th><th>위에서 본 허리선</th><th>체형 상태</th></tr></thead><tbody><tr class=""><td class="tick"><span></span></td><td>뼈가 툭 튀어나와 쉽게 만져짐</td><td>심하게 들어가 있음</td><td class="res">너무 말랐어요 (BCS 1–3)</td></tr><tr class=""><td class="tick"><span></span></td><td>살짝 만져도 뼈가 쉽게 느껴짐</td><td>들어가 있음</td><td class="res">마른 편 (BCS 4)</td></tr><tr class="ideal"><td class="tick"><span></span></td><td>살짝 눌러야 뼈가 느껴짐</td><td>뚜렷한 허리선</td><td class="res">딱 좋아요 (BCS 4–5)</td></tr><tr class=""><td class="tick"><span></span></td><td>꾹 눌러야 뼈가 겨우 느껴짐</td><td>허리선이 희미함</td><td class="res">살이 쪘어요 (BCS 6–7)</td></tr><tr class=""><td class="tick"><span></span></td><td>아무리 눌러도 뼈가 안 느껴짐</td><td>허리선이 거의 없음</td><td class="res">많이 쪘어요 (BCS 8–9)</td></tr></tbody></table></div><div class="bcs-note"><b>참고</b> BCS는 견종·체모에 따라 겉보기와 다를 수 있으니 손으로 만져 느끼는 촉감으로 판단하세요. 감량·증량은 천천히, 체중 변화가 2주 이상 이어지면 병원에 상담하세요.</div></div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">체중 관리 실천 루틴</span><span class="apx-sec-en">Weight Management</span><span class="apx-sec-rule"></span></div><div class="rt-grid"><div class="rt-card lose"><div class="rt-head"><span class="tri-down">▼</span><b>살을 빼야 할 때</b><span class="rt-tag">BCS 6–9</span></div><ul><li><b>갑자기 굶기지 마세요.</b> 목표 체중 기준 급여량을 병원에서 계산해 2~4주에 걸쳐 천천히 줄여요.</li><li><b>간식은 하루 열량의 10% 이내</b> — 당근·오이·콜리플라워 같은 저열량 채소로 바꿔요.</li><li><b>사람 음식·기름진 음식·식탁 간식은 금지</b>해요.</li><li><b>하루 30분 이상 산책</b> — 관절이 약하면 짧게 여러 번 나눠서, 수영도 좋아요.</li><li><b>2주에 한 번 체중 측정</b> · 목표는 주당 체중의 약 1% 내외 감량이에요.</li></ul></div><div class="rt-card gain"><div class="rt-head"><span class="tri-up">▲</span><b>살을 찌워야 할 때</b><span class="rt-tag">BCS 1–4</span></div><ul><li><b>먼저 병원에서 원인을 확인!</b> 소화기 질환·기생충·신장·갑상선·종양 등 아파서 마른 경우가 있어요.</li><li><b>하루 3~4번 소량씩 자주</b> 급여해요.</li><li><b>닭가슴살·삶은 달걀 같은 단백질</b>을 사료에 조금 더해요 (간식은 하루 열량 10% 이내).</li><li><b>급격히 늘리면 배탈</b>이 나므로 2주 단위로 조금씩 늘려요.</li><li><b>2주에 한 번 체중·체형을 기록</b>하고, 증가가 멈추면 병원과 상담해요.</li></ul></div></div>
+      </div></div><div class="bcs-lower"><div class="chk-wrap"><div class="chk-title"><b>보호자 자가 체크</b><span>손으로 갈비뼈를 만졌을 때 느낌과 위에서 본 허리선에 표시해 보세요</span></div><table class="bcs-table"><thead><tr><th class="tick">체크</th><th>갈비뼈를 만졌을 때</th><th>위에서 본 허리선</th><th>체형 상태</th></tr></thead><tbody><tr class=""><td class="tick"><span></span></td><td>뼈가 툭 튀어나와 쉽게 만져짐</td><td>심하게 들어가 있음</td><td class="res">너무 말랐어요 (BCS 1–2)</td></tr><tr class=""><td class="tick"><span></span></td><td>살짝 만져도 뼈가 쉽게 느껴짐</td><td>들어가 있음</td><td class="res">마른 편 (BCS 3)</td></tr><tr class="ideal"><td class="tick"><span></span></td><td>살짝 눌러야 뼈가 느껴짐</td><td>뚜렷한 허리선</td><td class="res">딱 좋아요 (BCS 4–5)</td></tr><tr class=""><td class="tick"><span></span></td><td>꾹 눌러야 뼈가 겨우 느껴짐</td><td>허리선이 희미함</td><td class="res">살이 쪘어요 (BCS 6–7)</td></tr><tr class=""><td class="tick"><span></span></td><td>아무리 눌러도 뼈가 안 느껴짐</td><td>허리선이 거의 없음</td><td class="res">많이 쪘어요 (BCS 8–9)</td></tr></tbody></table></div><div class="bcs-note"><b>참고</b> BCS는 견종·체모에 따라 겉보기와 다를 수 있으니 손으로 만져 느끼는 촉감으로 판단하세요. 감량·증량은 천천히, 체중 변화가 2주 이상 이어지면 병원에 상담하세요.</div></div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">체중 관리 실천 루틴</span><span class="apx-sec-en">Weight Management</span><span class="apx-sec-rule"></span></div><div class="rt-grid"><div class="rt-card lose"><div class="rt-head"><span class="tri-down">▼</span><b>살을 빼야 할 때</b><span class="rt-rec-badge">추천 관리</span><span class="rt-tag">BCS 6–9</span></div><ul><li><b>갑자기 굶기지 마세요.</b> 목표 체중 기준 급여량을 병원에서 계산해 2~4주에 걸쳐 천천히 줄여요.</li><li><b>간식은 하루 열량의 10% 이내</b> — 당근·오이·콜리플라워 같은 저열량 채소로 바꿔요.</li><li><b>사람 음식·기름진 음식·식탁 간식은 금지</b>해요.</li><li><b>하루 30분 이상 산책</b> — 관절이 약하면 짧게 여러 번 나눠서, 수영도 좋아요.</li><li><b>2주에 한 번 체중 측정</b> · 목표는 주당 체중의 약 1% 내외 감량이에요.</li></ul></div><div class="rt-card gain"><div class="rt-head"><span class="tri-up">▲</span><b>살을 찌워야 할 때</b><span class="rt-rec-badge">추천 관리</span><span class="rt-tag">BCS 1–3</span></div><ul><li><b>먼저 병원에서 원인을 확인!</b> 소화기 질환·기생충·신장·갑상선·종양 등 아파서 마른 경우가 있어요.</li><li><b>하루 3~4번 소량씩 자주</b> 급여해요.</li><li><b>닭가슴살·삶은 달걀 같은 단백질</b>을 사료에 조금 더해요 (간식은 하루 열량 10% 이내).</li><li><b>급격히 늘리면 배탈</b>이 나므로 2주 단위로 조금씩 늘려요.</li><li><b>2주에 한 번 체중·체형을 기록</b>하고, 증가가 멈추면 병원과 상담해요.</li></ul></div></div>
   </div>
   
     <div class="foot">
@@ -2492,8 +2537,9 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     </div><div class="bcs-strip">
       <div class="bcs-card tone-red">
         <div class="bcs-top">
+          <span class="bcs-mine-badge"></span>
           <div class="bcs-name">너무 마름</div>
-          <div class="bcs-meta"><span class="bcs-bcs">BCS 1–3</span><span class="bcs-fat">체지방 5% 이하</span></div>
+          <div class="bcs-meta"><span class="bcs-bcs">BCS 1–2</span><span class="bcs-fat">체지방 5% 이하</span></div>
         </div>
         <div class="bcs-view"><svg viewBox="0 0 172 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M94,53 C93,67 94,77 96,87 C97,90 102,90 103,87 L105,54 Z" fill="#27578a"/><path d="M85,55 C84,66 85,74 87,82 L89,88 C90,91 95,91 96,88 L98,56 Z" fill="#3b73a8"/><path d="M43,41 C37,57 39,73 45,83 L47,88 C48,91 54,91 55,88 L56,73 L60,88 C61,91 66,91 67,88 L70,45 Z" fill="#27578a"/><path d="M30,42 C16,43 6,29 5,9 C12,23 22,32 34,34 Z" fill="#245285"/><path d="M104,31 C88,29 62,30 44,33 C34,35 28,42 27,49 C26,44 30,50 36,52 C52,53 68,47 78,47 C90,47 98,56 104,58 C112,53 113,46 108,38 C106,34 105,32 104,31 Z"/><path d="M96,34 C104,28 114,22 123,24 L130,39 C124,46 114,51 106,52 Z"/><path d="M120,24 L121,11 L129,22 Z M131,22 L138,11 L140,24 Z" fill="#245285"/><path d="M122,23 L123,15 L127,22 Z" fill="#8fc0ea"/><ellipse cx="130" cy="33" rx="11.6" ry="9.8"/><path d="M136,30 C143,30 149,33 149,37 C149,41 142,42 135,41 Z"/></g><g fill="none" stroke="#cfe3f8" stroke-width="1.6" opacity=".95" stroke-linecap="round"><path d="M72,40 C68,46 68,52 72,58"/><path d="M80,38 C76,45 76,52 80,59"/><path d="M88,37 C84,44 84,51 88,58"/></g><circle cx="42" cy="44" r="3.2" fill="#cfe3f8" opacity=".9"/><circle cx="147.5" cy="35.5" r="1.7" fill="#10335e"/><circle cx="133" cy="31" r="1.4" fill="#10335e"/><g stroke="#cfe3f8" stroke-width="1" opacity=".8" stroke-linecap="round"><path d="M144,38 L158,36"/><path d="M144,39.5 L157,42"/></g></svg></div>
         <div class="bcs-topview"><svg viewBox="0 0 118 58" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M19,29 C9,29 3,24 2,14 C8,21 14,24 21,25 Z" fill="#245285"/><path d="M92,19 C86,14 82,13 76,13 C66,13 60,23 54,23 C48,23 42,13 32,13 C24,13 18,20 18,29 C18,38 24,45 32,45 C42,45 48,35 54,35 C60,35 66,45 76,45 C82,45 86,44 92,39 Z"/><circle cx="103" cy="29" r="7"/><path d="M95,20 L97,10 L101,20 Z M95,38 L98,48 L101,38 Z" fill="#245285"/></g><circle cx="109" cy="29" r="1.5" fill="#10335e"/></svg></div>
@@ -2505,8 +2551,9 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       </div>
       <div class="bcs-card tone-amber">
         <div class="bcs-top">
+          <span class="bcs-mine-badge"></span>
           <div class="bcs-name">마른 편</div>
-          <div class="bcs-meta"><span class="bcs-bcs">BCS 4</span><span class="bcs-fat">체지방 5–15%</span></div>
+          <div class="bcs-meta"><span class="bcs-bcs">BCS 3</span><span class="bcs-fat">체지방 5–15%</span></div>
         </div>
         <div class="bcs-view"><svg viewBox="0 0 172 96" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M94,55 C93,69 94,77 96,87 C97,90 102,90 103,87 L105,56 Z" fill="#27578a"/><path d="M85,57 C84,68 85,74 87,82 L89,88 C90,91 95,91 96,88 L98,58 Z" fill="#3b73a8"/><path d="M43,43 C37,59 39,73 45,83 L47,88 C48,91 54,91 55,88 L56,73 L60,88 C61,91 66,91 67,88 L70,47 Z" fill="#27578a"/><path d="M30,43 C16,44 6,30 5,10 C12,24 22,33 34,35 Z" fill="#245285"/><path d="M104,32 C88,30 62,31 44,34 C34,36 28,43 27,50 C26,46 30,52 36,54 C52,55 68,51 78,51 C90,51 98,58 104,60 C112,55 113,47 108,39 C106,35 105,33 104,32 Z"/><path d="M96,35 C104,29 114,23 123,25 L130,40 C124,47 114,53 106,54 Z"/><path d="M120,25 L121,12 L129,23 Z M131,23 L138,12 L140,25 Z" fill="#245285"/><path d="M122,24 L123,16 L127,23 Z" fill="#8fc0ea"/><ellipse cx="130" cy="34" rx="11.6" ry="9.8"/><path d="M136,31 C143,31 149,34 149,38 C149,42 142,43 135,42 Z"/></g><g fill="none" stroke="#cfe3f8" stroke-width="1.6" opacity=".55" stroke-linecap="round"><path d="M72,41 C68,47 68,53 72,59"/><path d="M80,39 C76,46 76,53 80,60"/><path d="M88,38 C84,45 84,52 88,59"/></g><circle cx="147.5" cy="36.5" r="1.7" fill="#10335e"/><circle cx="133" cy="32" r="1.4" fill="#10335e"/><g stroke="#cfe3f8" stroke-width="1" opacity=".8" stroke-linecap="round"><path d="M144,39 L158,37"/><path d="M144,40.5 L157,43"/></g></svg></div>
         <div class="bcs-topview"><svg viewBox="0 0 118 58" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g fill="#2f6299"><path d="M19,29 C9,29 3,24 2,14 C8,21 14,24 21,25 Z" fill="#245285"/><path d="M92,19 C86,14 82,13 76,13 C66,13 60,19 54,19 C48,19 42,13 32,13 C24,13 18,20 18,29 C18,38 24,45 32,45 C42,45 48,39 54,39 C60,39 66,45 76,45 C82,45 86,44 92,39 Z"/><circle cx="103" cy="29" r="7"/><path d="M95,20 L97,10 L101,20 Z M95,38 L98,48 L101,38 Z" fill="#245285"/></g><circle cx="109" cy="29" r="1.5" fill="#10335e"/></svg></div>
@@ -2518,6 +2565,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       </div>
       <div class="bcs-card tone-green">
         <div class="bcs-top">
+          <span class="bcs-mine-badge"></span>
           <div class="bcs-name">이상적</div>
           <div class="bcs-meta"><span class="bcs-bcs">BCS 4–5</span><span class="bcs-fat">체지방 16–25%</span></div>
         </div>
@@ -2531,6 +2579,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       </div>
       <div class="bcs-card tone-amber">
         <div class="bcs-top">
+          <span class="bcs-mine-badge"></span>
           <div class="bcs-name">과체중</div>
           <div class="bcs-meta"><span class="bcs-bcs">BCS 6–7</span><span class="bcs-fat">체지방 26–35%</span></div>
         </div>
@@ -2544,6 +2593,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
       </div>
       <div class="bcs-card tone-red">
         <div class="bcs-top">
+          <span class="bcs-mine-badge"></span>
           <div class="bcs-name">비만</div>
           <div class="bcs-meta"><span class="bcs-bcs">BCS 8–9</span><span class="bcs-fat">체지방 35% 이상</span></div>
         </div>
@@ -2554,7 +2604,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
           <p><span class="bcs-k">위에서</span>허리선이 거의 없고 배가 옆으로 넓어지며 복부가 처져요.</p>
         </div>
         <div class="bcs-state">지방간·당뇨·관절염·마취 위험↑ — 병원과 함께 감량</div>
-      </div></div><div class="bcs-warn"><span class="bcs-warn-ico">!</span><div><b>고양이는 며칠만 못 먹어도 지방간(간 지질증) 위험이 커져요.</b> 굶기는 감량은 절대 금지! 하루 사료량을 0으로 만들지 말고 주당 체중의 0.5~1% 이내로 천천히 줄이세요. 24시간 이상 식욕이 없으면 바로 병원에 오세요.</div></div><div class="bcs-lower"><div class="chk-wrap"><div class="chk-title"><b>보호자 자가 체크</b><span>손으로 갈비뼈를 만졌을 때 느낌과 위에서 본 허리선에 표시해 보세요</span></div><table class="bcs-table"><thead><tr><th class="tick">체크</th><th>갈비뼈를 만졌을 때</th><th>위에서 본 허리선</th><th>체형 상태</th></tr></thead><tbody><tr class=""><td class="tick"><span></span></td><td>뼈가 툭 튀어나와 쉽게 만져짐</td><td>심하게 들어가 있음</td><td class="res">너무 말랐어요 (BCS 1–3)</td></tr><tr class=""><td class="tick"><span></span></td><td>살짝 만져도 뼈가 쉽게 느껴짐</td><td>들어가 있음</td><td class="res">마른 편 (BCS 4)</td></tr><tr class="ideal"><td class="tick"><span></span></td><td>살짝 눌러야 뼈가 느껴짐</td><td>뚜렷한 허리선</td><td class="res">딱 좋아요 (BCS 4–5)</td></tr><tr class=""><td class="tick"><span></span></td><td>꾹 눌러야 뼈가 겨우 느껴짐</td><td>허리선이 희미함</td><td class="res">살이 쪘어요 (BCS 6–7)</td></tr><tr class=""><td class="tick"><span></span></td><td>아무리 눌러도 뼈가 안 느껴짐</td><td>허리선이 거의 없음</td><td class="res">많이 쪘어요 (BCS 8–9)</td></tr></tbody></table></div><div class="bcs-note"><b>참고</b> BCS는 털 길이·체형에 따라 겉보기와 다를 수 있으니 손으로 만져 느끼는 촉감으로 판단하세요. 급격한 체중 변화는 질환의 신호일 수 있어 2주 이상 이어지면 병원에 상담하세요.</div></div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">체중 관리 실천 루틴</span><span class="apx-sec-en">Weight Management</span><span class="apx-sec-rule"></span></div><div class="rt-grid"><div class="rt-card lose"><div class="rt-head"><span class="tri-down">▼</span><b>살을 빼야 할 때</b><span class="rt-tag">BCS 6–9</span></div><ul><li><b>굶기지 마세요!</b> 3일 이상 굶으면 간에 지방이 쌓이는 지방간이 생길 수 있어요.</li><li><b>목표 체중 기준 급여량</b>을 병원에서 계산해 하루 사료를 계량하고, 2~4주에 걸쳐 천천히 줄여요.</li><li><b>소량씩 여러 번(하루 4~6회)</b> — 2~3g씩 나눠 주거나 자동 급식기를 활용해요.</li><li><b>간식은 하루 열량의 10% 이내</b>, 사람 음식·생선 통조림 국물은 금지해요.</li><li><b>하루 15~20분 사냥놀이 2회 이상</b> · 2주에 한 번 체중 측정, 주당 0.5~1% 감량을 목표로 해요.</li></ul></div><div class="rt-card gain"><div class="rt-head"><span class="tri-up">▲</span><b>살을 찌워야 할 때</b><span class="rt-tag">BCS 1–4</span></div><ul><li><b>먼저 원인 확인!</b> 7세 이상은 만성 신장병·갑상선 항진증, 그 밖에 치아 통증·염증성 장질환·기생충·종양도 체중 감소 원인이 돼요.</li><li><b>고열량·고소화성 처방식</b>으로 하루 3~5회 소량씩 자주 급여해요.</li><li><b>급격히 늘리면 구토·설사</b>가 나므로 2주 단위로 조금씩 늘려요.</li><li><b>2주에 한 번 체중·식욕·활력을 기록</b>하고, 노령묘는 체중보다 근육량(등·허벅지)을 함께 봐요.</li><li><b>식욕 부진·구토·다뇨다갈</b>이 함께 있으면 살찌우기 전에 검진부터 받아요.</li></ul></div></div>
+      </div></div><div class="bcs-warn"><span class="bcs-warn-ico">!</span><div><b>고양이는 며칠만 못 먹어도 지방간(간 지질증) 위험이 커져요.</b> 굶기는 감량은 절대 금지! 하루 사료량을 0으로 만들지 말고 주당 체중의 0.5~1% 이내로 천천히 줄이세요. 24시간 이상 식욕이 없으면 바로 병원에 오세요.</div></div><div class="bcs-lower"><div class="chk-wrap"><div class="chk-title"><b>보호자 자가 체크</b><span>손으로 갈비뼈를 만졌을 때 느낌과 위에서 본 허리선에 표시해 보세요</span></div><table class="bcs-table"><thead><tr><th class="tick">체크</th><th>갈비뼈를 만졌을 때</th><th>위에서 본 허리선</th><th>체형 상태</th></tr></thead><tbody><tr class=""><td class="tick"><span></span></td><td>뼈가 툭 튀어나와 쉽게 만져짐</td><td>심하게 들어가 있음</td><td class="res">너무 말랐어요 (BCS 1–2)</td></tr><tr class=""><td class="tick"><span></span></td><td>살짝 만져도 뼈가 쉽게 느껴짐</td><td>들어가 있음</td><td class="res">마른 편 (BCS 3)</td></tr><tr class="ideal"><td class="tick"><span></span></td><td>살짝 눌러야 뼈가 느껴짐</td><td>뚜렷한 허리선</td><td class="res">딱 좋아요 (BCS 4–5)</td></tr><tr class=""><td class="tick"><span></span></td><td>꾹 눌러야 뼈가 겨우 느껴짐</td><td>허리선이 희미함</td><td class="res">살이 쪘어요 (BCS 6–7)</td></tr><tr class=""><td class="tick"><span></span></td><td>아무리 눌러도 뼈가 안 느껴짐</td><td>허리선이 거의 없음</td><td class="res">많이 쪘어요 (BCS 8–9)</td></tr></tbody></table></div><div class="bcs-note"><b>참고</b> BCS는 털 길이·체형에 따라 겉보기와 다를 수 있으니 손으로 만져 느끼는 촉감으로 판단하세요. 급격한 체중 변화는 질환의 신호일 수 있어 2주 이상 이어지면 병원에 상담하세요.</div></div><div class="apx-sec"><span class="apx-sec-bar"></span><span class="apx-sec-t">체중 관리 실천 루틴</span><span class="apx-sec-en">Weight Management</span><span class="apx-sec-rule"></span></div><div class="rt-grid"><div class="rt-card lose"><div class="rt-head"><span class="tri-down">▼</span><b>살을 빼야 할 때</b><span class="rt-rec-badge">추천 관리</span><span class="rt-tag">BCS 6–9</span></div><ul><li><b>굶기지 마세요!</b> 3일 이상 굶으면 간에 지방이 쌓이는 지방간이 생길 수 있어요.</li><li><b>목표 체중 기준 급여량</b>을 병원에서 계산해 하루 사료를 계량하고, 2~4주에 걸쳐 천천히 줄여요.</li><li><b>소량씩 여러 번(하루 4~6회)</b> — 2~3g씩 나눠 주거나 자동 급식기를 활용해요.</li><li><b>간식은 하루 열량의 10% 이내</b>, 사람 음식·생선 통조림 국물은 금지해요.</li><li><b>하루 15~20분 사냥놀이 2회 이상</b> · 2주에 한 번 체중 측정, 주당 0.5~1% 감량을 목표로 해요.</li></ul></div><div class="rt-card gain"><div class="rt-head"><span class="tri-up">▲</span><b>살을 찌워야 할 때</b><span class="rt-rec-badge">추천 관리</span><span class="rt-tag">BCS 1–3</span></div><ul><li><b>먼저 원인 확인!</b> 7세 이상은 만성 신장병·갑상선 항진증, 그 밖에 치아 통증·염증성 장질환·기생충·종양도 체중 감소 원인이 돼요.</li><li><b>고열량·고소화성 처방식</b>으로 하루 3~5회 소량씩 자주 급여해요.</li><li><b>급격히 늘리면 구토·설사</b>가 나므로 2주 단위로 조금씩 늘려요.</li><li><b>2주에 한 번 체중·식욕·활력을 기록</b>하고, 노령묘는 체중보다 근육량(등·허벅지)을 함께 봐요.</li><li><b>식욕 부진·구토·다뇨다갈</b>이 함께 있으면 살찌우기 전에 검진부터 받아요.</li></ul></div></div>
   </div>
   
     <div class="foot">
@@ -2782,6 +2832,7 @@ function applyCkDefaults(){ applyCheckKeys(CK_DEFAULT); }
 var METRIC_KEYS = ['wt','temp','hr','rr','bp','bcs'];
 function syncMetricBlank(){
   METRIC_KEYS.forEach(function(k){
+    if(k === 'bcs') return;   /* BCS는 체중 카드 안 — 빈 카드 판정은 체중 입력값이 결정한다 */
     var el = $('[data-k="' + k + '"]');
     if(!el || !el.closest) return;
     var card = el.closest('.m');
@@ -3043,6 +3094,12 @@ function applyPayload(d){
     cpCleaned = true;
   }
   applyFields(f);
+  /* 예전 자유 입력(예: "7/9", "BCS 7")으로 저장한 bcs 도 드롭다운 값으로 옮긴다 */
+  var bcsSelEl = $('[data-k="bcs"]');
+  if(bcsSelEl && bcsSelEl.tagName === 'SELECT' && !bcsSelEl.value && f.bcs){
+    var bcsNorm = normalizeBcsValue(f.bcs);
+    if(bcsNorm) bcsSelEl.value = bcsNorm;
+  }
   // 기본값이 없던 예전 판에서 저장한 빈 칩은 새 기본값으로 메우고 다시 저장한다
   if(!d.d){ applyChipDefaults(true); migrated = true; }
   state.photos = (Array.isArray(d.photos) ? d.photos : []).filter(validPhoto).map(function(p, i){
@@ -4642,6 +4699,7 @@ doc.addEventListener('input', function(e){
   if(el.isContentEditable){
     if(el.textContent.trim() === '' && el.innerHTML !== '') { /* keep */ }
     scheduleSave();
+    if(el.getAttribute('data-k') === 'op') scheduleBcsHighlight();   /* 04 소견에 적힌 BCS 도 보조 인식 */
     if(needsRelayout()) scheduleLayout(500);
     return;
   }
@@ -4650,6 +4708,8 @@ doc.addEventListener('input', function(e){
     var fk = el.getAttribute('data-k');
     if(fk.indexOf('pt_') === 0) syncPid();
     if(fk === 'pt_breed') scheduleAppendix();
+    if(fk === 'bcs'){ syncBcsPrint(); highlightAppendixBcs(); }
+    if(fk === 'memo') scheduleBcsHighlight();
     if(METRIC_KEYS.indexOf(fk) >= 0){
       if(asmChip(fk) === '0' && (!el.value.trim() || metricDirection(fk,el.value,asmRefs()))) setChip(fk,'');
       syncMetricBlank();
@@ -9184,6 +9244,80 @@ function highlightAppendixBreed(){
     card.classList.toggle('mine', hit);
   });
 }
+/* ---------- BCS 부록 자동 강조 — 드롭다운 선택값 우선, 비어 있으면 04 소견(op) 등에서 보조 인식 ---------- */
+function parseBcsText(raw){
+  var s = String(raw == null ? '' : raw).replace(/\u00a0/g, ' ');
+  if(!s) return 0;
+  var re = /(?:BCS|비만도|체형\s*점수)\s*[:：=\-]?\s*([1-9])(?:\s*\/\s*9|\s*점)?/gi, m;
+  while((m = re.exec(s))){
+    var after = s.charAt(m.index + m[0].length);
+    if(/[0-9~～–—\-]/.test(after)) continue;      /* “BCS 4–5” 처럼 범위로 적은 것은 제외 */
+    return Number(m[1]);
+  }
+  return 0;
+}
+function normalizeBcsValue(raw){
+  var s = String(raw == null ? '' : raw).trim();
+  if(/^[1-9]$/.test(s)) return s;
+  var m = s.match(/(?:^|[^0-9])([1-9])\s*(?:\/\s*9|점)?(?![0-9~～–—\-])/);
+  return m ? m[1] : '';
+}
+function bcsResolved(){
+  var el = $('[data-k="bcs"]');
+  var v = el ? String(el.value == null ? '' : el.value).trim() : '';
+  if(/^[1-9]$/.test(v)) return { value:Number(v), source:'select' };
+  var keys = ['op', 'memo', 'check_points'];
+  for(var i = 0; i < keys.length; i++){
+    var n = parseBcsText(asmField(keys[i]));
+    if(n) return { value:n, source:keys[i] };
+  }
+  return { value:0, source:'' };
+}
+function bcsStageIndex(n){
+  if(!(n >= 1 && n <= 9)) return -1;
+  if(n <= 2) return 0;      /* 너무 마름 · BCS 1–2 */
+  if(n === 3) return 1;     /* 마른 편 · BCS 3 */
+  if(n <= 5) return 2;      /* 이상적 · BCS 4–5 */
+  if(n <= 7) return 3;      /* 과체중 · BCS 6–7 */
+  return 4;                 /* 비만 · BCS 8–9 */
+}
+function syncBcsPrint(){
+  var el = $('[data-k="bcs"]');
+  if(!el) return;
+  var card = el.closest ? el.closest('.m') : null;
+  var v = String(el.value == null ? '' : el.value).trim();
+  var ok = /^[1-9]$/.test(v);
+  if(card) card.classList.toggle('has-bcs', ok);
+  var p = $('#bcsPrint');
+  if(p) p.textContent = ok ? ('BCS ' + v + '/9') : '';
+  if(el.classList) el.classList.toggle('empty', !ok);
+}
+function highlightAppendixBcs(){
+  if(!appendixHost) return;
+  var info = bcsResolved();
+  var n = info.value, idx = bcsStageIndex(n);
+  $$('.bcs-strip .bcs-card', appendixHost).forEach(function(card, i){
+    var hit = (i === idx);
+    card.classList.toggle('mine', hit);
+    var b = card.querySelector('.bcs-mine-badge');
+    if(b) b.textContent = hit ? ('우리 아이 (BCS ' + n + '/9)') : '';
+  });
+  $$('.bcs-table tbody tr', appendixHost).forEach(function(tr, i){
+    tr.classList.toggle('bcs-mine', i === idx);
+  });
+  var lose = (n >= 6), gain = (n >= 1 && n <= 3);
+  $$('.rt-card', appendixHost).forEach(function(card){
+    var on = (card.classList.contains('lose') && lose) || (card.classList.contains('gain') && gain);
+    card.classList.toggle('mine', on);
+  });
+}
+var bcsHlTimer = null;
+function scheduleBcsHighlight(){
+  clearTimeout(bcsHlTimer);
+  bcsHlTimer = setTimeout(function(){
+    if(appendixHost && appendixHost.querySelector('.page.appx-page')) highlightAppendixBcs();
+  }, 180);
+}
 function syncAppendixUi(){
   var m = appendixMode();
   ['appendixSel', 'appendixSelSm'].forEach(function(id){
@@ -9213,6 +9347,7 @@ function syncAppendixUi(){
 }
 function renderAppendix(){
   if(!appendixHost) return;
+  syncBcsPrint();
   var res = appendixResolved();
   var host = $('#doc');
   if(host) host.classList.toggle('appendix-off', res === 'off');
@@ -9238,6 +9373,7 @@ function renderAppendix(){
     appendixCur = res;
   }
   highlightAppendixBreed();
+  highlightAppendixBcs();
   syncAppendixUi();
   numberPages();
 }
@@ -9279,11 +9415,14 @@ function bindAppendixUi(){
       try{ appendixHost.scrollIntoView({ behavior:'smooth', block:'start' }); }catch(e){}
     }
   });
+  var bcsSel = $('[data-k="bcs"]');
+  if(bcsSel) bcsSel.addEventListener('change', function(){ syncBcsPrint(); highlightAppendixBcs(); });
 }
 bindAppendixUi();
 window.__wcAppendix = {
   mode: appendixMode, resolved: appendixResolved, render: renderAppendix,
   setMode: setAppendixMode, count: appendixPagesCount, how: appendixHow,
+  bcs: bcsResolved, parseBcs: parseBcsText, bcsStage: bcsStageIndex, syncBcsPrint: syncBcsPrint,
   isOpen: function(){ return !!appendixOpen; }
 };
 
