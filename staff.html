@@ -204,6 +204,24 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
 .day-check progress{width:100%;height:8px;accent-color:#087567;display:block}
 .day-check a[data-full=true]{background:#edf9f6;border-color:#b5e3d8}
 .staff-search{margin:16px 0 12px;padding:16px;background:#fff;border:1px solid #d4e1ee;border-radius:14px}.staff-search label{display:block;font-size:15px;font-weight:750;color:#14385d;margin-bottom:8px}.staff-search-controls{display:flex;gap:8px}.staff-search input{min-width:0;flex:1;border:1px solid #b8cadd;border-radius:9px;padding:10px 12px;font:inherit;font-size:16px;background:#f8fbfd;color:#14385d}.staff-search input:focus{outline:2px solid #117d73;outline-offset:2px}.staff-search button{border:1px solid #b8cadd;border-radius:9px;background:#fff;color:#14385d;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}.staff-search [hidden]{display:none!important}.staff-results{list-style:none;padding:0;margin:8px 0 0}.staff-results li{display:flex;align-items:center;gap:8px;border-top:1px solid #e4edf5;padding:9px 0}.staff-results a{flex:1;min-width:0;color:#14385d;text-decoration:none;font-weight:700;overflow-wrap:anywhere}.staff-results a:hover{text-decoration:underline}.staff-results small{display:block;font-size:12px;color:#516882;font-weight:400;margin-top:2px}.staff-result-status{font-size:13px;color:#516882;margin:8px 0 0}.staff-search button[data-copy]{color:#0b605b;font-weight:700;flex-shrink:0}@media(max-width:420px){.staff-search{padding:13px}.staff-search-controls button{padding:8px}}
+
+/* 스태프 창에서 서류별 A5 인쇄 및 미리보기 */
+#quick-a5{margin:20px 0 22px;scroll-margin-top:78px}
+#quick-a5 .a5-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:9px}
+#quick-a5 h2{font-size:17px;line-height:1.4;color:#10335e}
+#quick-a5 .a5-title small{display:block;color:#50677e;font-size:12px;line-height:1.55;margin-top:3px}
+#quick-a5 .a5-view{color:#0b6762;font-weight:700;font-size:13px;text-decoration:none;border-bottom:1px solid #8bbaae;padding:5px 0}
+#quick-a5 .a5-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+#quick-a5 .a5-row{display:flex;align-items:stretch;background:#fff;border-radius:10px;border:1px solid #c8d9e6;min-width:0;overflow:hidden}
+#quick-a5 .a5-row a{display:flex;align-items:center;font-size:14px;text-decoration:none;padding:10px 9px;line-height:1.35;color:#10335e;min-height:45px}
+#quick-a5 .a5-row a:first-child{flex:1;gap:7px}
+#quick-a5 .a5-row svg{flex:none;width:16px;height:16px;stroke:#0f766e;fill:none;stroke-width:1.8}
+#quick-a5 .a5-row a+a{font-size:12px;color:#48647d;border-left:1px solid #e1eaf2;background:#f7fafc}
+#quick-a5 .a5-row a:hover,#quick-a5 .a5-row a:focus-visible{color:#084e4a;background:#e0f3ef;outline-offset:-3px}
+#quick-a5 .a5-group{font-size:12px;color:#50677e;font-weight:700;margin:10px 0 5px}
+@media(max-width:885px){#quick-a5 .a5-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){#quick-a5 .a5-list{grid-template-columns:1fr 1fr}#quick-a5 .a5-row a{font-size:13px;padding:8px 6px;letter-spacing:-.04em}#quick-a5 .a5-row svg{display:none}#quick-a5 .a5-row a+a{font-size:12px;padding:9px}}
+@media(max-width:360px){#quick-a5 .a5-list{grid-template-columns:1fr}}
 </style></head>
 <body>
 
@@ -244,6 +262,28 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
     <div><b id="checkDay">오늘 점검</b><small>이 브라우저에 저장된 기록</small></div>
     <a id="openTask" href="checklist.html?task=open"><b>오픈 점검</b><span>목록 보기</span><progress max="14" value="0" aria-label="오픈 진행률"></progress></a>
     <a id="closeTask" href="checklist.html?task=close"><b>마감 점검</b><span>목록 보기</span><progress max="14" value="0" aria-label="마감 진행률"></progress></a>
+  </section>
+  <section id="quick-a5" aria-label="A5 바로 인쇄">
+    <div class="a5-title"><div><h2>A5 바로 인쇄</h2><small>서류명을 누르면 인쇄창이 열립니다. 먼저 작성하려면 입력을 누르세요.</small></div><a class="a5-view" href="staff-a5.html" target="_blank" rel="noopener">전체 미리보기 · A4 두 부</a></div>
+    <div class="a5-group">보호자 안내</div>
+    <div class="a5-list">
+      <div class="a5-row"><a href="staff-a5.html?print=1#vaccine" data-keywords="백신 예방접종 부작용 백신알레르기 접종후" target="_blank" rel="noopener" aria-label="접종 후 관리 A5 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>접종 후 관리</b></a><a href="staff-a5.html#vaccine" target="_blank" rel="noopener" aria-label="접종 후 관리 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?print=1#op" data-keywords="수술 마취 퇴원 실밥 넥카라 중성화 수술후 관리법" target="_blank" rel="noopener" aria-label="수술 후 관리 A5 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>수술 후 관리</b></a><a href="staff-a5.html#op" target="_blank" rel="noopener" aria-label="수술 후 관리 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?print=1#dental" data-keywords="스케일링 이후 치과 치아관리 폴리싱 양치 발치 마취" target="_blank" rel="noopener" aria-label="스케일링·발치 A5 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>스케일링·발치</b></a><a href="staff-a5.html#dental" target="_blank" rel="noopener" aria-label="스케일링·발치 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?print=1#ear" data-keywords="귀진료 청소 귀약 외이염 세정제 이어 귀청소" target="_blank" rel="noopener" aria-label="귀 진료 후 관리 A5 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>귀 진료 후 관리</b></a><a href="staff-a5.html#ear" target="_blank" rel="noopener" aria-label="귀 진료 후 관리 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?print=1#eye" data-keywords="점안 안연고 눈 안약 주의사항 안약 투약 안약투여" target="_blank" rel="noopener" aria-label="안약 넣는 법 A5 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>안약 넣는 법</b></a><a href="staff-a5.html#eye" target="_blank" rel="noopener" aria-label="안약 넣는 법 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?print=1#eyechart" data-keywords="안약표 점안표 안약시간표 안압 IOP 스케줄 오른쪽 왼쪽" target="_blank" rel="noopener" aria-label="안약 시간표 A5 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>안약 시간표</b></a><a href="staff-a5.html#eyechart" target="_blank" rel="noopener" aria-label="안약 시간표 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?print=1#knee" data-keywords="슬개골 탈구 슬개골탈구수술 무릎 정형외과 엑스레이 운동제한 재활" target="_blank" rel="noopener" aria-label="슬개골 수술 후 A5 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>슬개골 수술 후</b></a><a href="staff-a5.html#knee" target="_blank" rel="noopener" aria-label="슬개골 수술 후 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?print=1#heart" data-keywords="심장병환자 심부전 수면호흡수 호흡곤란 심장약 SRR" target="_blank" rel="noopener" aria-label="심장병·호흡수 A5 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>심장병·호흡수</b></a><a href="staff-a5.html#heart" target="_blank" rel="noopener" aria-label="심장병·호흡수 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?print=1#nsaid" data-keywords="강아지 개 진통제 비스테로이드 소염진통제 부작용 NSAID 약" target="_blank" rel="noopener" aria-label="강아지 소염진통제 A5 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>강아지 소염진통제</b></a><a href="staff-a5.html#nsaid" target="_blank" rel="noopener" aria-label="강아지 소염진통제 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?print=1#chemo" data-keywords="항암제 부작용 경구항암제 항암치료 배설물 종양 장갑" target="_blank" rel="noopener" aria-label="항암 치료 후 A5 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>항암 치료 후</b></a><a href="staff-a5.html#chemo" target="_blank" rel="noopener" aria-label="항암 치료 후 미리보기 및 입력">입력</a></div>
+    </div>
+    <div class="a5-group">접수·진료용 빈 서식</div>
+    <div class="a5-list">
+      <div class="a5-row"><a href="staff-a5.html?print=1#first" data-keywords="초진차트 초진표 접수 신규 고객 문진 보호자등록 처음 진료" target="_blank" rel="noopener" aria-label="초진 접수표 A5 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>초진 접수표</b></a><a href="staff-a5.html#first" target="_blank" rel="noopener" aria-label="초진 접수표 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?print=1#exam" data-keywords="신체검사표 신체검진 바이탈 BCS 청진 PE 초진 진찰" target="_blank" rel="noopener" aria-label="신체검사표 A5 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>신체검사표</b></a><a href="staff-a5.html#exam" target="_blank" rel="noopener" aria-label="신체검사표 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?print=1#medcheck" data-keywords="소독약 및 주사약 주사제 희석 원내 약제 확인 기록지" target="_blank" rel="noopener" aria-label="약제 확인표 A5 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>약제 확인표</b></a><a href="staff-a5.html#medcheck" target="_blank" rel="noopener" aria-label="약제 확인표 미리보기 및 입력">입력</a></div>
+    </div>
   </section>
   <section class="hr-print" aria-label="인사 서류">
     <div><b>인사 서류</b><small> A4 바로 인쇄 · 빈 양식</small></div>
@@ -481,6 +521,7 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
     addSearch(a,a.querySelector('b')?.textContent,'주요 원내 도구',a.querySelector('small')?.textContent);
   });
   document.querySelectorAll('.primary-tools .tasks>a,.day-check>a').forEach(function(a){addSearch(a,a.querySelector('b')?.textContent||a.textContent,'오늘 업무','')});
+  document.querySelectorAll('#quick-a5 [data-keywords]').forEach(function(a){addSearch(a,a.querySelector('b').textContent,'A5 바로 인쇄','진료 서식 보호자 '+a.dataset.keywords)});
   document.querySelectorAll('.hr-print a').forEach(function(a,i){addSearch(a,a.querySelector('b').textContent,'인사 서류','A4 바로 인쇄 '+['신규 입사 표준근로계약서','재계약 연장계약서','알바 단시간 근로계약서','퇴직 퇴사'][i])});
   document.querySelectorAll('#tools .tool').forEach(function(a){addSearch(a,a.querySelector('.tool-name')?.textContent,'원내 도구',a.querySelector('.tool-desc')?.textContent)});
   document.querySelectorAll('#guardian .copyrow').forEach(function(row){addSearch(row.querySelector('.copen'),row.querySelector('.cname')?.textContent,'보호자 안내 링크','',row.querySelector('[data-copy]')?.dataset.copy)});
