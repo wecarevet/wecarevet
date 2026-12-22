@@ -61,13 +61,6 @@ a{color:inherit}
 .hero h1 span{color:#7eb8f7}
 .hero-desc{margin-top:.6rem;font-size:12.5px;color:rgba(255,255,255,.6);line-height:1.8}
 
-/* ── SECTION ──────────────────────────── */
-.sec{padding:1.7rem 0 0}
-.sec-head{margin-bottom:.9rem}
-.kicker{display:block;font-size:10px;font-weight:700;letter-spacing:.15em;text-transform:uppercase;color:var(--accent);margin-bottom:.3rem}
-.sec-title{font-size:17px;font-weight:700;color:var(--navy);letter-spacing:-.02em;line-height:1.45}
-.sec-sub{margin-top:.25rem;font-size:12px;color:var(--text-muted);line-height:1.7}
-
 .tag{display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.04em;padding:2px 7px;border-radius:5px;background:var(--navy-xlight);border:1px solid var(--border);color:var(--text-muted);line-height:1.6}
 
 /* 원내 도구 */
@@ -114,32 +107,45 @@ a{color:inherit}
   #tools .tools-head h2 svg{display:none}
 }
 
-/* ── COPY LIST ────────────────────────── */
-.copybox{background:var(--white);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:0 10px 26px -22px rgba(16,51,94,.8)}
-.copyrow{display:flex;align-items:center;gap:.7rem;padding:.7rem .85rem;border-bottom:1px solid var(--navy-xlight)}
-.copyrow:last-child{border-bottom:none}
-.copyrow:hover{background:#fbfdff}
-.cicon{width:30px;height:30px;flex-shrink:0;border-radius:9px;background:var(--navy-xlight);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:14px;line-height:1}
-.cbody{min-width:0;flex:1}
-.cname{display:block;font-size:12.5px;font-weight:700;color:var(--navy);line-height:1.45;letter-spacing:-.01em}
-.curl{display:block;font-size:10px;color:var(--text-muted);line-height:1.5;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.copen{font-size:10.5px;font-weight:500;color:var(--text-muted);text-decoration:none;padding:5px 8px;border-radius:6px;flex-shrink:0}
-.copen:hover{color:var(--navy);background:var(--navy-xlight)}
-.cbtn{font-family:inherit;font-size:11px;font-weight:700;color:var(--navy);background:var(--white);border:1px solid var(--border);border-radius:7px;padding:6px 11px;cursor:pointer;flex-shrink:0;transition:background .15s,border-color .15s,color .15s;-webkit-tap-highlight-color:transparent}
-.cbtn:hover{border-color:#b7d0ee;background:var(--navy-xlight)}
-.cbtn.done{background:var(--green-bg);border-color:var(--green-border);color:var(--green)}
-
-/* ── TIP ──────────────────────────────── */
-.tip{display:grid;grid-template-columns:1fr;gap:.75rem;margin-top:1.7rem}
-@media(min-width:720px){.tip{grid-template-columns:1fr 1fr}}
-.tipcard{background:var(--white);border:1px solid var(--border);border-radius:14px;padding:.95rem 1rem}
-.tipcard h3{font-size:12.5px;font-weight:700;color:var(--navy);margin-bottom:.4rem;display:flex;align-items:center;gap:.35rem}
-.tipcard ol,.tipcard ul{margin:0;padding-left:1.05rem}
-.tipcard li{font-size:11.5px;color:var(--text-mid);line-height:1.8;margin-bottom:.2rem}
-.tipcard li:last-child{margin-bottom:0}
-.tipcard li b{color:var(--navy);font-weight:700}
-.tipcard code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;background:var(--navy-xlight);border:1px solid var(--border);border-radius:4px;padding:1px 5px;color:var(--navy);word-break:break-all}
-.tipcard .cbtn{margin-top:.6rem}
+/* 보호자 안내 링크 */
+#guardian{margin:20px 0;background:white;border-radius:16px;box-shadow:0 3px 12px #0a274508}
+:where(#guardian) svg,.cbtn svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#guardian .tools-head{min-height:56px}
+.copybox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--border);border-top:none;border-radius:0 0 16px 16px}
+.copygroup{--ink:#235fa8;padding:16px 22px 6px}
+.copygroup+.copygroup{--ink:#087368;border-left:1px solid #e1eaf0}
+.copygroup h3{color:var(--ink);font-size:13px;letter-spacing:-.015em;line-height:1.6;margin-bottom:2px}
+.copyrow{display:flex;align-items:center;gap:8px;min-height:58px}
+.copyrow+.copyrow{border-top:1px solid #e7edf2}
+.copen{flex:1;display:flex;align-items:center;gap:10px;min-height:44px;text-decoration:none;font-size:15px;line-height:1.45;letter-spacing:-.03em;font-weight:650;color:var(--navy-dark);overflow-wrap:anywhere}
+.cicon{width:20px;height:20px;color:var(--ink)}
+.cname::after{content:"";display:inline-block;width:12px;height:12px;margin-left:5px;background:currentColor;opacity:.55;mask:url("data:image/svg+xml,%3Csvg viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M3 13 13 3M4 3h9v9' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+.copen:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.cbtn,.staff-results .cbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:80px;min-height:38px;padding:6px 8px;border:0;border-radius:9px;background:#edf4fa;color:#204d74;font-size:13px;font-weight:650;line-height:1.4;cursor:pointer;flex:none}
+.cbtn svg{width:16px;height:16px}
+.cbtn .copied,.cbtn.done .copy-idle{display:none}
+.cbtn.done .copied{display:block}
+.cbtn:hover,.staff-results .cbtn:hover{color:white;background:var(--navy)}
+.cbtn.done,.staff-results .cbtn.done{color:white;background:var(--accent)}
+.copen:focus-visible,.cbtn:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:7px}
+@media(max-width:760px){
+  #guardian .tools-head{min-height:52px}
+  .copygroup{padding:13px 16px 5px}
+  .copen{gap:8px;font-size:14px}
+  .cbtn{min-width:76px;padding-inline:6px}
+}
+@media(max-width:700px){
+  .copybox{grid-template-columns:1fr}
+  .copygroup+.copygroup{border-left:0;border-top:1px solid #dce6ee}
+  .copyrow{min-height:56px}
+  .cbtn{min-height:44px}
+}
+@media(max-width:380px){
+  .copygroup{padding-inline:12px}
+  .copyrow{gap:5px}
+  .cbtn,.staff-results .cbtn{min-width:54px;padding-inline:6px}
+  .cbtn svg,.cbtn.done svg.copied{display:none}
+}
 
 /* ── FOOTER ───────────────────────────── */
 .foot{background:var(--navy);margin-top:2.2rem;padding:1.6rem 1.25rem}
@@ -154,10 +160,9 @@ a{color:inherit}
 /* ── TOAST ────────────────────────────── */
 .toast{position:fixed;left:50%;bottom:32px;transform:translate(-50%,14px);z-index:500;background:var(--navy-dark);color:#fff;font-size:12.5px;font-weight:500;padding:10px 18px;border-radius:999px;box-shadow:0 10px 30px rgba(10,34,64,.35);opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;max-width:88vw;text-align:center;line-height:1.5}
 .toast.show{opacity:1;transform:translate(-50%,0)}
-.toast.warn{background:#b3261e}
 
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-@media print{.topbar,.hero,.tip,.foot-btns,.cbtn,.copen{display:none !important}body{background:#fff}}
+@media print{.topbar,.hero,.foot-btns,#guardian{display:none !important}body{background:#fff}}
 
 button,input,select,textarea{font-family:inherit}
 .hero{padding:2rem 1.25rem 2.25rem;background:linear-gradient(125deg,#154577,#10335e 51%,#0a2341)}
@@ -168,9 +173,6 @@ button,input,select,textarea{font-family:inherit}
 .primary-tools svg{fill:none;stroke:#2d6cc0;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .primary-tools span{grid-column:1/-1;min-width:0;overflow-wrap:anywhere}.primary-tools i{grid-area:1/2;font-style:normal;font-size:21px;line-height:1}
 .primary-tools b{display:block;font-size:20px;line-height:1.35;letter-spacing:-.04em}.primary-tools small{display:block;margin-top:5px;font-size:14px;line-height:1.45;color:#506681}
-.more{background:#fff;border:1px solid #d7e2f0;border-radius:12px;margin-top:13px;padding:0 18px}
-.more summary{cursor:pointer;padding:16px 0;color:#10335e;font-weight:650}
-.more[open]{padding-bottom:18px}
 @media(max-width:799px){
   .hero{padding:18px 16px 22px}.hero h1{font-size:22px}
   .primary-tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
@@ -381,94 +383,78 @@ button,input,select,textarea{font-family:inherit}
     </div>
   </section>
 
-  <!-- ══════════ 보호자 링크 복사 ══════════ -->
-  <details class="more" id="guardian"><summary>보호자 안내 링크</summary>
-    <div class="sec-head">
-      <span class="kicker">보호자 안내</span>
-      <h2 class="sec-title" id="guardian-title">보호자 페이지 링크 복사</h2>
-      <p class="sec-sub">복사를 누르면 보호자에게 보낼 주소가 복사됩니다. 카카오톡 대화창에 붙여넣기만 하세요.</p>
+  <section id="guardian" aria-labelledby="guardian-title">
+    <div class="tools-head">
+      <h2 id="guardian-title">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6M11 6l2-2a5 5 0 0 1 7 7l-3 3a5 5 0 0 1-6 .8M13 18l-2 2a5 5 0 0 1-7-7l3-3a5 5 0 0 1 6-.8"/></svg>
+        보호자 안내 링크
+      </h2>
     </div>
-
     <div class="copybox">
-      <div class="copyrow">
-        <span class="cicon" aria-hidden="true">🏠</span>
-        <span class="cbody"><span class="cname">보호자 안내 홈</span><span class="curl">index.html</span></span>
-        <a class="copen" href="index.html" target="_blank" rel="noopener">열기</a>
-        <button type="button" class="cbtn" data-copy="index.html">링크 복사</button>
+      <div class="copygroup">
+        <h3>내원 안내</h3>
+        <div class="copyrow">
+          <a class="copen" href="intake.html" data-keywords="초진 문진 사전 작성" target="_blank" rel="noopener">
+            <svg class="cicon" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="2" width="8" height="5" rx="1.5"/><path d="M8 4.5H6a2 2 0 0 0-2 2V20a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6.5a2 2 0 0 0-2-2h-2M8 12h8M8 16h5"/></svg>
+            <span class="cname">사전 문진표</span>
+          </a>
+        </div>
+        <div class="copyrow">
+          <a class="copen" href="visit.html" data-keywords="위치 주소 주차 길찾기" target="_blank" rel="noopener">
+            <svg class="cicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+            <span class="cname">내원 전 준비 · 오시는 길</span>
+          </a>
+        </div>
+        <div class="copyrow">
+          <a class="copen" href="vaccine.html" data-keywords="백신 접종 일정" target="_blank" rel="noopener">
+            <svg class="cicon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18M9 15l2 2 4-4"/></svg>
+            <span class="cname">예방접종·건강검진 계산기</span>
+          </a>
+        </div>
+        <div class="copyrow">
+          <a class="copen" href="index.html" data-keywords="병원 홈페이지" target="_blank" rel="noopener">
+            <svg class="cicon" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v9a2 2 0 0 1-2 2h-5v-7h-4v7H5a2 2 0 0 1-2-2z"/></svg>
+            <span class="cname">보호자 안내 홈</span>
+          </a>
+        </div>
       </div>
-      <div class="copyrow">
-        <span class="cicon" aria-hidden="true">📝</span>
-        <span class="cbody"><span class="cname">사전 문진표</span><span class="curl">intake.html</span></span>
-        <a class="copen" href="intake.html" target="_blank" rel="noopener">열기</a>
-        <button type="button" class="cbtn" data-copy="intake.html">링크 복사</button>
-      </div>
-      <div class="copyrow">
-        <span class="cicon" aria-hidden="true">💉</span>
-        <span class="cbody"><span class="cname">예방접종·건강검진 계산기</span><span class="curl">vaccine.html</span></span>
-        <a class="copen" href="vaccine.html" target="_blank" rel="noopener">열기</a>
-        <button type="button" class="cbtn" data-copy="vaccine.html">링크 복사</button>
-      </div>
-      <div class="copyrow">
-        <span class="cicon" aria-hidden="true">🚗</span>
-        <span class="cbody"><span class="cname">내원 전 준비 · 오시는 길</span><span class="curl">visit.html</span></span>
-        <a class="copen" href="visit.html" target="_blank" rel="noopener">열기</a>
-        <button type="button" class="cbtn" data-copy="visit.html">링크 복사</button>
-      </div>
-      <div class="copyrow">
-        <span class="cicon" aria-hidden="true">🚫</span>
-        <span class="cbody"><span class="cname">금지·주의 음식 검색</span><span class="curl">food.html</span></span>
-        <a class="copen" href="food.html" target="_blank" rel="noopener">열기</a>
-        <button type="button" class="cbtn" data-copy="food.html">링크 복사</button>
-      </div>
-      <div class="copyrow">
-        <span class="cicon" aria-hidden="true">⚖️</span>
-        <span class="cbody"><span class="cname">비만도(BCS)·칼로리 계산기</span><span class="curl">bcs.html</span></span>
-        <a class="copen" href="bcs.html" target="_blank" rel="noopener">열기</a>
-        <button type="button" class="cbtn" data-copy="bcs.html">링크 복사</button>
-      </div>
-      <div class="copyrow">
-        <span class="cicon" aria-hidden="true">🐾</span>
-        <span class="cbody"><span class="cname">자견·자묘 성장도표</span><span class="curl">growth.html</span></span>
-        <a class="copen" href="growth.html" target="_blank" rel="noopener">열기</a>
-        <button type="button" class="cbtn" data-copy="growth.html">링크 복사</button>
-      </div>
-      <div class="copyrow">
-        <span class="cicon" aria-hidden="true">📈</span>
-        <span class="cbody"><span class="cname">홈 케어 기록지</span><span class="curl">homecare.html</span></span>
-        <a class="copen" href="homecare.html" target="_blank" rel="noopener">열기</a>
-        <button type="button" class="cbtn" data-copy="homecare.html">링크 복사</button>
-      </div>
-    </div>
-  </details>
-
-  <!-- ══════════ 즐겨찾기 팁 ══════════ -->
-  <details class="more"><summary>기기별 바로가기 설정</summary>
-    <div class="sec-head">
-      <span class="kicker">한 번만 설정</span>
-      <h2 class="sec-title" id="tip-title">이 페이지를 즐겨찾기에 고정하세요</h2>
-    </div>
-
-    <div class="tip">
-      <div class="tipcard">
-        <h3>💻 원내 PC — 즐겨찾기</h3>
-        <ol>
-          <li><b>Chrome</b>은 주소창 오른쪽 <b>☆</b> 클릭 → 이름을 <b>위케어 스태프</b>로 저장</li>
-          <li>저장한 뒤 <b>북마크 관리자</b>에서 <b>북마크 바에 표시</b>를 켜면 화면 위에 항상 남습니다</li>
-          <li><b>Ctrl + D</b> (Mac은 <b>⌘ + D</b>)만 눌러도 저장됩니다</li>
-        </ol>
-      </div>
-      <div class="tipcard">
-        <h3>📱 휴대폰 — 홈 화면에 추가</h3>
-        <ul>
-          <li><b>Android</b>: Chrome 우측 상단 <b>⋮</b> → <b>홈 화면에 추가</b></li>
-          <li><b>iPhone</b>: Safari 하단 <b>공유</b> → <b>홈 화면에 추가</b></li>
-          <li>홈 화면 아이콘으로 진료실에서 한 번에 열 수 있습니다</li>
-        </ul>
-        <button type="button" class="cbtn" data-copy="staff.html" data-label="이 페이지 주소 복사">이 페이지 주소 복사</button>
+      <div class="copygroup">
+        <h3>건강 관리</h3>
+        <div class="copyrow">
+          <a class="copen" href="homecare.html" data-keywords="가정 기록" target="_blank" rel="noopener">
+            <svg class="cicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8V5a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v3m0 8v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M2 12h5l2-5 4 10 2-5h7"/></svg>
+            <span class="cname">홈 케어 기록지</span>
+          </a>
+        </div>
+        <div class="copyrow">
+          <a class="copen" href="food.html" data-keywords="위험 음식 중독 먹으면 안 되는 음식" target="_blank" rel="noopener">
+            <svg class="cicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11h18a9 9 0 0 1-18 0zM8 20h8M12 11c0-5 2-8 8-8 0 4-3 6-7 6M12 10C11 6 8 5 5 5q0 5 7 5"/></svg>
+            <span class="cname">금지·주의 음식 검색</span>
+          </a>
+        </div>
+        <div class="copyrow">
+          <a class="copen" href="bcs.html" data-keywords="비만도(BCS)·칼로리 계산기 체중 열량" target="_blank" rel="noopener">
+            <svg class="cicon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 9a8 8 0 0 1 10 0M12 12l3-3"/></svg>
+            <span class="cname">비만도·칼로리 계산기</span>
+          </a>
+        </div>
+        <div class="copyrow">
+          <a class="copen" href="growth.html" data-keywords="강아지 고양이 성장표 성장곡선" target="_blank" rel="noopener">
+            <svg class="cicon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16M7 15l5-5 3 3 6-7M16 6h5v5"/></svg>
+            <span class="cname">자견·자묘 성장도표</span>
+          </a>
+        </div>
       </div>
     </div>
-  </details>
-
+    <template id="copy-button">
+      <button type="button" class="cbtn">
+        <svg class="copy-idle" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></svg>
+        <span class="copy-idle">복사</span>
+        <svg class="copied" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6"/></svg>
+        <span class="copied">복사됨</span>
+      </button>
+    </template>
+  </section>
 </main>
 
 <footer class="foot">
@@ -530,7 +516,20 @@ button,input,select,textarea{font-family:inherit}
     var desc=a.querySelector('.tool-desc')?.textContent||'';
     addSearch(a,title,a.target==='_blank'?'외부 참고자료 · 새 창':'원내 도구',desc+' '+(a.dataset.keywords||''));
   });
-  document.querySelectorAll('#guardian .copyrow').forEach(function(row){addSearch(row.querySelector('.copen'),row.querySelector('.cname')?.textContent,'보호자 안내 링크','',row.querySelector('[data-copy]')?.dataset.copy)});
+  var copyTemplate=document.getElementById('copy-button');
+  function copyButton(file,title){
+    var button=copyTemplate.content.firstElementChild.cloneNode(true);
+    button.dataset.copy=file;
+    button.setAttribute('aria-label',title+' 링크 복사');
+    return button;
+  }
+  document.querySelectorAll('#guardian .copen').forEach(function(link){
+    var title=link.querySelector('.cname').textContent;
+    var file=link.getAttribute('href');
+    link.setAttribute('aria-label',title+' (새 창)');
+    link.after(copyButton(file,title));
+    addSearch(link,title,'보호자 안내 링크',link.dataset.keywords,file);
+  });
   function renderStaffSearch(){
     var query=staffSearch.value.trim(),key=normalizeSearch(query);
     var terms=query.split(/\s+/).map(normalizeSearch).filter(Boolean);
@@ -548,7 +547,7 @@ button,input,select,textarea{font-family:inherit}
       a.href=r.href;a.textContent=r.title;sub.textContent=r.group;a.appendChild(sub);
       if(r.target){a.target=r.target;a.rel='noopener'}
       li.appendChild(a);
-      if(r.copy){var b=document.createElement('button');b.type='button';b.textContent='링크 복사';b.dataset.copy=r.copy;li.appendChild(b)}
+      if(r.copy)li.appendChild(copyButton(r.copy,r.title));
       staffResults.appendChild(li);
     });
   }
@@ -564,9 +563,8 @@ button,input,select,textarea{font-family:inherit}
 
   var toastEl = document.getElementById('toast');
   var toastTimer = null;
-  function toast(msg, warn){
+  function toast(msg){
     toastEl.textContent = msg;
-    toastEl.className = 'toast' + (warn ? ' warn' : '');
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function(){ toastEl.classList.remove('show'); }, 1800);
@@ -574,7 +572,7 @@ button,input,select,textarea{font-family:inherit}
 
   function copyText(text){
     return new Promise(function(resolve){
-      if(navigator.clipboard && window.isSecureContext){
+      if(navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext){
         navigator.clipboard.writeText(text).then(function(){ resolve(true); })
           .catch(function(){ resolve(fallback(text)); });
       } else {
@@ -594,10 +592,9 @@ button,input,select,textarea{font-family:inherit}
       document.body.appendChild(ta);
       ta.select();
       ta.setSelectionRange(0, ta.value.length);
-      var ok = document.execCommand('copy');
-      document.body.removeChild(ta);
-      return ok;
+      return document.execCommand('copy');
     }catch(e){ return false; }
+    finally{ if(ta) ta.remove(); }
   }
 
   document.addEventListener('click', function(e){
@@ -605,21 +602,15 @@ button,input,select,textarea{font-family:inherit}
     if(!btn) return;
     var file = btn.getAttribute('data-copy');
     var url = /^https?:\/\//.test(file) ? file : BASE + file;
-    var label = btn.getAttribute('data-label') || '링크 복사';
-
     copyText(url).then(function(ok){
-      if(ok){
-        var old = btn.textContent;
-        btn.textContent = '✓ 복사됨';
-        btn.classList.add('done');
-        setTimeout(function(){
-          btn.textContent = old === '✓ 복사됨' ? label : old;
-          btn.classList.remove('done');
-        }, 1600);
-        toast('주소가 복사되었습니다 · 카카오톡에 붙여넣기');
-      } else {
-        toast('복사가 막혔습니다. 주소창의 주소를 길게 눌러 복사해 주세요.', true);
+      if(!ok){
+        window.prompt('자동 복사가 차단됐습니다. 아래 보호자용 링크를 복사해 주세요.',url);
+        return;
       }
+      btn.classList.add('done');
+      clearTimeout(btn.resetTimer);
+      btn.resetTimer=setTimeout(function(){btn.classList.remove('done')},1600);
+      toast('링크를 복사했습니다.');
     });
   });
 })();
