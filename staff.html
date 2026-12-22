@@ -68,24 +68,51 @@ a{color:inherit}
 .sec-title{font-size:17px;font-weight:700;color:var(--navy);letter-spacing:-.02em;line-height:1.45}
 .sec-sub{margin-top:.25rem;font-size:12px;color:var(--text-muted);line-height:1.7}
 
-/* ── TOOL CARDS ───────────────────────── */
-.tools{display:grid;grid-template-columns:1fr;gap:.75rem}
-@media(min-width:720px){.tools{grid-template-columns:1fr 1fr;gap:.85rem}}
-.tool{display:flex;align-items:flex-start;gap:.9rem;background:var(--white);border:1px solid var(--border);border-radius:var(--radius);padding:1.05rem 1.1rem;text-decoration:none;box-shadow:0 10px 26px -20px rgba(16,51,94,.85);transition:transform .18s,box-shadow .18s,border-color .18s;-webkit-tap-highlight-color:transparent}
-.tool:hover,.tool:focus-visible{transform:translateY(-3px);border-color:#b7d0ee;box-shadow:0 18px 34px -18px rgba(16,51,94,.6);outline:none}
-.tool:active{transform:translateY(-1px)}
-.tool-icon{width:46px;height:46px;flex-shrink:0;border-radius:13px;background:var(--navy-xlight);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:22px;line-height:1}
-.tool-body{min-width:0;flex:1}
-.tool-name{display:block;font-size:16px;font-weight:700;color:var(--navy);line-height:1.45;letter-spacing:-.025em}
-.tool-desc{display:block;margin-top:.25rem;font-size:11.5px;color:var(--text-mid);line-height:1.65}
-.tool-meta{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;margin-top:.55rem}
 .tag{display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.04em;padding:2px 7px;border-radius:5px;background:var(--navy-xlight);border:1px solid var(--border);color:var(--text-muted);line-height:1.6}
-.tag.new{background:var(--green-bg);border-color:var(--green-border);color:var(--green)}
-.tag.ext{background:var(--amber-bg);border-color:var(--amber-border);color:var(--amber)}
-.tool-go{margin-left:auto;font-size:12px;font-weight:700;color:var(--accent);white-space:nowrap;flex-shrink:0;align-self:center;transition:transform .18s}
-.tool:hover .tool-go{transform:translateX(3px)}
-.tool.wide{grid-column:1/-1}
-@media(max-width:719px){.tool-go{display:none}}
+
+/* 원내 도구 */
+#tools{margin:20px 0;border-radius:16px;background:#fff;box-shadow:0 3px 12px #0a274508}
+#tools svg,.sop-link svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tools-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 22px;border-radius:16px 16px 0 0;color:#fff;background:linear-gradient(108deg,#0b2b50,#123f60 65%,#104c5a)}
+.tools-head h2{display:flex;align-items:center;gap:11px;font-size:18px;letter-spacing:-.035em;line-height:1.4}
+.tools-head h2 svg{width:32px;height:24px;color:#73e0cc}
+.drug-guide,.sop-link{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;text-decoration:none}
+.drug-guide{min-height:44px;color:#e1f7f6}
+.drug-guide svg,.sop-link svg{width:16px;height:16px}
+.drug-guide:hover,.sop-link:hover{text-decoration:underline;text-underline-offset:4px}
+.drug-guide:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--border);border-top:0;border-radius:0 0 16px 16px;overflow:hidden}
+.tool-group{--ink:#235fa8;--wash:#eaf2fd}
+.tool-group+.tool-group{--ink:#05766c;--wash:#e3f6f1;border-left:1px solid #dce6ee}
+.tool{display:flex;align-items:center;gap:15px;padding:19px 22px;text-decoration:none;line-height:1.45;position:relative}
+.tool+.tool::before{content:"";position:absolute;top:0;left:22px;right:22px;height:1px;background:#e1eaf0}
+.tool-icon{width:44px;height:44px;padding:10px;border-radius:13px;color:var(--ink);background:var(--wash)}
+.tool-name{display:block;color:var(--navy-dark);font-size:17px;font-weight:700;letter-spacing:-.035em}
+.tool-desc{display:block;margin-top:3px;font-size:13px;color:#50657b;letter-spacing:-.015em}
+.tool-go{width:18px;height:18px;color:#60768c;margin-left:auto}
+.tool:is(:hover,:active,:focus-visible){background:var(--wash)}
+.tool:is(:hover,:active,:focus-visible) .tool-icon{background:var(--ink);color:white}
+.tool:is(:hover,:active,:focus-visible) .tool-go{color:var(--ink)}
+.tool:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+@media(max-width:760px){
+  .tool{gap:11px;padding:16px}
+  .tool+.tool::before{left:16px;right:16px}
+  .tool-icon{width:40px;height:40px;padding:9px}
+  .tool-name{font-size:16px}
+  .tool-desc{font-size:12px}
+  .tools-head{padding:4px 16px}
+}
+@media(max-width:670px){
+  .tools{grid-template-columns:1fr}
+  .tool-group+.tool-group{border-left:0;border-top:1px solid #dce6ee}
+  .tool{padding-block:14px}
+  .tools-head h2{font-size:17px;gap:8px}
+}
+@media(max-width:380px){
+  .tool{gap:9px;padding-inline:12px}
+  .tool-icon{width:36px;height:36px;padding:7px;border-radius:10px}
+  #tools .tools-head h2 svg{display:none}
+}
 
 /* ── COPY LIST ────────────────────────── */
 .copybox{background:var(--white);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;box-shadow:0 10px 26px -22px rgba(16,51,94,.8)}
@@ -191,14 +218,17 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
 .primary-tools>a.accounts .tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
 .primary-tools>a.accounts .tag{background:#ffffff1c;border-color:#ffffff4a;color:#ffeccb;font-size:10px;padding:2px 7px;line-height:1.5;letter-spacing:.02em}
 
-.tool:focus-visible,.shelf a:focus-visible,.tasks a:focus-visible,.staff-search a:focus-visible{outline:3px solid #0f766e;outline-offset:3px}.tool:hover{border-color:#0f766e}.staff-search{border-color:#bcdad4}.staff-results a{color:#123d39}.staff-search button{min-height:40px}
+.shelf a:focus-visible,.tasks a:focus-visible,.staff-search a:focus-visible{outline:3px solid #0f766e;outline-offset:3px}.staff-search{border-color:#bcdad4}.staff-results a{color:#123d39}.staff-search button{min-height:40px}
 </style>
 <style>
 .hr-print{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:20px 0}.hr-print div{grid-column:1/-1}.hr-print small{color:#516882;margin-left:6px}.hr-print a{display:flex;gap:6px;align-items:center;justify-content:space-between;background:white;border:1px solid #d4e1ee;border-radius:12px;padding:14px;color:#10335e;text-decoration:none;font-size:15px}.hr-print a:hover,.hr-print a:focus-visible{border-color:#117d73}.hr-print a span{font-size:13px;color:#087567;white-space:nowrap}@media(max-width:540px){.hr-print{grid-template-columns:1fr}}
 .day-check{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:15px 0}
 .day-check>div{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .day-check small{font-size:12px;color:#516882}
-.day-check a{background:white;border:1px solid #d4e1ee;border-radius:12px;padding:14px;display:grid;gap:7px;text-decoration:none;color:#14385d;font-size:14px}
+.sop-link{margin-left:auto;color:#0b6762;min-height:36px}
+.sop-link:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(max-width:500px){.day-check>div{row-gap:0}.day-check small{order:1;width:100%}}
+.day-check>a{background:white;border:1px solid #d4e1ee;border-radius:12px;padding:14px;display:grid;gap:7px;text-decoration:none;color:#14385d;font-size:14px}
 .day-check a:focus-visible,.day-check a:hover{border-color:#117d73}
 .day-check a span{font-size:13px;color:#365573;font-variant-numeric:tabular-nums}
 .day-check progress{width:100%;height:8px;accent-color:#087567;display:block}
@@ -259,13 +289,15 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
   <section class="staff-search" aria-label="원내 도구 검색" hidden>
     <label for="staffSearch">원내 도구 빠른 검색</label>
     <div class="staff-search-controls"><input id="staffSearch" type="search" placeholder="예: 수액, 동의서, 재고, 퇴원, 카톡" autocomplete="off"><button id="staffSearchClear" type="button" hidden>초기화</button></div>
-    <p id="staffResultStatus" class="staff-result-status" role="status" aria-live="polite">숨겨진 원내 도구와 보호자 링크를 한 번에 찾습니다.</p>
+    <p id="staffResultStatus" class="staff-result-status" role="status" aria-live="polite">원내 도구와 서류, 보호자 안내 링크를 검색합니다.</p>
     <ul id="staffResults" class="staff-results" aria-label="검색 결과" hidden></ul>
   </section>
   <section class="day-check" aria-label="오늘의 점검">
-    <div><b id="checkDay">오늘 점검</b><small>이 브라우저에 저장된 기록</small></div>
-    <a id="openTask" href="checklist.html?task=open"><b>오픈 점검</b><span>목록 보기</span><progress max="14" value="0" aria-label="오픈 진행률"></progress></a>
-    <a id="closeTask" href="checklist.html?task=close"><b>마감 점검</b><span>목록 보기</span><progress max="14" value="0" aria-label="마감 진행률"></progress></a>
+    <div><b id="checkDay">오늘 점검</b><small>이 브라우저에 저장된 기록</small>
+      <a class="sop-link" href="checklist.html?task=sop" data-keywords="신입 온보딩 체크리스트 신입 SOP 테크니션">신입 교육<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+    </div>
+    <a id="openTask" href="checklist.html?task=open" data-keywords="체크리스트 마취기 산소압 모니터링 혈액시약 소독 냉장고"><b>오픈 점검</b><span>목록 보기</span><progress max="14" value="0" aria-label="오픈 진행률"></progress></a>
+    <a id="closeTask" href="checklist.html?task=close" data-keywords="체크리스트 소독 냉장보관 수요일 휴무 전 수액펌프"><b>마감 점검</b><span>목록 보기</span><progress max="14" value="0" aria-label="마감 진행률"></progress></a>
   </section>
   <section id="quick-a5" aria-label="A5 바로 인쇄">
     <div class="a5-title"><div><h2>A5 바로 인쇄</h2><small>서류명을 누르면 인쇄창이 열립니다. 먼저 작성하려면 입력을 누르세요.</small></div><a class="a5-view" href="staff-a5.html?v=1222p" target="_blank" rel="noopener">전체 미리보기 · A4 두 부</a></div>
@@ -307,7 +339,7 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
       <div class="a5-row"><a href="staff-consents.html?v=1222s&amp;print=1#mass" data-term="피하종괴 종양 조직검사 피부·피하 종괴 절제 동의서" target="_blank" rel="noopener" aria-label="피부 종괴 동의서 A4 바로 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>피부 종괴</b></a><a href="staff-consents.html?v=1222s#mass" target="_blank" rel="noopener" aria-label="피부 종괴 동의서 미리보기 및 입력">입력</a></div>
       <div class="a5-row"><a href="staff-consents.html?v=1222s&amp;print=1#farewell" data-term="임종 요청 장례 안락사 요청 및 동의서" target="_blank" rel="noopener" aria-label="안락사 동의서 A4 바로 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>안락사</b></a><a href="staff-consents.html?v=1222s#farewell" target="_blank" rel="noopener" aria-label="안락사 동의서 미리보기 및 입력">입력</a></div>
     </div>
-    <div class="wc-law">법정 중대진료는 구두 설명 후 <a href="https://www.law.go.kr/LSW/flDownload.do?flSeq=163594673" target="_blank" rel="noopener noreferrer">별지 제11호서식 원본</a>에도 동의를 받으세요. <a href="consent.html" target="_blank" rel="noopener">예상 비용표 열기</a></div>
+    <div class="wc-law">법정 중대진료는 구두 설명 후 <a href="https://www.law.go.kr/LSW/flDownload.do?flSeq=163594673" target="_blank" rel="noopener noreferrer">별지 제11호서식 원본</a>에도 동의를 받으세요. <a href="consent.html" target="_blank" rel="noopener" data-keywords="마취 입원 수술 동의서 예상 진료비 견적 비용 범위 자동 합산 고위험군">예상 비용표 열기</a></div>
   </section>
   <section class="hr-print" aria-label="인사 서류">
     <div><b>인사 서류</b><small> A4 바로 인쇄 · 빈 양식</small></div>
@@ -316,94 +348,38 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
     <a href="staff-forms.html?print=1#part" target="_blank" rel="noopener"><b>파트타임 근로계약서</b><span>인쇄 ↗</span></a>
     <a href="staff-forms.html?print=1#resign" target="_blank" rel="noopener"><b>사직서</b><span>인쇄 ↗</span></a>
   </section>
-  <details class="more" id="tools"><summary>기타 원내 도구</summary>
-    <div class="tools">
-
-      <a class="tool" href="checklist.html">
-        <span class="tool-icon" aria-hidden="true">✅</span>
-        <span class="tool-body">
-          <span class="tool-name">오픈·마감 &amp; 신입 온보딩 체크리스트</span>
-          <span class="tool-desc">마취기·산소압·모니터링·혈액시약, 수액펌프·소독·냉장보관·수요일 휴무 전 점검까지. 태블릿에서 체크하면 날짜별 자동 저장.</span>
-          <span class="tool-meta"><span class="tag new">신규</span><span class="tag">자동 저장</span><span class="tag">신입 SOP</span></span>
-        </span>
-        <span class="tool-go" aria-hidden="true">열기 →</span>
-      </a>
-
-
-      <a class="tool" href="remind.html">
-        <span class="tool-icon" aria-hidden="true">🔔</span>
-        <span class="tool-body">
-          <span class="tool-name">보호자 리마인드 카톡 팩</span>
-          <span class="tool-desc">심장약 리필 · 6개월 검진 · 치과 경과 체크 · 수면호흡수 · 접종 차수까지, 이름과 날짜만 넣고 복사해 바로 전송.</span>
-          <span class="tool-meta"><span class="tag new">신규</span><span class="tag">문구 5종</span><span class="tag">카톡 복사</span></span>
-        </span>
-        <span class="tool-go" aria-hidden="true">열기 →</span>
-      </a>
-      <a class="tool" href="consent.html">
-        <span class="tool-icon" aria-hidden="true">📝</span>
-        <span class="tool-body">
-          <span class="tool-name">마취·입원·수술 동의서 &amp; 예상 비용표</span>
-          <span class="tool-desc">원내 로고가 들어간 동의서와 항목별 예상 진료비 범위(자동 합산). 고위험군 안내 문단 포함, A4 한 장 인쇄·PDF.</span>
-          <span class="tool-meta"><span class="tag new">신규</span><span class="tag">비용 범위</span><span class="tag">A4 1장</span></span>
-        </span>
-        <span class="tool-go" aria-hidden="true">열기 →</span>
-      </a>
-      <a class="tool" href="discharge.html">
-        <span class="tool-icon" aria-hidden="true">📋</span>
-        <span class="tool-body">
-          <span class="tool-name">퇴원·투약·수술 안내문 생성기</span>
-          <span class="tool-desc">항목만 체크하면 보호자용 안내 카드가 완성됩니다. 복사해서 카카오톡으로 바로 전송.</span>
-          <span class="tool-meta"><span class="tag">투약</span><span class="tag">수술 전후</span><span class="tag">퇴원 관리</span></span>
-        </span>
-        <span class="tool-go" aria-hidden="true">열기 →</span>
-      </a>
-      <a class="tool" href="dose.html">
-        <span class="tool-icon" aria-hidden="true">💊</span>
-        <span class="tool-body">
-          <span class="tool-name">원내 약물 용량 · 알약 분할 계산기</span>
-          <span class="tool-desc">체중과 mg/kg만 넣으면 1회 mg · 주사 mL · ½·¼·⅛정 분할이 바로 나옵니다. 처방을 담아 입원 1일 처치 시트로 A4 인쇄.</span>
-          <span class="tool-meta"><span class="tag new">신규</span><span class="tag">참고약물 26종</span><span class="tag">A4 시트</span></span>
-        </span>
-        <span class="tool-go" aria-hidden="true">열기 →</span>
-      </a>
-      <a class="tool" href="cri_calculator.html">
-        <span class="tool-icon" aria-hidden="true">🧮</span>
-        <span class="tool-body">
-          <span class="tool-name">임상 계산기</span>
-          <span class="tool-desc">CRI · 수액·전해질 · 응급 약물 용량 · 마취 전 체크리스트를 한 화면에서.</span>
-          <span class="tool-meta"><span class="tag">CRI</span><span class="tag">수액</span><span class="tag">응급약물</span><span class="tag">마취 체크</span></span>
-        </span>
-        <span class="tool-go" aria-hidden="true">열기 →</span>
-      </a>
-
-      
-
-      
-
-      
-
-      
-
-      
-
-      
-
-      
-
-      <a class="tool" href="https://wecarevetp.netlify.app/" target="_blank" rel="noopener">
-        <span class="tool-icon" aria-hidden="true">💊</span>
-        <span class="tool-body">
-          <span class="tool-name">바른복약 100종</span>
-          <span class="tool-desc">약물 100종의 용법·주의사항을 바로 검색. 보호자에게 보여 주며 설명할 때 사용하세요.</span>
-          <span class="tool-meta"><span class="tag ext">외부 사이트</span><span class="tag">새 창</span></span>
-        </span>
-        <span class="tool-go" aria-hidden="true">열기 ↗</span>
-      </a>
-
-      
-
+  <section id="tools" aria-labelledby="tools-title">
+    <div class="tools-head">
+      <h2 id="tools-title"><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M1 13h7l4-10 6 18 4-12 3 4h6"/></svg>원내 도구</h2>
+      <a class="drug-guide" href="https://wecarevetp.netlify.app/" target="_blank" rel="noopener noreferrer" aria-label="바른복약 100종 (외부 사이트, 새 창)" data-keywords="약물 용법 복약지도 주의사항 보호자 약 검색">바른복약 100종<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 18 6M7 6h11v11"/></svg></a>
     </div>
-  </details>
+    <div class="tools">
+      <div class="tool-group" role="group" aria-label="진료 계산">
+        <a class="tool" href="dose.html" data-keywords="약물 용량 알약 분할 계산기 정제 분할 체중 mg/kg 주사 mL 처방 입원 1일 처치시트">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 9.3a4.1 4.1 0 0 0 5.8 5.8l5.7-5.7a4.1 4.1 0 0 0-5.8-5.8zM6.5 6.5l5.8 5.8"/><circle cx="17" cy="17" r="4.6"/><path d="m13.8 20.2 6.4-6.4"/></svg>
+          <span><span class="tool-name">약물 용량 계산기</span><span class="tool-desc">주사량 · 알약 분할 · 처치 시트</span></span>
+          <svg class="tool-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </a>
+        <a class="tool" href="cri_calculator.html" data-keywords="전해질 응급약물 용량 마취 전 체크리스트 지속주입">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="3.5" width="20" height="14" rx="2.5"/><path d="M5 11h3l2-4 3.5 8 2-5 1 1H19M9 21h6M12 17.5V21"/></svg>
+          <span><span class="tool-name">임상 계산기</span><span class="tool-desc">CRI · 수액 · 응급약물 · 마취 점검</span></span>
+          <svg class="tool-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </a>
+      </div>
+      <div class="tool-group" role="group" aria-label="보호자 안내">
+        <a class="tool" href="discharge.html" data-keywords="보호자 퇴원 투약 수술 안내문 생성기 입원 마취 전후 카카오톡 카톡 복사">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="2" width="16" height="20" rx="3"/><path d="M10 8h4m-2-2v4M8 14h8M8 17.5h5"/></svg>
+          <span><span class="tool-name">퇴원·투약 안내문</span><span class="tool-desc">처방과 수술 전후 주의사항 작성</span></span>
+          <svg class="tool-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </a>
+        <a class="tool" href="remind.html" data-keywords="보호자 알림 문구 보호자 리마인드 카톡 팩 카카오톡 재진 문자 심장약 리필 6개월 검진 치과 경과 수면호흡수 예방접종">
+          <svg class="tool-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 11.5a9.5 9 0 0 1-9.5 9 10 10 0 0 1-4.3-1L3 21l1.4-4.1a9.5 9 0 1 1 17.1-5.4Z"/><path d="M12 7v5l3 1.5"/></svg>
+          <span><span class="tool-name">보호자 카톡 문구</span><span class="tool-desc">검진·접종·재처방 알림 복사</span></span>
+          <svg class="tool-go" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
+        </a>
+      </div>
+    </div>
+  </section>
 
   <!-- ══════════ 보호자 링크 복사 ══════════ -->
   <details class="more" id="guardian"><summary>보호자 안내 링크</summary>
@@ -539,25 +515,32 @@ body{font-family:"Pretendard Variable",Pretendard,"Malgun Gothic",sans-serif}
   var searchable=[];
   function addSearch(link,title,group,desc,copy){
     if(!link||!title)return;
-    searchable.push({href:link.getAttribute('href'),title:title.trim(),group:group,desc:(desc||'').trim(),target:link.getAttribute('target'),copy:copy,hay:normalizeSearch(title+' '+group+' '+(desc||'')+' '+link.getAttribute('href'))});
+    searchable.push({href:link.getAttribute('href'),title:title.trim(),group:group,desc:(desc||'').trim(),target:link.getAttribute('target'),copy:copy,visible:normalizeSearch(link.textContent),hay:normalizeSearch(title+' '+group+' '+(desc||'')+' '+link.getAttribute('href'))});
   }
   document.querySelectorAll('.primary-tools .shelf>a,.primary-tools>a').forEach(function(a){
     addSearch(a,a.querySelector('b')?.textContent,'주요 원내 도구',a.querySelector('small')?.textContent);
   });
-  document.querySelectorAll('.primary-tools .tasks>a,.day-check>a').forEach(function(a){addSearch(a,a.querySelector('b')?.textContent||a.textContent,'오늘 업무','')});
+  document.querySelectorAll('.primary-tools .tasks>a,.day-check a').forEach(function(a){addSearch(a,a.querySelector('b')?.textContent||a.textContent,'오늘 업무',a.dataset.keywords)});
   document.querySelectorAll('#quick-a5 [data-keywords]').forEach(function(a){addSearch(a,a.querySelector('b').textContent,'A5 바로 인쇄','진료 서식 보호자 '+a.dataset.keywords)});
   document.querySelectorAll('#consent-hub [data-term]').forEach(function(a){addSearch(a,a.querySelector('b').textContent+' 동의서','A4 동의서 바로 인쇄','A5 '+a.dataset.term)});
   document.querySelectorAll('.hr-print a').forEach(function(a,i){addSearch(a,a.querySelector('b').textContent,'인사 서류','A4 바로 인쇄 '+['신규 입사 표준근로계약서','재계약 연장계약서','알바 단시간 근로계약서','퇴직 퇴사'][i])});
-  document.querySelectorAll('#tools .tool').forEach(function(a){addSearch(a,a.querySelector('.tool-name')?.textContent,'원내 도구',a.querySelector('.tool-desc')?.textContent)});
+  document.querySelectorAll('#consent-hub .wc-law [data-keywords]').forEach(function(a){addSearch(a,a.textContent,'진료 동의서',a.dataset.keywords)});
+  document.querySelectorAll('#tools a').forEach(function(a){
+    var title=a.querySelector('.tool-name')?.textContent||a.textContent;
+    var desc=a.querySelector('.tool-desc')?.textContent||'';
+    addSearch(a,title,a.target==='_blank'?'외부 참고자료 · 새 창':'원내 도구',desc+' '+(a.dataset.keywords||''));
+  });
   document.querySelectorAll('#guardian .copyrow').forEach(function(row){addSearch(row.querySelector('.copen'),row.querySelector('.cname')?.textContent,'보호자 안내 링크','',row.querySelector('[data-copy]')?.dataset.copy)});
   function renderStaffSearch(){
     var query=staffSearch.value.trim(),key=normalizeSearch(query);
     var terms=query.split(/\s+/).map(normalizeSearch).filter(Boolean);
     staffClear.hidden=!query;
     staffResults.replaceChildren();
-    if(!key){staffResults.hidden=true;staffStatus.textContent='숨겨진 원내 도구와 보호자 링크를 한 번에 찾습니다.';return}
+    if(!key){staffResults.hidden=true;staffStatus.textContent='원내 도구와 서류, 보호자 안내 링크를 검색합니다.';return}
     var matches=searchable.filter(function(r){return r.hay.includes(key)||terms.every(function(term){return r.hay.includes(term)})});
-    matches.sort(function(a,b){return Number(!normalizeSearch(a.title).includes(key))-Number(!normalizeSearch(b.title).includes(key))});
+    // 제목, 화면에 보이는 설명, 보조 검색어 순으로 표시한다.
+    function priority(r){return normalizeSearch(r.title).includes(key)?0:r.visible.includes(key)?1:2}
+    matches.sort(function(a,b){return priority(a)-priority(b)});
     staffResults.hidden=false;
     staffStatus.textContent=matches.length?matches.length+'개 도구를 찾았습니다.':'일치하는 도구가 없습니다. 다른 검색어를 입력해 주세요.';
     matches.forEach(function(r){
