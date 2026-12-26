@@ -154,16 +154,19 @@ def run():
         page.wait_for_url(re.compile(r'heart-report\.html'), timeout=5000)
         check('staff → heart-report 이동', page.url.endswith('/heart-report.html'))
         wait_settle(page, 500)
-        # staff.html 은 기존부터 Pretendard CDN 을 쓰므로 외부 요청 검사는 심장 보고서 페이지에서만 한다
-        w.clean('staff', external=False)
+        w.clean('staff')
 
         # ─────────────────────────────────────────────────────
-        print('2) 첫 화면(예시 데이터) · 1440 레이아웃')
+        print('2) 빈 작성기 → 예시 데이터 · 1440 레이아웃')
         page.evaluate('() => localStorage.removeItem("wc_heart_report_v1")')
         page.reload(wait_until='load')
         wait_settle(page, 600)
         w2 = Watch(page)
         check('페이지 제목', '심장 보고서 작성기' in page.title())
+        check('초기 보고서는 새 환자', page.input_value('#pName') == '' and page.evaluate('window.__hrApp.getModel().empty'))
+        check('검사 전에는 판정 없음', frame_of(page).locator('[data-testid=heart-verdict]').count() == 0)
+        page.click('#openExample')
+        wait_settle(page, 450)
         check('예시 데이터 배지', page.locator('[data-testid=pv-sample]').count() == 1)
         badges = page.inner_text('#pvBadges')
         check('예시: ACVIM B2 배지', 'ACVIM B2' in badges, badges)
@@ -454,6 +457,7 @@ def run():
         check('새로고침 후 직접 고친 Q&A 유지? (기본 B2 3장)', page.locator('#qaList .qa-edit').count() == 3)
         # JSON 저장
         with page.expect_download(timeout=8000) as dl2:
+            page.click('#extra summary')
             page.click('#btnJsonSave')
         jdl = dl2.value
         jpath = tmp / jdl.suggested_filename
@@ -485,6 +489,7 @@ def run():
             check(f'{width}: 가로 넘침 없음(작성 탭)', overflow(mp) == 0, overflow(mp))
             check(f'{width}: 탭 보임', mp.locator('.tabs').is_visible() and mp.locator('#tabForm').is_visible() and mp.locator('#tabPreview').is_visible())
             check(f'{width}: 작성 탭에서 폼 보임·미리보기 숨김', mp.locator('#paneForm').is_visible() and not mp.locator('#panePreview').is_visible())
+            mp.click('#openExample')
             mp.click('#tabPreview')
             wait_settle(mp, 450)
             check(f'{width}: 미리보기 탭 전환', mp.locator('#panePreview').is_visible() and not mp.locator('#paneForm').is_visible())
@@ -689,6 +694,68 @@ def run():
         cw.clean('고양이 360')
         cp.close()
         cctx.close()
+
+        # 이미지의 개인정보, 편집 상태, 보호자용 출력은 서로 분리되어야 한다.
+        print('10) 플러스벳 붙여넣기와 환자별 임시저장')
+        dc = browser.new_context(viewport={'width': 1280, 'height': 850})
+        dc.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE)
+        dp = dc.new_page()
+        dw = Watch(dp)
+        dp.goto(BASE + '/heart-report.html', wait_until='networkidle')
+        dp.evaluate("""async () => {
+          const c = document.createElement('canvas'), ctx = c.getContext('2d');
+          c.width = 650; c.height = 130;
+          ctx.fillStyle = 'white'; ctx.fillRect(0, 0, c.width, c.height);
+          ctx.fillStyle = '#153344'; ctx.font = '16px "Noto Sans CJK KR", Pretendard, sans-serif';
+          ['차트번호    012345      환자명    나비     동물종    고양이',
+           '품종    코리안 숏헤어    성별    FS     체중    4.2 kg',
+           '생년월일      2018-01-02   보호자명    예시인']
+            .forEach((s, i) => ctx.fillText(s, 15, 32 + 38 * i));
+          const blob = await new Promise(resolve => c.toBlob(resolve, 'image/png'));
+          await navigator.clipboard.write([new ClipboardItem({'image/png': blob})]);
+        }""")
+        dp.keyboard.press('Control+v')
+        dp.wait_for_selector('.capture-review', timeout=80000)
+        check('캡처 인식 후 확인 전 보류', dp.input_value('#pName') == '' and dp.input_value('#capture-name') == '나비')
+        check('차트번호 앞자리 0 및 고양이 인식', dp.input_value('#capture-chartNo') == '012345' and dp.input_value('#capture-species') == 'cat')
+        check('체중 소수점 인식', dp.input_value('#capture-weight') == '4.2')
+        dp.fill('#capture-weight', '4.57')
+        dp.click('#captureApply')
+        check('캡처에서 직접 수정한 값 적용', dp.input_value('#pWeight') == '4.57' and dp.input_value('#pName') == '나비')
+        check('캡처 원본 제거', dp.locator('.capture-original img[src]').count() == 0 and dp.evaluate('window.__hrApp.getState().images.length') == 0)
+        dp.fill('[data-field=wall1]', '6.9')
+        dp.select_option('#guideStage', 'B1')
+        dp.fill('#guideText', '직접 작성한 안내')
+        dp.keyboard.press('Control+s')
+        dp.wait_for_function("document.querySelector('#tempCount').textContent === '1'")
+        wait_settle(dp, 500)
+        check('보호자 문서에 차트번호 미노출', dp.evaluate('!window.__hrApp.getHtml().includes("012345")'))
+        dp.reload(wait_until='load')
+        dp.click('#btnTempSave')
+        dp.wait_for_function("!document.querySelector('#btnTempSave').disabled")
+        check('새로고침 후 같은 초안 갱신', dp.inner_text('#tempCount') == '1')
+        dp.click('#captureTextBtn')
+        dp.fill('#captureText', '환자명: 나비 차트번호: 3388 종: 강아지 성별: MN 체중: 5.16 kg')
+        dp.click('#captureParse')
+        dp.once('dialog', lambda d: d.dismiss())
+        dp.click('#captureApply')
+        check('동명이환 전환 취소', dp.input_value('#pChart') == '012345')
+        dp.once('dialog', lambda d: d.accept())
+        dp.click('#captureApply')
+        check('다른 차트번호로 전환 시 이전 검사 분리', dp.input_value('#pChart') == '3388' and dp.evaluate('!window.__hrApp.getState().visits[0].wall1'))
+        dp.click('#btnTempSave')
+        dp.wait_for_function("document.querySelector('#tempCount').textContent === '2'")
+        dp.click('#btnTempList')
+        dp.wait_for_selector('.draft-row')
+        check('동명이환 별도 보관', dp.locator('.draft-row').count() == 2)
+        dp.fill('.draft-search', '012345')
+        check('차트번호 검색', dp.locator('.draft-row').count() == 1)
+        dp.once('dialog', lambda d: d.accept())
+        dp.click('[data-act=load]')
+        dp.wait_for_selector('#draftDialog', state='hidden')
+        check('초안에 보관된 검사와 안내문 복원', dp.input_value('#guideText') == '직접 작성한 안내' and dp.input_value('[data-field=wall1]') == '6.9')
+        dw.clean('플러스벳 및 임시저장')
+        dc.close()
 
         browser.close()
     srv.shutdown()

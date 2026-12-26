@@ -519,7 +519,7 @@ const HRFigure = (() => {
 //   · 빨간 혈액 = 산소가 많은 혈액(폐 → 몸)
 //   · 노란 혈액 = 판막 사이로 거꾸로 새는 혈액(역류)
 const BLOOD = { blue: '#5D8FC4', red: '#C05246', leak: '#E8A63A' };
-const LABEL = '#6E5F51';
+const LABEL = '#455f7c';
 
 /** 혈관 위를 따라 흐르는 혈액 방울 — path 를 그대로 animateMotion 에 넣는다 */
 function drops(path, color, { n = 2, dur = 2.6, r = 3.1, opacity = 0.95 } = {}) {
@@ -681,9 +681,9 @@ function heartFigureSvg(kind = 'normal') {
 }
 
 const HEART_FIGURE_CSS = `
-.heart-figure { background: #FBF6EE; border: 1px solid #E8DFD0; border-radius: 16px; padding: 6px 6px 2px; }
-.heart-figure figcaption { text-align: center; font-size: 13px; color: #6E5F51; font-weight: 700; padding: 2px 0 8px; }
-.heart-svg { display: block; width: 100%; height: auto; }
+.heart-figure { margin: 0; background: #f6f9fd; border: 1px solid #d5e0ec; border-radius: 12px; padding: 6px 6px 2px; }
+.heart-figure figcaption { text-align: center; font-size: 13px; color: #455f7c; font-weight: 700; padding: 2px 0 8px; }
+.heart-svg { display: block; width: 100%; height: auto; max-width: 420px; margin-inline: auto; }
 .heart-svg text { font-family: inherit; }
 .heart-svg .beat { animation: hb-beat 1.15s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 55%; }
 .heart-svg .congest { animation: hb-congest 2.6s ease-in-out infinite; }
@@ -1304,7 +1304,7 @@ const HRHtml = (() => {
 // 보호자용 심장 보고서 — 단일 HTML 문서 문자열 (오프라인·카톡에서 그대로 열린다)
 //
 // 이 파일이 돌려주는 문자열 하나가 곧 .html 파일이다. 외부 폰트·스크립트·이미지를 쓰지 않는다.
-// 디자인: 크림 배경(#F6F2EA) · 둥근 카드 · 모바일 1열 · A4 인쇄 대응.
+// 디자인: 건강검진 결과안내서의 네이비 밴드와 환자 정보 카드 · 모바일 · A4 인쇄 대응.
 
 const fmt = (v, digits = 2) => {
   if (v === null || v === undefined || !Number.isFinite(Number(v))) return '';
@@ -1323,45 +1323,72 @@ const PILL = { red: 'up-bad', amber: 'up-warn', green: 'up-good', '': 'flat' };
 
 const HEART_REPORT_CSS = `
 :root {
-  --cream: #F6F2EA; --card: #FFFDF9; --line: #E8DFD0; --line-2: #EFE7DA;
-  --ink: #2A241E; --ink-2: #5B5147; --ink-3: #8A7E70;
-  --accent: #A6502F; --accent-soft: #F3E3DA;
-  --red: #B4432B; --red-soft: #F6DFDA; --amber: #9A6B14; --amber-soft: #F7E9CB;
-  --green: #3F7A52; --green-soft: #E3EFE5; --blue: #3E6E9C; --blue-soft: #E3ECF5;
-  --font: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
+  --page: #e9edf3; --card: #fff; --line: #d5e0ec; --line-2: #e5edf5;
+  --ink: #112e50; --ink-2: #344962; --ink-3: #586f89;
+  --navy: #10335e; --accent: #1d5186; --accent-soft: #eaf3fc; --soft: #f6f9fd;
+  --red: #a83227; --red-soft: #fcedea; --amber: #855612; --amber-soft: #fff1d5;
+  --green: #166a50; --green-soft: #e4f4ec; --blue: #1d5186; --blue-soft: #e7f2fc;
+  --font: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", -apple-system, sans-serif;
 }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--cream); color: var(--ink); font-family: var(--font); line-height: 1.62; font-size: 15px; word-break: keep-all; overflow-wrap: anywhere; }
-.wrap { max-width: 560px; margin: 0 auto; padding: 24px 16px 48px; }
-.brand { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 800; letter-spacing: .08em; color: var(--accent); }
-.brand .mark { width: 22px; height: 22px; border-radius: 7px; background: var(--accent); color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; letter-spacing: 0; }
-h1 { font-size: clamp(22px, 6.4vw, 30px); line-height: 1.3; letter-spacing: -.02em; margin: 10px 0 6px; font-weight: 800; }
-.submeta { color: var(--ink-2); font-size: 13.5px; margin: 0 0 4px; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px 16px; margin: 14px 0; }
-.sec-title { font-size: 19px; font-weight: 800; letter-spacing: -.01em; margin: 30px 4px 8px; }
-.sec-sub { font-size: 13px; color: var(--ink-3); margin: -2px 4px 10px; }
-.patient-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
-.patient-grid div { min-width: 0; }
-.patient-grid span { display: block; font-size: 11.5px; color: var(--ink-3); font-weight: 700; letter-spacing: .02em; }
-.patient-grid b { display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.verdict { background: linear-gradient(180deg, #FFFAF3 0%, #FFFDF9 100%); border: 1px solid #E7CDBC; }
-.verdict .lead { font-size: 17.5px; font-weight: 800; line-height: 1.45; letter-spacing: -.01em; margin: 0 0 10px; }
-.verdict p { margin: 0 0 9px; color: var(--ink-2); font-size: 14.5px; }
-.verdict .stage-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 999px; margin-bottom: 10px; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.65 var(--font); word-break: keep-all; overflow-wrap: anywhere; letter-spacing: -.015em; font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
+.wrap { --gutter: clamp(15px, 5vw, 48px); max-width: 800px; margin: 0 auto; padding: 0 var(--gutter) 36px; background: #fff; box-shadow: 0 6px 26px #10335e16; counter-reset: section; }
+.band { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 28px var(--gutter) 48px; margin-inline: calc(-1 * var(--gutter)); color: #fff; background: radial-gradient(ellipse 60% 160% at 88% -25%, #70a6e155, transparent 75%), linear-gradient(135deg, #0b294c, #10335e 46%, #1d4c80); }
+.band .ecg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .2; }
+.brand, .band-right { position: relative; line-height: 1.3; }
+.brand { display: flex; align-items: center; gap: clamp(7px, 1.8vw, 14px); font-size: clamp(13px, 2.65vw, 18px); font-weight: 700; }
+.logo { width: clamp(30px, 7vw, 52px); aspect-ratio: 1; flex-shrink: 0; background: center / contain no-repeat; filter: brightness(0) invert(1); }
+.brand-en, .band-en { display: block; font: 600 clamp(6.4px, 1.2vw, 9px)/1.35 Arial, sans-serif; letter-spacing: .18em; color: #b2cdea; }
+.brand-en { margin-top: 5px; }
+.band-right { text-align: right; font-size: clamp(15px, 3.2vw, 23px); font-weight: 800; }
+.band-right em { font-style: normal; color: #cfe3f8; }
+.band-en { margin: 0 0 5px; letter-spacing: .27em; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 17px 18px; margin: 12px 0; }
+.sec-title { font-size: 18px; font-weight: 800; letter-spacing: -.025em; margin: 26px 0 10px; line-height: 1.45; color: var(--navy); }
+h2.sec-title { display: flex; align-items: center; gap: 9px; counter-increment: section; }
+h2.sec-title::before { content: counter(section, decimal-leading-zero); display: grid; place-items: center; flex: none; width: 25px; height: 25px; border-radius: 6px; background: var(--navy); color: #fff; font: bold 12px Arial, sans-serif; letter-spacing: 0; }
+h2.sec-title::after { content: ""; height: 1px; flex: 1; background: linear-gradient(90deg, var(--line), #eaf1f755); }
+.sec-title small { font: bold 9px Arial, sans-serif; color: #647f9e; letter-spacing: .15em; text-transform: uppercase; }
+.sec-sub { font-size: 13px; color: var(--ink-3); margin: -2px 0 10px; }
+.patient-grid { display: grid; grid-template-columns: 1fr 1.18fr 1.25fr; gap: 12px 0; padding: 15px 0; border: 1px solid var(--line); background: #fff; border-radius: 10px; margin-top: -24px; position: relative; box-shadow: 0 4px 12px #10335e11; }
+.patient-grid div { min-width: 0; padding: 0 clamp(10px, 3vw, 23px); }
+.patient-grid div:not(:nth-child(3n+1)) { border-left: 1px solid var(--line-2); }
+.patient-grid span { display: block; font-size: 11px; color: var(--ink-3); font-weight: 600; margin-bottom: 3px; letter-spacing: .03em; }
+.patient-grid b { display: block; font-size: 14px; line-height: 1.4; color: var(--navy); }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 2vw, 13px); }
+.measure { padding: 12px clamp(10px, 2.6vw, 17px); border-radius: 10px; background: var(--soft); border: 1px solid var(--line); }
+.measure b { display: block; color: var(--accent); font-size: 13px; font-weight: 750; }
+.measure strong { display: block; font-size: clamp(24px, 4.7vw, 29px); font-weight: 750; line-height: 1.3; margin: 3px 0; letter-spacing: -.035em; }
+.measure small { font-size: 12px; margin-left: 3px; color: var(--ink-3); letter-spacing: 0; }
+.measure .pending { color: #a4b5c9; font-weight: 500; }
+.measure span { font-size: 12px; color: var(--ink-3); display: block; line-height: 1.4; }
+.awaiting { display: flex; align-items: center; margin: 14px 0 0; gap: 8px; font-size: 13px; color: var(--ink-3); }
+.awaiting::before { content: ""; display: inline-block; flex: none; width: 7px; height: 7px; background: #6a91bd; border-radius: 50%; margin: 0 3px; }
+.example { margin: 0; display: grid; grid-template-columns: 1fr 1.16fr; align-items: center; gap: 6px 12px; border: 1px solid var(--line); border-radius: 12px; padding: 4px 12px 12px; background: linear-gradient(125deg, var(--soft), #fff 74%); }
+.example figcaption { padding: 10px; }
+.example b { font-size: 15px; color: var(--navy); }
+.example p { color: var(--ink-3); font-size: 13px; margin: 4px 0 10px; }
+.example .legend { margin: 0; }
+.verdict { border: 1px solid var(--line); background: #fff; }
+.verdict h1 { font-size: 17px; margin: 0; font-weight: 750; letter-spacing: -.025em; line-height: 1.45; }
+.verdict .submeta { font-size: 12px; color: var(--ink-3); margin: 4px 0 11px; }
+.verdict .lead { font-size: 15px; font-weight: 700; color: var(--navy); line-height: 1.65; margin: 0 0 12px; border-left: 3px solid #6096c8; background: var(--soft); border-radius: 0 6px 6px 0; padding: 10px 12px; }
+.verdict p { margin: 0 0 9px; color: var(--ink-2); font-size: 14px; }
+.stage-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 750; padding: 3px 9px; border-radius: 6px; margin-bottom: 8px; }
 .t-red { color: var(--red); } .t-amber { color: var(--amber); } .t-green { color: var(--green); } .t-blue { color: var(--blue); }
 .chip-red { background: var(--red-soft); color: var(--red); } .chip-amber { background: var(--amber-soft); color: var(--amber); }
 .chip-green { background: var(--green-soft); color: var(--green); } .chip-blue { background: var(--blue-soft); color: var(--blue); }
 .points { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 7px; }
 .points li { position: relative; padding-left: 20px; font-size: 14px; color: var(--ink-2); }
 .points li::before { content: "✓"; position: absolute; left: 2px; top: 0; color: var(--accent); font-weight: 800; }
-.next { display: flex; align-items: baseline; gap: 8px; margin-top: 12px; padding-top: 11px; border-top: 1px dashed var(--line); font-size: 13.5px; color: var(--ink-2); }
+.next { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; margin-top: 12px; padding-top: 11px; border-top: 1px dashed var(--line); font-size: 13.5px; color: var(--ink-2); }
 .next b { font-size: 15px; color: var(--accent); }
 .legend { display: grid; gap: 6px; margin: 4px 0 12px; font-size: 12.5px; color: var(--ink-2); }
 .legend span { display: inline-flex; align-items: center; gap: 7px; }
 .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
 .figures { display: grid; gap: 12px; }
-.trend { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 8px; align-items: center; }
+.trend { display: grid; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr); gap: 8px; align-items: center; }
 .trend h3 { font-size: 15.5px; margin: 0; font-weight: 800; }
 .trend .lbl { font-size: 12.5px; color: var(--ink-3); margin-top: 1px; }
 .pill { display: inline-flex; align-items: center; gap: 4px; margin-top: 7px; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: var(--line-2); color: var(--ink-2); }
@@ -1371,14 +1398,16 @@ h1 { font-size: clamp(22px, 6.4vw, 30px); line-height: 1.3; letter-spacing: -.02
 .chart { min-width: 0; }
 .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
 .chart-note { font-size: 11px; color: var(--ink-3); text-align: center; margin-top: 2px; }
-.chart-note .dash { display: inline-block; width: 14px; border-top: 1.5px dashed #A08E7C; vertical-align: middle; margin-right: 4px; }
+.chart-note .dash { display: inline-block; width: 14px; border-top: 1.5px dashed #8098ab; vertical-align: middle; margin-right: 4px; }
 .mini { font-size: .82em; color: var(--ink-3); font-weight: 600; }
-.tblwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 14px; border: 1px solid var(--line); background: var(--card); }
+.tblwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
 table.cmp { border-collapse: collapse; width: 100%; font-size: 12px; }
 table.cmp th, table.cmp td { padding: 7px 8px; border-bottom: 1px solid var(--line-2); text-align: right; white-space: nowrap; }
 table.cmp th:first-child, table.cmp td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); font-weight: 700; color: var(--ink-2); width: 84px; }
-table.cmp thead th { font-size: 11px; color: var(--ink-3); font-weight: 700; background: #FBF6EE; min-width: 52px; }
+table.cmp thead th { font-size: 11px; color: var(--ink-3); font-weight: 700; background: #f0f5fa; min-width: 52px; }
 table.cmp thead th:first-child { z-index: 2; }
+table.cmp tbody td:nth-last-child(2) { background: var(--soft); font-weight: 700; }
+table.cmp tbody tr:hover td { background: var(--accent-soft); }
 table.cmp tbody tr:last-child td, table.cmp tbody tr:last-child th { border-bottom: 0; }
 table.cmp td.late { font-weight: 800; }
 table.cmp th.delta, table.cmp td.delta { border-left: 1px solid var(--line); }
@@ -1391,7 +1420,7 @@ table.cmp td.delta { font-weight: 800; }
 .crit tr:last-child td { border-bottom: 0; }
 .mine-tbl { border-collapse: collapse; width: 100%; font-size: 12.5px; }
 .mine-tbl th, .mine-tbl td { border: 1px solid var(--line-2); padding: 7px 5px; text-align: center; white-space: nowrap; }
-.mine-tbl th { background: #FBF6EE; font-size: 11px; color: var(--ink-3); }
+.mine-tbl th { background: #f0f5fa; font-size: 11px; color: var(--ink-3); }
 .mine-tbl td:first-child, .mine-tbl th:first-child { text-align: left; font-weight: 800; color: var(--ink-2); }
 .mine-tbl td.on { background: var(--accent-soft); font-weight: 800; color: var(--accent); }
 .mine-tbl td.pt { font-weight: 800; color: var(--accent); }
@@ -1401,50 +1430,91 @@ table.cmp td.delta { font-weight: 800; }
 .grade-strip div.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .grade-strip div.on b { color: var(--accent); }
 .monitor { display: grid; gap: 10px; }
-.monitor .box { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: #FFFCF6; }
+.monitor .box { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; background: #f6f9fd; }
 .monitor .box b { font-size: 14px; }
 .monitor .box p { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); }
 .monitor .box.alert { background: #FDF2EF; border-color: #EBC7BD; }
 .srr { font-size: 26px; font-weight: 800; color: var(--accent); letter-spacing: -.02em; }
 .srr small { font-size: 12px; color: var(--ink-3); font-weight: 700; margin-left: 4px; }
-.clinic { text-align: center; font-size: 12.5px; color: var(--ink-3); margin-top: 22px; }
+.clinic { border-top: 2px solid var(--navy); padding-top: 18px; text-align: center; font-size: 12.5px; color: var(--ink-3); margin-top: 22px; }
 .clinic b { color: var(--ink-2); font-size: 14px; }
 .note { font-size: 11.5px; color: var(--ink-3); margin-top: 10px; text-align: center; }
 .empty { text-align: center; color: var(--ink-3); padding: 30px 6px; }
 ${HEART_FIGURE_CSS}
-@media (max-width: 420px) {
-  .wrap { padding: 18px 12px 40px; }
-  .card { padding: 15px 13px; border-radius: 17px; }
+@media screen and (min-width: 830px) {
+  .wrap { margin: 24px auto; }
+}
+@media (min-width: 670px) {
+  .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .figures .legend { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 16px; }
+  .figures .heart-figure:only-of-type { grid-column: 1 / -1; }
+  .trend .chart { padding: 3px 10px 0; }
+}
+@media screen and (max-width: 470px) {
+  .band { padding-block: 21px 42px; gap: 6px; }
+  .brand-en { letter-spacing: .08em; font-size: 6px; }
+  .band-en { letter-spacing: .16em; }
+  .card { padding: 14px 13px; }
+  .sec-title { margin-top: 22px; font-size: 16px; }
+  .sec-title small { font-size: 8px; letter-spacing: .1em; }
+  .patient-grid { padding-block: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 0; }
+  .patient-grid div:nth-child(n) { border-left: 0; padding-inline: 14px; }
+  .patient-grid div:nth-child(2n) { border-left: 1px solid var(--line-2); }
+  .patient-grid b { font-size: 13.5px; }
+  .patient-grid span { font-size: 10.5px; margin-bottom: 2px; }
+  .measure { padding: 10px 8px; }
+  .measure b { font-size: 12px; }
+  .measure span, .measure small { font-size: 11px; }
+  .example { grid-template-columns: 1fr; }
+  .example svg { max-width: 250px; margin: 0 auto; }
+  .example figcaption { text-align: center; padding-top: 0; }
+  .example .legend { justify-content: center; }
   .trend { grid-template-columns: minmax(0, 1fr); }
   .trend .chart { margin-top: 2px; }
   .legend { font-size: 11.5px; }
   .crit { font-size: 12.5px; }
-  .patient-grid b { white-space: normal; font-size: 13.5px; }
-  .patient-grid span { font-size: 11px; }
   .grade-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .mine-tbl { font-size: 11px; }
   .mine-tbl th, .mine-tbl td { padding: 6px 4px; }
 }
+@media screen and (max-width: 360px) {
+  .brand { font-size: 12px; }
+  .band-right { font-size: 13px; }
+  .brand-en, .band-en { letter-spacing: .025em; }
+  .measure strong { font-size: 21px; }
+}
 @media print {
-  @page { size: A4; margin: 10mm; }
-  body { background: #fff; font-size: 11.5pt; }
-  .wrap { max-width: none; padding: 0; }
-  .card { break-inside: avoid; box-shadow: none; }
-  .sec-title { break-after: avoid; }
+  @page { size: A4; margin: 11mm; }
+  body { background: #fff; font-size: 10pt; }
+  .wrap { --gutter: 0px; max-width: none; padding: 0; box-shadow: none; }
+  .band { padding: 20px 24px 40px; }
+  .patient-grid { margin-inline: 22px; box-shadow: none; padding-block: 12px; gap: 8px 0; }
+  .card { break-inside: avoid; box-shadow: none; margin-block: 8px; padding: 13px 16px; }
+  .verdict p, .points li { font-size: 13px; line-height: 1.55; }
+  .verdict .lead { font-size: 14px; }
+  .sec-title { margin: 20px 0 9px; }
+  .sec-title, .sec-sub, .legend, h3 { break-after: avoid; }
+  .tblwrap, .metrics, .clinic, .patient-grid, tr, .example { break-inside: avoid; }
   .tblwrap { overflow: visible; }
-  table.cmp { table-layout: fixed; font-size: 8.5px; }
-  table.cmp th, table.cmp td, table.cmp thead th { min-width: 0; padding: 4px 1px; white-space: normal; overflow-wrap: anywhere; font-size: 8.5px; }
-  table.cmp th:first-child { width: 68px; }
-  table.cmp tr { break-inside: avoid; }
+  table.cmp { table-layout: fixed; }
+  table.cmp th, table.cmp td, table.cmp thead th { min-width: 0; padding: 3px 4px; white-space: normal; overflow-wrap: anywhere; font-size: 11px; line-height: 1.5; }
+  table.cmp.compact th, table.cmp.compact td { padding: 4px 1px; font-size: 8.5px; }
+  table.cmp th:first-child { width: 88px; }
+  table.cmp.compact th:first-child { width: 68px; }
   table.cmp th:first-child, table.cmp td:first-child { position: static; }
-  .heart-figure { break-inside: avoid; }
+  .figures .heart-figure { break-inside: avoid; }
+  .heart-svg .beat, .heart-svg .congest, .heart-svg .press, .heart-svg .leak-arrow { animation: none; }
+  .heart-svg .drop { display: none; }
+  .heart-figure .heart-svg { max-width: 310px; }
+  .chart svg { max-width: 300px; margin-inline: auto; }
+  .echo-img img { max-height: 95mm; object-fit: contain; }
 }
 `;
 
 /** 한 회차의 값 칸 — 결측은 '·' */
 function cell(value, digits = 2, { tone = '', unit = '' } = {}) {
   if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) {
-    return '<td><span style="color:#C9BDAD">·</span></td>';
+    return '<td><span style="color:#8aa2bc">·</span></td>';
   }
   return `<td class="${tone}">${fx(value, digits)}${unit ? `<span class="mini"> ${unit}</span>` : ''}</td>`;
 }
@@ -1467,12 +1537,12 @@ function trendCard(t) {
   const height = 96;
   const dots = geo.points.map((p) => {
     const isLast = p.i === (geo.points.length ? geo.points[geo.points.length - 1].i : -1);
-    return `<circle cx="${p.x}" cy="${p.y}" r="${isLast ? 4.4 : 3}" fill="${isLast ? '#B4432B' : '#8A6A52'}" ${isLast ? 'stroke="#FFFDF9" stroke-width="1.6"' : ''} />`;
+    return `<circle cx="${p.x}" cy="${p.y}" r="${isLast ? 4.4 : 3}" fill="${isLast ? '#126b77' : '#386fa4'}" ${isLast ? 'stroke="#fff" stroke-width="1.6"' : ''} />`;
   }).join('');
   const limitLine = geo.limitY !== null
-    ? `<line x1="0" y1="${geo.limitY}" x2="${w}" y2="${geo.limitY}" stroke="#A08E7C" stroke-width="1.4" stroke-dasharray="5 4" />`
+    ? `<line x1="0" y1="${geo.limitY}" x2="${w}" y2="${geo.limitY}" stroke="#8098ab" stroke-width="1.4" stroke-dasharray="5 4" />`
     : '';
-  const labels = (t.labels || []).map((l) => `<text x="${Math.min(Math.max(l.x, 14), w - 14)}" y="${height - 3}" font-size="9.5" fill="#8A7E70" text-anchor="${l.x < 20 ? 'start' : (l.x > w - 20 ? 'end' : 'middle')}">${h(l.text)}</text>`).join('');
+  const labels = (t.labels || []).map((l) => `<text x="${Math.min(Math.max(l.x, 14), w - 14)}" y="${height - 3}" font-size="9.5" fill="#586f89" text-anchor="${l.x < 20 ? 'start' : (l.x > w - 20 ? 'end' : 'middle')}">${h(l.text)}</text>`).join('');
   // 마지막 두 점의 값 라벨 (시안처럼)
   const pair = geo.points.slice(-2);
   const lastTwo = pair.length === 2 && pair[1].x - pair[0].x < 42 ? pair.slice(-1) : pair;
@@ -1481,10 +1551,10 @@ function trendCard(t) {
     const nearLimit = geo.limitY !== null && Math.abs(p.y - geo.limitY) < 12;
     const y = Math.max(12, p.y - (nearLimit ? 14 : 9));
     const x = Math.min(Math.max(p.x, 18), w - 18);
-    return `<text x="${x}" y="${y}" font-size="${isLast ? 12 : 10}" font-weight="${isLast ? 800 : 600}" fill="${isLast ? '#B4432B' : '#8A7E70'}" text-anchor="middle">${fx(p.value, t.digits)}${t.unit === '%' ? '%' : ''}</text>`;
+    return `<text x="${x}" y="${y}" font-size="${isLast ? 12 : 10}" font-weight="${isLast ? 800 : 600}" fill="${isLast ? '#126b77' : '#586f89'}" text-anchor="middle">${fx(p.value, t.digits)}${t.unit === '%' ? '%' : ''}</text>`;
   }).join('');
   const empty = !geo.points.length
-    ? '<text x="150" y="52" font-size="11" fill="#B7AB9B" text-anchor="middle">기록 없음</text>'
+    ? '<text x="150" y="52" font-size="11" fill="#70879f" text-anchor="middle">기록 없음</text>'
     : '';
   const pill = t.delta ? `<span class="pill ${PILL[t.delta.worse ? 'red' : (t.delta.dir === 'flat' ? '' : 'green')] || 'flat'}">${h(t.delta.label)}</span>` : '';
   return `<div class="card trend" data-metric="${h(t.key)}">
@@ -1496,7 +1566,7 @@ function trendCard(t) {
       <div class="chart">
         <svg viewBox="0 0 ${w} ${height}" role="img" aria-label="${h(`${t.title} 추이`)}">
           ${limitLine}
-          ${geo.path ? `<path d="${geo.path}" fill="none" stroke="#6B5344" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+          ${geo.path ? `<path d="${geo.path}" fill="none" stroke="#356da2" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />` : ''}
           ${dots}
           ${valueLabels}
           ${labels}
@@ -1540,18 +1610,18 @@ function comparisonTable(model) {
     const cells = visits.map((v) => {
       const raw = row.get(v);
       if (row.key === 'stage' || row.key === 'ph') {
-        const txt = raw === '·' ? '<span style="color:#C9BDAD">·</span>' : h(raw);
+        const txt = raw === '·' ? '<span style="color:#8aa2bc">·</span>' : h(raw);
         const tone = row.key === 'stage' ? (/^[CD]$/.test(raw) ? 't-red' : (/^B2$/.test(raw) ? 't-amber' : '')) : (/높음|중간/.test(raw) ? 't-amber' : '');
         return `<td class="${tone}">${txt}</td>`;
       }
       if (row.key === 'mine') {
         const n = v.mine && v.mine.total !== null ? v.mine.total : null;
-        return `<td class="${n !== null && n >= 7 ? 't-red' : ''}">${n === null ? '<span style="color:#C9BDAD">·</span>' : `${n}점`}</td>`;
+        return `<td class="${n !== null && n >= 7 ? 't-red' : ''}">${n === null ? '<span style="color:#8aa2bc">·</span>' : `${n}점`}</td>`;
       }
       return cell(raw, row.digits, { tone: model.isCM ? '' : cmpTone(row.key, raw, model.patient.species), unit: row.unit });
     }).join('');
     // 변화 = 숫자 행만 (마지막 두 회차)
-    let delta = '<td class="delta"><span style="color:#C9BDAD">-</span></td>';
+    let delta = '<td class="delta"><span style="color:#8aa2bc">-</span></td>';
     if (row.digits !== undefined) {
       const vals = visits.map((v) => ({ v, n: Number(row.get(v)) })).filter((x) => Number.isFinite(x.n) && row.get(x.v) !== null);
       if (vals.length >= 2) {
@@ -1571,7 +1641,7 @@ function comparisonTable(model) {
     return `<tr data-row="${h(row.key)}"><th>${h(row.label)}</th>${cells}${delta}</tr>`;
   }).join('');
   const omitted = model.omitted ? `<div class="sec-sub">이전 ${model.omitted}회는 지면 관계로 생략하고 최근 ${visits.length}회를 보여 줍니다.</div>` : '';
-  return `${omitted}<div class="tblwrap"><table class="cmp" data-testid="heart-comparison">
+  return `${omitted}<div class="tblwrap"><table class="cmp${visits.length > 6 ? ' compact' : ''}" data-testid="heart-comparison">
       <thead>${head}</thead><tbody>${body}</tbody>
     </table></div>`;
 }
@@ -1636,7 +1706,7 @@ function mineCard(model) {
   const rows = MINE2_CUTS.map((c) => {
     const pt = points[c.key];
     const bands = c.bands.map((band, i) => `<td class="${pt === i + 1 ? 'on' : ''}">${h(band)}</td>`).join('');
-    return `<tr><td>${h(c.label)}</td>${bands}${c.bands.length === 3 ? '<td style="color:#C9BDAD">–</td>' : ''}<td class="pt">${pt ? `${pt}점` : '–'}</td></tr>`;
+    return `<tr><td>${h(c.label)}</td>${bands}${c.bands.length === 3 ? '<td style="color:#8aa2bc">–</td>' : ''}<td class="pt">${pt ? `${pt}점` : '–'}</td></tr>`;
   }).join('');
   const grades = MINE2_GRADES.map((g) => `<div class="${mine.grade === g.key ? 'on' : ''}"><b>${h(g.label)}</b>${h(g.range)}</div>`).join('');
   const classic = mineScoreClassic({ laAo: model.latest && model.latest.laAo, lviddn: model.latest && model.latest.lviddn, fs: model.latest && model.latest.fs, e: model.latest && model.latest.e });
@@ -1692,7 +1762,7 @@ function trphCard(model) {
           <tr><td>PH 가능성</td><td>수의사 평가</td><td class="${phTone}">${h(t.phGrade || '평가 전')}</td></tr>
         </tbody>
       </table>
-      <p style="margin:10px 0 0;font-size:13.5px;color:#5B5147">TRPG = 4 × TR Vmax²는 우심실과 우심방 사이의 압력차입니다. 이 값 하나만으로 폐동맥압이나 PH를 판정하지 않으며, 삼첨판 역류 속도와 심실·폐동맥·우심방/후대정맥의 구조적 소견을 함께 평가합니다.</p>
+      <p style="margin:10px 0 0;font-size:13.5px;color:#344962">TRPG = 4 × TR Vmax²는 우심실과 우심방 사이의 압력차입니다. 이 값 하나만으로 폐동맥압이나 PH를 판정하지 않으며, 삼첨판 역류 속도와 심실·폐동맥·우심방/후대정맥의 구조적 소견을 함께 평가합니다.</p>
     </div>`;
 }
 
@@ -1723,7 +1793,7 @@ function monitorCard(model) {
     </div>`;
 }
 
-/** 단계별 안내 · Q&A · 초음파 영상 · 철학 카드에만 쓰는 추가 스타일 (크림 톤 유지) */
+/** 단계별 안내 · Q&A · 초음파 영상 · 철학 카드에만 쓰는 추가 스타일 */
 const HR_GUIDE_CSS = `
 .guide-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
 .guide-head b { font-size: 15.5px; line-height: 1.45; }
@@ -1731,60 +1801,153 @@ const HR_GUIDE_CSS = `
 .guide-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .guide-list li { position: relative; padding-left: 18px; font-size: 14.5px; color: var(--ink-2); }
 .guide-list li::before { content: ""; position: absolute; left: 3px; top: .62em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-.philosophy { background: #FBF6EE; }
+.philosophy { background: linear-gradient(125deg, #f4f8fc, #eaf3fc); border: 0; }
 .philosophy .phi-kicker { font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--accent); margin-bottom: 6px; }
 .philosophy blockquote { margin: 0 0 10px; font-size: 15px; font-weight: 700; line-height: 1.6; color: var(--ink); }
 .philosophy p { margin: 0 0 8px; font-size: 13.5px; color: var(--ink-2); }
 .philosophy .phi-sign { text-align: right; font-size: 12px; color: var(--ink-3); margin-top: 4px; }
-.qa-list { display: grid; gap: 12px; }
+.qa-list { display: grid; gap: 10px; }
+.qa-list .qa { margin: 0; }
 .qa h3.q { font-size: 15.5px; margin: 0 0 8px; line-height: 1.45; color: var(--ink); }
 .qa ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
 .qa li { position: relative; padding-left: 16px; font-size: 14px; color: var(--ink-2); }
 .qa li::before { content: "•"; position: absolute; left: 2px; color: var(--accent); font-weight: 800; }
 .echo-imgs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .echo-imgs.one { grid-template-columns: minmax(0, 1fr); }
-.echo-img { margin: 0; background: #111; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); }
+.echo-img { margin: 0; background: #111; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
 .echo-img img { display: block; width: 100%; height: auto; }
 .echo-img figcaption { background: var(--card); color: var(--ink-2); font-size: 12.5px; padding: 8px 10px; text-align: center; }
 @media (max-width: 420px) { .echo-imgs { grid-template-columns: minmax(0, 1fr); } }
-.epigraph { text-align: center; background: #FBF6EE; border-style: dashed; }
+.epigraph { text-align: center; background: var(--soft); border: 0; }
 .epigraph .epi-src { font-size: 12.5px; color: var(--ink-3); font-weight: 700; letter-spacing: .02em; }
 .epigraph .epi-en { font-size: 17px; font-weight: 800; color: var(--ink); margin: 6px 0 2px; line-height: 1.45; }
-.epigraph .epi-ko { font-size: 14px; color: var(--ink-2); }
+.epigraph .epi-ko { margin: 6px 0 0; font-size: 14px; color: var(--ink-2); }
 .prognosis .prog-intro { font-size: 14px; color: var(--ink); font-weight: 600; margin-bottom: 12px; }
 .prognosis .prog-sec { margin: 12px 0; }
 .prognosis .prog-sec h3 { font-size: 14.5px; font-weight: 800; color: var(--ink); margin-bottom: 5px; }
 .prognosis .prog-sec p { font-size: 13.5px; color: var(--ink-2); margin: 0 0 6px; }
 .prognosis .prog-tbl { border-collapse: collapse; width: 100%; font-size: 12.5px; }
 .prognosis .prog-tbl th, .prognosis .prog-tbl td { border-bottom: 1px solid var(--line-2); padding: 7px 6px; text-align: left; }
-.prognosis .prog-tbl thead th { background: #FBF6EE; color: var(--ink-3); font-size: 11.5px; }
+.prognosis .prog-tbl thead th { background: #f0f5fa; color: var(--ink-3); font-size: 11.5px; }
 .prognosis .prog-tbl thead tr:first-child th { text-align: left; font-size: 13px; color: var(--ink-2); }
 .prognosis .prog-tbl td:first-child { font-weight: 700; color: var(--ink-2); }
 .prognosis .prog-foot { font-size: 12.5px; color: var(--ink-3); margin-top: 10px; }
-@media print { .qa, .guide, .philosophy, .echo-img, .prognosis, .epigraph { break-inside: avoid; } .echo-imgs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media print {
+  .qa, .guide, .philosophy, .echo-img, .prog-sec, .epigraph, .flow { break-inside: avoid; }
+  .card.prognosis { break-inside: auto; }
+  .prognosis .prog-intro, .prognosis .tblwrap { break-after: avoid; }
+  .prognosis .prog-intro { margin-block: 0 7px; }
+  .prognosis .prog-sec { margin: 9px 0; }
+  .prognosis .prog-sec p { font-size: 13px; line-height: 1.55; }
+  .prog-foot { margin-bottom: 0; }
+  .figures:has(figure:nth-of-type(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .figures { gap: 8px; }
+  .figures .legend { margin: 0; font-size: 11px; }
+  .heart-figure figcaption { font-size: 11.5px; }
+  .guide-list, .qa ul { gap: 5px; }
+  .qa li, .guide-list li { font-size: 13px; line-height: 1.55; }
+  .qa-list { gap: 9px; }
+  .qa h3.q { margin: 0 0 5px; font-size: 14px; }
+  .trends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .trend { display: block; margin: 0; padding: 9px 12px; }
+  .trend > div:first-child { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 5px; }
+  .trend h3 { font-size: 13px; }
+  .trend .lbl, .trend .pill, .chart-note { font-size: 11px; }
+  .trend .pill { margin: 0 0 0 auto; }
+  .trend .chart { padding: 0; }
+  .chart svg { max-width: 260px; }
+  .monitor { grid-template-columns: 1fr 1.6fr; }
+  .monitor .box:first-child { grid-row: span 2; }
+  .monitor .box { padding: 9px 11px; }
+  .mine-tbl th, .mine-tbl td { padding: 5px; }
+  .crit th, .crit td { padding: 5px 6px; line-height: 1.55; }
+  .clinic { padding-top: 12px; margin-top: 14px; font-size: 12px; line-height: 1.55; }
+  .clinic .note { margin-top: 6px; }
+  .home-section { break-inside: avoid; }
+  .grade-strip div { padding: 5px 4px; }
+  .echo-imgs { break-inside: avoid; }
+  .echo-imgs:not(.one) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 `;
+
+// 검진서와 같은 로고를 내장하여 오프라인 파일에서도 외부 요청 없이 표시한다.
+const REPORT_MARK = 'data:image/webp;base64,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';
+
+function reportHeader(model, clinic, date) {
+  const p = model?.patient || {};
+  const rows = [
+    ['환자', p.name],
+    ['품종', [p.speciesLabel, p.breed].filter(Boolean).join(' · ')],
+    ['나이 · 성별', [p.age, p.sex].filter(Boolean).join(' · ')],
+    ['보호자', p.ownerName],
+    ['검사일', date ? fmtDate(date) : ''],
+    ['체중', p.weight ? `${fx(p.weight, 2)} kg` : ''],
+  ];
+  const v = model?.latest || {};
+  const metrics = [
+    ['LA/Ao', '좌심방 크기', v.laAo, 2, ''],
+    model?.isCM ? ['Wall', '최대 심벽 두께', v.wallMax, 1, 'mm'] : ['LVIDDn', '좌심실 크기', v.lviddn, 2, ''],
+    ['FS', '심장 수축력', v.fs, 0, '%'],
+  ];
+  return `<header class="band">
+    <svg class="ecg" viewBox="0 0 600 120" fill="none" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 62 H118 l10 -3 l7 8 l8 -46 l9 74 l9 -33 l8 6 H300 l12 -4 l8 9 l9 -50 l10 78 l10 -35 l8 6 H600"
+         stroke="#9dc4ee" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M0 84 H600" stroke="#9dc4ee" opacity=".45"/>
+    </svg>
+    <div class="brand"><span class="logo" aria-hidden="true" style="background-image:url(${REPORT_MARK})"></span>
+      <div>${h(clinic.name)}<span class="brand-en">WECARE ANIMAL MEDICAL CENTER</span></div>
+    </div>
+    <div class="band-right"><span class="band-en">CARDIOLOGY REPORT</span>심장검사 <em>결과안내서</em></div>
+  </header>
+  <section class="patient-grid" data-testid="heart-patient" aria-label="환자 정보">
+    ${rows.map(([k, val]) => `<div><span>${h(k)}</span><b>${h(val || '—')}</b></div>`).join('')}
+  </section>
+  <h2 class="sec-title">주요 측정값 <small>Echocardiography</small></h2>
+  <div class="metrics">
+    ${metrics.map(([key, label, value, digits, unit]) => `<div class="measure">
+      <b>${key}</b>${value == null ? '<strong class="pending">—</strong>' : `<strong>${fx(value, digits)}${unit ? `<small>${unit}</small>` : ''}</strong>`}
+      <span>${label}</span>
+    </div>`).join('')}
+  </div>`;
+}
+
+// 검사일만 입력된 상태에서는 병기·진단·재검일을 표시하지 않는다.
+function emptyReport(model, clinic, date, images) {
+  return `<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${h(model?.patient?.name || '')} 심장 보고서</title>
+<style>${HEART_REPORT_CSS}${HR_GUIDE_CSS}</style></head><body><main class="wrap">
+  ${reportHeader(model, clinic, date)}
+  <p class="awaiting">심장 검사 기록이 아직 없습니다. 수치 또는 병기를 입력해 주세요.</p>
+  ${hrEchoImagesHtml(images)}
+  <h2 class="sec-title">심장과 혈액의 흐름 <small>Blood flow</small></h2>
+  <figure class="example">
+    ${heartFigureSvg('normal')}
+    <figcaption><b>정상 심장의 혈류 모식도</b>
+      <p>혈액이 심장을 거쳐 폐와 온몸을 순환하는 모습입니다.</p>
+      <div class="legend">
+        <span><i class="dot" style="background:#5D8FC4"></i>산소가 적은 혈액 (몸 → 폐)</span>
+        <span><i class="dot" style="background:#C05246"></i>산소가 많은 혈액 (폐 → 몸)</span>
+      </div>
+    </figcaption>
+  </figure>
+</main></body></html>`;
+}
 
 /**
  * 보고서 HTML 한 장.
  * @param {object} model buildHeartReport() 결과
- * @param {{clinic?:object, today?:string, guide?:object, images?:Array}} opts
+ * @param {{clinic?:object, today?:string, guide?:object, images?:Array, emptyDate?:string}} opts
  *   guide === undefined → model.stage 기본 단계 멘트 자동 생성 · null → 안내 카드 생략
  *   images: [{ dataUrl, caption }] (브라우저에서만 처리한 내장 이미지 — 외부 요청 없음)
  */
 function heartReportHtml(model, opts = {}) {
   const { clinic = DEFAULT_CLINIC, today = todayISO(), images = [] } = opts;
-  const hcm = Boolean(model.isCM);
   const c = { ...DEFAULT_CLINIC, ...(clinic || {}) };
-  if (!model || model.empty) {
-    return `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>${h(model && model.patient ? `${model.patient.name} 심장 보고서` : '심장 보고서')}</title>
-<style>${HEART_REPORT_CSS}${HR_GUIDE_CSS}</style></head><body><main class="wrap">
-  <div class="brand"><span class="mark">W</span>${h(c.name)}</div>
-  <h1>${h(model && model.patient ? model.patient.name : '')}의 심장 검사 기록이 아직 없습니다</h1>
-  <div class="card empty">심초음파 판독을 저장하면 이 보고서가 회차별로 쌓입니다.</div>
-</main></body></html>`;
-  }
+  if (!model || model.empty) return emptyReport(model, c, opts.emptyDate || '', images);
+  const hcm = Boolean(model.isCM);
   const p = model.patient;
   const v = model.latest;
   const m = model.meta;
@@ -1801,7 +1964,7 @@ function heartReportHtml(model, opts = {}) {
     ? `체중 ${fx(m.weightFrom, 2)}kg → ${fx(m.weightTo, 2)}kg`
     : (m.weightTo ? `체중 ${fx(m.weightTo, 2)}kg` : '');
   const subParts = [
-    `심초음파 ${m.count}회 기록 (${(model.allVisits[0] || v).dateLabel} ~ ${v.dateLabel})`,
+    m.count > 1 ? `심초음파 ${m.count}회 기록 (${(model.allVisits[0] || v).dateLabel} ~ ${v.dateLabel})` : '심초음파 1회 기록',
     m.previousDate ? `직전 ${fmtDate(m.previousDate)} 대비` : '첫 검사',
     weightTxt,
   ].filter(Boolean);
@@ -1811,14 +1974,6 @@ function heartReportHtml(model, opts = {}) {
   const mineTxt = model.isCM
     ? `${model.diseaseName || 'HCM'} 참고 기준으로 평가`
     : (model.hasMmvd && model.mine && model.mine.total !== null ? `MINE score 2 ${model.mine.total}점 (${model.mine.label})` : '');
-  const patientRows = [
-    ['환자', p.name + (p.chartNo ? ` (${p.chartNo})` : '')],
-    ['품종', [p.speciesLabel, p.breed].filter(Boolean).join(' ') || '-'],
-    ['나이 · 성별', [p.age, p.sex].filter(Boolean).join(' · ') || '-'],
-    ['보호자', p.ownerName || '-'],
-    ['검사일', fmtDate(v.date)],
-    ['체중', p.weight ? `${fx(p.weight, 2)} kg` : '-'],
-  ];
   const points = model.conclusion.points.map((t) => `<li>${h(t)}</li>`).join('');
   const paragraphs = model.conclusion.paragraphs.map((t) => `<p>${h(t)}</p>`).join('');
 
@@ -1833,37 +1988,33 @@ function heartReportHtml(model, opts = {}) {
 </head>
 <body>
 <main class="wrap" data-testid="heart-report-doc">
-  <div class="brand"><span class="mark">W</span>${h(c.name)} · 심장 검사 결과 안내</div>
-  <h1 data-testid="heart-report-title">${h(model.title)}</h1>
-  <p class="submeta">${h(subParts.join(' · '))}</p>
-  ${epigraphHtml}
-
-  <section class="card" data-testid="heart-patient">
-    <div class="patient-grid">
-      ${patientRows.map(([k, val]) => `<div><span>${h(k)}</span><b>${h(val)}</b></div>`).join('')}
-    </div>
-  </section>
-
+  ${reportHeader(model, c, v.date)}
+  <h2 class="sec-title">종합 소견 <small>Summary</small></h2>
   <section class="card verdict" data-testid="heart-verdict">
     ${stageChip}
+    <h1 data-testid="heart-report-title">${h(model.title)}</h1>
+    <p class="submeta">${h(subParts.join(' · '))}</p>
     <p class="lead">${h(model.conclusion.headline)}</p>
     ${paragraphs}
     <ul class="points">${points}</ul>
     <div class="next"><span>다음 심초음파</span><b>${h(fmtDate(m.nextDue))}</b><span>${h(mineTxt)}</span></div>
   </section>
 
+  ${epigraphHtml}
   ${imagesHtml}
   ${guideHtml}
   ${philosophyHtml}
 
+  <section class="flow">
   <h2 class="sec-title">${hcm ? '정상 심장의 혈액 흐름' : (model.hasMmvd ? '정상 심장과 MMVD 심장' : '심장 혈류와 검사 기록')}</h2>
   <p class="sec-sub">${hcm || !model.hasMmvd ? '심장 안에서 혈액이 흐르는 방향을 움직이는 그림으로 보여 드립니다.' : '혈액이 흐르는 방향과, 판막이 닫히지 않아 새는 혈액을 움직이는 그림으로 보여 드립니다.'}</p>
   ${figuresSection(model)}
+  </section>
   ${trphCard(model)}
 
   ${model.trends.length ? `<h2 class="sec-title">수치 변화 한눈에 보기</h2>
   <p class="sec-sub">${h(model.trends.map((t) => t.label).join(' · '))} ${hcm ? '' : '· 점선은 참고 기준입니다.'}</p>
-  ${model.trends.map(trendCard).join('')}` : ''}
+  <div class="trends">${model.trends.map(trendCard).join('')}</div>` : ''}
 
   <h2 class="sec-title">검사 항목별 비교</h2>
   <p class="sec-sub">회차가 많아도 날짜가 겹치지 않게 옆으로 넘겨 볼 수 있습니다.</p>
@@ -1878,6 +2029,7 @@ function heartReportHtml(model, opts = {}) {
   ${qaHtml}
   ${prognosisHtml}
 
+  <section class="home-section">
   <h2 class="sec-title">가정 내 모니터링</h2>
   ${monitorCard(model)}
 
@@ -1889,6 +2041,7 @@ function heartReportHtml(model, opts = {}) {
     <div class="note">이 보고서는 ${h(c.name)}의 심초음파 기록 ${m.count}회를 바탕으로 작성되었습니다 (${h(fmtDate(today))}). 수치 해석과 치료 방향은 진료실에서 함께 설명드립니다.</div>
     <div class="note">${hcm ? '심근병증은 심장초음파 판독지를 함께 확인해 주세요.' : !model.hasMmvd ? '' : 'ACVIM MMVD consensus (2019) · MINE score 2 (Vezzosi et al., 2025)'}${model.hasTrPh ? ' · ACVIM PH (2020)' : ''}</div>
   </div>
+  </section>
 </main>
 </body>
 </html>`;
