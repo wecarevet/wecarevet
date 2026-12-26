@@ -85,7 +85,7 @@ test('refreshes an expired shared staff session without changing its user', asyn
 });
 
 test('migration enforces active staff access and compare-and-swap writes', () => {
-  const sql = fs.readFileSync('migrations/20261226_staff_checklist_cloud.sql', 'utf8');
+  const sql = fs.readFileSync('migrations/staff_checklist_cloud_20261227.sql', 'utf8');
   assert.match(sql, /public\.is_staff\(\)/);
   assert.match(sql, /p_expected_revision/);
   assert.match(sql, /checklist_conflict/);
