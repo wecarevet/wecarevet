@@ -149,6 +149,35 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
 #remaining b{color:#934313}
 #setArea[data-filter=left] .item.done,#setArea[data-filter=critical] .item.done,#setArea[data-filter=critical] .item:not(.crit){display:none}
 @media print{.chk-tools{display:none!important}}
+#legacy summary{cursor:pointer;font-weight:600}
+#legacyBody{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:.7rem}
+.item-main{flex:1;min-width:0;display:flex;gap:.7rem;cursor:pointer}
+.item .num{color:#57728f;font-variant-numeric:tabular-nums;margin-right:.3rem}
+.checked-by{font-size:11px;color:var(--navy);overflow-wrap:anywhere}
+.checked-by:empty{display:none}
+.day-group{font-size:12px;color:var(--navy);font-weight:700;padding:.4rem 1rem;background:var(--navy-xlight)}
+#setArea:not([data-filter=all])[data-filter] .day-group{display:none}
+.mark{font:inherit;font-size:12px;border:1px solid var(--border);border-radius:7px;padding:6px;color:var(--navy);background:#fff}
+.item.done .mark{background:var(--green-bg);color:var(--green)}
+.item.pending .mark{background:var(--amber-bg);color:var(--amber)}
+.item.skipped .mark{background:var(--navy-xlight);color:var(--text-mid)}
+.shift-fields{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}
+.shift-fields label{min-width:0;flex:1}
+.shift-fields input{display:block;width:100%;background:var(--navy-xlight);color:var(--text);padding:7px;border-radius:8px;border:1px solid var(--border)}
+@media(max-width:520px){
+  .wrap{padding:12px 10px 70px}.topbar-card{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .field{min-width:0}.field input{min-width:0}.item{gap:6px;padding:10px}
+  .item-main{gap:7px}.item-lbl{font-size:13px;overflow-wrap:anywhere}.item .num{margin-right:1px}
+  .card-head .sp{display:none}.tabs .tab{padding:7px 9px;gap:5px}.mark{padding:5px 2px}
+}
+@media print{
+  #legacy{display:none}.print-only{margin:0;font-size:9pt}
+  .print-only .card{break-inside:auto;margin:0}
+  .print-only .card+.card{break-before:page}
+  .print-only .item{padding:1.2mm 2mm;break-inside:avoid}
+  .print-only .card-foot{break-inside:avoid;overflow-wrap:anywhere}
+  .print-only .item-lbl{overflow-wrap:anywhere}
+}
 </style></head>
 <body>
 
@@ -179,7 +208,7 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
   <div class="hero-inner">
     <div class="hero-eyebrow">WECARE · STAFF TOOL</div>
     <h1>오픈 · 마감 &amp; <span>신입 온보딩 체크리스트</span></h1>
-    <p>데스크·처치실·수술실 루틴을 태블릿에서 체크하세요. 날짜별로 이 브라우저에 자동 저장되고, 다음 날은 새로 시작합니다. 인쇄해서 손으로 체크해도 됩니다.</p>
+    <p>날짜를 고르면 해당일 정기 업무가 함께 표시됩니다. 업무를 누르면 완료되며, 오른쪽에서 미완료나 해당 없음을 선택할 수 있습니다.</p>
   </div>
 </header>
 
@@ -208,9 +237,13 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
     <span id="syncNote" role="alert"></span><button type="button" class="btn sm" id="syncTask" hidden>저장본 다시 열기</button>
   </div>
   <div id="setArea"></div>
+  <details id="legacy" class="sop-note" hidden>
+    <summary>이 날짜의 이전 점검표 보기 · 읽기 전용</summary>
+    <div id="legacyBody"></div>
+  </details>
 
   <div class="note" style="margin-top:.9rem">
-    <b>수요일은 정기휴무입니다.</b> 화요일 마감은 '수요일 휴무 전 점검' 항목까지 확인해 주세요. 데이터는 이 기기 브라우저에만 저장되며(서버 전송 없음), 다른 기기·다른 브라우저와 공유되지 않습니다.
+    <b>수요일은 정기휴무입니다.</b> 기록은 이 브라우저에 날짜별로 저장되며 다른 기기와 공유되지 않습니다. 메모에 환자나 보호자의 개인정보를 입력하지 마세요.
   </div>
 
   <div style="display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.9rem">
@@ -223,12 +256,13 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
   <div class="foot-inner">
     <p class="foot-name">위케어동물의료센터</p>
     <p class="foot-sub">WECARE Animal Medical Center · 원내 전용</p>
-    <p class="foot-disc"><strong>이 페이지는 원내 전용입니다.</strong> 보호자 안내 페이지에서 링크되지 않으며 검색엔진에 노출되지 않습니다. 체크 내용은 이 브라우저에만 저장됩니다.</p>
+    <p class="foot-disc"><strong>이 페이지는 원내 전용입니다.</strong> 입력한 내용은 이 브라우저에만 저장됩니다.</p>
   </div>
 </footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="checklist-tasks.js?v=20261226-1"></script>
 <script>
 (function(){
   'use strict';
@@ -246,7 +280,7 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
     return p[0] + '년 ' + parseInt(p[1],10) + '월 ' + parseInt(p[2],10) + '일 (' + wd + ')';
   }
 
-  var SETS = [
+  var PREVIOUS = [
     {
       id:'open', title:'오픈 점검', icon:'🌅', when:'진료 시작 30분 전 · 데스크 · 처치실 · 수술실',
       intro:'진료 전에 마취기·산소·모니터링·시약을 순서대로 확인합니다. 하나라도 이상이 있으면 수의사에게 바로 보고하세요.',
@@ -309,7 +343,39 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
     }
   ];
 
-  var KEY_PREFIX = 'wc_chk_v1_';
+  var model=window.WeCareChecklist, SETS=[];
+  if(!model){
+    $('syncNote').textContent='점검표를 불러오지 못했습니다. 새로고침해 주세요.';
+    $('savedWhen').textContent='저장 불가';
+    document.querySelectorAll('main button, main input').forEach(function(el){el.disabled=true});
+    return;
+  }
+  function isResolved(value){ return value===true || value==='skip'; }
+  // The old o1..o14 / c1..c14 labels do not match the new lists. Never migrate their marks.
+  function legacy(day){
+    var el=$('legacy'), body=$('legacyBody');
+    el.hidden=true;el.open=false;body.textContent='';
+    try{
+      var old=JSON.parse(localStorage.getItem('wc_chk_v1_'+day)||'null');
+      if(!old || !old.sets)return null;
+      var lines=[day,old.who||'',old.saved||''];
+      PREVIOUS.forEach(function(set){
+        var st=old.sets[set.id];
+        if(!st)return;
+        lines.push('',set.title);
+        set.items.forEach(function(it){
+          lines.push((st.done && st.done[it.id]===true?'[완료] ':'[   ] ')+it.t);
+        });
+        if(st.memo)lines.push('메모 · '+st.memo);
+      });
+      body.textContent=lines.join('\n');
+      el.hidden=false;
+      return old;
+    }catch(e){
+      el.hidden=false;body.textContent='이전 기록을 읽을 수 없습니다. 원본은 그대로 보관했습니다.';
+      return null;
+    }
+  }
   var task = new URLSearchParams(location.search).get('task');
   var active = ['open','close','sop'].includes(task)?task:'open';
   var snapshot=null, loadedDay='',unsaved=false;
@@ -319,7 +385,7 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
     $('todayTask').hidden=!old;
   }
   function progress(){
-    var left=findSet(active).items.filter(function(it){return !store.sets[active].done[it.id]});
+    var left=findSet(active).items.filter(function(it){return !isResolved(store.sets[active].done[it.id])});
     var critical=left.filter(function(it){return it.crit}).length;
     $('remaining').innerHTML=left.length?'남은 항목 '+left.length+'개 · <b>필수 '+critical+'개</b>':'모두 확인했습니다.';
     dateNote();
@@ -337,7 +403,7 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
   }
   var store = null;
 
-  function keyFor(date){ return KEY_PREFIX + date; }
+  function keyFor(date){ return model.keyFor(date); }
 
   function blank(){
     var o = {};
@@ -348,7 +414,8 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
   }
 
   function load(date){
-    var s = null;
+    SETS=model.daySets(date).concat(PREVIOUS[2]);
+    var s = null, prior=legacy(date);
     loadedDay=date;snapshot=null;unsaved=false;
     $('syncNote').textContent='';$('syncTask').hidden=true;dateNote();
     try{
@@ -357,7 +424,12 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
       if(s&&(!s.sets||typeof s.sets!=='object'||Object.values(s.sets).some(x=>!x||!x.done||typeof x.done!=='object')))throw Error();
       snapshot=raw;
     }catch(e){ s = null;syncError('저장 기록을 읽을 수 없습니다. 원본을 확인해 주세요.'); }
-    if(!s || !s.sets) s = blank();
+    if(!s || !s.sets){
+      s = blank();
+      // SOP labels are unchanged. Carry existing training records forward.
+      var sop=prior && prior.sets.sop;
+      if(sop && sop.done && typeof sop.done==='object')s.sets.sop={done:sop.done,memo:sop.memo||''};
+    }
     for(var i=0;i<SETS.length;i++){
       if(!s.sets[SETS[i].id]) s.sets[SETS[i].id] = {done:{}, memo:''};
     }
@@ -396,9 +468,10 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
   }
 
   function counts(setId){
-    var set = findSet(setId), st = store.sets[setId], n = 0, i;
-    for(i=0;i<set.items.length;i++){ if(st.done[set.items[i].id]) n++; }
-    return {done:n, total:set.items.length};
+    return model.counts(findSet(setId),store.sets[setId]);
+  }
+  function progressLabel(c){
+    return c.checked+' / '+c.total+' <small>확인'+(c.skipped?' · 해당 없음 '+c.skipped:'')+'</small>';
   }
 
   function findSet(id){
@@ -412,11 +485,15 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
       c = counts(SETS[i].id);
       html += '<button type="button" class="tab' + (SETS[i].id === active ? ' on' : '') + '" data-set="' + SETS[i].id + '" role="tab" aria-selected="' + (SETS[i].id === active) + '">' +
         SETS[i].icon + ' ' + SETS[i].title +
-        '<span class="n' + (c.done === c.total ? ' full' : '') + '">' + c.done + '/' + c.total + '</span></button>';
+        '<span class="n' + (c.checked === c.total ? ' full' : '') + '">' + c.checked + '/' + c.total + '</span></button>';
     }
     $('tabs').innerHTML = html;
   }
 
+  function rowClass(it, mark){
+    return 'item'+(isResolved(mark)?' done':'')+(it.crit?' crit':'')+
+      (mark==='skip'?' skipped':'')+(mark==='pending'?' pending':'');
+  }
   function renderSet(){
     var set = findSet(active), st = store.sets[active];
     var html = '', i, it, c = counts(active);
@@ -428,36 +505,63 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
         '<button type="button" class="btn sm" data-reset="' + set.id + '">이 목록 초기화</button>' +
       '</div>' +
       '<div class="progress">' +
-        '<div class="pbar' + (c.done === c.total ? ' done' : '') + '"><i style="width:' + Math.round(c.done / c.total * 100) + '%"></i></div>' +
-        '<span class="pnum">' + c.done + ' / ' + c.total + ' <small>' + (c.done === c.total ? '완료' : '확인') + '</small></span>' +
+        '<div class="pbar' + (c.checked === c.total ? ' done' : '') + '"><i style="width:' + Math.round(c.checked / c.total * 100) + '%"></i></div>' +
+        '<span class="pnum">' + progressLabel(c) + '</span>' +
       '</div>' +
       '<div class="items">';
 
     for(i=0;i<set.items.length;i++){
       it = set.items[i];
-      var on = !!st.done[it.id];
-      html += '<label class="item' + (on ? ' done' : '') + (it.crit ? ' crit' : '') + '">' +
-        '<input type="checkbox" data-item="' + it.id + '"' + (on ? ' checked' : '') + '>' +
-        '<span class="item-txt"><span class="item-lbl">' + it.t + '</span>' +
-        (it.tip ? '<span class="item-tip">' + it.tip + '</span>' : '') + '</span>' +
-      '</label>';
+      var mark=st.done[it.id], on=mark===true, index=i+1;
+      var label=(index<10?'0':'')+index;
+      if(set.id!=='sop') {
+        var section=set.id==='close'?({1:'기록 및 재고',8:'세척 및 정리',22:'퇴근 직전 확인',28:'정기 업무'})[index]:
+          ({1:'매일 오픈',17:'정기 업무'})[index];
+        if(section)html+='<div class="day-group">'+section+'</div>';
+      }
+      html += '<div class="'+rowClass(it,mark)+'">'+
+        '<label class="item-main">'+
+        '<input type="checkbox" data-item="' + it.id + '"' + (on ? ' checked' : '') + '>'+
+        '<span class="item-txt"><span class="item-lbl"><span class="num">'+label+'</span> '+it.t+'</span>'+
+        (it.tip ? '<span class="item-tip">'+it.tip+'</span>' : '')+
+        '<span class="checked-by">'+esc(st.by && st.by[it.id] || '')+'</span></span></label>';
+      if(set.id!=='sop'){
+        html+='<select class="mark" aria-label="'+label+'번 업무 상태" data-mark="'+it.id+'">'+
+          '<option value="">미확인</option><option value="done"'+(on?' selected':'')+'>완료</option>'+
+          '<option value="skip"'+(mark==='skip'?' selected':'')+'>해당 없음</option>'+
+          '<option value="pending"'+(mark==='pending'?' selected':'')+'>미완료</option></select>';
+      }
+      html+='</div>';
     }
 
     html += '</div>' +
       '<div class="card-foot">' +
         '<label for="memo-' + set.id + '">특이사항 · 인계 메모</label>' +
-        '<textarea id="memo-' + set.id + '" data-memo="' + set.id + '" placeholder="예: 산소통 1개 남음 — 발주 필요 / 3번 박스 환자 수액 20mL/hr">' + esc(st.memo || '') + '</textarea>' +
+        '<textarea id="memo-' + set.id + '" data-memo="' + set.id + '" placeholder="업무 번호 · 남은 일과 다음 조치 · 인수자 · 처리 기한">' + esc(st.memo || '') + '</textarea>' +
         '<p class="hint" style="font-size:10.5px;color:#8a9aaa;margin-top:4px">' + set.intro + '</p>' +
       '</div>' +
     '</div>';
     $('setArea').innerHTML = html;
+    if(set.id!=='sop'){
+      var fields = set.id==='close' ? [['time','마감 시각','time'],['closer','마감자','text']] : [['recycle','이달 재활용 담당','text']];
+      var box=document.createElement('div');box.className='shift-fields';
+      fields.forEach(function(f){
+        var label=document.createElement('label'), input=document.createElement('input');
+        label.textContent=f[1];input.type=f[2];input.dataset.extra=f[0];input.value=st[f[0]]||'';
+        label.appendChild(input);box.appendChild(label);
+      });
+      $('setArea').querySelector('.card-foot').appendChild(box);
+    }
   }
 
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
 
-  function renderAll(){ renderTabs(); renderSet(); progress(); }
+  function renderAll(){
+    renderTabs(); renderSet(); progress();
+    $('printBtn').textContent=active==='sop'?'신입 교육 인쇄':'오픈·마감 인쇄';
+  }
 
-  /* 인쇄용: 세 세트 전체 */
+  /* Date-specific printout */
   function buildPrint(){
     var holder = document.createElement('div');
     holder.className = 'print-only';
@@ -467,21 +571,27 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
     holder.innerHTML = h;
     for(var s=0;s<SETS.length;s++){
       var set = SETS[s], st = store.sets[set.id], c = counts(set.id);
+      if((set.id==='sop')!==(active==='sop'))continue;
       var el = document.createElement('div');
       el.className = 'card';
       var inner = '<div class="card-head"><div><span class="card-title">' + set.icon + ' ' + set.title + '</span>' +
         '<span class="card-when">' + set.when + '</span></div><div class="sp"></div>' +
-        '<span class="pnum">' + c.done + '/' + c.total + '</span></div><div class="items">';
+        '<span class="pnum">' + c.checked + '/' + c.total + '</span></div><div class="items">';
       for(var i=0;i<set.items.length;i++){
-        var it = set.items[i], on = !!st.done[it.id];
+        var it = set.items[i], mark=st.done[it.id], on = mark===true;
+        var status=on?'완료':mark==='skip'?'해당 없음':mark==='pending'?'미완료':'';
+        var by=st.by && st.by[it.id];
         inner += '<label class="item' + (on ? ' done' : '') + (it.crit ? ' crit' : '') + '">' +
           '<input type="checkbox" disabled' + (on ? ' checked' : '') + '><span class="item-txt">' +
-          '<span class="item-lbl">' + it.t + '</span></span></label>';
+          '<span class="item-lbl">'+pad(i+1)+' '+it.t+(it.tip && set.id!=='sop'?' · '+it.tip:'')+'</span></span>'+
+          '<span class="item-lbl">'+esc(status)+' '+esc(by||'')+'</span></label>';
       }
       inner += '</div>';
       if(st.memo){
         inner += '<div class="card-foot"><label>메모</label><div style="font-size:8.4pt;white-space:pre-wrap">' + esc(st.memo) + '</div></div>';
       }
+      if(set.id==='open')inner+='<div class="card-foot">이달 재활용 담당　'+esc(st.recycle||'__________')+'</div>';
+      if(set.id==='close')inner+='<div class="card-foot">마감 시각　'+esc(st.time||'__________')+'　 마감자　'+esc(st.closer||'__________')+'</div>';
       el.innerHTML = inner;
       holder.appendChild(el);
     }
@@ -505,7 +615,7 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
       dateNote();
       try{
         if(localStorage.getItem(keyFor(loadedDay))===snapshot)return;
-        if(unsaved||document.activeElement.matches('#who,textarea')){syncError('다른 탭에 새 기록이 있습니다. 저장본을 다시 열어 주세요.');return;}
+        if(unsaved||document.activeElement.matches('#who,textarea,[data-extra]')){syncError('다른 탭에 새 기록이 있습니다. 저장본을 다시 열어 주세요.');return;}
         switchDate(loadedDay);
       }catch(e){syncError('저장 기록을 확인할 수 없습니다.')}
     }
@@ -527,21 +637,27 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
     });
 
     $('setArea').addEventListener('change', function(e){
-      var cb = e.target.closest('input[data-item]');
-      if(cb){
-        var id = cb.getAttribute('data-item');
-        if(cb.checked) store.sets[active].done[id] = true;
-        else delete store.sets[active].done[id];
-        var row = cb.closest('.item');
-        if(row) row.classList.toggle('done', cb.checked);
+      var control=e.target.closest('[data-item],[data-mark]');
+      if(control){
+        var id=control.dataset.item || control.dataset.mark, st=store.sets[active];
+        var item=findSet(active).items.find(function(it){return it.id===id});
+        if(!item)return;
+        var mark=control.dataset.item?(control.checked?true:''):(control.value==='done'?true:control.value);
+        if(mark)st.done[id]=mark;else delete st.done[id];
+        if(!st.by)st.by={};
+        if(mark && store.who.trim())st.by[id]=store.who.trim();else delete st.by[id];
+        var row=control.closest('.item'), sel=row.querySelector('select');
+        row.className=rowClass(item,mark);
+        row.querySelector('input').checked=mark===true;
+        row.querySelector('.checked-by').textContent=st.by[id]||'';
+        if(sel)sel.value=mark===true?'done':mark;
         save();
         renderTabs();progress();
-        var c = counts(active);
-        var pb = $('setArea').querySelector('.pbar');
-        var pn = $('setArea').querySelector('.pnum');
-        if(pb){ var bar = pb.firstElementChild; if(bar) bar.style.width = Math.round(c.done / c.total * 100) + '%'; pb.classList.toggle('done', c.done === c.total); }
-        if(pn){ pn.innerHTML = c.done + ' / ' + c.total + ' <small>' + (c.done === c.total ? '완료' : '확인') + '</small>'; }
-        if(!unsaved && c.done === c.total) toast('✅ ' + findSet(active).title + ' 완료!');
+        var c=counts(active), pb=$('setArea').querySelector('.pbar');
+        pb.firstElementChild.style.width=Math.round(c.checked / c.total * 100)+'%';
+        pb.classList.toggle('done',c.checked===c.total);
+        $('setArea').querySelector('.pnum').innerHTML=progressLabel(c);
+        if(!unsaved && c.checked===c.total)toast(findSet(active).title+' 확인을 마쳤습니다.');
       }
       var ta = e.target.closest('textarea[data-memo]');
       if(ta){
@@ -551,6 +667,9 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
     });
 
     $('setArea').addEventListener('input', function(e){
+      if(e.target.dataset.extra){
+        store.sets[active][e.target.dataset.extra]=e.target.value;save();
+      }
       var ta = e.target.closest('textarea[data-memo]');
       if(ta){
         store.sets[ta.getAttribute('data-memo')].memo = ta.value;
@@ -577,15 +696,20 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
       if(ok)toast('선택한 날짜의 체크를 모두 지웠습니다');
     });
 
-    $('printBtn').addEventListener('click', function(){
+    var holder;
+    function preparePrint(){
+      if(holder)return;
       document.body.classList.add('printing');
-      var holder = buildPrint();
-      window.print();
-      setTimeout(function(){
-        document.body.classList.remove('printing');
-        if(holder && holder.parentNode) holder.parentNode.removeChild(holder);
-      }, 600);
-    });
+      holder=buildPrint();
+    }
+    function finishPrint(){
+      document.body.classList.remove('printing');
+      if(holder)holder.remove();
+      holder=null;
+    }
+    window.addEventListener('beforeprint', preparePrint);
+    window.addEventListener('afterprint', finishPrint);
+    $('printBtn').addEventListener('click', function(){preparePrint();window.print()});
   }
 
   /* 시작 */
