@@ -480,15 +480,17 @@ button,input,select,textarea{font-family:inherit}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="checklist-tasks.js?v=20261226-1"></script>
+<script src="checklist-cloud.js?v=20261227-1"></script>
 <script>
 (function(){
-  function checkToday(){
+  var stopChecklistCloud=null;
+  function checkToday(cloudPayload){
     var day=new Date(Date.now()+32400000).toISOString().slice(0,10);
     document.getElementById('checkDay').textContent=day.slice(5).replace('-','월 ')+'일 점검';
     const model=window.WeCareChecklist;
     if (!model) return;
     let stored,failed=false;
-    try{stored=JSON.parse(localStorage.getItem(model.keyFor(day))||'null')}
+    try{stored=cloudPayload||JSON.parse(localStorage.getItem(model.keyFor(day))||'null')}
     catch(e){failed=true}
     model.daySets(day).forEach(function(set){
       const card=document.getElementById(set.id+'Task'),bar=card.querySelector('progress');
@@ -561,8 +563,17 @@ button,input,select,textarea{font-family:inherit}
   }
   if(searchSection){searchSection.hidden=false;staffSearch.addEventListener('input',renderStaffSearch);staffClear.addEventListener('click',function(){staffSearch.value='';renderStaffSearch();staffSearch.focus()});staffSearch.addEventListener('keydown',function(e){if(e.key==='Escape'){staffSearch.value='';renderStaffSearch()}else if(e.key==='Enter'&&!e.isComposing){var first=staffResults.querySelector('a');if(first){e.preventDefault();first.focus()}}})}
   checkToday();
-  window.addEventListener('storage',checkToday);
-  window.addEventListener('pageshow',checkToday);
+  if(window.WeCareChecklistCloud&&window.WeCareChecklistCloud.configured()){
+    var currentDay=new Date(Date.now()+32400000).toISOString().slice(0,10);
+    window.WeCareChecklistCloud.get(currentDay).then(function(row){
+      if(row&&row.payload)checkToday(row.payload);
+      stopChecklistCloud=window.WeCareChecklistCloud.subscribe(currentDay,function(row){
+        if(row&&row.payload)checkToday(row.payload);
+      });
+    }).catch(function(){});
+  }
+  window.addEventListener('storage',function(){checkToday()});
+  window.addEventListener('pageshow',function(){checkToday()});
   document.addEventListener('visibilitychange',function(){if(!document.hidden)checkToday()});
   setInterval(function(){if(!document.hidden)checkToday()},60000);
   var BASE = (location.protocol === 'http:' || location.protocol === 'https:')
@@ -625,3 +636,4 @@ button,input,select,textarea{font-family:inherit}
 </script>
 </body>
 </html>
+

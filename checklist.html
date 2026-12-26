@@ -223,7 +223,7 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
       <label for="who">담당자</label>
       <input type="text" id="who" placeholder="이름 (선택)">
     </div>
-    <div class="saved" id="savedTxt"><b>자동 저장</b><span id="savedWhen">—</span></div>
+    <div class="saved" id="savedTxt"><b id="cloudState">기기 저장</b><span id="savedWhen">—</span><a id="cloudConnect" href="heart-report.html" target="_blank" rel="noopener">직원 계정 연결</a></div>
   </div>
 
   <div class="tabs" id="tabs" role="tablist" aria-label="체크리스트 종류"></div>
@@ -243,7 +243,7 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
   </details>
 
   <div class="note" style="margin-top:.9rem">
-    <b>수요일은 정기휴무입니다.</b> 기록은 이 브라우저에 날짜별로 저장되며 다른 기기와 공유되지 않습니다. 메모에 환자나 보호자의 개인정보를 입력하지 마세요.
+    <b>수요일은 정기휴무입니다.</b> 직원 계정 연동 시 날짜별 기록과 진행률이 다른 기기에도 반영됩니다. 메모에 환자나 보호자의 개인정보를 입력하지 마세요.
   </div>
 
   <div style="display:flex;gap:.45rem;flex-wrap:wrap;margin-top:.9rem">
@@ -256,13 +256,14 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
   <div class="foot-inner">
     <p class="foot-name">위케어동물의료센터</p>
     <p class="foot-sub">WECARE Animal Medical Center · 원내 전용</p>
-    <p class="foot-disc"><strong>이 페이지는 원내 전용입니다.</strong> 입력한 내용은 이 브라우저에만 저장됩니다.</p>
+    <p class="foot-disc"><strong>이 페이지는 원내 전용입니다.</strong> 직원 계정 연결 시 체크리스트가 클라우드에 저장됩니다.</p>
   </div>
 </footer>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="checklist-tasks.js?v=20261226-1"></script>
+<script src="checklist-cloud.js?v=20261227-1"></script>
 <script>
 (function(){
   'use strict';
@@ -378,7 +379,7 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
   }
   var task = new URLSearchParams(location.search).get('task');
   var active = ['open','close','sop'].includes(task)?task:'open';
-  var snapshot=null, loadedDay='',unsaved=false;
+  var snapshot=null, loadedDay='',unsaved=false, cloudRevision=0, cloudChain=Promise.resolve(), cloudStop=null, cloudTimer=null, cloudLoaded=false, cloudSending='', cloudOwn={};
   function dateNote(){
     var old=loadedDay!==todayIso();
     $('dateNote').textContent=old?loadedDay+' 점검표를 보고 있습니다.':'';
@@ -416,6 +417,7 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
   function load(date){
     SETS=model.daySets(date).concat(PREVIOUS[2]);
     var s = null, prior=legacy(date);
+    cloudRevision=0;cloudOwn={};cloudSending='';
     loadedDay=date;snapshot=null;unsaved=false;
     $('syncNote').textContent='';$('syncTask').hidden=true;dateNote();
     try{
@@ -436,6 +438,84 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
     store = s;
     $('who').value = s.who || '';
     if(!unsaved)renderSaved(s.saved);
+    cloudLoaded=false;
+    if(cloudStop){cloudStop();cloudStop=null;}
+    loadCloud(date, true);
+  }
+
+  function loadCloud(date, initial){
+    var cloud=window.WeCareChecklistCloud;
+    $('cloudState').textContent=cloud&&cloud.configured()?'클라우드 확인 중':'기기 저장';
+    $('cloudConnect').hidden=!!(cloud&&cloud.configured());
+    if(!cloud||!cloud.configured())return;
+    cloud.get(date).then(function(row){
+      if(date!==loadedDay)return;
+      cloudLoaded=true;
+      if(row){
+        cloudRevision=Number(row.revision)||0;
+        if(unsaved){syncError('다른 기기에서 기록이 바뀌었습니다. 저장본을 다시 열어 주세요.');return;}
+        store=row.payload;
+        if(!store||!store.sets)throw Error('invalid-payload');
+        $('who').value=store.who||'';
+        snapshot=JSON.stringify(store);
+        try{localStorage.setItem(keyFor(date),snapshot);}catch(e){}
+        renderSaved(store.saved);renderAll();$('cloudState').textContent='클라우드 연동됨';
+      }else{
+        cloudRevision=0;
+        $('cloudState').textContent='클라우드 연동됨';
+        var local=localStorage.getItem(keyFor(date));
+        if(local)queueCloudSave(0,JSON.parse(local),date);
+      }
+      cloud.staffName().then(function(name){
+        if(date===loadedDay&&name&&!$('who').value.trim()){$('who').value=name;store.who=name;save();}
+      }).catch(function(){});
+      cloudStop=cloud.subscribe(date,function(changed){
+        if(changed&&changed.error){$('cloudState').textContent='연결 재시도 중';return;}
+        if(!changed||date!==loadedDay)return;
+        var changedRevision=Number(changed.revision)||0, changedPayload=JSON.stringify(changed.payload||{});
+        if(changedPayload===cloudSending||cloudOwn[changedRevision]===changedPayload){cloudRevision=Math.max(cloudRevision,changedRevision);return;}
+        if(changedRevision&&changedRevision<=cloudRevision)return;
+        if(unsaved){syncError('다른 기기에서 기록이 바뀌었습니다. 현재 입력은 유지했습니다. 저장본을 다시 열어 주세요.');return;}
+        if(changed.payload){cloudRevision=changedRevision;store=changed.payload;$('who').value=store.who||'';snapshot=JSON.stringify(store);try{localStorage.setItem(keyFor(date),snapshot)}catch(e){};renderSaved(store.saved);renderAll();$('cloudState').textContent='다른 기기 변경 반영됨';}
+      });
+    }).catch(function(err){
+      if(date!==loadedDay)return;
+      $('cloudConnect').hidden=false;
+      $('cloudState').textContent='클라우드 저장 실패';
+      syncError(err&&err.code===403?'직원 계정 권한을 확인할 수 없습니다. 건강검진 보고서에서 직원 계정을 다시 연결해 주세요.':'클라우드에 연결하지 못했습니다. 이 기기에는 저장했으며 연결 상태를 확인해 주세요.');
+    });
+  }
+
+  function queueCloudSave(expected,payload,date){
+    var cloud=window.WeCareChecklistCloud;
+    if(!cloud||!cloud.configured())return;
+    unsaved=true;$('cloudState').textContent='클라우드 저장 중';
+    clearTimeout(cloudTimer);
+    cloudTimer=setTimeout(function(){
+      cloudChain=cloudChain.then(function(){
+        if(date!==loadedDay)return;
+        cloudSending=JSON.stringify(payload);
+        return cloud.save(date,payload,cloudRevision).then(function(row){
+          if(date!==loadedDay)return;
+          cloudRevision=Number(row.revision)||cloudRevision+1;
+          cloudOwn[cloudRevision]=cloudSending;cloudSending='';
+          Object.keys(cloudOwn).forEach(function(key){if(Number(key)<cloudRevision-3)delete cloudOwn[key]});
+          if(JSON.stringify(store)===JSON.stringify(payload)){unsaved=false;$('cloudState').textContent='클라우드 연동됨';$('syncNote').textContent='';$('syncTask').hidden=true;}
+        });
+      }).catch(function(err){
+        cloudSending='';
+        if(date!==loadedDay)return;
+        if(err&&[400,401,403].includes(err.code))syncError(err.code===403?'직원 계정 권한이 없습니다. 저장본은 이 기기에 남아 있습니다.':'직원 계정 연결이 만료됐습니다. 저장본은 이 기기에 남아 있습니다.');
+        else if(err&&err.code===409)syncError('다른 컴퓨터에서 먼저 저장했습니다. 현재 입력은 보존했습니다. 저장본을 다시 열어 주세요.');
+        else syncError('클라우드 저장에 실패했습니다. 이 기기에는 저장했으며, 저장본을 다시 열기 전에 연결을 확인해 주세요.');
+        $('cloudConnect').hidden=false;
+        $('cloudState').textContent='클라우드 저장 실패';
+      });
+    },400);
+  }
+  function reloadCloud(){
+    if(unsaved&&!confirm('저장되지 않은 변경을 버리고 클라우드 저장본을 다시 열까요?'))return;
+    unsaved=false;loadCloud(loadedDay,false);
   }
 
   function save(){
@@ -451,6 +531,7 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
       localStorage.setItem(keyFor(loadedDay),raw);
       snapshot=raw;unsaved=false;$('syncNote').textContent='';$('syncTask').hidden=true;
       renderSaved(store.saved);
+      if(window.WeCareChecklistCloud&&window.WeCareChecklistCloud.configured())queueCloudSave(cloudRevision,JSON.parse(raw),loadedDay);
       return true;
     }catch(e){syncError('브라우저에 저장하지 못했습니다. 저장 공간을 확인하세요.');return false;}
   }
@@ -604,7 +685,7 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
       switchDate(this.value);
     });
     $('todayTask').onclick=function(){switchDate(todayIso())};
-    $('syncTask').onclick=function(){switchDate(loadedDay)};
+    $('syncTask').onclick=function(){reloadCloud()};
     document.querySelectorAll('[data-view]').forEach(function(button){
       button.onclick=function(){
         $('setArea').dataset.filter=button.dataset.view;
@@ -721,3 +802,4 @@ textarea{resize:vertical;min-height:52px;line-height:1.65}
 </script>
 </body>
 </html>
+
