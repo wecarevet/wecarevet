@@ -1,5 +1,7 @@
 # tests — 검진서 작성기 자동 검사
 
+    python3 tests/e2e_heart_report.py        # 🫀 심장 보고서 독립 페이지 — 개 MMVD·고양이 HCM/DCM/RCM·사진 OCR·HTML/PDF·모바일 1440/673/360
+    node tests/heart_report_test.mjs         # 🫀 심장 보고서 계산(TRPG·MINE·ACVIM·고양이 병기·심벽 두께)·문서·단계별 멘트·OCR 파서
     python3 tests/e2e_stocks_rebalance.py     # stocks 리밸런싱·배당 캘린더 · PC/모바일 (144항목)
     python3 tests/e2e_checkup_version.py     # 접속 시 자동 최신버전 갱신 (19항목)
     python3 tests/e2e_checkup_inline_buttons.py

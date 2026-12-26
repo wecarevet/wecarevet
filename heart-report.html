@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow">
+<title>심장 보고서 작성기 · 위케어동물의료센터</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#10335E">
+<meta name="description" content="위케어동물의료센터 원내 전용 — 심초음파 수치를 넣고 병기를 고르면 보호자용 심장 보고서 HTML·PDF가 만들어지는 작성기.">
+<style>
+:root{
+  --navy:#10335E;--navy-dark:#0a2240;--navy-light:#e8eef6;--navy-xlight:#f2f6fb;
+  --accent:#0f766e;--accent-light:#d8f0eb;
+  --text:#1a2a3a;--text-mid:#4a5a6a;--text-muted:#526679;
+  --border:#d0dae6;--bg:#f5f8fc;--white:#ffffff;
+  --green:#166534;--green-bg:#eefaf3;--green-border:#bfe3ce;
+  --amber:#8a5300;--amber-bg:#fff8ea;--amber-border:#f0dcae;
+  --red:#b3261e;--red-bg:#fdf0ef;--red-border:#f0c8c4;
+  --radius:16px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:120px}
+body{font-family:"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic","Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.62;font-size:15px;min-height:100vh;-webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere}
+button,input,select,textarea{font-family:inherit}
+::selection{background:var(--accent-light);color:var(--navy)}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+[hidden]{display:none!important}
+
+/* ── TOPBAR ── */
+.topbar{background:var(--navy);position:sticky;top:0;z-index:200;border-bottom:1px solid rgba(255,255,255,.08)}
+.topbar-inner{max-width:1500px;margin:0 auto;padding:0 1rem;display:flex;align-items:center;justify-content:space-between;height:58px;gap:.8rem}
+.logo-group{display:flex;align-items:center;gap:.5rem;min-width:0;text-decoration:none}
+.logo-mark{width:28px;height:28px;border-radius:8px;background:#fff;object-fit:contain;flex-shrink:0;padding:2px;box-shadow:0 1px 3px rgba(0,0,0,.28)}
+.logo-text{color:#fff;font-size:13px;font-weight:600;line-height:1.3;white-space:nowrap}
+.logo-text small{display:block;font-size:10px;font-weight:400;opacity:.65;letter-spacing:.08em;margin-top:1px}
+.topbar-btns{display:flex;gap:.4rem;flex-shrink:0}
+.tbtn{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:500;text-decoration:none;cursor:pointer;white-space:nowrap;border:none}
+.tbtn.call{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.22)}
+.tbtn.ghost{background:rgba(255,255,255,.06);color:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.14)}
+@media(max-width:420px){.logo-text{display:none}}
+
+/* ── HERO ── */
+.hero{background:linear-gradient(125deg,#154577,#10335e 51%,#0a2341);padding:1.2rem 1rem 1.25rem}
+.hero-inner{max-width:1500px;margin:0 auto}
+.hero h1{font-size:22px;font-weight:750;color:#fff;letter-spacing:-.04em;line-height:1.4}
+.hero h1 span{color:#7eb8f7}
+.hero-desc{margin-top:.35rem;font-size:12.5px;color:rgba(255,255,255,.72);line-height:1.7;max-width:920px}
+.hero-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:10px}
+.hbtn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:38px;padding:6px 12px;border-radius:9px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font-size:13px;font-weight:600;cursor:pointer}
+.hbtn:hover{background:rgba(255,255,255,.2)}
+.hbtn.primary{background:#fff;color:var(--navy);border-color:#fff}
+.hbtn.primary:hover{background:#e8f1ff}
+.hbtn:focus-visible{outline:3px solid #6fb1ff;outline-offset:2px}
+.save-state{font-size:12px;color:rgba(255,255,255,.62);margin-left:2px}
+
+/* ── TABS (mobile) ── */
+.tabs{display:none;position:sticky;top:58px;z-index:150;background:var(--white);border-bottom:1px solid var(--border);padding:6px 10px;gap:6px}
+.tabs button{flex:1;min-height:42px;border-radius:10px;border:1px solid var(--border);background:var(--navy-xlight);font-weight:750;font-size:15px;color:var(--navy);cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--navy);color:#fff;border-color:var(--navy)}
+.tabs .tab-dot{display:inline-block;min-width:18px;padding:0 5px;margin-left:4px;border-radius:999px;background:var(--accent-light);color:#0b5f58;font-size:11px;font-weight:800}
+.tabs button[aria-selected="true"] .tab-dot{background:#ffffff2e;color:#fff}
+
+/* ── LAYOUT ── */
+.layout{max-width:1500px;margin:0 auto;padding:14px 16px 48px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,600px);gap:16px;align-items:start}
+.col-form{min-width:0;display:flex;flex-direction:column;gap:12px}
+.col-preview{min-width:0;position:sticky;top:72px}
+@media(max-width:1099px){
+  .tabs{display:flex}
+  .layout{grid-template-columns:minmax(0,1fr);padding:10px 10px 40px}
+  .col-preview{position:static}
+  body[data-tab="form"] #panePreview{display:none}
+  body[data-tab="preview"] #paneForm{display:none}
+}
+
+/* ── PANEL ── */
+.panel{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:13px 13px 15px;box-shadow:0 3px 12px #0a274508;min-width:0}
+.panel-title{display:flex;align-items:center;gap:8px;font-size:16px;font-weight:800;color:var(--navy);letter-spacing:-.02em;margin-bottom:9px;flex-wrap:wrap}
+.panel-title .num{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:8px;background:var(--navy);color:#fff;font-size:13px;flex:none}
+.panel-title small{font-size:12px;font-weight:600;color:var(--text-muted);margin-left:auto}
+.panel-sub{font-size:12.5px;color:var(--text-muted);margin:-4px 0 9px;line-height:1.6}
+.hint{font-size:12px;color:var(--text-muted);line-height:1.55}
+.privacy{display:flex;gap:6px;align-items:flex-start;font-size:12px;color:#0b5f58;background:var(--accent-light);border:1px solid #b7e2da;border-radius:10px;padding:7px 9px;line-height:1.55;margin-top:8px}
+
+/* ── FIELDS ── */
+.grid{display:grid;gap:8px 9px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.span2{grid-column:span 2}
+.span-all{grid-column:1/-1}
+@media(max-width:760px){.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(2,minmax(0,1fr))}.span2{grid-column:1/-1}}
+@media(max-width:340px){.g2{grid-template-columns:minmax(0,1fr)}}
+.field{min-width:0;display:flex;flex-direction:column;gap:3px}
+.field>label,.flabel{font-size:12px;font-weight:700;color:var(--text-mid);line-height:1.4}
+.field input,.field select,.field textarea{width:100%;min-width:0;font-family:inherit;font-size:16px;color:var(--text);background:var(--navy-xlight);border:1.5px solid var(--border);border-radius:9px;padding:8px 9px;line-height:1.4;outline:none}
+#guideText,#qaList textarea,#qaList input[type=text]{width:100%;min-width:0;font-family:inherit;font-size:16px;color:var(--text);background:var(--navy-xlight);border:1.5px solid var(--border);border-radius:9px;padding:8px 9px;line-height:1.45;outline:none}
+#guideText{min-height:150px;resize:vertical}
+#guideText:focus,#qaList textarea:focus,#qaList input[type=text]:focus{border-color:#2d6cc0;background:#fff}
+@media(min-width:760px){.field input,.field select,.field textarea,#guideText,#qaList textarea,#qaList input[type=text]{font-size:15px}}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:#2d6cc0;background:#fff}
+.field textarea{resize:vertical;min-height:62px}
+.field input:focus,.field select:focus,.field textarea:focus{border-color:#2d6cc0;background:#fff}
+.field input::placeholder,.field textarea::placeholder{color:#9fb0c2;font-size:13px}
+.chk{display:inline-flex;align-items:center;gap:6px;min-height:38px;font-size:13.5px;font-weight:650;color:var(--text);cursor:pointer}
+.chk input{width:19px;height:19px;accent-color:var(--accent);flex:none}
+.calc{font-size:11.5px;color:var(--text-muted);min-height:16px;line-height:1.35}
+.calc b{color:var(--navy);font-variant-numeric:tabular-nums}
+
+/* ── BUTTONS ── */
+.abtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:8px 12px;border-radius:10px;border:1px solid #b8cadd;background:#fff;color:var(--navy);font-family:inherit;font-size:14px;font-weight:700;cursor:pointer;text-decoration:none;white-space:nowrap;line-height:1.3}
+.abtn:hover{background:var(--navy-xlight)}
+.abtn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.abtn.primary:hover{background:var(--navy-dark)}
+.abtn:focus-visible,.hbtn:focus-visible,.tabs button:focus-visible,.visit-btns button:focus-visible{outline:3px solid #6fb1ff;outline-offset:2px}
+.abtn.sm{min-height:36px;padding:5px 9px;font-size:12.5px;border-radius:8px}
+.abtn.warn{color:#8a5300;border-color:#e6c98a;background:#fffaf0}
+
+/* ── OCR / IMAGES ── */
+.img-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.file-btn{position:relative;overflow:hidden}
+.file-btn input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.ocr-status{display:none;margin-top:8px;padding:9px 11px;border-radius:10px;font-size:13.5px;font-weight:600;line-height:1.6;white-space:pre-line}
+.ocr-status.show{display:block}
+.ocr-status.busy{background:#eef5ff;color:#1d4269;border:1px solid #c7dbf3}
+.ocr-status.ok{background:var(--green-bg);color:var(--green);border:1px solid var(--green-border)}
+.ocr-status.warn{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border)}
+.img-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.img-list:empty{display:none}
+.img-item{position:relative;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#000;min-width:0}
+.img-item img{display:block;width:100%;height:auto;max-height:220px;object-fit:contain;background:#000}
+.img-item input{width:100%;border:0;border-top:1px solid var(--border);border-radius:0;font-family:inherit;font-size:13px;padding:7px 8px;background:#fff;color:var(--text);min-width:0}
+.img-item .x{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:9px;border:0;background:#ffffffdd;color:var(--red);font-size:16px;font-weight:800;cursor:pointer}
+.img-item .tag{position:absolute;left:6px;top:6px;background:#0a2240cc;color:#fff;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px}
+
+/* ── VISIT CARDS ── */
+.visit{border:1px solid var(--border);border-radius:14px;padding:11px 11px 9px;background:#fbfdff;margin-bottom:10px;min-width:0}
+.visit:last-child{margin-bottom:0}
+.visit-head{display:flex;align-items:center;gap:6px;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap}
+.visit-title{display:flex;align-items:center;gap:7px;flex-wrap:wrap;min-width:0}
+.visit-no{font-weight:800;color:var(--navy);font-size:14.5px}
+.visit-date{font-size:13px;color:var(--text-mid);font-variant-numeric:tabular-nums}
+.stage-chip{display:inline-flex;align-items:center;font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--navy-light);color:var(--navy)}
+.stage-chip.green{background:#e3efee;color:#0f766e}
+.stage-chip.amber{background:var(--amber-bg);color:var(--amber)}
+.stage-chip.red{background:var(--red-bg);color:var(--red)}
+.visit-btns{display:flex;gap:5px;flex:none}
+.visit-btns button{min-height:34px;padding:4px 9px;border-radius:8px;border:1px solid var(--border);background:#fff;color:var(--text-mid);font-size:12.5px;font-weight:650;cursor:pointer}
+.visit-btns button:hover{background:var(--navy-xlight);color:var(--navy)}
+.visit-btns button[data-visit-del]:hover{background:var(--red-bg);color:var(--red);border-color:var(--red-border)}
+.visit-summary{margin-top:8px;padding:7px 9px;border-radius:9px;background:#eef5ff;font-size:12.5px;color:#1d4269;line-height:1.6;font-variant-numeric:tabular-nums}
+.visit-summary .warn{color:#8a5300;font-weight:750}
+.visit-summary .bad{color:var(--red);font-weight:750}
+.subhead{font-size:12px;font-weight:800;color:var(--navy);letter-spacing:.02em;margin:9px 0 5px;display:flex;align-items:center;gap:6px}
+.subhead::after{content:"";flex:1;height:1px;background:var(--border)}
+.visit-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.trph-box{border:1px dashed #c9d8e8;border-radius:11px;padding:8px 8px 6px;background:#f7fbff;margin-top:6px}
+
+/* ── GUIDE EDITOR ── */
+.toggle-row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:8px}
+.guide-top{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:8px}
+.guide-top .field{flex:1 1 190px}
+.guide-stage-info{font-size:12.5px;color:var(--text-mid);margin-bottom:8px;line-height:1.55}
+.guide-empty{font-size:13px;color:var(--text-mid);background:var(--navy-xlight);border:1px dashed var(--border);border-radius:10px;padding:10px;line-height:1.6}
+.guide-title-line{font-size:13px;font-weight:750;color:var(--navy);margin-bottom:6px}
+.qa-edit{border:1px solid var(--border);border-radius:12px;padding:9px;background:#fbfdff;margin-bottom:8px;min-width:0}
+.qa-edit .qrow{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.qa-edit .qrow input{flex:1;min-width:0}
+.qa-edit textarea{width:100%;min-height:76px;resize:vertical}
+.qa-edit .del{min-height:36px;padding:4px 9px;font-size:12px;color:var(--red);border-color:var(--red-border);background:#fff;border-radius:8px;border-style:solid;border-width:1px;font-weight:700;cursor:pointer;flex:none}
+.qa-edit .del:hover{background:var(--red-bg)}
+.phi-edit{margin-top:4px}
+
+/* ── PREVIEW ── */
+.preview-card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:12px;box-shadow:0 3px 12px #0a274508;min-width:0}
+.pv-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:7px}
+.pv-title{font-size:15.5px;font-weight:800;color:var(--navy)}
+.pv-badges{display:flex;gap:5px;flex-wrap:wrap}
+.badge{display:inline-flex;align-items:center;font-size:12px;font-weight:800;padding:3px 9px;border-radius:999px;background:var(--navy-light);color:var(--navy)}
+.badge.green{background:#e3efee;color:#0f766e}
+.badge.amber{background:var(--amber-bg);color:var(--amber)}
+.badge.red{background:var(--red-bg);color:var(--red)}
+.badge.sample{background:#f3e9ff;color:#5b2a9a}
+.pv-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
+@media(max-width:460px){.pv-actions{grid-template-columns:1fr 1fr}.pv-actions #btnSaveHtml{grid-column:1/-1}}
+#preview{width:100%;height:min(80vh,920px);min-height:520px;border:1px solid var(--border);border-radius:12px;background:#F6F2EA;display:block}
+@media(max-width:1099px){#preview{height:72vh}}
+.pv-hint{font-size:11.5px;color:var(--text-muted);margin-top:6px;line-height:1.55}
+
+/* ── FOOT / TOAST ── */
+.foot{max-width:1500px;margin:0 auto;padding:0 16px 30px;font-size:11.5px;color:var(--text-muted);line-height:1.7}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,14px);z-index:500;background:var(--navy-dark);color:#fff;font-size:13px;font-weight:600;padding:10px 18px;border-radius:999px;box-shadow:0 10px 30px rgba(10,34,64,.35);opacity:0;pointer-events:none;transition:opacity .22s,transform .22s;max-width:90vw;text-align:center;line-height:1.5}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body data-tab="form">
+
+<div class="topbar">
+  <div class="topbar-inner">
+    <a class="logo-group" href="staff.html" aria-label="위케어 스태프로 돌아가기"><img class="logo-mark" src="logo-mark.png" width="28" height="28" alt=""><div class="logo-text">위케어 심장 보고서<small>HEART REPORT BUILDER</small></div></a>
+    <div class="topbar-btns">
+      <a class="tbtn ghost" href="staff.html">← 스태프</a>
+      <a class="tbtn call" href="tel:031-994-6346">📞 <span>031-994-6346</span></a>
+    </div>
+  </div>
+</div>
+
+<header class="hero">
+  <div class="hero-inner">
+    <h1>🫀 심장 보고서 <span>작성기</span></h1>
+    <p class="hero-desc">심초음파 사진을 올리면 LA·Ao·LA/Ao를 읽어 자동 입력하고, 병기(A·B1·B2·C·D)를 고르면 단계별 안내 멘트와 보호자 Q&amp;A가 자동으로 채워집니다. 완성된 보고서는 HTML 파일·PDF로 보내거나 카톡 문구로 복사하세요.</p>
+    <div class="hero-actions">
+      <button type="button" class="hbtn primary" id="btnNew" data-testid="btn-new">🆕 새 환자</button>
+      <button type="button" class="hbtn" id="btnJsonSave">⤓ JSON 저장</button>
+      <button type="button" class="hbtn" id="btnJsonLoad">⤒ JSON 불러오기</button>
+      <span class="save-state" id="saveState" data-testid="save-state" role="status" aria-live="polite"></span>
+    </div>
+  </div>
+</header>
+
+<div class="tabs" role="tablist" aria-label="작성 · 미리보기 전환">
+  <button type="button" role="tab" id="tabForm" aria-selected="true" aria-controls="paneForm">✍️ 작성</button>
+  <button type="button" role="tab" id="tabPreview" aria-selected="false" aria-controls="panePreview">👁 미리보기 <span class="tab-dot" id="tabStageDot">—</span></button>
+</div>
+
+<main class="layout">
+  <section class="col-form" id="paneForm" aria-label="보고서 입력">
+
+    <div class="panel">
+      <h2 class="panel-title"><span class="num">1</span>환자 정보</h2>
+      <div class="grid g4">
+        <div class="field span2"><label for="pName">환자명</label><input id="pName" data-p="name" type="text" placeholder="예: 예시 환자" autocomplete="off"></div>
+        <div class="field"><label for="pSpecies">종</label><select id="pSpecies" data-p="species" data-testid="p-species"><option value="dog">강아지 (개)</option><option value="cat">고양이</option></select></div>
+        <div class="field" id="rowDisease" hidden><label for="pHdisease">심근병증 유형 (고양이)</label><select id="pHdisease" data-p="heartDisease" data-testid="p-disease"><option value="HCM">HCM · 비대성 심근병증</option><option value="DCM">DCM · 확장형 심근병증</option><option value="RCM">RCM · 제한형 심근병증</option></select></div>
+        <div class="field"><label for="pBreed">품종</label><input id="pBreed" data-p="breed" type="text" placeholder="예: 말티즈" autocomplete="off"></div>
+        <div class="field"><label for="pSex">성별</label><select id="pSex" data-p="sex"><option value="">선택 안 함</option><option value="M">수컷</option><option value="MN">중성화 수컷</option><option value="F">암컷</option><option value="FS">중성화 암컷</option></select></div>
+        <div class="field"><label for="pBirth">생년월일</label><input id="pBirth" data-p="birth" type="date"><div class="calc" id="ageCalc"></div></div>
+        <div class="field"><label for="pAgeText">나이 (직접 입력)</label><input id="pAgeText" data-p="ageText" type="text" placeholder="생년월일이 없을 때 예: 8세" autocomplete="off"></div>
+        <div class="field"><label for="pWeight">체중 (kg)</label><input id="pWeight" data-p="weight" type="number" inputmode="decimal" step="0.01" min="0" placeholder="예: 7.55"></div>
+        <div class="field span2"><label for="pOwner">보호자 호칭</label><input id="pOwner" data-p="ownerName" type="text" placeholder="예: 예시 보호자" autocomplete="off"></div>
+        <div class="field"><label for="pDoctor">담당의</label><input id="pDoctor" data-p="doctor" type="text" autocomplete="off"></div>
+        <div class="field span2"><label for="pClinic">병원명</label><input id="pClinic" data-p="clinicName" type="text" autocomplete="off"></div>
+      </div>
+      <p class="hint" style="margin-top:7px">검사일은 아래 <b>심초음파 회차</b> 카드의 ‘검사일’에 넣습니다 — 가장 최근 회차가 보고서의 검사일이 됩니다.</p>
+    </div>
+
+    <div class="panel" id="imagePanel">
+      <h2 class="panel-title"><span class="num">2</span>심초음파 사진 <small>선택 · 최대 2장</small></h2>
+      <div class="img-tools">
+        <label class="abtn primary file-btn">📷 사진 올려서 LA·Ao 자동 읽기<input type="file" id="imgInput" accept="image/*" multiple data-testid="img-input"></label>
+        <span class="hint">사진 1 — 좌심방·대동맥(LA·Ao·LA/Ao) / 사진 2 — 심근 두께(D1~D3, 고양이) 까지 읽어 <b>가장 최근 회차</b>에 채워 넣습니다.</span>
+      </div>
+      <div class="ocr-status" id="ocrStatus" data-testid="ocr-status" role="status" aria-live="polite"></div>
+      <div class="img-list" id="imgList" data-testid="img-list"></div>
+      <div class="privacy" data-testid="ocr-privacy"><span aria-hidden="true">🔒</span><span>이미지는 <b>이 기기 브라우저 안에서만</b> 읽히고 처리되며 어디에도 전송되지 않습니다. 읽은 수치는 아래 회차 칸에 들어가고 언제든 직접 고칠 수 있습니다. 사진은 보고서 미리보기·HTML 파일·PDF에 함께 들어갑니다.</span></div>
+    </div>
+
+    <div class="panel">
+      <h2 class="panel-title"><span class="num">3</span>심초음파 회차 <small id="visitCount"></small></h2>
+      <p class="panel-sub">검사일 순서로 자동 정렬됩니다. 수치를 넣으면 LA/Ao·LVIDDn·FS·E/A·MINE score·병기가 바로 계산됩니다. (단위: 직경 mm, 속도 m/s, TRPG mmHg)</p>
+      <div id="visits" data-testid="visits"></div>
+      <div class="visit-actions">
+        <button type="button" class="abtn sm" id="btnAddVisit" data-testid="btn-add-visit">＋ 새 회차 추가</button>
+        <button type="button" class="abtn sm" id="btnCopyVisit" data-testid="btn-copy-visit">⧉ 최근 회차 복사해서 새 회차</button>
+      </div>
+    </div>
+
+    <div class="panel" id="guidePanel">
+      <h2 class="panel-title"><span class="num">4</span>단계별 안내 · 보호자 Q&amp;A</h2>
+      <div class="toggle-row">
+        <label class="chk"><input type="checkbox" id="guideOn" data-testid="guide-on" checked> Q&amp;A · 단계별 안내 카드 포함</label>
+        <label class="chk" id="prognosisRow" hidden><input type="checkbox" id="prognosisOn" data-testid="prognosis-on" checked> HCM 예후 참고 카드 포함 (고양이 HCM)</label>
+        <span class="hint">끄면 보고서에서 단계 안내·치료 목적·Q&amp;A 카드를 뺍니다.</span>
+      </div>
+      <div class="guide-top">
+        <div class="field"><label for="guideStage">병기 (최근 회차)</label>
+          <select id="guideStage" data-testid="guide-stage"></select></div>
+        <button type="button" class="abtn warn" id="btnGuideReset" data-testid="btn-guide-reset">↺ 단계 기본 멘트 다시 채우기</button>
+      </div>
+      <div class="guide-stage-info" id="guideStageInfo" data-testid="guide-stage-info"></div>
+      <div id="guideEditor" data-testid="guide-editor"></div>
+      <div class="field phi-edit"><label for="phiText">심장병 치료의 목적 (공통 문구 · 빈 줄로 문단 구분)</label>
+        <textarea id="phiText" data-testid="phi-text" rows="5"></textarea></div>
+      <p class="hint" style="margin-top:6px">병기나 수치를 바꾸면 <b>직접 고친 내용이 없는 한</b> 이름·LA·Ao·LA/Ao·LVIDDn·판막 이름이 문구 안에서 자동으로 바뀝니다. 직접 고친 단계는 그대로 두고, ‘단계 기본 멘트 다시 채우기’를 누르면 지금 값으로 기본 문구를 다시 채웁니다.</p>
+    </div>
+
+    <p class="foot-note hint">🔒 입력 내용은 이 브라우저(localStorage)에만 임시저장됩니다. 공용 PC에서는 보고가 끝나면 <b>🆕 새 환자</b>를 눌러 지워 주세요. 이 페이지는 원내 전용(검색 비노출)입니다.</p>
+  </section>
+
+  <section class="col-preview" id="panePreview" aria-label="보고서 미리보기">
+    <div class="preview-card">
+      <div class="pv-head">
+        <div class="pv-title">🫀 보고서 미리보기</div>
+        <div class="pv-badges" id="pvBadges" data-testid="pv-badges"></div>
+      </div>
+      <div class="pv-actions">
+        <button type="button" class="abtn primary" id="btnSaveHtml" data-testid="btn-save-html">💾 HTML 파일 저장</button>
+        <button type="button" class="abtn" id="btnPrint" data-testid="btn-print">🖨 인쇄 / PDF</button>
+        <button type="button" class="abtn" id="btnCopy" data-testid="btn-copy">📋 보호자 안내 문구 복사</button>
+      </div>
+      <iframe id="preview" title="심장 보고서 미리보기" data-testid="heart-preview"></iframe>
+      <p class="pv-hint">HTML 파일로 저장해 카톡·문자로 보내면 인터넷 없이도 그대로 열리고 그림도 움직입니다. 인쇄는 이 미리보기(보고서)만 A4로 인쇄합니다.</p>
+    </div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="jsonInput" accept=".json,application/json" hidden>
+<script type="module" src="./assets/heart-report/app.js?v=20261226-2"></script>
+<noscript><p style="padding:16px">이 페이지는 JavaScript가 필요합니다.</p></noscript>
+</body>
+</html>

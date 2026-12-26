@@ -1,0 +1,705 @@
+"""위케어 심장 보고서 작성기 — Playwright E2E 검증.
+
+실행: python3 tests/e2e_heart_report.py
+ - 로컬 http 서버로 work/wc 를 띄우고 staff.html → heart-report.html 흐름을 검증한다.
+ - 실제 환자 정보 없이 합성 초음파 화면(검은 배경 + 노란 글씨)을 /tmp 에 만들어 OCR 자동 입력을 시험한다.
+ - 스크린샷: HR_SHOT_DIR (기본 /workspace/browser/heart-report-standalone)
+ - 이 환경에서 chromium 라이브러리가 부족하면 LD_LIBRARY_PATH 를 붙인다(README 참고).
+"""
+import os
+import re
+import sys
+import json
+import tempfile
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+SHOT_DIR = Path(os.environ.get('HR_SHOT_DIR', '/workspace/browser/heart-report-standalone'))
+CHROMIUM = os.environ.get(
+    'CHROMIUM_PATH',
+    '/workspace/.cache/ms-playwright/chromium_headless_shell-1255/chrome-headless-shell-linux64/chrome-headless-shell',
+)
+PORT = int(os.environ.get('HR_PORT', '8935'))
+BASE = f'http://127.0.0.1:{PORT}'
+
+checks = 0
+failures = []
+
+
+def check(label, cond, extra=''):
+    global checks
+    checks += 1
+    if not cond:
+        failures.append(label + ((' — ' + str(extra)[:300]) if extra else ''))
+        print('  FAIL', label, str(extra)[:200])
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+def make_synth_echo(path: Path):
+    """합성 초음파 화면 — 실제 환자 영상이 아니다 (검은 배경 + 노란 모노스페이스 오버레이)."""
+    W, H = 960, 720
+    img = Image.new('RGB', (W, H), (8, 8, 10))
+    d = ImageDraw.Draw(img)
+    f_small = ImageFont.truetype('/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf', 15)
+    f_ov = ImageFont.truetype('/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf', 18)
+    # 오른쪽 위 장비 표시·스캔 날짜
+    d.text((W - 210, 30), 'WECARE AMC', font=f_small, fill=(210, 210, 210))
+    d.text((W - 210, 50), '26/11/08', font=f_small, fill=(228, 228, 228))
+    d.text((W - 210, 70), '10:32:47 AM', font=f_small, fill=(210, 210, 210))
+    d.text((W - 210, 90), 'VET ECHO', font=f_small, fill=(210, 210, 210))
+    # 왼쪽 위 노란 오버레이
+    YEL = (255, 232, 60)
+    d.text((40, 90), '1 AO=11.20 mm', font=f_ov, fill=YEL)
+    d.text((40, 114), '2 LA=15.68 mm', font=f_ov, fill=YEL)
+    d.text((40, 138), 'LA/AO=1.40', font=f_ov, fill=YEL)
+    img.save(path)
+
+
+def make_synth_wall(path: Path):
+    """합성 고양이 심근 두께 화면 — "1 D=7.42 mm" 등 노란 글씨 (실제 환자 영상이 아니다)."""
+    W, H = 960, 720
+    img = Image.new('RGB', (W, H), (8, 8, 10))
+    d = ImageDraw.Draw(img)
+    f_ov = ImageFont.truetype('/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf', 18)
+    YEL = (255, 232, 60)
+    d.text((40, 90), '1 D=7.42 mm', font=f_ov, fill=YEL)
+    d.text((40, 114), '2 D=5.81 mm', font=f_ov, fill=YEL)
+    d.text((40, 138), '3 D=8.36 mm', font=f_ov, fill=YEL)
+    img.save(path)
+
+
+class Watch:
+    """콘솔 오류 · 실패 요청 · 외부(비-로컬) 요청 감시"""
+    def __init__(self, page):
+        self.errors = []
+        self.failed = []
+        self.external = []
+        page.on('console', lambda m: self.errors.append(m.text) if m.type == 'error' else None)
+        page.on('pageerror', lambda e: self.errors.append('pageerror: ' + str(e)))
+        page.on('requestfailed', lambda r: self.failed.append(r.url + ' ' + str(r.failure)))
+        page.on('request', lambda r: self.external.append(r.url) if not r.url.startswith(BASE) and not r.url.startswith('data:') and not r.url.startswith('blob:') else None)
+
+    def clean(self, label, external=True):
+        check(f'{label}: 콘솔 오류 0', not self.errors, self.errors[:3])
+        check(f'{label}: 실패 요청 0', not self.failed, self.failed[:3])
+        if external:
+            check(f'{label}: 외부 요청 0', not self.external, self.external[:3])
+
+
+def frame_of(page):
+    return page.frame_locator('#preview')
+
+
+def overflow(page):
+    return page.evaluate('() => document.documentElement.scrollWidth - document.documentElement.clientWidth')
+
+
+def wait_settle(page, ms=260):
+    page.wait_for_timeout(ms)
+
+
+def run():
+    SHOT_DIR.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix='wc-heart-report-'))
+    synth = tmp / 'synth_echo_overlay.png'
+    make_synth_echo(synth)
+    synth_wall = tmp / 'synth_echo_wall.png'
+    make_synth_wall(synth_wall)
+
+    srv = ThreadingHTTPServer(('127.0.0.1', PORT), partial(Quiet, directory=str(ROOT)))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(executable_path=CHROMIUM, args=['--disable-gpu'])
+
+        # ─────────────────────────────────────────────────────
+        print('1) staff.html 링크 · 검색')
+        ctx = browser.new_context(viewport={'width': 1440, 'height': 950}, accept_downloads=True)
+        ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE)
+        page = ctx.new_page()
+        w = Watch(page)
+        page.goto(BASE + '/staff.html', wait_until='load')
+        wait_settle(page, 500)
+        link = page.locator('.primary-tools a[href="heart-report.html"]')
+        check('staff: 심장 보고서 링크 있음', link.count() == 1)
+        check('staff: 링크 제목', link.count() == 1 and link.locator('b').inner_text().strip() == '심장 보고서')
+        check('staff: 링크 보임', link.first.is_visible())
+        check('staff: 1440 가로 넘침 없음', overflow(page) == 0, overflow(page))
+        page.screenshot(path=str(SHOT_DIR / 'staff-link-1440.png'))
+        # 빠른 검색 키워드
+        page.fill('#staffSearch', '심초음파')
+        wait_settle(page, 200)
+        res = page.locator('#staffResults a')
+        check('staff: 검색 "심초음파" → 심장 보고서', any('심장 보고서' in res.nth(i).inner_text() for i in range(res.count())))
+        page.fill('#staffSearch', 'MINE')
+        wait_settle(page, 200)
+        res = page.locator('#staffResults a')
+        check('staff: 검색 "MINE" → 심장 보고서', any('심장 보고서' in res.nth(i).inner_text() for i in range(res.count())))
+        page.fill('#staffSearch', 'MMVD')
+        wait_settle(page, 200)
+        res = page.locator('#staffResults a')
+        check('staff: 검색 "MMVD" → 심장 보고서', any('심장 보고서' in res.nth(i).inner_text() for i in range(res.count())))
+        # 클릭하면 heart-report.html 로 이동
+        page.locator('#staffResults a', has_text='심장 보고서').first.click()
+        page.wait_for_url(re.compile(r'heart-report\.html'), timeout=5000)
+        check('staff → heart-report 이동', page.url.endswith('/heart-report.html'))
+        wait_settle(page, 500)
+        # staff.html 은 기존부터 Pretendard CDN 을 쓰므로 외부 요청 검사는 심장 보고서 페이지에서만 한다
+        w.clean('staff', external=False)
+
+        # ─────────────────────────────────────────────────────
+        print('2) 첫 화면(예시 데이터) · 1440 레이아웃')
+        page.evaluate('() => localStorage.removeItem("wc_heart_report_v1")')
+        page.reload(wait_until='load')
+        wait_settle(page, 600)
+        w2 = Watch(page)
+        check('페이지 제목', '심장 보고서 작성기' in page.title())
+        check('예시 데이터 배지', page.locator('[data-testid=pv-sample]').count() == 1)
+        badges = page.inner_text('#pvBadges')
+        check('예시: ACVIM B2 배지', 'ACVIM B2' in badges, badges)
+        check('예시: MINE 6점 배지', 'MINE 6점 · 중등도' in badges, badges)
+        check('예시: TR/PH 배지', 'TR/PH 기록 있음' in badges, badges)
+        check('예시: 회차 2개', page.locator('[data-testid=visit-card]').count() == 2)
+        check('예시: 단계 안내 기본 B2', page.locator('[data-testid=guide-title]').inner_text().startswith('ACVIM B2'))
+        check('예시: Q&A 3장', page.locator('#qaList .qa-edit').count() == 3)
+        check('1440 가로 넘침 없음', overflow(page) == 0, overflow(page))
+        fr = frame_of(page)
+        check('미리보기 제목', '테스트' not in fr.locator('h1').inner_text() and '예시 환자의 심장 관리평가' in fr.locator('h1').inner_text(), fr.locator('h1').inner_text())
+        check('미리보기: 단계 안내 카드', fr.locator('[data-testid=heart-guide]').count() == 1)
+        check('미리보기: 철학 카드', fr.locator('[data-testid=heart-philosophy]').count() == 1)
+        check('미리보기: Q&A 카드 3장', fr.locator('[data-testid=heart-qa]').count() == 3)
+        check('미리보기: 철학 문구 98%·35회', '98%' in fr.locator('[data-testid=heart-philosophy]').inner_text() and '35회' in fr.locator('[data-testid=heart-philosophy]').inner_text())
+        check('미리보기: TRPH 카드', fr.locator('[data-testid=heart-trph-card]').count() == 1)
+        check('미리보기: 심장 그림 3종', fr.locator('[data-testid=heart-figure-normal]').count() == 1 and fr.locator('[data-testid=heart-figure-mmvd]').count() == 1 and fr.locator('[data-testid=heart-figure-tr]').count() == 1)
+        check('미리보기: 움직이는 혈액(SMIL)', fr.locator('svg.heart-svg animateMotion').count() > 0)
+        check('미리보기: 추이 그래프', fr.locator('.card.trend').count() == 5, fr.locator('.card.trend').count())
+        check('미리보기: 비교 표', fr.locator('[data-testid=heart-comparison] tr[data-row="laAo"]').count() == 1)
+        check('미리보기: MINE 표', fr.locator('[data-testid=heart-mine-table]').count() == 1 and '6점 · 중등도' in fr.locator('html').inner_text())
+        foot = fr.locator('[data-testid=heart-clinic-footer]').inner_text()
+        check('미리보기 푸터: 병원명·전화·이메일·주소',
+              '위케어동물의료센터' in foot and '031-994-6346' in foot and 'wecarevet@naver.com' in foot and '상가동 302,303,303A,304호' in foot, foot[:120])
+        page.screenshot(path=str(SHOT_DIR / 'heart-report-1440.png'))
+        w2.clean('첫 화면')
+
+        # ─────────────────────────────────────────────────────
+        print('3) 새 환자 · 입력 → 계산·미리보기 즉시 반영')
+        page.click('#btnNew')
+        wait_settle(page, 350)
+        check('새 환자: 이름 비움', page.input_value('#pName') == '')
+        check('새 환자: 회차 1개', page.locator('[data-testid=visit-card]').count() == 1)
+        check('새 환자: 예시 배지 사라짐', page.locator('[data-testid=pv-sample]').count() == 0)
+        page.fill('#pName', '테스트 환자')
+        page.fill('#pOwner', '테스트 보호자')
+        page.fill('#pWeight', '7.50')
+        page.fill('#pBreed', '말티즈')
+        page.select_option('#pSex', 'MN')
+        page.fill('#pBirth', '2019-05-01')
+        v1 = page.locator('[data-testid=visit-card]').nth(0)
+        v1.locator('[data-field=date]').fill('2026-09-19')
+        v1.locator('[data-field=weight]').fill('7.30')
+        v1.locator('[data-field=la]').fill('24.9')
+        v1.locator('[data-field=ao]').fill('15.0')
+        v1.locator('[data-field=lvidd]').fill('29.6')
+        v1.locator('[data-field=lvids]').fill('13.3')
+        v1.locator('[data-field=e]').fill('0.75')
+        v1.locator('[data-field=a]').fill('0.60')
+        v1.locator('[data-field=murmurGrade]').select_option('4')
+        v1.locator('[data-field=mrGrade]').select_option('경도')
+        wait_settle(page, 300)
+        s1 = page.locator('[data-testid=visit-summary]').nth(0).inner_text()
+        check('회차1 LA/Ao 1.66', 'LA/Ao 1.66' in s1, s1)
+        check('회차1 FS 55%', 'FS 55%' in s1, s1)
+        check('회차1 병기 자동 판정 안 함(기준 사이)', 'B1' not in s1 and 'B2' not in s1, s1)
+        # 두 번째 회차 추가
+        page.click('[data-testid=btn-add-visit]')
+        wait_settle(page, 300)
+        check('회차 2개 됨', page.locator('[data-testid=visit-card]').count() == 2)
+        v2 = page.locator('[data-testid=visit-card]').nth(1)
+        v2.locator('[data-field=date]').fill('2026-12-12')
+        wait_settle(page, 250)
+        v2 = page.locator('[data-testid=visit-card]').nth(1)  # 날짜 정렬로 다시 그림
+        v2.locator('[data-field=weight]').fill('7.55')
+        v2.locator('[data-field=la]').fill('30.0')
+        v2.locator('[data-field=ao]').fill('15.0')
+        v2.locator('[data-field=lvidd]').fill('31.5')
+        v2.locator('[data-field=lvids]').fill('10.1')
+        v2.locator('[data-field=e]').fill('0.98')
+        v2.locator('[data-field=a]').fill('0.60')
+        v2.locator('[data-field=murmurGrade]').select_option('4')
+        v2.locator('[data-field=mrGrade]').select_option('중등도')
+        v2.locator('[data-field=trPresent]').check()
+        v2.locator('[data-field=trVmax]').fill('3.4')
+        v2.locator('[data-field=phGrade]').select_option('낮음')
+        wait_settle(page, 350)
+        s2 = page.locator('[data-testid=visit-summary]').nth(1).inner_text()
+        check('회차2 LA/Ao 2.00', 'LA/Ao 2.00' in s2, s2)
+        check('회차2 LVIDDn 1.74', 'LVIDDn 1.74' in s2, s2)
+        check('회차2 FS 68%', 'FS 68%' in s2, s2)
+        check('회차2 E/A', 'E/A 1.63' in s2, s2)
+        check('회차2 TRPG 46 mmHg (4×Vmax²)', 'TRPG 46 mmHg' in s2, s2)
+        check('회차2 MINE 6점 중등도', 'MINE 6점 (중등도)' in s2, s2)
+        check('회차2 병기 B2 자동', '병기 B2 (자동)' in s2, s2)
+        badges = page.inner_text('#pvBadges')
+        check('배지: ACVIM B2', 'ACVIM B2' in badges, badges)
+        check('배지: MINE 6점', 'MINE 6점 · 중등도' in badges, badges)
+        check('배지: TR/PH', 'TR/PH 기록 있음' in badges, badges)
+        check('배지: 회차 2회', '심초음파 2회 · 2026.09.19 ~ 2026.12.12' in badges, badges)
+        fr = frame_of(page)
+        check('미리보기 제목 갱신', '테스트 환자의 심장 관리평가 (이첨판 폐쇄부전 MMVD, ACVIM B2)' == fr.locator('h1').inner_text(), fr.locator('h1').inner_text())
+        check('미리보기: TR 삼첨판 그림', fr.locator('[data-testid=heart-figure-tr]').count() == 1)
+        check('미리보기: TRPH 카드 있음', fr.locator('[data-testid=heart-trph-card]').count() == 1)
+        check('미리보기: TRPG 추이 그래프', fr.locator('.card.trend[data-metric="trpg"]').count() == 1)
+        check('미리보기: 비교표 TR Vmax 행', fr.locator('[data-testid=heart-comparison] tr[data-row="trVmax"]').count() == 1)
+        check('미리보기: 비교표 열 2개', fr.locator('[data-testid=heart-comparison] thead th').count() == 4, fr.locator('[data-testid=heart-comparison] thead th').count())
+        check('미리보기: LA/Ao 그래프 점 2개', fr.locator('.card.trend[data-metric="laAo"] svg circle').count() == 2)
+        gtext = page.input_value('[data-testid=guide-text]')
+        check('B2 안내 멘트 자동 채움', '내복약(피모벤단 등) 투여를 시작하는 단계' in gtext, gtext[:80])
+        check('B2 안내 멘트 토큰 치환(이름·LA/Ao)', '테스트 환자' in gtext and 'LA 30 mm · Ao 15 mm (LA/Ao 2.00)' in gtext, gtext)
+        check('B2 안내 멘트 LVIDDn·심잡음', 'LVIDDn 1.74' in gtext and '심잡음 4/6' in gtext)
+        check('B2 안내 멘트 판막 토큰', '이첨판(승모판)·삼첨판 역류' in gtext, gtext)
+        # 값 바로 바꾸면 미리보기·안내 문구 즉시 갱신
+        v2.locator('[data-field=la]').fill('33.0')
+        wait_settle(page, 300)
+        check('LA 변경 → 미리보기 제목 유지·LA/Ao 2.20', '2.20' in frame_of(page).locator('[data-testid=heart-verdict]').inner_text())
+        check('LA 변경 → 안내 멘트 토큰 갱신', 'LA 33 mm · Ao 15 mm (LA/Ao 2.20)' in page.input_value('[data-testid=guide-text]'))
+        v2.locator('[data-field=la]').fill('30.0')
+        wait_settle(page, 300)
+        check('LA 되돌림 → 안내 멘트 2.00', 'LA/Ao 2.00' in page.input_value('[data-testid=guide-text]'))
+        w2.clean('입력·갱신')
+
+        # ─────────────────────────────────────────────────────
+        print('4) 병기 전환 B1 → B2 → C → D → A → HCM')
+        expect = {
+            'A': dict(recheck='6~12개월', phrase='심장약은 일반적으로 필요하지 않습니다', q='지금 심장약을 먹이지 않아도 괜찮나요?', h1='ACVIM A · 위험군'),
+            'B1': dict(recheck='3~6개월', phrase='예방적 심장약', q='지금 심장약을 먹이지 않아도 괜찮나요?', h1='MMVD, ACVIM B1'),
+            'B2': dict(recheck='3개월', phrase='피모벤단', q='지금은 증상이 없는데 왜 약을 먹여야 하나요?', h1='MMVD, ACVIM B2'),
+            'C': dict(recheck='1~2개월', phrase='이뇨제를 포함한 다제', q='여러 약을 꼭 다 먹여야 하나요?', h1='심부전 관리평가 (이첨판 폐쇄부전 MMVD, ACVIM C)'),
+            'D': dict(recheck='수일~수주', phrase='난치성', q='약을 더 추가하거나 용량을 늘려야 하나요?', h1='심부전 관리평가 (이첨판 폐쇄부전 MMVD, ACVIM D)'),
+            'HCM': dict(recheck='6개월', phrase='비대성 심근증(HCM)', q='지금 심장약을 먹이지 않아도 괜찮나요?', h1='비대성 심근증 HCM'),
+        }
+        seen_texts = set()
+        for st in ['B1', 'B2', 'C', 'D', 'A', 'HCM']:
+            page.select_option('[data-testid=guide-stage]', st)
+            wait_settle(page, 350)
+            exp = expect[st]
+            info = page.inner_text('[data-testid=guide-stage-info]')
+            text = page.input_value('[data-testid=guide-text]')
+            q1 = page.locator('[data-qa-q]').first.input_value()
+            fr = frame_of(page)
+            check(f'병기 {st}: 재검 주기 안내', exp['recheck'] in info, info)
+            check(f'병기 {st}: 안내 멘트 갱신', exp['phrase'] in text, text[:100])
+            check(f'병기 {st}: 첫 Q&A 갱신', q1 == exp['q'], q1)
+            check(f'병기 {st}: 미리보기 제목', exp['h1'] in fr.locator('h1').inner_text(), fr.locator('h1').inner_text())
+            check(f'병기 {st}: 미리보기 단계 카드', fr.locator('[data-testid=heart-guide]').get_attribute('data-stage') == st)
+            check(f'병기 {st}: 미리보기 Q&A 첫 질문', exp['q'] in fr.locator('[data-testid=heart-qa]').first.inner_text())
+            check(f'병기 {st}: 미리보기 안내 문구', exp['phrase'] in fr.locator('[data-testid=heart-guide]').inner_text())
+            seen_texts.add(text)
+            check(f'병기 {st}: 회차 카드 병기 선택 동기화', page.locator('[data-testid=visit-card]').last.locator('[data-field=stageOverride]').input_value() == st)
+            if st in ('B1', 'C', 'D'):
+                page.screenshot(path=str(SHOT_DIR / f'heart-report-stage-{st}-1440.png'))
+        check('단계별 안내 문구 6단계 모두 다름', len(seen_texts) == 6)
+        # 회차 카드의 병기 select 로도 바꿀 수 있다
+        page.locator('[data-testid=visit-card]').last.locator('[data-field=stageOverride]').select_option('B2')
+        wait_settle(page, 350)
+        check('회차 카드 병기 변경 → 안내 편집기 B2', page.input_value('[data-testid=guide-stage]') == 'B2' and page.locator('[data-testid=guide-title]').inner_text().startswith('ACVIM B2'))
+
+        # ─────────────────────────────────────────────────────
+        print('5) 안내 문구 직접 수정 보존 · 기본 멘트 다시 채우기 · 토글')
+        page.select_option('[data-testid=guide-stage]', 'B1')
+        wait_settle(page, 300)
+        page.fill('[data-testid=guide-text]', '직접 고친 안내 멘트입니다')
+        wait_settle(page, 250)
+        check('직접 고침 표시', '직접 고친 문구' in page.inner_text('[data-testid=guide-stage-info]'))
+        page.locator('[data-testid=visit-card]').last.locator('[data-field=la]').fill('34.0')
+        wait_settle(page, 300)
+        check('직접 고친 문구는 값 변경에 덮이지 않음', page.input_value('[data-testid=guide-text]') == '직접 고친 안내 멘트입니다')
+        check('미리보기에 직접 고친 문구', '직접 고친 안내 멘트입니다' in frame_of(page).locator('[data-testid=heart-guide]').inner_text())
+        # 다른 단계 갔다가 돌아와도 내 수정 유지
+        page.select_option('[data-testid=guide-stage]', 'C')
+        wait_settle(page, 300)
+        page.select_option('[data-testid=guide-stage]', 'B1')
+        wait_settle(page, 300)
+        check('다른 단계 갔다 돌아와도 내 수정 유지', page.input_value('[data-testid=guide-text]') == '직접 고친 안내 멘트입니다')
+        # 기본 멘트 다시 채우기
+        page.click('[data-testid=btn-guide-reset]')
+        wait_settle(page, 350)
+        t_reset = page.input_value('[data-testid=guide-text]')
+        check('다시 채우기 → 기본 멘트', '예방적 심장약' in t_reset and '3~6개월' in t_reset, t_reset[:80])
+        check('다시 채우기 → 현재 값으로 토큰 갱신', 'LA 34 mm · Ao 15 mm (LA/Ao 2.27)' in t_reset, t_reset[:200])
+        check('다시 채우기 → 기본 채움 표시', '기본 멘트 자동 채움' in page.inner_text('[data-testid=guide-stage-info]'))
+        # Q&A 추가·수정·삭제
+        page.click('[data-testid=btn-qa-add]')
+        wait_settle(page, 300)
+        check('Q&A 카드 추가 → 4개', page.locator('#qaList .qa-edit').count() == 4)
+        page.locator('[data-qa-q]').last.fill('추가로 궁금한 점인가요?')
+        page.locator('[data-qa-a]').last.fill('추가 답변 첫 줄\n추가 답변 둘째 줄')
+        wait_settle(page, 350)
+        check('미리보기 Q&A 4장', frame_of(page).locator('[data-testid=heart-qa]').count() == 4)
+        check('미리보기 추가 질문 표시', '추가로 궁금한 점인가요?' in frame_of(page).locator('[data-testid=heart-qa]').last.inner_text())
+        page.locator('[data-qa-del]').last.click()
+        wait_settle(page, 350)
+        check('Q&A 카드 삭제 → 3개', page.locator('#qaList .qa-edit').count() == 3 and frame_of(page).locator('[data-testid=heart-qa]').count() == 3)
+        # 토글 OFF
+        page.uncheck('[data-testid=guide-on]')
+        wait_settle(page, 350)
+        fr = frame_of(page)
+        check('토글 OFF → 단계 안내·철학·Q&A 모두 빠짐', fr.locator('[data-testid=heart-guide]').count() == 0 and fr.locator('[data-testid=heart-philosophy]').count() == 0 and fr.locator('[data-testid=heart-qa]').count() == 0)
+        page.check('[data-testid=guide-on]')
+        wait_settle(page, 350)
+        fr = frame_of(page)
+        check('토글 ON → 다시 표시', fr.locator('[data-testid=heart-guide]').count() == 1 and fr.locator('[data-testid=heart-qa]').count() == 3)
+        # B2 로 되돌리고 LA 복원
+        page.select_option('[data-testid=guide-stage]', 'B2')
+        wait_settle(page, 250)
+        page.locator('[data-testid=visit-card]').last.locator('[data-field=la]').fill('30.0')
+        wait_settle(page, 350)
+        check('B2 복귀', 'ACVIM B2' in page.inner_text('#pvBadges'))
+
+        # ─────────────────────────────────────────────────────
+        print('6) 초음파 사진 OCR 자동 입력 (합성 이미지)')
+        page.set_input_files('[data-testid=img-input]', str(synth))
+        page.wait_for_function("() => /인식됨|찾지 못했어요|처리하지 못했습니다/.test(document.querySelector('[data-testid=ocr-status]').innerText)", timeout=120000)
+        wait_settle(page, 400)
+        status = page.inner_text('[data-testid=ocr-status]')
+        check('OCR: 상태 "인식됨"', '인식됨' in status, status)
+        check('OCR: Ao 11.2mm', 'Ao 11.2mm' in status, status)
+        check('OCR: LA 15.7mm', 'LA 15.7mm' in status, status)
+        check('OCR: LA/Ao 1.40', 'LA/Ao 1.40' in status, status)
+        last = page.locator('[data-testid=visit-card]').last
+        check('OCR: LA 자동 입력', last.locator('[data-field=la]').input_value() == '15.7', last.locator('[data-field=la]').input_value())
+        check('OCR: Ao 자동 입력', last.locator('[data-field=ao]').input_value() == '11.2', last.locator('[data-field=ao]').input_value())
+        check('OCR: 날짜는 기존 회차(2026-12-12)를 덮지 않음', last.locator('[data-field=date]').input_value() == '2026-12-12', last.locator('[data-field=date]').input_value())
+        check('OCR: 사진의 날짜(26/11/08 → 2026.11.08)를 읽어 안내', '2026.11.08' in status and '그대로 두었습니다' in status, status)
+        check('OCR: 사진 목록 1장', page.locator('#imgList .img-item').count() == 1)
+        check('OCR: 입력칸은 잠기지 않음(직접 고침 가능)', last.locator('[data-field=la]').is_editable())
+        check('OCR: 미리보기에 사진 1장 내장', frame_of(page).locator('[data-testid=heart-echo-image]').count() == 1)
+        src_attr = frame_of(page).locator('[data-testid=heart-echo-image] img').get_attribute('src') or ''
+        check('OCR: 사진은 data URL 내장', src_attr.startswith('data:image/jpeg;base64,'))
+        check('OCR: 안내 문구(브라우저 안에서만)', '이 기기 브라우저 안에서만' in page.inner_text('[data-testid=ocr-privacy]'))
+        page.screenshot(path=str(SHOT_DIR / 'heart-report-ocr-1440.png'))
+        # 설명 입력 → 미리보기 figcaption
+        page.fill('[data-img-cap]', '좌심방·대동맥 단면')
+        wait_settle(page, 300)
+        check('사진 설명 캡션', frame_of(page).locator('[data-testid=heart-echo-image] figcaption').inner_text() == '좌심방·대동맥 단면')
+        # OCR 값이 바뀌었으니 보고서 값 복원 (B2 유지)
+        last = page.locator('[data-testid=visit-card]').last
+        last.locator('[data-field=date]').fill('2026-12-12')
+        wait_settle(page, 250)
+        last = page.locator('[data-testid=visit-card]').last
+        last.locator('[data-field=la]').fill('30.0')
+        last.locator('[data-field=ao]').fill('15.0')
+        wait_settle(page, 350)
+        check('값 복원 후에도 사진 유지', frame_of(page).locator('[data-testid=heart-echo-image]').count() == 1)
+        check('값 복원 후 B2', 'ACVIM B2' in page.inner_text('#pvBadges'))
+        w2.clean('OCR')
+
+        # ─────────────────────────────────────────────────────
+        print('7) HTML 저장 · 인쇄/PDF · 문구 복사 · 임시저장 · JSON')
+        with page.expect_download(timeout=8000) as dl:
+            page.click('[data-testid=btn-save-html]')
+        download = dl.value
+        fname = download.suggested_filename
+        check('HTML 파일명 규칙', fname == '테스트환자_심장보고서_2026-12-12.html', fname)
+        html_path = tmp / fname
+        download.save_as(str(html_path))
+        html = html_path.read_text(encoding='utf-8')
+        check('저장 HTML: DOCTYPE·lang', html.startswith('<!DOCTYPE html>') and '<html lang="ko">' in html)
+        check('저장 HTML: 단계 안내·Q&A·철학 포함', 'data-testid="heart-guide"' in html and 'data-testid="heart-qa"' in html and 'data-testid="heart-philosophy"' in html)
+        check('저장 HTML: 사진 data URL 내장', 'data-testid="heart-echo-image"' in html and '<img src="data:image/jpeg;base64,' in html)
+        check('저장 HTML: 외부 리소스 없음', not re.search(r'<script[^>]+src=|<link[^>]+href=|<img[^>]+src="(?!data:)', html, re.I) and 'http://' not in html and 'https://' not in html, re.findall(r'https?://\S{0,60}', html)[:3])
+        check('저장 HTML: A4 인쇄 스타일', '@page { size: A4' in html and '@media print' in html)
+        check('저장 HTML: 푸터 연락처', 'wecarevet@naver.com' in html and '031-994-6346' in html)
+        # 인쇄 버튼 → iframe print 호출 여부
+        page.evaluate("() => { const f = document.getElementById('preview'); f.contentWindow.print = () => { window.__printed = (window.__printed || 0) + 1; }; }")
+        page.click('[data-testid=btn-print]')
+        wait_settle(page, 200)
+        check('인쇄 버튼 → 미리보기(보고서) print() 호출', page.evaluate('() => window.__printed || 0') == 1)
+        # 저장한 HTML 을 브라우저 인쇄 → A4 PDF 여러 쪽, 가로 넘침 없음
+        phtml = browser.new_page(viewport={'width': 794, 'height': 1123})
+        phtml.goto(html_path.as_uri())
+        wait_settle(phtml, 300)
+        check('저장 HTML 420/794 폭 가로 넘침 없음', phtml.evaluate('() => document.documentElement.scrollWidth - document.documentElement.clientWidth') == 0)
+        pdf_bytes = phtml.pdf(format='A4', print_background=True)
+        pages = len(re.findall(rb'/Type\s*/Page[^s]', pdf_bytes))
+        check('A4 PDF 생성(2쪽 이상)', pages >= 2, pages)
+        check('인쇄용 css: 사진·Q&A 깨짐 방지', '.echo-img { break-inside: avoid; }' in html or 'break-inside: avoid' in html)
+        phtml.close()
+        # 문구 복사
+        page.click('[data-testid=btn-copy]')
+        wait_settle(page, 400)
+        copied = page.evaluate('() => navigator.clipboard.readText()')
+        check('복사 문구: 병원·이름', '위케어동물의료센터' in copied and '테스트 환자 심장 검사 결과 안내' in copied, copied[:80])
+        check('복사 문구: LA/Ao·MINE·다음 검사', 'LA/Ao 2.00' in copied and 'MINE score 2: 6점' in copied and '2027.03.12' in copied, copied)
+        check('복사 toast', '복사' in page.inner_text('#toast'))
+        # 임시저장 → 새로고침 후 유지
+        page.wait_for_timeout(500)
+        stored = page.evaluate("() => localStorage.getItem('wc_heart_report_v1') || ''")
+        check('localStorage 임시저장', '테스트 환자' in stored and len(stored) > 2000)
+        page.reload(wait_until='load')
+        wait_settle(page, 600)
+        check('새로고침 후 환자명 유지', page.input_value('#pName') == '테스트 환자')
+        check('새로고침 후 회차 2개 유지', page.locator('[data-testid=visit-card]').count() == 2)
+        check('새로고침 후 B2·MINE 유지', 'ACVIM B2' in page.inner_text('#pvBadges') and 'MINE 6점' in page.inner_text('#pvBadges'))
+        check('새로고침 후 사진 1장 유지', page.locator('#imgList .img-item').count() == 1 and frame_of(page).locator('[data-testid=heart-echo-image]').count() == 1)
+        check('새로고침 후 직접 고친 Q&A 유지? (기본 B2 3장)', page.locator('#qaList .qa-edit').count() == 3)
+        # JSON 저장
+        with page.expect_download(timeout=8000) as dl2:
+            page.click('#btnJsonSave')
+        jdl = dl2.value
+        jpath = tmp / jdl.suggested_filename
+        jdl.save_as(str(jpath))
+        jdata = json.loads(jpath.read_text(encoding='utf-8'))
+        check('JSON 저장: 환자·회차·사진 포함', jdata.get('v') == 1 and jdata['patient']['name'] == '테스트 환자' and len(jdata['visits']) == 2 and len(jdata['images']) == 1)
+        # 새 환자(확인 대화상자 수락) → 비워짐
+        page.once('dialog', lambda d: d.accept())
+        page.click('#btnNew')
+        wait_settle(page, 400)
+        check('새 환자 → 비워짐', page.input_value('#pName') == '' and page.locator('[data-testid=visit-card]').count() == 1 and page.locator('#imgList .img-item').count() == 0)
+        # JSON 불러오기 → 복원
+        page.set_input_files('#jsonInput', str(jpath))
+        wait_settle(page, 600)
+        check('JSON 불러오기 → 환자·회차·사진 복원', page.input_value('#pName') == '테스트 환자' and page.locator('[data-testid=visit-card]').count() == 2 and page.locator('#imgList .img-item').count() == 1)
+        check('JSON 불러오기 → B2 미리보기', 'ACVIM B2' in page.inner_text('#pvBadges'))
+        w2.clean('출력·저장')
+        page.close()
+        ctx.close()
+
+        # ─────────────────────────────────────────────────────
+        print('8) 모바일(673 · 360) 탭·레이아웃')
+        for width, height in [(673, 800), (360, 800)]:
+            mctx = browser.new_context(viewport={'width': width, 'height': height})
+            mp = mctx.new_page()
+            mw = Watch(mp)
+            mp.goto(BASE + '/heart-report.html', wait_until='load')
+            wait_settle(mp, 500)
+            check(f'{width}: 가로 넘침 없음(작성 탭)', overflow(mp) == 0, overflow(mp))
+            check(f'{width}: 탭 보임', mp.locator('.tabs').is_visible() and mp.locator('#tabForm').is_visible() and mp.locator('#tabPreview').is_visible())
+            check(f'{width}: 작성 탭에서 폼 보임·미리보기 숨김', mp.locator('#paneForm').is_visible() and not mp.locator('#panePreview').is_visible())
+            mp.click('#tabPreview')
+            wait_settle(mp, 450)
+            check(f'{width}: 미리보기 탭 전환', mp.locator('#panePreview').is_visible() and not mp.locator('#paneForm').is_visible())
+            check(f'{width}: 미리보기 iframe 보임', mp.locator('#preview').is_visible())
+            fr = frame_of(mp)
+            check(f'{width}: 미리보기 제목', '예시 환자의 심장 관리평가' in fr.locator('h1').inner_text())
+            check(f'{width}: 가로 넘침 없음(미리보기 탭)', overflow(mp) == 0, overflow(mp))
+            if width == 360:
+                mp.screenshot(path=str(SHOT_DIR / 'heart-report-preview-360.png'))
+            else:
+                mp.screenshot(path=str(SHOT_DIR / 'heart-report-preview-673.png'))
+            # 작성 탭으로 돌아가 단계 전환·사진 섹션 넘침 확인
+            mp.click('#tabForm')
+            wait_settle(mp, 350)
+            mp.select_option('[data-testid=guide-stage]', 'B1')
+            wait_settle(mp, 300)
+            check(f'{width}: 단계 전환 후 넘침 없음', overflow(mp) == 0, overflow(mp))
+            if width == 360:
+                mp.screenshot(path=str(SHOT_DIR / 'heart-report-form-360.png'), full_page=False)
+                mp.locator('#guidePanel').scroll_into_view_if_needed()
+                wait_settle(mp, 250)
+                mp.screenshot(path=str(SHOT_DIR / 'heart-report-guide-360.png'))
+            # iframe 안쪽 보고서도 넘침 없음
+            inner_over = fr.locator('html').evaluate('el => el.scrollWidth - el.clientWidth')
+            check(f'{width}: 보고서 내부 가로 넘침 없음', inner_over == 0, inner_over)
+            mw.clean(f'모바일 {width}')
+            mp.close()
+            mctx.close()
+
+        # ─────────────────────────────────────────────────────
+        print('9) 고양이(HCM) 모드 · 심벽 두께 · 예후 카드 · 두 번째 사진(두께) OCR')
+        cctx = browser.new_context(viewport={'width': 1440, 'height': 950})
+        cp = cctx.new_page()
+        cw = Watch(cp)
+        cp.goto(BASE + '/heart-report.html', wait_until='load')
+        cp.evaluate('() => localStorage.removeItem("wc_heart_report_v1")')
+        cp.reload(wait_until='load')
+        wait_settle(cp, 500)
+        cp.click('#btnNew')
+        wait_settle(cp, 350)
+        check('고양이: 기본은 개 모드(질환 칸 숨김)', cp.locator('#rowDisease').is_hidden())
+        cp.select_option('[data-testid=p-species]', 'cat')
+        wait_settle(cp, 400)
+        check('고양이: 심근병증 유형 칸 보임', cp.locator('#rowDisease').is_visible())
+        check('고양이: 기본 유형 HCM', cp.input_value('[data-testid=p-disease]') == 'HCM')
+        check('고양이: 심벽 두께 칸 생김', cp.locator('[data-testid=visit-wall1]').count() == 1 and cp.locator('[data-testid=visit-wall4]').count() == 1)
+        check('고양이: 개 전용 VHS·NT-proBNP 칸 숨김', cp.locator('[data-field=vhs]').count() == 0 and cp.locator('[data-field=ntProBnp]').count() == 0)
+        check('고양이: 병기 선택지에 HCM 없음', 'HCM' not in cp.locator('[data-testid=visit-stage]').first.inner_text())
+        check('고양이: 예후 카드 토글 보임', cp.locator('#prognosisRow').is_visible())
+        cp.fill('#pName', '고양이 환자')
+        cp.fill('#pOwner', '고양이 보호자')
+        cp.fill('#pWeight', '4.20')
+        cp.fill('#pBreed', '코리안숏헤어')
+        cp.select_option('#pSex', 'FS')
+        cp.fill('#pBirth', '2020-02-01')
+        cv1 = cp.locator('[data-testid=visit-card]').nth(0)
+        cv1.locator('[data-field=date]').fill('2026-08-10')
+        cv1.locator('[data-field=weight]').fill('4.10')
+        cv1.locator('[data-field=la]').fill('15.6')
+        cv1.locator('[data-field=ao]').fill('12.0')
+        cv1.locator('[data-field=lvidd]').fill('15.6')
+        cv1.locator('[data-field=lvids]').fill('8.8')
+        cv1.locator('[data-field=e]').fill('0.72')
+        cv1.locator('[data-field=murmurGrade]').select_option('2')
+        cv1.locator('[data-testid=visit-wall1]').fill('6.1')
+        cv1.locator('[data-testid=visit-wall2]').fill('5.7')
+        cv1.locator('[data-testid=visit-wall3]').fill('6.0')
+        wait_settle(cp, 350)
+        cs1 = cp.locator('[data-testid=visit-summary]').nth(0).inner_text()
+        check('고양이 회차1: LA/Ao 1.30', 'LA/Ao 1.30' in cs1, cs1)
+        check('고양이 회차1: 심벽 최대 6.1 mm 비대 의심', '심벽 최대 6.1 mm' in cs1 and '비대 의심' in cs1, cs1)
+        check('고양이 회차1: HCM B1 자동', '병기 B1 (자동)' in cs1 and 'HCM B1' in cp.locator('[data-testid=visit-card]').nth(0).inner_text(), cs1)
+        check('고양이 회차1: LVIDDn·MINE 없음', 'LVIDDn' not in cs1 and 'MINE' not in cs1, cs1)
+        check('고양이 회차1: 배지 HCM B1', 'HCM B1' in cp.inner_text('#pvBadges') and 'MINE' not in cp.inner_text('#pvBadges'), cp.inner_text('#pvBadges'))
+        cp.click('[data-testid=btn-add-visit]')
+        wait_settle(cp, 300)
+        cv2 = cp.locator('[data-testid=visit-card]').nth(1)
+        cv2.locator('[data-field=date]').fill('2026-11-20')
+        wait_settle(cp, 300)
+        cv2 = cp.locator('[data-testid=visit-card]').nth(1)
+        cv2.locator('[data-field=weight]').fill('4.20')
+        cv2.locator('[data-field=la]').fill('21.0')
+        cv2.locator('[data-field=ao]').fill('12.0')
+        cv2.locator('[data-field=lvidd]').fill('16.0')
+        cv2.locator('[data-field=lvids]').fill('9.0')
+        cv2.locator('[data-field=e]').fill('0.82')
+        cv2.locator('[data-field=a]').fill('0.60')
+        cv2.locator('[data-field=murmurGrade]').select_option('3')
+        cv2.locator('[data-testid=visit-wall1]').fill('7.4')
+        cv2.locator('[data-testid=visit-wall2]').fill('5.8')
+        cv2.locator('[data-testid=visit-wall3]').fill('8.4')
+        wait_settle(cp, 450)
+        cs2 = cp.locator('[data-testid=visit-summary]').nth(1).inner_text()
+        check('고양이 회차2: LA/Ao 1.75', 'LA/Ao 1.75' in cs2, cs2)
+        check('고양이 회차2: 심벽 최대 8.4 mm 고위험군', '심벽 최대 8.4 mm' in cs2 and '고위험군' in cs2, cs2)
+        check('고양이 회차2: HCM B2 자동', '병기 B2 (자동)' in cs2, cs2)
+        cb = cp.inner_text('#pvBadges')
+        check('고양이 배지: HCM B2 · 2회 · MINE 없음', 'HCM B2' in cb and '심초음파 2회 · 2026.08.10 ~ 2026.11.20' in cb and 'MINE' not in cb, cb)
+        cfr = frame_of(cp)
+        check('고양이 제목', cfr.locator('h1').inner_text() == '고양이 환자의 심장 관리평가 (비대성 심근증 HCM, B2)', cfr.locator('h1').inner_text())
+        check('고양이: 첫머리 인용구 카드', cfr.locator('[data-testid=heart-cat-quote]').count() == 1 and 'Charles Dickens' in cfr.locator('[data-testid=heart-cat-quote]').inner_text() and 'What greater gift than the love of a cat' in cfr.locator('[data-testid=heart-cat-quote]').inner_text() and '고양이의 사랑보다 더 큰 선물이 있을까' in cfr.locator('[data-testid=heart-cat-quote]').inner_text())
+        check('고양이: 수면호흡수 30회', cfr.locator('[data-testid=heart-srr]').inner_text().strip().startswith('30'), cfr.locator('[data-testid=heart-srr]').inner_text())
+        cmon = cfr.locator('[data-testid=heart-monitoring]').inner_text()
+        check('고양이: 응급 증상(개구호흡·뒷다리·발 차가움·동맥혈전색전증)', '개구호흡' in cmon and '뒷다리' in cmon and '발이 차가워짐' in cmon and '동맥혈전색전증' in cmon, cmon[:100])
+        check('고양이: 개 응급 문구 없음(잇몸)', '잇몸이 파래짐' not in cmon)
+        check('고양이: 단계 안내 카드 HCM B2', cfr.locator('[data-testid=heart-guide]').get_attribute('data-stage') == 'B2' and '항혈전제' in cfr.locator('[data-testid=heart-guide]').inner_text() and '좌심방 확장' in cfr.locator('[data-testid=heart-guide]').inner_text())
+        check('고양이: 안내 편집기 제목 HCM B2', cp.locator('[data-testid=guide-title]').inner_text().startswith('HCM B2') and '좌심방 확장' in cp.locator('[data-testid=guide-title]').inner_text(), cp.locator('[data-testid=guide-title]').inner_text())
+        check('고양이: 안내 정보 재검 3개월', '재검 권장 3개월' in cp.inner_text('[data-testid=guide-stage-info]'), cp.inner_text('[data-testid=guide-stage-info]'))
+        cg = cp.input_value('[data-testid=guide-text]')
+        check('고양이: 안내 멘트 HCM 설명', '비대성 심근증(HCM)은 심장 근육(심벽)이 두꺼워지는 질환입니다' in cg, cg[:80])
+        check('고양이: 안내 멘트 수치 토큰', 'LA 21 mm · Ao 12 mm (LA/Ao 1.75)' in cg and '최대 심벽 두께 8.4 mm (> 8.0 mm 고위험군)' in cg, cg)
+        check('고양이: Q&A 첫 질문', cp.locator('[data-qa-q]').first.input_value() == '지금은 증상이 없는데 왜 약을 먹여야 하나요?')
+        cq = cp.locator('[data-qa-a]').nth(1).input_value()
+        check('고양이: Q&A 수면호흡수 30회·동맥혈전색전증', '분당 30회를 넘는 상태' in cq and '동맥혈전색전증' in cq, cq[:80])
+        chcm = cfr.locator('[data-testid=heart-hcm-criteria]').inner_text()
+        check('고양이: 참고 기준 카드 제목', '비대성 심근증(HCM) 참고 기준' in cfr.locator('html').inner_text())
+        check('고양이: 최대 심벽 두께·판정·측정값', '최대 심벽 두께' in chcm and '8.4 mm' in chcm and '고위험군' in chcm and '7.4 · 5.8 · 8.4 mm' in chcm, chcm[:160])
+        check('고양이: 비교표 심벽 두께 행 있음 · LVIDDn·MINE 행 없음', cfr.locator('[data-testid=heart-comparison] tr[data-row="wallMax"]').count() == 1 and cfr.locator('[data-testid=heart-comparison] tr[data-row="lviddn"]').count() == 0 and cfr.locator('[data-testid=heart-comparison] tr[data-row="mine"]').count() == 0)
+        check('고양이: MINE·B2 기준표·MMVD 그림 없음', cfr.locator('[data-testid=heart-mine-table]').count() == 0 and cfr.locator('[data-testid=heart-b2-criteria]').count() == 0 and cfr.locator('[data-testid=heart-figure-mmvd]').count() == 0 and cfr.locator('[data-testid=heart-figure-normal]').count() == 1)
+        check('고양이: 예후 카드 기본 켜짐', cfr.locator('[data-testid=heart-prognosis]').count() == 1)
+        cprog = cfr.locator('[data-testid=heart-prognosis]').inner_text()
+        check('예후 카드: 1,008마리 · 5.1년 · 5년 남았다 아님', '1,008마리' in cprog and '약 5.1년' in cprog and '5년이 남았다' in cprog and '의미가 아닙니다' in cprog)
+        check('예후 카드: 심부전 후 3개월~1년 6개월', '약 3개월에서 1년 6개월' in cprog)
+        check('예후 카드: B1 지속 기간 표(3–4년 Murphy · 2–5년 Payne · 5.5–6.0 · MYBPC3)', '약 3–4년' in cprog and 'Murphy et al., 2017' in cprog and '2–5년' in cprog and 'Payne et al., 2015' in cprog and '5.5–6.0 mm' in cprog and 'MYBPC3' in cprog)
+        check('예후 카드: 마무리 문구', '수명은 심장벽 두께 하나만으로 정해지지 않습니다' in cprog and '변화 속도를 함께 봅니다' in cprog)
+        check('고양이 1440 가로 넘침 없음', overflow(cp) == 0, overflow(cp))
+        cp.screenshot(path=str(SHOT_DIR / 'cat-hcm-1440.png'))
+        cp.uncheck('[data-testid=prognosis-on]')
+        wait_settle(cp, 350)
+        check('예후 카드 토글 OFF → 빠짐', frame_of(cp).locator('[data-testid=heart-prognosis]').count() == 0)
+        cp.check('[data-testid=prognosis-on]')
+        wait_settle(cp, 350)
+        check('예후 카드 토글 ON → 다시 표시', frame_of(cp).locator('[data-testid=heart-prognosis]').count() == 1)
+        # 고양이 단계 전환 B1 → C → D → A → B2
+        cexp = {
+            'A': ('6~12개월', '위험군(소인)', '위험군(소인)', '비대성 심근증 HCM, A'),
+            'B1': ('3~6개월', 'HCM B1', '심근 변화는 있으나 좌심방은 정상', '비대성 심근증 HCM, B1'),
+            'B2': ('3개월', 'HCM B2', '좌심방 확장', '비대성 심근증 HCM, B2'),
+            'C': ('1~2개월', 'HCM C', '울혈성 심부전을 경험한 단계', '비대성 심근증 HCM, C'),
+            'D': ('수일~수주', 'HCM D', '난치성(말기) 심부전', '비대성 심근증 HCM, D'),
+        }
+        for st in ['B1', 'C', 'D', 'A', 'B2']:
+            cp.select_option('#guideStage', st)
+            wait_settle(cp, 350)
+            cfr = frame_of(cp)
+            info = cp.inner_text('[data-testid=guide-stage-info]')
+            gtitle = cp.locator('[data-testid=guide-title]').inner_text()
+            check(f'고양이 {st}: 재검 {cexp[st][0]}', cexp[st][0] in info, info)
+            check(f'고양이 {st}: 편집기 제목', cexp[st][1] in gtitle and cexp[st][2] in gtitle, gtitle)
+            check(f'고양이 {st}: 미리보기 제목', cexp[st][3] in cfr.locator('h1').inner_text(), cfr.locator('h1').inner_text())
+            check(f'고양이 {st}: 미리보기 단계 카드', cfr.locator('[data-testid=heart-guide]').get_attribute('data-stage') == st)
+            check(f'고양이 {st}: 수면호흡수 30회 유지', cfr.locator('[data-testid=heart-srr]').inner_text().strip().startswith('30'))
+            if st == 'B2':
+                cp.locator('#guidePanel').scroll_into_view_if_needed()
+                wait_settle(cp, 250)
+                cp.screenshot(path=str(SHOT_DIR / 'cat-hcm-guide-1440.png'))
+        # DCM · RCM 전환
+        cp.select_option('[data-testid=p-disease]', 'DCM')
+        wait_settle(cp, 450)
+        cfr = frame_of(cp)
+        check('DCM: 제목', '확장형 심근병증 DCM, B2' in cfr.locator('h1').inner_text(), cfr.locator('h1').inner_text())
+        check('DCM: 안내 멘트 설명', '고무풍선' in cp.input_value('[data-testid=guide-text]') and cp.locator('[data-testid=guide-title]').inner_text().startswith('DCM B2'))
+        check('DCM: 참고 기준 제목', '확장형 심근병증(DCM) 참고 기준' in cfr.locator('html').inner_text())
+        check('DCM: HCM 예후 카드 없음 · 토글 숨김', cfr.locator('[data-testid=heart-prognosis]').count() == 0 and cp.locator('#prognosisRow').is_hidden())
+        cp.select_option('[data-testid=p-disease]', 'RCM')
+        wait_settle(cp, 450)
+        cfr = frame_of(cp)
+        check('RCM: 제목', '제한형 심근병증 RCM, B2' in cfr.locator('h1').inner_text(), cfr.locator('h1').inner_text())
+        check('RCM: 안내 멘트 설명', '딱딱하고 굳어져서' in cp.input_value('[data-testid=guide-text]') and cp.locator('[data-testid=guide-title]').inner_text().startswith('RCM B2'))
+        cp.select_option('[data-testid=p-disease]', 'HCM')
+        wait_settle(cp, 450)
+        check('HCM 복귀 → 예후 카드·토글 복귀', frame_of(cp).locator('[data-testid=heart-prognosis]').count() == 1 and cp.locator('#prognosisRow').is_visible())
+        # 두 번째 사진: 심근 두께(단축면) OCR — "1 D=7.42 mm / 2 D=5.81 mm / 3 D=8.36 mm"
+        cp.set_input_files('[data-testid=img-input]', str(synth_wall))
+        cp.wait_for_function("() => /인식됨|찾지 못했어요|처리하지 못했습니다/.test(document.querySelector('[data-testid=ocr-status]').innerText)", timeout=120000)
+        wait_settle(cp, 450)
+        wstatus = cp.inner_text('[data-testid=ocr-status]')
+        check('두께 OCR: 인식됨', '인식됨' in wstatus and '심벽 7.4·5.8·8.4mm' in wstatus, wstatus[:140])
+        check('두께 OCR: 고위험군 안내', '심벽 두께 최대 8.4 mm' in wstatus and '> 8.0 mm 고위험군' in wstatus, wstatus)
+        clast = cp.locator('[data-testid=visit-card]').nth(1)
+        check('두께 OCR: D1=7.42', clast.locator('[data-testid=visit-wall1]').input_value() == '7.42', clast.locator('[data-testid=visit-wall1]').input_value())
+        check('두께 OCR: D2=5.81', clast.locator('[data-testid=visit-wall2]').input_value() == '5.81')
+        check('두께 OCR: D3=8.36', clast.locator('[data-testid=visit-wall3]').input_value() == '8.36')
+        check('두께 OCR: 날짜·LA 는 건드리지 않음', clast.locator('[data-field=date]').input_value() == '2026-11-20' and clast.locator('[data-field=la]').input_value() == '21.0')
+        check('두께 OCR: 판정 고위험군 · 병기 B2 유지', '10.0' not in cs2 and '심벽 최대 8.4 mm' in cp.locator('[data-testid=visit-summary]').nth(1).inner_text() and 'HCM B2' in cp.inner_text('#pvBadges'))
+        check('두께 OCR: 미리보기 사진 1장 내장', frame_of(cp).locator('[data-testid=heart-echo-image]').count() == 1)
+        cp.screenshot(path=str(SHOT_DIR / 'cat-hcm-ocr-1440.png'))
+        cw.clean('고양이 1440')
+        # 고양이 360 미리보기
+        cp.set_viewport_size({'width': 360, 'height': 800})
+        wait_settle(cp, 400)
+        cp.click('#tabPreview')
+        wait_settle(cp, 500)
+        check('고양이 360: 가로 넘침 없음', overflow(cp) == 0, overflow(cp))
+        check('고양이 360: 미리보기 제목', '비대성 심근증 HCM, B2' in frame_of(cp).locator('h1').inner_text())
+        cp.screenshot(path=str(SHOT_DIR / 'cat-hcm-preview-360.png'))
+        inner_over = frame_of(cp).locator('html').evaluate('el => el.scrollWidth - el.clientWidth')
+        check('고양이 360: 보고서 내부 가로 넘침 없음', inner_over == 0, inner_over)
+        cp.click('#tabForm')
+        wait_settle(cp, 400)
+        check('고양이 360: 작성 탭 가로 넘침 없음', overflow(cp) == 0, overflow(cp))
+        cw.clean('고양이 360')
+        cp.close()
+        cctx.close()
+
+        browser.close()
+    srv.shutdown()
+
+    print(f'\n{"FAILED" if failures else "PASS"} — {checks} checks, {len(failures)} failed')
+    if failures:
+        for f in failures:
+            print(' -', f)
+        sys.exit(1)
+    print('스크린샷:', SHOT_DIR)
+
+
+if __name__ == '__main__':
+    run()

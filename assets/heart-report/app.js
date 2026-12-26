@@ -1,0 +1,1299 @@
+// 위케어 심장 보고서 작성기 — 화면 로직 (work/wc/heart-report.html)
+// 계산·문서·단계별 멘트·OCR 파서는 core.js (WeCare EMR 로직 이식) 에 있다.
+// 이 파일은 폼·미리보기·저장·사진 OCR(브라우저 안에서만)을 다룬다.
+import {
+  buildHeartReport, heartReportHtml, heartReportFilename, heartReportPlainText,
+  PHILOSOPHY, CAT_PHILOSOPHY, STAGE_GUIDE, CAT_STAGE_GUIDE, CM_DISEASES, defaultGuide, guidanceContext, guideTemplateInfo,
+  catStageOf, wallGradeOf,
+  parseEchoOverlayText, parseEchoDate, describeOcrResult, ocrVisitPatch,
+  echoAssessment, mineScore2, trpgFromVmax, fmtDate, todayISO, escapeHtml, ageFromBirth,
+  ECHO_LIMITS, PH_GRADES,
+} from './core.js?v=20261226-2';
+
+const STORAGE_KEY = 'wc_heart_report_v1';
+const MAX_IMAGES = 2;
+const VENDOR_BASE = new URL('../../vendor/checkup/', import.meta.url).href;
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+// ── 작은 도우미 ─────────────────────────────────────────────
+function uid(prefix = 'id') {
+  return prefix + '_' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+}
+function numOrEmpty(v) {
+  if (v === '' || v === null || v === undefined) return '';
+  const n = Number(String(v).replace(/[^0-9.\-]/g, ''));
+  return Number.isFinite(n) && n > 0 ? n : '';
+}
+const fx = (v, d = 2) => (v === null || v === undefined || v === '' || !Number.isFinite(Number(v)) ? '' : Number(v).toFixed(d));
+
+let toastTimer = 0;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+// ── 상태 ────────────────────────────────────────────────────
+function blankVisit(date = '') {
+  return {
+    id: uid('v'), date, weight: '', la: '', ao: '', lvidd: '', lvids: '',
+    e: '', a: '', ePrime: '', murmurGrade: '', mrGrade: '없음',
+    trPresent: false, trVmax: '', trpg: '', phGrade: '',
+    clinicalSigns: false, refractory: false, stageOverride: '',
+    ntProBnp: '', vhs: '', wall1: '', wall2: '', wall3: '', wall4: '', meds: '', note: '',
+  };
+}
+function phiTextDefault() {
+  return [PHILOSOPHY.quote, ...PHILOSOPHY.notes].join('\n\n');
+}
+function phiTextDefaultFor(species) {
+  const phi = species === 'cat' ? CAT_PHILOSOPHY : PHILOSOPHY;
+  return [phi.quote, ...phi.notes].join('\n\n');
+}
+function isCat() { return state.patient.species === 'cat'; }
+function catDisease() { return ['HCM', 'DCM', 'RCM'].includes(state.patient.heartDisease) ? state.patient.heartDisease : 'HCM'; }
+function blankState() {
+  return {
+    v: 1, sample: false,
+    patient: { name: '', species: 'dog', breed: '', sex: '', birth: '', ageText: '', weight: '', ownerName: '', doctor: '박성수', clinicName: '위케어동물의료센터', heartDisease: 'HCM' },
+    visits: [blankVisit(todayISO())],
+    guide: { on: true, prognosis: true, common: { text: '', edited: false }, stages: {} },
+    images: [],
+  };
+}
+/** 전부 가상의 예시 데이터 — 실제 환자 정보가 아니다 */
+function exampleState() {
+  const s = blankState();
+  s.sample = true;
+  Object.assign(s.patient, { name: '예시 환자', species: 'dog', breed: '말티즈', sex: 'MN', birth: '2019-05-01', weight: '7.55', ownerName: '예시 보호자' });
+  s.visits = [
+    Object.assign(blankVisit('2026-09-19'), { weight: '7.30', la: '24.9', ao: '15.0', lvidd: '29.6', lvids: '13.3', e: '0.75', a: '0.60', murmurGrade: '4', mrGrade: '경도' }),
+    Object.assign(blankVisit('2026-12-12'), { weight: '7.55', la: '30.0', ao: '15.0', lvidd: '31.5', lvids: '10.1', e: '0.98', a: '0.60', murmurGrade: '4', mrGrade: '중등도', trPresent: true, trVmax: '3.4', phGrade: '낮음', vhs: '11.2' }),
+  ];
+  return s;
+}
+function normalizeState(raw) {
+  const base = blankState();
+  const s = { ...base, ...(raw || {}) };
+  s.patient = { ...base.patient, ...((raw && raw.patient) || {}) };
+  const visits = Array.isArray(raw && raw.visits) ? raw.visits.filter(Boolean).map((v) => ({ ...blankVisit(v.date || ''), ...v })) : [];
+  s.visits = visits.length ? visits : [blankVisit(todayISO())];
+  const g = (raw && raw.guide) || {};
+  s.guide = {
+    on: g.on !== false,
+    prognosis: g.prognosis !== false,
+    common: { text: (g.common && g.common.text) || '', edited: Boolean(g.common && g.common.edited) },
+    stages: (g.stages && typeof g.stages === 'object') ? g.stages : {},
+  };
+  s.images = Array.isArray(raw && raw.images) ? raw.images.filter((im) => im && im.dataUrl).slice(0, MAX_IMAGES) : [];
+  s.sample = Boolean(raw && raw.sample);
+  s.v = 1;
+  return s;
+}
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.v === 1) return normalizeState(parsed);
+    }
+  } catch { /* 손상된 저장본은 버린다 */ }
+  return exampleState();
+}
+
+let state = loadState();
+let lastModel = null;
+let lastHtml = '';
+let lastFilename = '';
+let guideRenderKey = '';
+let renderTimer = 0;
+let saveTimer = 0;
+let dirty = false;
+
+// ── 임시저장 (localStorage) ─────────────────────────────────
+function stampHHMM() {
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+function saveState(now = false) {
+  dirty = true;
+  clearTimeout(saveTimer);
+  const doSave = () => {
+    dirty = false;
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      $('#saveState').textContent = `임시저장됨 · ${stampHHMM()}`;
+    } catch {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, images: [] }));
+        $('#saveState').textContent = `⚠ 사진이 커서 글자만 임시저장됨 · ${stampHHMM()}`;
+      } catch {
+        $('#saveState').textContent = '⚠ 임시저장하지 못했습니다 — HTML 파일 저장을 써 주세요';
+      }
+    }
+  };
+  if (now) doSave(); else saveTimer = setTimeout(doSave, 350);
+}
+
+// ── 모델 · 미리보기 ─────────────────────────────────────────
+function sortVisits() {
+  state.visits = state.visits.map((v, i) => ({ v, i }))
+    .sort((a, b) => {
+      const ka = a.v.date || '9999-99-99';
+      const kb = b.v.date || '9999-99-99';
+      return ka.localeCompare(kb) || a.i - b.i;
+    })
+    .map((x) => x.v);
+}
+function latestVisit() {
+  if (!state.visits.length) return null;
+  let best = state.visits[0];
+  for (const v of state.visits) {
+    if ((v.date || '9999-99-99') >= (best.date || '9999-99-99')) best = v;
+  }
+  return best;
+}
+function buildPacs() {
+  const cat = isCat();
+  return state.visits.filter((v) => v && v.date).map((v) => {
+    const calc = visitCalc(v);
+    const m = {
+      weight: numOrEmpty(v.weight), la: numOrEmpty(v.la), ao: numOrEmpty(v.ao),
+      lvidd: numOrEmpty(v.lvidd), lvids: numOrEmpty(v.lvids),
+      e: numOrEmpty(v.e), a: numOrEmpty(v.a), ePrime: numOrEmpty(v.ePrime),
+      murmurGrade: numOrEmpty(v.murmurGrade) || '', mrGrade: v.mrGrade || '없음',
+      trPresent: Boolean(v.trPresent), trVmax: numOrEmpty(v.trVmax), trpg: numOrEmpty(v.trpg),
+      phGrade: v.phGrade || '', clinicalSigns: Boolean(v.clinicalSigns), refractory: Boolean(v.refractory),
+      stageOverride: v.stageOverride || (cat && calc.stage && calc.stage !== '-' ? calc.stage : ''),
+      ntProBnp: numOrEmpty(v.ntProBnp),
+      wall1: numOrEmpty(v.wall1), wall2: numOrEmpty(v.wall2), wall3: numOrEmpty(v.wall3), wall4: numOrEmpty(v.wall4),
+      meds: String(v.meds || '').trim(), note: String(v.note || '').trim(),
+    };
+    const row = { id: 'hrv-' + v.id, patientId: 'hr-patient', requestedAt: v.date, kind: 'Echo', region: 'Heart', category: 'Cardiac', echoMeasure: m };
+    const vhs = numOrEmpty(v.vhs);
+    if (vhs !== '') row.imagingVhs = vhs;
+    return row;
+  });
+}
+function buildModel() {
+  const p = state.patient;
+  const patient = {
+    id: 'hr-patient', name: String(p.name || '').trim(), species: p.species || 'dog',
+    breed: String(p.breed || '').trim(), sex: p.sex || '', birth: p.birth || '',
+    ageText: String(p.ageText || '').trim(), ownerName: String(p.ownerName || '').trim(),
+    weight: numOrEmpty(p.weight) || null,
+    heartDisease: isCat() ? catDisease() : '',
+  };
+  return buildHeartReport({ patient, pacs: buildPacs() }, { today: todayISO() });
+}
+function clinicOf() {
+  const c = {};
+  const name = String(state.patient.clinicName || '').trim();
+  const doctor = String(state.patient.doctor || '').trim();
+  if (name) c.name = name;
+  if (doctor) c.doctor = doctor;
+  return c;
+}
+
+// ── 단계별 안내 상태 ───────────────────────────────────────
+function ensureStageGuide(stage, model) {
+  const def = defaultGuide(stage, model);
+  if (!def) return null;
+  let st = state.guide.stages[stage];
+  if (!st) {
+    st = { edited: false, text: def.bullets.join('\n'), qa: def.qa.map((x) => ({ q: x.q, a: x.a.join('\n') })) };
+    state.guide.stages[stage] = st;
+    return { st, changed: true };
+  }
+  if (!Array.isArray(st.qa)) st.qa = [];
+  if (!st.edited) {
+    const text = def.bullets.join('\n');
+    const qa = def.qa.map((x) => ({ q: x.q, a: x.a.join('\n') }));
+    const changed = st.text !== text || JSON.stringify(st.qa) !== JSON.stringify(qa);
+    st.text = text; st.qa = qa;
+    return { st, changed };
+  }
+  return { st, changed: false };
+}
+function philosophyFromState() {
+  const base = isCat() ? CAT_PHILOSOPHY : PHILOSOPHY;
+  const text = String(state.guide.common.text || '').trim();
+  if (!text) return { quote: base.quote, notes: base.notes.slice() };
+  const parts = text.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
+  return { quote: parts[0] || base.quote, notes: parts.slice(1) };
+}
+function ensurePhilosophy() {
+  const c = state.guide.common;
+  if (!c.edited) {
+    const def = phiTextDefaultFor(state.patient.species || 'dog');
+    if (c.text !== def) c.text = def;
+  } else if (!c.text) {
+    c.text = phiTextDefaultFor(state.patient.species || 'dog');
+  }
+  const ta = $('#phiText');
+  if (ta && document.activeElement !== ta && ta.value !== (c.text || '')) ta.value = c.text || '';
+}
+function currentGuide(model) {
+  if (!state.guide.on) return null;
+  const stage = model.stage;
+  const info = guideTemplateInfo(stage, model);
+  if (!info || model.empty) return null;
+  const g = ensureStageGuide(stage, model);
+  if (!g) return null;
+  const st = g.st;
+  const def = defaultGuide(stage, model);
+  return {
+    stage, label: info.label, title: def ? def.title : '',
+    bullets: String(st.text || '').split('\n').map((s) => s.trim()).filter(Boolean),
+    qa: (st.qa || []).map((x) => ({
+      q: String(x.q || '').trim(),
+      a: String(x.a || '').split('\n').map((s) => s.trim()).filter(Boolean),
+    })),
+    philosophy: philosophyFromState(),
+    prognosis: state.guide.prognosis !== false,
+  };
+}
+function isCatHcm(model) {
+  return Boolean(model && model.isCM && model.disease === 'HCM' && model.patient && model.patient.species === 'cat');
+}
+
+// ── 환자 입력칸 ─────────────────────────────────────────────
+function fillPatientInputs() {
+  $$('[data-p]').forEach((el) => {
+    const key = el.dataset.p;
+    el.value = state.patient[key] === undefined || state.patient[key] === null ? '' : String(state.patient[key]);
+  });
+  const disease = $('#pHdisease');
+  if (disease) disease.value = catDisease();
+  syncSpeciesUi();
+}
+function guideStageOptionsHtml(cur) {
+  const c = cur || '';
+  const list = isCat()
+    ? [['', '자동 판정 (수치로 계산)'], ['A', 'A · 위험군/소인'], ['B1', 'B1 · 심근 변화, 좌심방 정상'], ['B2', 'B2 · 좌심방 확장'], ['C', 'C · 울혈성 심부전 경험'], ['D', 'D · 난치성 심부전']]
+    : [['', '자동 판정 (수치로 계산)'], ['A', 'ACVIM A · 소인/위험군'], ['B1', 'ACVIM B1 · 심잡음만'], ['B2', 'ACVIM B2 · 심비대'], ['C', 'ACVIM C · 울혈성 심부전 경험'], ['D', 'ACVIM D · 난치성 심부전'], ['HCM', 'HCM · 비대성 심근증']];
+  return list.map(([v, l]) => opt(v, c, l)).join('');
+}
+function syncSpeciesUi() {
+  const cat = isCat();
+  const row = $('#rowDisease');
+  if (row) row.hidden = !cat;
+  document.body.classList.toggle('species-cat', cat);
+  document.body.classList.toggle('species-dog', !cat);
+  const sel = $('#guideStage');
+  if (sel) {
+    const lv = latestVisit();
+    const cur = lv ? (lv.stageOverride || '') : '';
+    const valid = cat ? cur !== 'HCM' : true;
+    sel.innerHTML = guideStageOptionsHtml(valid ? cur : '');
+    sel.value = valid ? cur : '';
+  }
+}
+
+// ── 회차 카드 ───────────────────────────────────────────────
+function opt(val, cur, label) {
+  return `<option value="${escapeHtml(val)}"${String(cur === undefined || cur === null ? '' : cur) === String(val) ? ' selected' : ''}>${escapeHtml(label)}</option>`;
+}
+function murmurOptions(cur) {
+  const c = cur === null || cur === undefined ? '' : String(cur);
+  return [['', '없음 · 미측정'], ['1', '1/6'], ['2', '2/6'], ['3', '3/6'], ['4', '4/6'], ['5', '5/6'], ['6', '6/6']]
+    .map(([v, l]) => opt(v, c, l)).join('');
+}
+function mrOptions(cur) {
+  const c = cur || '없음';
+  return ['없음', '경도', '중등도', '중증'].map((o) => opt(o, c, o)).join('');
+}
+function phOptions(cur) {
+  const c = cur || '';
+  return [['', '미평가'], ...PH_GRADES.map((g) => [g, g])].map(([v, l]) => opt(v, c, l)).join('');
+}
+function stageOptions(cur) {
+  const c = cur || '';
+  const list = isCat()
+    ? [['', '자동 판정'], ['A', 'A (위험군/소인)'], ['B1', 'B1 (심근 변화·좌심방 정상)'], ['B2', 'B2 (좌심방 확장)'], ['C', 'C'], ['D', 'D']]
+    : [['', '자동 판정'], ['A', 'ACVIM A (소인·위험군)'], ['B1', 'ACVIM B1'], ['B2', 'ACVIM B2'], ['C', 'ACVIM C'], ['D', 'ACVIM D'], ['HCM', 'HCM']];
+  return list.map(([v, l]) => opt(v, c, l)).join('');
+}
+function visitCardHtml(v, idx) {
+  const val = (x) => escapeHtml(x === undefined || x === null ? '' : x);
+  const cat = isCat();
+  const dogFields = `<div class="field"><label>NT-proBNP (pmol/L)</label><input type="number" inputmode="decimal" step="1" min="0" data-field="ntProBnp" value="${val(v.ntProBnp)}"></div>
+      <div class="field"><label>VHS (흉부 X-ray)</label><input type="number" inputmode="decimal" step="0.1" min="0" data-field="vhs" value="${val(v.vhs)}" placeholder="예: 11.2"></div>`;
+  const catFields = `<div class="subhead" style="grid-column:1/-1">심근 두께 (단축면 · 고양이 HCM) — 최대 두께로 판정: ≥ 6.0 mm 비대 의심 · > 8.0 mm 고위험군</div>
+      <div class="field"><label>D1 (mm)</label><input type="number" inputmode="decimal" step="0.01" min="0" data-field="wall1" value="${val(v.wall1)}" placeholder="단축면" data-testid="visit-wall1"></div>
+      <div class="field"><label>D2 (mm)</label><input type="number" inputmode="decimal" step="0.01" min="0" data-field="wall2" value="${val(v.wall2)}" data-testid="visit-wall2"></div>
+      <div class="field"><label>D3 (mm)</label><input type="number" inputmode="decimal" step="0.01" min="0" data-field="wall3" value="${val(v.wall3)}" data-testid="visit-wall3"></div>
+      <div class="field"><label>IVSd/LVPWd (mm)</label><input type="number" inputmode="decimal" step="0.01" min="0" data-field="wall4" value="${val(v.wall4)}" data-testid="visit-wall4"></div>`;
+  return `<article class="visit" data-visit="${escapeHtml(v.id)}" data-testid="visit-card">
+    <header class="visit-head">
+      <div class="visit-title"><span class="visit-no">회차 ${idx + 1}</span><span class="visit-date" data-visit-date>${v.date ? fmtDate(v.date) : '검사일 없음'}</span><span class="stage-chip" data-visit-stage>—</span></div>
+      <div class="visit-btns">
+        <button type="button" data-visit-copy title="이 회차 값을 복사해 새 회차를 만듭니다">⧉ 복사</button>
+        <button type="button" data-visit-del title="이 회차 삭제" aria-label="이 회차 삭제">✕</button>
+      </div>
+    </header>
+    <div class="visit-summary" data-visit-summary data-testid="visit-summary">—</div>
+    <div class="grid g4" style="margin-top:8px">
+      <div class="field"><label>검사일</label><input type="date" data-field="date" value="${val(v.date)}" data-testid="visit-date"></div>
+      <div class="field"><label>체중 (kg)</label><input type="number" inputmode="decimal" step="0.01" min="0" data-field="weight" value="${val(v.weight)}" placeholder="예: 7.5"></div>
+      <div class="field"><label>심잡음 등급</label><select data-field="murmurGrade" data-testid="visit-murmur">${murmurOptions(v.murmurGrade)}</select></div>
+      <div class="field"><label>승모판 역류 (MR)</label><select data-field="mrGrade" data-testid="visit-mr">${mrOptions(v.mrGrade)}</select></div>
+      <div class="field"><label>LA (mm)</label><input type="number" inputmode="decimal" step="0.1" min="0" data-field="la" value="${val(v.la)}" placeholder="좌심방" data-testid="visit-la"></div>
+      <div class="field"><label>Ao (mm)</label><input type="number" inputmode="decimal" step="0.1" min="0" data-field="ao" value="${val(v.ao)}" placeholder="대동맥" data-testid="visit-ao"></div>
+      <div class="field"><label>LVIDd (mm)</label><input type="number" inputmode="decimal" step="0.1" min="0" data-field="lvidd" value="${val(v.lvidd)}" data-testid="visit-lvidd"></div>
+      <div class="field"><label>LVIDs (mm)</label><input type="number" inputmode="decimal" step="0.1" min="0" data-field="lvids" value="${val(v.lvids)}" data-testid="visit-lvids"></div>
+      <div class="field"><label>E파 (m/s)</label><input type="number" inputmode="decimal" step="0.01" min="0" data-field="e" value="${val(v.e)}" data-testid="visit-e"></div>
+      <div class="field"><label>A파 (m/s)</label><input type="number" inputmode="decimal" step="0.01" min="0" data-field="a" value="${val(v.a)}"></div>
+      <div class="field"><label>E' (m/s)</label><input type="number" inputmode="decimal" step="0.001" min="0" data-field="ePrime" value="${val(v.ePrime)}" placeholder="예: 0.085"></div>
+      ${cat ? catFields : dogFields}
+      <div class="field"><label>병기 (이 회차)</label><select data-field="stageOverride" data-testid="visit-stage">${stageOptions(v.stageOverride)}</select></div>
+      <div class="field span2"><label>현재 처방 · 복약</label><input type="text" data-field="meds" value="${val(v.meds)}" placeholder="예: ${cat ? '클로피도그렐 · 피모벤단' : '피모벤단 2.5mg 1일 2회'}" data-testid="visit-meds"></div>
+      <div class="field span-all"><label>수의사 메모 · 향후 계획 (내부 기록용 — 보호자 보고서 본문에는 나오지 않습니다)</label><input type="text" data-field="note" value="${val(v.note)}" placeholder="예: 재검 주기 · 보호자 설명 메모"></div>
+    </div>
+    <div class="trph-box">
+      <div class="subhead">삼첨판 역류(TR) · 폐고혈압(PH) — 기록한 회차에만 보고서에 표시</div>
+      <div class="grid g4">
+        <label class="chk"><input type="checkbox" data-field="trPresent"${v.trPresent ? ' checked' : ''} data-testid="visit-tr"> 삼첨판 역류 있음</label>
+        <div class="field"><label>TR Vmax (m/s)</label><input type="number" inputmode="decimal" step="0.1" min="0" data-field="trVmax" value="${val(v.trVmax)}" data-testid="visit-trvmax"></div>
+        <div class="field"><label>TRPG (mmHg)</label><input type="number" inputmode="decimal" step="0.1" min="0" data-field="trpg" value="${val(v.trpg)}" data-trvmax-hint placeholder="비우면 4×Vmax² 자동"></div>
+        <div class="field"><label>PH 가능성</label><select data-field="phGrade">${phOptions(v.phGrade)}</select></div>
+      </div>
+    </div>
+    <div class="grid g4" style="margin-top:8px">
+      <label class="chk span2"><input type="checkbox" data-field="clinicalSigns"${v.clinicalSigns ? ' checked' : ''}> ${cat ? '폐수종·흉수 등 심부전 임상 증상' : '심부전 임상 증상 (기침·호흡곤란·실신·복수)'}</label>
+      <label class="chk span2"><input type="checkbox" data-field="refractory"${v.refractory ? ' checked' : ''}> 표준 치료 불응 (D)</label>
+    </div>
+  </article>`;
+}
+
+function renderVisits() {
+  sortVisits();
+  const box = $('#visits');
+  box.innerHTML = state.visits.map((v, i) => visitCardHtml(v, i)).join('');
+  $('#visitCount').textContent = `${state.visits.length}회`;
+  updateVisitSummaries();
+  updateVisitNoLabels();
+}
+function updateVisitNoLabels() {
+  $$('#visits .visit').forEach((card, i) => {
+    const no = $('.visit-no', card);
+    if (no) no.textContent = `회차 ${i + 1}`;
+  });
+  $('#visitCount').textContent = `${state.visits.length}회`;
+  $$('#visits .visit').forEach((card) => {
+    const v = state.visits.find((x) => x.id === card.dataset.visit);
+    const dt = $('[data-visit-date]', card);
+    if (v && dt) dt.textContent = v.date ? fmtDate(v.date) : '검사일 없음';
+  });
+}
+
+function visitCalc(v) {
+  const patient = { species: state.patient.species || 'dog', weight: numOrEmpty(state.patient.weight) };
+  const meas = {
+    weight: numOrEmpty(v.weight) || '', la: numOrEmpty(v.la), ao: numOrEmpty(v.ao),
+    lvidd: numOrEmpty(v.lvidd), lvids: numOrEmpty(v.lvids),
+    e: numOrEmpty(v.e), a: numOrEmpty(v.a), ePrime: numOrEmpty(v.ePrime),
+    murmurGrade: numOrEmpty(v.murmurGrade), mrGrade: v.mrGrade || '없음',
+    trPresent: Boolean(v.trPresent), trVmax: numOrEmpty(v.trVmax), trpg: numOrEmpty(v.trpg),
+    phGrade: v.phGrade || '', clinicalSigns: Boolean(v.clinicalSigns), refractory: Boolean(v.refractory),
+  };
+  const a = echoAssessment(meas, patient);
+  const mine = mineScore2({ laAo: a.values.laAo, lviddn: a.values.lviddn, e: a.values.e });
+  const cat = isCat();
+  const walls = [v.wall1, v.wall2, v.wall3, v.wall4].map((x) => numOrEmpty(x)).filter((x) => x !== '');
+  const wallMax = walls.length ? Math.max(...walls) : null;
+  const autoStage = cat
+    ? catStageOf({ disease: catDisease(), wallMax, laAo: a.values.laAo, fs: a.values.fs, clinicalSigns: Boolean(v.clinicalSigns), refractory: Boolean(v.refractory) })
+    : a.stage;
+  const stage = v.stageOverride ? String(v.stageOverride).replace(/^MMVD\s*/i, '') : autoStage;
+  const wg = wallMax ? wallGradeOf(wallMax) : null;
+  return { a, mine, stage, autoStage, wallMax, wallGrade: wg, walls };
+}
+function stageTone(stage) {
+  if (stage === 'C' || stage === 'D') return 'red';
+  if (stage === 'B2') return 'amber';
+  if (stage === 'A' || stage === 'HCM') return 'green';
+  return '';
+}
+function updateVisitSummaries() {
+  $$('#visits .visit').forEach((card) => {
+    const v = state.visits.find((x) => x.id === card.dataset.visit);
+    if (!v) return;
+    const { a, mine, stage, wallMax, wallGrade } = visitCalc(v);
+    const species = state.patient.species || 'dog';
+    const cat = species === 'cat';
+    const val = a.values;
+    const parts = [];
+    const chip = $('[data-visit-stage]', card);
+    if (chip) {
+      chip.textContent = stage === '-' ? '병기 자동 판정 안 함' : (cat ? `${catDisease()} ${stage}` : `ACVIM ${stage}`);
+      chip.className = 'stage-chip ' + stageTone(stage);
+    }
+    const trHint = $('[data-trvmax-hint]', card);
+    if (trHint) trHint.placeholder = numOrEmpty(v.trVmax) ? `자동 ${trpgFromVmax(numOrEmpty(v.trVmax))}` : '비우면 4×Vmax² 자동';
+    if (val.laAo) {
+      const tone = cat ? (val.laAo >= 1.6 ? 'bad' : (val.laAo > 1.5 ? 'warn' : '')) : (val.laAo >= ECHO_LIMITS.laAo ? 'warn' : '');
+      parts.push(`LA/Ao <b class="${tone}">${fx(val.laAo)}</b>`);
+    }
+    if (cat && wallMax) {
+      const tone = wallGrade && wallGrade.key === 'high' ? 'bad' : (wallGrade && (wallGrade.key === 'suspect' || wallGrade.key === 'border') ? 'warn' : '');
+      parts.push(`심벽 최대 <b class="${tone}">${fx(wallMax, 1)} mm</b> (${escapeHtml(wallGrade ? wallGrade.label : '')})`);
+    }
+    if (!cat && val.lviddn) parts.push(`LVIDDn <b class="${val.lviddn >= ECHO_LIMITS.lviddn ? 'warn' : ''}">${fx(val.lviddn)}</b>`);
+    if (val.fs) {
+      const low = cat ? ECHO_LIMITS.fsCatLow : ECHO_LIMITS.fsDogLow;
+      parts.push(`FS <b class="${val.fs < low ? 'bad' : ''}">${fx(val.fs, 0)}%</b>`);
+    }
+    if (val.ea) parts.push(`E/A <b>${fx(val.ea)}</b>`);
+    if (val.eePrime) parts.push(`E/E' <b>${fx(val.eePrime)}</b>`);
+    if (val.trPresent || val.trVmax || val.trpg) parts.push(`TRPG <b>${val.trpg ? fx(val.trpg, 0) + ' mmHg' : '—'}</b>`);
+    if (!cat) {
+      if (mine.total !== null) parts.push(`MINE <b>${mine.total}점 (${escapeHtml(mine.label)})</b>`);
+      else if (Object.values(mine.points).some((x) => x !== null)) parts.push(`MINE <span class="warn">값 ${mine.missing.length}개 더 필요</span>`);
+    }
+    const sum = $('[data-visit-summary]', card);
+    if (!parts.length) {
+      if (sum) sum.innerHTML = `<span>수치를 입력하거나 위 2번에서 초음파 사진을 올리면 자동으로 채워집니다.</span>`;
+      return;
+    }
+    if (stage !== '-') parts.push(`병기 <b>${escapeHtml(stage)}</b>${v.stageOverride ? ' (수동)' : ' (자동)'}`);
+    if (sum) sum.innerHTML = parts.join(' · ');
+  });
+}
+
+// ── 단계별 안내 편집기 ─────────────────────────────────────
+function qaEditHtml(x, i) {
+  return `<div class="qa-edit" data-qa="${i}">
+    <div class="qrow"><input type="text" data-qa-q="${i}" aria-label="질문 ${i + 1}" value="${escapeHtml(x.q || '')}" placeholder="질문"><button type="button" class="del" data-qa-del="${i}" aria-label="질문 카드 삭제">삭제</button></div>
+    <textarea data-qa-a="${i}" aria-label="답변 ${i + 1}" placeholder="답변 (한 줄에 한 항목)">${escapeHtml(x.a || '')}</textarea>
+  </div>`;
+}
+function guideInfoText(model) {
+  const stage = model.stage;
+  const tpl = guideTemplateInfo(stage, model);
+  const lv = latestVisit();
+  if (!tpl) {
+    if (model.empty) return '회차를 넣으면 병기에 맞는 안내 멘트가 자동으로 채워집니다.';
+    return `지금 병기: <b>${stage === '-' ? '자동 판정 불가' : escapeHtml(stage)}</b> — 회차의 ‘병기’를 고르거나 수치를 넣어 주세요.`;
+  }
+  const st = state.guide.stages[stage];
+  const edited = st && st.edited;
+  return `지금 병기: <b>${escapeHtml(tpl.label)}</b>${lv && lv.stageOverride ? ' (수동 선택)' : ' (수치로 자동 판정)'} · 재검 권장 <b>${escapeHtml(tpl.recheck)}</b> · ${edited ? '✏️ 직접 고친 문구 사용 중' : '기본 멘트 자동 채움'}`;
+}
+function renderGuideEditor(model, { focusQa = -1 } = {}) {
+  const editor = $('#guideEditor');
+  const stage = model.stage;
+  const tpl = guideTemplateInfo(stage, model);
+  $('#guideOn').checked = !!state.guide.on;
+  const lv = latestVisit();
+  const sel = $('#guideStage');
+  const wantOpt = stageTplValue(stage, model);
+  if (sel && sel.value !== wantOpt) sel.innerHTML = guideStageOptionsHtml(wantOpt);
+  if (sel) { sel.value = wantOpt; sel.disabled = !lv; }
+  const info = $('#guideStageInfo');
+  const phi = $('#phiText');
+  if (document.activeElement !== phi) phi.value = state.guide.common.text || '';
+  if (!tpl || model.empty) {
+    guideRenderKey = 'none|' + stage;
+    info.innerHTML = guideInfoText(model);
+    editor.innerHTML = `<div class="guide-empty" data-testid="guide-empty">병기를 고르면 <b>단계별 안내 멘트와 보호자 Q&amp;A</b>가 자동으로 채워집니다. 수치를 넣으면 병기도 자동 판정됩니다 — ${isCat() ? '고양이 HCM: 심벽 두께 6.0 mm 이상(LA/Ao 1.5 이하)이면 B1, LA/Ao 1.6 이상이면 B2.' : '예: 심잡음 3/6 이상 + LA/Ao 1.6 이상 + LVIDDn 1.7 이상이면 B2.'}</div>`;
+    updateGuideMeta(model);
+    return;
+  }
+  const g = ensureStageGuide(stage, model);
+  const st = g.st;
+  const def = defaultGuide(stage, model);
+  info.innerHTML = guideInfoText(model);
+  const qa = st.qa || [];
+  editor.innerHTML = `
+    <div class="guide-title-line" data-testid="guide-title">${escapeHtml(tpl.label)} — ${escapeHtml(def ? def.title : '')}</div>
+    <div class="field"><label for="guideText">단계별 안내 멘트 (한 줄에 한 항목)</label>
+      <textarea id="guideText" data-testid="guide-text" rows="6">${escapeHtml(st.text || '')}</textarea></div>
+    <div class="subhead">보호자 Q&amp;A 카드 ${qa.length}개</div>
+    <div id="qaList" data-testid="qa-list">${qa.map((x, i) => qaEditHtml(x, i)).join('')}</div>
+    <button type="button" class="abtn sm" id="btnQaAdd" data-testid="btn-qa-add">＋ 질문 카드 추가</button>`;
+  guideRenderKey = stage + '|' + (st.edited ? 'e' : 'a');
+  updateGuideMeta(model);
+  if (focusQa >= 0) {
+    const el = editor.querySelector(`[data-qa-q="${focusQa}"]`);
+    if (el) el.focus();
+  }
+}
+/** 최근 회차의 stageOverride 값을 병기 select 에 넣을 값으로 — 고양이는 HCM 옵션이 없다 */
+function stageTplValue(stage, model) {
+  const lv = latestVisit();
+  if (!lv) return '';
+  const raw = lv.stageOverride || '';
+  if (raw) return raw;
+  return '';
+}
+function guideQaFromDom() {
+  return $$('#guideEditor .qa-edit').map((box) => ({
+    q: ($('[data-qa-q]', box) || {}).value || '',
+    a: ($('[data-qa-a]', box) || {}).value || '',
+  }));
+}
+function syncGuideEditor(model, force = false) {
+  const stage = model.stage;
+  const tpl = guideTemplateInfo(stage, model);
+  if (!tpl || model.empty) {
+    if (force || guideRenderKey !== 'none|' + stage) renderGuideEditor(model);
+    else updateGuideMeta(model);
+    return;
+  }
+  const g = ensureStageGuide(stage, model);
+  const st = g.st;
+  const key = stage + '|' + (st.edited ? 'e' : 'a') + '|' + (isCat() ? 'cat' + catDisease() : 'dog');
+  const active = document.activeElement;
+  const typingInGuide = Boolean(active && $('#guideEditor').contains(active));
+  const domText = $('#guideText') ? $('#guideText').value : null;
+  const domQa = JSON.stringify(guideQaFromDom());
+  const wantQa = JSON.stringify((st.qa || []).map((x) => ({ q: x.q || '', a: x.a || '' })));
+  if (force || key !== guideRenderKey || (!typingInGuide && (domText !== st.text || domQa !== wantQa))) {
+    renderGuideEditor(model);
+  } else {
+    updateGuideMeta(model);
+  }
+}
+function updateGuideMeta(model) {
+  const info = $('#guideStageInfo');
+  if (info) info.innerHTML = guideInfoText(model);
+  const lv = latestVisit();
+  const sel = $('#guideStage');
+  if (sel && document.activeElement !== sel) {
+    const want = stageTplValue(model.stage, model);
+    if (sel.value !== want) sel.innerHTML = guideStageOptionsHtml(want);
+    sel.value = want;
+  }
+  const on = $('#guideOn');
+  if (on) on.checked = !!state.guide.on;
+  const pr = $('#prognosisRow');
+  if (pr) pr.hidden = !isCatHcm(model);
+  const pron = $('#prognosisOn');
+  if (pron && document.activeElement !== pron) pron.checked = state.guide.prognosis !== false;
+}
+
+// ── 미리보기 · 배지 ─────────────────────────────────────────
+function paintPreview(model) {
+  const guide = currentGuide(model);
+  const images = state.images.map((im) => ({ dataUrl: im.dataUrl, caption: String(im.caption || '').trim() }));
+  const html = heartReportHtml(model, { clinic: clinicOf(), today: todayISO(), guide, images });
+  lastHtml = html;
+  lastModel = model;
+  lastFilename = heartReportFilename(model);
+  const frame = $('#preview');
+  if (frame.getAttribute('data-last-html-len') !== String(html.length) || frame.srcdoc !== html) {
+    frame.srcdoc = html;
+    frame.setAttribute('data-last-html-len', String(html.length));
+  }
+  updateBadges(model);
+}
+function updateBadges(model) {
+  const box = $('#pvBadges');
+  const tone = model.conclusion.tone === 'none' ? 'blue' : model.conclusion.tone;
+  const cls = tone === 'blue' || tone === 'none' ? '' : tone;
+  const chips = [];
+  chips.push(`<span class="badge ${cls}" data-testid="pv-stage">${escapeHtml(model.highRiskB2 ? 'B2 · MINE 고위험' : (model.isCM ? (model.stage === 'HCM' ? 'HCM' : (model.stage === '-' ? (model.empty ? '기록 없음' : '병기 확인 필요') : `${model.disease} ${model.stage}`)) : (model.stage === '-' ? (model.empty ? '기록 없음' : '기준 미해당') : `ACVIM ${model.stage}`)))}</span>`);
+  if (model.hasMmvd && model.mine && model.mine.total !== null) chips.push(`<span class="badge" data-testid="pv-mine">MINE ${model.mine.total}점 · ${escapeHtml(model.mine.label)}</span>`);
+  if (model.hasTrPh) chips.push(`<span class="badge amber" data-testid="pv-trph">TR/PH 기록 있음</span>`);
+  if (!model.empty) chips.push(`<span class="badge">심초음파 ${model.meta.count}회 · ${escapeHtml(fmtDate(model.meta.range.from))} ~ ${escapeHtml(fmtDate(model.meta.range.to))}</span>`);
+  if (state.sample) chips.push(`<span class="badge sample" data-testid="pv-sample">예시 데이터</span>`);
+  box.innerHTML = chips.join('');
+  const dot = $('#tabStageDot');
+  if (dot) dot.textContent = model.empty ? '—' : (model.stage === '-' ? '병기?' : model.stage);
+}
+function updateAgeCalc(model) {
+  const el = $('#ageCalc');
+  if (!el) return;
+  const b = state.patient.birth;
+  if (b) {
+    const ref = model && model.latest ? new Date(model.latest.date) : new Date();
+    const age = ageFromBirth(b, ref);
+    el.innerHTML = age ? `검사일 기준 <b>${escapeHtml(age)}</b>` : '';
+  } else {
+    el.innerHTML = state.patient.ageText ? `직접 입력 <b>${escapeHtml(state.patient.ageText)}</b>` : '';
+  }
+}
+
+function renderNow() {
+  ensurePhilosophy();
+  const model = buildModel();
+  syncGuideEditor(model, false);
+  paintPreview(model);
+  updateVisitSummaries();
+  updateAgeCalc(model);
+  updateVisitNoLabels();
+  return model;
+}
+function scheduleRender(immediate = false) {
+  clearTimeout(renderTimer);
+  if (immediate) { renderNow(); return; }
+  renderTimer = setTimeout(renderNow, 70);
+}
+
+// ── 사진 목록 · 압축 ───────────────────────────────────────
+function renderImages() {
+  const list = $('#imgList');
+  list.innerHTML = state.images.map((im, i) => `<div class="img-item" data-img="${escapeHtml(im.id)}">
+      <span class="tag">사진 ${i + 1}</span>
+      <button type="button" class="x" data-img-del="${escapeHtml(im.id)}" aria-label="사진 ${i + 1} 삭제">✕</button>
+      <img src="${escapeHtml(im.dataUrl)}" alt="첨부한 심초음파 사진 ${i + 1}">
+      <input type="text" data-img-cap="${escapeHtml(im.id)}" value="${escapeHtml(im.caption || '')}" placeholder="설명 (선택) 예: 좌심방·대동맥 단면" aria-label="사진 ${i + 1} 설명">
+    </div>`).join('');
+  const input = $('#imgInput');
+  const full = state.images.length >= MAX_IMAGES;
+  input.disabled = full;
+  const label = input.closest('label');
+  if (label) {
+    label.style.opacity = full ? '.55' : '';
+    label.style.pointerEvents = full ? 'none' : '';
+  }
+}
+function fileToDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result || ''));
+    r.onerror = () => reject(new Error('파일을 읽지 못했습니다'));
+    r.readAsDataURL(file);
+  });
+}
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('이미지를 읽지 못했습니다'));
+    img.src = src;
+  });
+}
+async function compressImage(file, maxSide = 1100, quality = 0.82) {
+  const dataUrl = await fileToDataUrl(file);
+  const img = await loadImage(dataUrl);
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const scale = Math.min(1, maxSide / Math.max(1, iw, ih));
+  const w = Math.max(1, Math.round(iw * scale)), h = Math.max(1, Math.round(ih * scale));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const x = c.getContext('2d');
+  x.fillStyle = '#000'; x.fillRect(0, 0, w, h);
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  x.drawImage(img, 0, 0, w, h);
+  let out = c.toDataURL('image/jpeg', quality);
+  if (out.length > 900000) out = c.toDataURL('image/jpeg', 0.66);
+  if (out.length > 1200000) {
+    const c2 = document.createElement('canvas');
+    const s2 = Math.min(1, 760 / Math.max(1, w, h));
+    c2.width = Math.round(w * s2); c2.height = Math.round(h * s2);
+    const x2 = c2.getContext('2d');
+    x2.fillStyle = '#000'; x2.fillRect(0, 0, c2.width, c2.height);
+    x2.drawImage(img, 0, 0, c2.width, c2.height);
+    out = c2.toDataURL('image/jpeg', 0.7);
+  }
+  return out;
+}
+
+// ── OCR (Tesseract.js · 같은 저장소 vendor/checkup · 브라우저 안에서만) ──
+let tessPromise = null;
+let ocrBusy = false;
+function loadTesseract() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (!tessPromise) {
+    tessPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = VENDOR_BASE + 'tesseract.min.js';
+      s.async = true;
+      s.onload = () => (window.Tesseract ? resolve(window.Tesseract) : reject(new Error('OCR 엔진을 시작하지 못했습니다')));
+      s.onerror = () => { tessPromise = null; reject(new Error('OCR 엔진을 불러오지 못했습니다 — 온라인 페이지에서 다시 시도해 주세요')); };
+      document.head.appendChild(s);
+    });
+  }
+  return tessPromise;
+}
+function setOcrStatus(text, tone = '') {
+  const el = $('#ocrStatus');
+  el.textContent = text || '';
+  el.className = 'ocr-status' + (text ? ' show' + (tone ? ' ' + tone : '') : '');
+}
+/** 초음파 화면 글자 영역 → 검정 글씨/흰 배경으로 이진화하고 확대한 캔버스 (Tesseract용) */
+function cropThresholdCanvas(img, box, { scaleMax = 2400, threshold = 185, yellow = true } = {}) {
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const sx = Math.round(iw * box.x), sy = Math.round(ih * box.y);
+  const sw = Math.max(1, Math.round(iw * box.w)), sh = Math.max(1, Math.round(ih * box.h));
+  const scale = Math.max(2, Math.min(4, 1700 / sw));
+  const w = Math.min(scaleMax, Math.max(1, Math.round(sw * scale)));
+  const h = Math.max(1, Math.round(sh * (w / sw)));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  x.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
+  const data = x.getImageData(0, 0, w, h);
+  const p = data.data;
+  for (let i = 0; i < p.length; i += 4) {
+    const r = p[i], g = p[i + 1], b = p[i + 2];
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    const isYellow = yellow && r > 150 && g > 130 && b < 130;
+    const v = (isYellow || lum > threshold) ? 0 : 255;
+    p[i] = p[i + 1] = p[i + 2] = v; p[i + 3] = 255;
+  }
+  x.putImageData(data, 0, 0);
+  return c.toDataURL('image/png');
+}
+async function withOcrWorker(fn) {
+  const Tess = await loadTesseract();
+  const worker = await Tess.createWorker('eng', 1, {
+    workerPath: VENDOR_BASE + 'worker.min.js',
+    corePath: VENDOR_BASE,
+    langPath: VENDOR_BASE,
+    logger: (msg) => {
+      if (msg && msg.status === 'recognizing text') setOcrStatus('초음파 수치 읽는 중… ' + Math.round((msg.progress || 0) * 100) + '%', 'busy');
+    },
+  });
+  try {
+    try {
+      await worker.setParameters({
+        tessedit_char_whitelist: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz=/:.,-+%()' ",
+        preserve_interword_spaces: '1',
+      });
+    } catch { /* 엔진 버전에 따라 파라미터가 없을 수 있다 — 기본값으로 계속 */ }
+    return await fn(worker);
+  } finally {
+    try { await worker.terminate(); } catch { /* 이미 끝났으면 무시 */ }
+  }
+}
+function hasLaAo(p) {
+  return Boolean(p && (p.la !== null || p.ao !== null || p.laAo !== null));
+}
+function hasEchoValues(p) {
+  return hasLaAo(p) || Boolean(p && Array.isArray(p.walls) && p.walls.length);
+}
+function mergeOcrParsed(list) {
+  const keys = ['ao', 'la', 'laAo', 'laAoComputed', 'lvidd', 'lvids', 'lviddn', 'fs', 'ef', 'e', 'a', 'ea', 'ePrime', 'eePrime', 'trVmax', 'trpg', 'mrVmax', 'date'];
+  const out = { walls: [], wallMax: null };
+  for (const p of list || []) {
+    if (!p) continue;
+    for (const k of keys) {
+      if ((out[k] === null || out[k] === undefined || out[k] === '') && p[k] !== null && p[k] !== undefined && p[k] !== '') out[k] = p[k];
+    }
+    if (p.laAoMismatch) out.laAoMismatch = true;
+    if (Array.isArray(p.walls) && p.walls.length && !out.walls.length) {
+      out.walls = p.walls.slice(0, 4);
+      out.wallMax = p.wallMax;
+    }
+  }
+  return out;
+}
+
+async function runOcrForImage(im) {
+  const img = await loadImage(im.dataUrl);
+  const texts = [];
+  let parsed = null;
+  await withOcrWorker(async (worker) => {
+    const tryPass = async (box, opts) => {
+      const url = cropThresholdCanvas(img, box, opts);
+      const r = await worker.recognize(url);
+      texts.push((r && r.data && r.data.text) || '');
+      parsed = parseEchoOverlayText(texts.join('\n'));
+      return parsed;
+    };
+    setOcrStatus('초음파 수치 읽는 중… 1/3 — 왼쪽 위 글자 영역', 'busy');
+    await tryPass({ x: 0, y: 0, w: 0.45, h: 0.35 }, { threshold: 185, yellow: true });
+    if (!hasEchoValues(parsed)) {
+      setOcrStatus('초음파 수치 읽는 중… 2/3 — 왼쪽 절반', 'busy');
+      await tryPass({ x: 0, y: 0, w: 0.5, h: 0.6 }, { threshold: 170, yellow: true });
+    }
+    if (!hasEchoValues(parsed)) {
+      setOcrStatus('초음파 수치 읽는 중… 3/3 — 화면 전체', 'busy');
+      await tryPass({ x: 0, y: 0, w: 1, h: 1 }, { threshold: 185, yellow: true, scaleMax: 1900 });
+    }
+    if (!parsed.date) {
+      const url = cropThresholdCanvas(img, { x: 0.5, y: 0, w: 0.5, h: 0.3 }, { threshold: 150, yellow: true });
+      const r = await worker.recognize(url);
+      texts.push((r && r.data && r.data.text) || '');
+      const d = parseEchoDate(texts.join('\n'));
+      if (d) parsed.date = d;
+    }
+  });
+  return parsed;
+}
+
+function applyOcrResult(parsed) {
+  const keys = ['ao', 'la', 'laAo', 'lvidd', 'lvids', 'lviddn', 'fs', 'ef', 'e', 'a', 'ea', 'ePrime', 'trVmax', 'trpg', 'mrVmax'];
+  const found = parsed && (keys.some((k) => parsed[k] !== null && parsed[k] !== undefined) || (Array.isArray(parsed.walls) && parsed.walls.length));
+  if (!found) {
+    setOcrStatus('수치를 찾지 못했어요 — 직접 입력해 주세요. (사진이 흐리거나 글자가 작으면 회차 칸에 직접 넣는 게 빠릅니다)', 'warn');
+    return;
+  }
+  sortVisits();
+  let visit = state.visits[state.visits.length - 1];
+  if (!visit) { visit = blankVisit(todayISO()); state.visits.push(visit); }
+  const { patch, notes } = ocrVisitPatch(parsed, visit, { weight: visit.weight || state.patient.weight });
+  const ocrDate = patch.date || '';
+  delete patch.date;
+  Object.assign(visit, patch);
+  const msgs = [];
+  if (ocrDate) {
+    if (!visit.date || visit.date === todayISO()) { visit.date = ocrDate; msgs.push(`검사일 ${fmtDate(ocrDate)} 도 사진에서 읽어 넣었습니다`); }
+    else if (visit.date !== ocrDate) msgs.push(`사진 날짜 ${fmtDate(ocrDate)} — 회차 검사일은 그대로 두었습니다`);
+  }
+  state.sample = false;
+  sortVisits();
+  renderVisits();
+  scheduleRender(true);
+  saveState();
+  const summary = describeOcrResult(parsed);
+  const head = `✅ 인식됨: ${summary} → 최근 회차(${fmtDate(visit.date)})에 자동 입력했습니다. 값을 확인하고 필요하면 직접 고쳐 주세요.`;
+  const extra = [...msgs, ...notes];
+  setOcrStatus(head + (extra.length ? '\n' + extra.join(' · ') : ''), parsed.laAoMismatch ? 'warn' : 'ok');
+}
+
+async function handleImageFiles(fileList) {
+  const files = Array.from(fileList || []).filter((f) => /^image\//i.test(f.type || '') || /\.(png|jpe?g|webp|bmp)$/i.test(f.name || ''));
+  if (!files.length) { setOcrStatus('이미지 파일(JPG·PNG)을 올려 주세요.', 'warn'); return; }
+  if (ocrBusy) { toast('앞의 사진을 아직 읽는 중입니다 — 잠시만요'); return; }
+  const slots = MAX_IMAGES - state.images.length;
+  if (slots <= 0) { setOcrStatus(`사진은 최대 ${MAX_IMAGES}장까지입니다 — 먼저 하나를 ✕로 지워 주세요.`, 'warn'); return; }
+  const use = files.slice(0, slots);
+  if (files.length > slots) toast(`사진은 최대 ${MAX_IMAGES}장 — ${slots}장만 넣었습니다`);
+  ocrBusy = true;
+  try {
+    const added = [];
+    for (const f of use) {
+      const dataUrl = await compressImage(f);
+      const im = { id: uid('img'), dataUrl, caption: '' };
+      state.images.push(im);
+      added.push(im);
+    }
+    renderImages();
+    saveState();
+    scheduleRender(true);
+    setOcrStatus('초음파 수치 읽는 중… (처음 한 번은 엔진 준비로 몇 초 걸립니다)', 'busy');
+    const parsedList = [];
+    for (let i = 0; i < added.length; i += 1) {
+      if (added.length > 1) setOcrStatus(`초음파 수치 읽는 중… ${i + 1}/${added.length}번째 사진`, 'busy');
+      parsedList.push(await runOcrForImage(added[i]));
+    }
+    applyOcrResult(mergeOcrParsed(parsedList));
+  } catch (err) {
+    console.error(err);
+    setOcrStatus('사진을 처리하지 못했습니다 — ' + (err && err.message ? err.message : '다시 시도해 주세요'), 'warn');
+  } finally {
+    ocrBusy = false;
+    const input = $('#imgInput');
+    if (input) input.value = '';
+  }
+}
+
+// ── 내보내기 ────────────────────────────────────────────────
+function downloadText(filename, text, mime) {
+  const blob = new Blob([text], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+function copyText(text) {
+  if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+    return navigator.clipboard.writeText(text).then(() => true, () => fallbackCopy(text));
+  }
+  return Promise.resolve(fallbackCopy(text));
+}
+function fallbackCopy(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '-9999px';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, ta.value.length);
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch { return false; }
+}
+
+function saveHtmlFile() {
+  const model = renderNow();
+  if (!model || model.empty) {
+    toast('회차(검사일)를 먼저 넣어 주세요');
+    return;
+  }
+  try {
+    downloadText(lastFilename, lastHtml, 'text/html;charset=utf-8');
+    toast(`저장했습니다 — ${lastFilename}`);
+  } catch (err) {
+    toast('저장하지 못했습니다: ' + (err && err.message ? err.message : '다시 시도해 주세요'));
+  }
+}
+function printReport() {
+  const frame = $('#preview');
+  try {
+    const win = frame && frame.contentWindow;
+    if (win) { win.focus(); win.print(); }
+    else window.print();
+  } catch {
+    toast('인쇄 창을 열지 못했습니다 — HTML 저장 후 브라우저에서 인쇄해 주세요');
+  }
+}
+async function copyPlainText() {
+  const model = renderNow();
+  if (!model || model.empty) { toast('회차(검사일)를 먼저 넣어 주세요'); return; }
+  const clinic = String(state.patient.clinicName || '').trim() || '위케어동물의료센터';
+  const plain = heartReportPlainText(model, { clinic, today: todayISO() });
+  const ok = await copyText(plain);
+  toast(ok ? '보고서 요약을 복사했습니다 — 카톡·문자에 붙여 넣으세요' : '복사하지 못했습니다 — 미리보기를 직접 선택해 주세요');
+}
+function newPatient() {
+  if (!state.sample && (String(state.patient.name || '').trim() || state.images.length) && !window.confirm('입력한 내용을 지우고 새 환자로 시작할까요?')) return;
+  const doctor = state.patient.doctor || '박성수';
+  const clinic = state.patient.clinicName || '위케어동물의료센터';
+  state = blankState();
+  state.patient.doctor = doctor;
+  state.patient.clinicName = clinic;
+  afterStateReplaced();
+  saveState(true);
+  toast('새 환자로 초기화했습니다');
+}
+function afterStateReplaced() {
+  fillPatientInputs();
+  ensurePhilosophy();
+  renderVisits();
+  renderImages();
+  $('#phiText').value = state.guide.common.text || '';
+  guideRenderKey = '';
+  setOcrStatus('');
+  renderNow();
+  saveState(true);
+}
+
+// ── 이벤트 연결 ─────────────────────────────────────────────
+function onPatientEdit(e) {
+  const el = e.target.closest('[data-p]');
+  if (!el) return;
+  const key = el.dataset.p;
+  state.patient[key] = el.value;
+  state.sample = false;
+  if (key === 'species') {
+    if (isCat()) {
+      for (const v of state.visits) if (v.stageOverride === 'HCM') v.stageOverride = '';
+    }
+    state.guide.common.edited = false; // 종이 바뀌면 치료 목적 문구 기본값(개 35회 / 고양이 30회)를 다시 채운다
+    fillPatientInputs();
+    renderVisits();
+    ensurePhilosophy();
+    guideRenderKey = '';
+    scheduleRender(true);
+    saveState();
+    return;
+  }
+  if (key === 'heartDisease') {
+    guideRenderKey = '';
+    scheduleRender(true);
+    saveState();
+    return;
+  }
+  scheduleRender();
+  saveState();
+}
+function visitOfEl(el) {
+  const card = el.closest('[data-visit]');
+  if (!card) return null;
+  return state.visits.find((v) => v.id === card.dataset.visit) || null;
+}
+function onVisitEdit(e) {
+  const el = e.target.closest('[data-field]');
+  if (!el) return;
+  const visit = visitOfEl(el);
+  if (!visit) return;
+  const field = el.dataset.field;
+  if (el.type === 'checkbox') visit[field] = el.checked;
+  else visit[field] = el.value;
+  state.sample = false;
+  if (field === 'date' && e.type === 'change') {
+    sortVisits();
+    renderVisits();
+    scheduleRender(true);
+    saveState();
+    return;
+  }
+  if (e.type === 'change' && (el.tagName === 'SELECT')) {
+    if (field === 'stageOverride') {
+      syncGuideEditorFromLatest(true);
+    }
+    scheduleRender(true);
+    saveState();
+    return;
+  }
+  scheduleRender();
+  saveState();
+}
+function syncGuideEditorFromLatest(force = false) {
+  // 회차 카드에서 병기를 바꿨을 때 단계 안내 편집기의 선택값·문구를 맞춘다
+  const lv = latestVisit();
+  const sel = $('#guideStage');
+  if (sel) {
+    const want = lv ? (lv.stageOverride || '') : '';
+    if (sel.value !== want) sel.innerHTML = guideStageOptionsHtml(want);
+    sel.value = want;
+  }
+  const model = buildModel();
+  syncGuideEditor(model, force);
+}
+function onVisitsClick(e) {
+  const del = e.target.closest('[data-visit-del]');
+  const copy = e.target.closest('[data-visit-copy]');
+  const card = e.target.closest('[data-visit]');
+  if (!card) return;
+  const visit = state.visits.find((v) => v.id === card.dataset.visit);
+  if (!visit) return;
+  if (del) {
+    if (state.visits.length <= 1) {
+      toast('회차는 최소 1개는 있어야 합니다');
+      return;
+    }
+    const hasData = ['la', 'ao', 'lvidd', 'lvids', 'e', 'a', 'weight', 'trVmax', 'wall1', 'wall2', 'wall3', 'wall4'].some((k) => String(visit[k] || '') !== '');
+    if (hasData && !window.confirm('이 회차의 수치를 지울까요?')) return;
+    state.visits = state.visits.filter((v) => v.id !== visit.id);
+    state.sample = false;
+    renderVisits();
+    scheduleRender(true);
+    saveState();
+    toast('회차를 삭제했습니다');
+    return;
+  }
+  if (copy) {
+    const cloned = { ...visit, id: uid('v'), date: todayISO() };
+    state.visits.push(cloned);
+    state.sample = false;
+    renderVisits();
+    scheduleRender(true);
+    saveState();
+    toast('이 회차 값을 복사해 새 회차를 만들었습니다');
+  }
+}
+function addVisit(copyLatest = false) {
+  let v;
+  if (copyLatest && state.visits.length) {
+    const lv = latestVisit();
+    v = { ...lv, id: uid('v'), date: todayISO() };
+  } else {
+    v = blankVisit(todayISO());
+    if (state.patient.weight) v.weight = state.patient.weight;
+  }
+  state.visits.push(v);
+  state.sample = false;
+  renderVisits();
+  scheduleRender(true);
+  saveState();
+  const card = $(`#visits [data-visit="${v.id}"]`);
+  if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+function onGuideEditorInput(e) {
+  const model = buildModel();
+  const stage = model.stage;
+  const tpl = guideTemplateInfo(stage, model);
+  if (!tpl) return;
+  const g = ensureStageGuide(stage, model);
+  if (!g) return;
+  g.st.text = $('#guideText') ? $('#guideText').value : g.st.text;
+  g.st.qa = guideQaFromDom();
+  g.st.edited = true;
+  guideRenderKey = stage + '|e|' + (isCat() ? 'cat' + catDisease() : 'dog');
+  state.sample = false;
+  scheduleRender();
+  saveState();
+}
+function onGuideEditorClick(e) {
+  const model = buildModel();
+  const stage = model.stage;
+  const tpl = guideTemplateInfo(stage, model);
+  if (!tpl) return;
+  const g = ensureStageGuide(stage, model);
+  if (!g) return;
+  const del = e.target.closest('[data-qa-del]');
+  if (del) {
+    const i = Number(del.dataset.qaDel);
+    g.st.qa = guideQaFromDom();
+    g.st.qa.splice(i, 1);
+    g.st.text = $('#guideText') ? $('#guideText').value : g.st.text;
+    g.st.edited = true;
+    renderGuideEditor(model);
+    scheduleRender(true);
+    saveState();
+    toast('질문 카드를 삭제했습니다');
+    return;
+  }
+  if (e.target.closest('#btnQaAdd')) {
+    g.st.qa = guideQaFromDom();
+    g.st.text = $('#guideText') ? $('#guideText').value : g.st.text;
+    g.st.qa.push({ q: '', a: '' });
+    g.st.edited = true;
+    renderGuideEditor(model, { focusQa: g.st.qa.length - 1 });
+    scheduleRender(true);
+    saveState();
+  }
+}
+function onGuideReset() {
+  const model = buildModel();
+  const stage = model.stage;
+  const tpl = guideTemplateInfo(stage, model);
+  state.guide.common.edited = false;
+  state.guide.common.text = phiTextDefaultFor(state.patient.species || 'dog');
+  const phi = $('#phiText');
+  if (phi) phi.value = state.guide.common.text;
+  if (!tpl) {
+    toast('병기를 고르면 기본 멘트가 채워집니다');
+    return;
+  }
+  delete state.guide.stages[stage];
+  state.sample = false;
+  ensureStageGuide(stage, buildModel());
+  renderGuideEditor(buildModel());
+  scheduleRender(true);
+  saveState();
+  toast(`${tpl.label} 기본 멘트로 다시 채웠습니다`);
+}
+function onStageSelect(e) {
+  const val = e.target.value;
+  const lv = latestVisit();
+  if (!lv) return;
+  lv.stageOverride = val;
+  state.sample = false;
+  // 회차 카드의 병기 선택값도 맞춘다
+  const cardSel = $(`#visits [data-visit="${lv.id}"] [data-field="stageOverride"]`);
+  if (cardSel) cardSel.value = val;
+  renderGuideEditor(buildModel(), { });
+  scheduleRender(true);
+  saveState();
+}
+function onTab(tab) {
+  document.body.dataset.tab = tab;
+  const tf = $('#tabForm'), tp = $('#tabPreview');
+  if (tf) tf.setAttribute('aria-selected', String(tab === 'form'));
+  if (tp) tp.setAttribute('aria-selected', String(tab === 'preview'));
+  if (tab === 'preview') renderNow();
+}
+
+// ── JSON 저장 · 불러오기 ───────────────────────────────────
+function jsonSave() {
+  renderNow();
+  const name = String(state.patient.name || '환자').replace(/[\\/:*?"<>|\s]+/g, '') || '환자';
+  try {
+    downloadText(`심장보고서_${name}_${todayISO()}.json`, JSON.stringify(state, null, 2), 'application/json;charset=utf-8');
+    toast('JSON 파일로 저장했습니다');
+  } catch {
+    toast('JSON 저장에 실패했습니다');
+  }
+}
+async function jsonLoad(file) {
+  try {
+    const text = await file.text();
+    const raw = JSON.parse(text);
+    if (!raw || raw.v !== 1) { toast('이 페이지에서 저장한 JSON이 아닙니다'); return; }
+    state = normalizeState(raw);
+    afterStateReplaced();
+    toast('불러왔습니다 — 미리보기를 확인해 주세요');
+  } catch (err) {
+    toast('불러오지 못했습니다: ' + (err && err.message ? err.message : '형식 오류'));
+  }
+}
+
+function bind() {
+  const form = $('#paneForm');
+  form.addEventListener('input', (e) => {
+    if (e.target.closest('#guideEditor')) { onGuideEditorInput(e); return; }
+    if (e.target.closest('#phiText')) {
+      state.guide.common.text = e.target.value;
+      state.guide.common.edited = true;
+      state.sample = false;
+      scheduleRender();
+      saveState();
+      return;
+    }
+    if (e.target.closest('[data-p]')) onPatientEdit(e);
+    else if (e.target.closest('#visits [data-field]')) onVisitEdit(e);
+    else if (e.target.closest('[data-img-cap]')) {
+      const im = state.images.find((x) => x.id === e.target.dataset.imgCap);
+      if (im) { im.caption = e.target.value; scheduleRender(); saveState(); }
+    }
+  });
+  form.addEventListener('change', (e) => {
+    const t = e.target;
+    if (t.closest('[data-p]')) onPatientEdit(e);
+    else if (t.closest('#visits [data-field]')) onVisitEdit(e);
+    else if (t.id === 'imgInput') handleImageFiles(t.files);
+    else if (t.id === 'guideOn') {
+      state.guide.on = t.checked;
+      state.sample = false;
+      renderGuideEditor(buildModel());
+      scheduleRender(true);
+      saveState();
+    } else if (t.id === 'guideStage') onStageSelect(e);
+    else if (t.id === 'prognosisOn') {
+      state.guide.prognosis = t.checked;
+      state.sample = false;
+      scheduleRender(true);
+      saveState();
+    }
+  });
+  form.addEventListener('click', (e) => {
+    if (e.target.closest('#visits')) { onVisitsClick(e); return; }
+    if (e.target.closest('#guideEditor')) { onGuideEditorClick(e); return; }
+    const imgDel = e.target.closest('[data-img-del]');
+    if (imgDel) {
+      state.images = state.images.filter((im) => im.id !== imgDel.dataset.imgDel);
+      state.sample = false;
+      renderImages();
+      scheduleRender(true);
+      saveState();
+      return;
+    }
+    if (e.target.closest('#btnAddVisit')) { addVisit(false); return; }
+    if (e.target.closest('#btnCopyVisit')) { addVisit(true); return; }
+    if (e.target.closest('#btnGuideReset')) { onGuideReset(); return; }
+    if (e.target.closest('#btnQaAdd')) { onGuideEditorClick(e); }
+  });
+  $('#btnSaveHtml').addEventListener('click', saveHtmlFile);
+  $('#btnPrint').addEventListener('click', printReport);
+  $('#btnCopy').addEventListener('click', copyPlainText);
+  $('#btnNew').addEventListener('click', newPatient);
+  $('#btnJsonSave').addEventListener('click', jsonSave);
+  $('#btnJsonLoad').addEventListener('click', () => $('#jsonInput').click());
+  $('#jsonInput').addEventListener('change', (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (f) jsonLoad(f);
+    e.target.value = '';
+  });
+  const tf = $('#tabForm'), tp = $('#tabPreview');
+  if (tf) tf.addEventListener('click', () => onTab('form'));
+  if (tp) tp.addEventListener('click', () => onTab('preview'));
+  window.addEventListener('pagehide', () => { if (dirty) saveState(true); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && dirty) saveState(true); });
+}
+
+function init() {
+  fillPatientInputs();
+  renderVisits();
+  renderImages();
+  $('#phiText').value = state.guide.common.text || '';
+  bind();
+  renderNow();
+  $('#saveState').textContent = state.sample ? '예시 데이터 — 새 환자를 누르면 비워집니다' : '임시저장 준비됨';
+  // 테스트·디버그용 (읽기 전용 스냅샷)
+  window.__hrApp = {
+    getState: () => JSON.parse(JSON.stringify(state)),
+    getHtml: () => lastHtml,
+    getModel: () => lastModel,
+    parseEchoOverlayText,
+    runNow: () => renderNow(),
+  };
+}
+init();
