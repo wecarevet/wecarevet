@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """stocks.html 리밸런싱 · 배당 캘린더 검증 — PC(1440×900) · 모바일(390×844)
 
-- 기존 탭(시세 보드·내 포트폴리오·ETF 비교·백테스트·FIRE) 보존 확인 (시세 78종목·ETF 59종·차트)
+- 기존 탭(시세 보드·내 포트폴리오·ETF 비교·백테스트·FIRE) 보존 확인 (시세 80종목·ETF 59종·차트)
 - 🎯 목표 비중 리밸런싱: 종목 추가 → 수량·현재가·목표 비중·환율·추가 투자금 입력,
   매수만 모드(부족분 비례 배분) vs 매도 포함 모드(정확히 목표 비중) 추천 금액·주수 계산 확인
 - 📅 월별 배당 캘린더: 배당률(↔주당 배당금 자동 환산)·배당 주기, 12개월 막대 차트,
@@ -139,7 +139,7 @@ def main():
             check(label + " — tab-rebal 표시", pg.evaluate("!document.getElementById('tab-rebal').classList.contains('hide')"))
             tabs = pg.eval_on_selector_all("#hubTabs .tab", "e => e.map(x => x.dataset.tab)")
             check(label + " — 탭 6개 (기존 5 + 리밸런싱)", tabs == ["board", "port", "etf", "backtest", "fire", "rebal"], tabs)
-            check(label + " — 시세 보드 78종목 렌더 유지", count(pg, "#list .item") == 78, count(pg, "#list .item"))
+            check(label + " — 시세 보드 80종목 렌더 유지", count(pg, "#list .item") == 80, count(pg, "#list .item"))
             check(label + " — ETF 비교 59종 렌더 유지", count(pg, "#etfGrid .etf") == 59 and pg.inner_text("#nEtf") == "59", count(pg, "#etfGrid .etf"))
 
             # 기존 탭 동작 스모크
