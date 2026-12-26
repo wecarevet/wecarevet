@@ -16,7 +16,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261226-1';
+window.CHECKUP_BUILD_VERSION = '20261226-2';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -1569,6 +1569,131 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 .sp-cat.appx-eye .cc-hours b{font-size:7.05pt}
 </style>
 
+<style>
+.ck-tools{max-width:calc(100% - 24px);width:210mm;margin:15px auto 0;background:#fff;border:1px solid #d4dfeb;box-shadow:0 3px 10px #16365f09;border-radius:13px;padding:11px 13px;color:#153859}
+.ck-tools [hidden]{display:none!important}
+.ck-tools-main,.ck-id,.ck-tools button,#ckPrior{display:flex;align-items:center;gap:9px}
+.ck-tools button,.ck-id,#ckPrior{font:inherit;font-size:13px;font-weight:700;letter-spacing:-.025em;white-space:nowrap}
+.ck-tools button{padding:0 14px;height:38px;cursor:pointer;color:#204867;border-radius:8px;border:1px solid #d1e1ef;background:#f4f9fd;justify-content:center}
+.ck-tools button:hover{background:#e4f1fb}
+.ck-tools .wc-icon{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#ckCaptureBtn{background:linear-gradient(115deg,#123a60,#19537e);border-color:#144675;color:white}
+#ckCaptureBtn:hover{background:#103252}
+#ckCaptureBtn .wc-icon{color:#8de6db}
+#ckCaptureBtn kbd{font:inherit;font-size:10px;color:#eefaff;letter-spacing:.03em;line-height:18px;border:1px solid #ffffff46;padding:0 5px;border-radius:4px}
+.ck-id{flex:1;min-width:0;margin:0 12px}
+#ckChartNo,#ckDraftSearch{border:1px solid #d6e1eb;outline:none;width:100%;min-width:0;font:inherit;font-size:13px;color:#143d60;padding:0 10px;border-radius:7px;background:#fafcfe;letter-spacing:0;line-height:normal;height:36px}
+#ckChartNo::placeholder,#ckDraftSearch::placeholder{font-weight:400;font-size:12px;color:#798fa5}
+#ckChartNo:focus,#ckDraftSearch:focus{background:white;border-color:#4180b2;box-shadow:0 0 0 3px #1c72b317}
+#ckIdHint,#ckHistoryBtn span{font-size:11px;font-weight:500;color:#60788e}
+#ckPrior{border-top:1px solid #e5edf3;margin-top:10px;padding-top:10px;color:#11685e;justify-content:space-between}
+#ckDetach{font-size:11px;height:27px;padding:0 9px}
+#tmpPanel{width:min(540px,calc(100vw - 18px));max-height:min(590px,calc(100dvh - 142px))}
+#tmpPanel .arc-row{gap:5px;flex-wrap:wrap}
+#tmpPanel .arc-row .m{min-width:190px}
+#tmpPanel .arc-row .s,#tmpPanel .arc-row .n{white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+#tmpPanel .arc-row .s{font-size:11px}
+#tmpPanel [data-act=followup]{background:#e8f6f4;border-color:#bddedb;color:#126959}
+#tmpPanel [data-act=followup]:hover{background:#cdeee8}
+#tmpPanel #ckDraftSearch{margin:0 0 9px}
+#tmpPanel .ck-find-note{color:#567288;font-size:11px;line-height:1.45;margin:0 0 10px;white-space:normal}
+@media screen{.ck-tools+#doc{margin-top:13px}}
+@media screen and (max-width:735px){
+ .ck-tools-main{display:grid;grid-template-columns:1fr auto;gap:8px}
+ .ck-id{grid-row:2;grid-column:1/-1;margin:0 3px}
+ .ck-tools{padding:9px;margin-top:10px}
+ .ck-tools button{padding:0 10px;height:36px;gap:6px}
+ #ckHistoryBtn span{display:none}
+ #ckChartNo,#ckDraftSearch{font-size:16px}
+}
+@media screen and (max-width:520px){#tmpPanel .arc-row .m{min-width:100%}#tmpPanel .arc-row button{flex:auto;min-height:31px}}
+@media screen and (max-width:366px){#ckCaptureBtn kbd{display:none}}
+#tmpPanel .tmp-note,#tmpPanel .arc-cur .n{min-width:0;white-space:normal;overflow-wrap:anywhere}
+#tmpPanel .tmp-io button{min-height:28px}
+/* 플러스벳 환자 정보 확인창 */
+#ckCapture{--ck-edge:#d3dfed;--ck-deep:#113763;--ck-soft:#557087;box-sizing:border-box;position:fixed;inset:0;padding:0;margin:auto;width:min(742px,95vw);max-width:none;max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;border:0;border-radius:19px;background:white;color:#183655;font-family:inherit;font-size:14px;text-align:left;line-height:1.5;letter-spacing:-.02em;box-shadow:0 24px 100px #061e4166}
+#ckCapture::backdrop{background:#071d39a3;backdrop-filter:blur(3px)}
+#ckCapture:not([open]),#ckCapture [hidden]{display:none!important}
+#ckCapture header{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;padding:17px 24px;background:linear-gradient(106deg,#0b2544,#153d6b 68%,#18527b);color:#fff}
+#ckCapture header small{display:block;color:#88dcd7;font:700 10px/1.5 Arial,sans-serif;letter-spacing:.2em}
+#ckCapture h2{margin:2px 0 0;font:inherit;font-size:20px;font-weight:750;line-height:1.35;letter-spacing:-.045em}
+#ckCapture .capture-main{padding:22px 24px 17px}
+#ckCapture .capture-drop{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:18px;border:1.5px dashed #b0c8de;border-radius:13px;background:#f5f9fd}
+#ckCapture .capture-drop.is-over{background:#ddf6f3;border-color:#0e766e}
+#ckCapture .capture-icon{color:#236e94;flex:none}
+#ckCapture .capture-desc{flex:1 1 260px}
+#ckCapture .capture-desc small{display:block;margin-top:6px;color:var(--ck-soft);font-size:12px;word-break:keep-all}
+#ckCapture kbd{display:inline-block;margin-left:3px;padding:2px 6px;font:600 12px/1.35 Arial,sans-serif;color:var(--ck-deep);border-radius:5px;background:#fff;border:1px solid var(--ck-edge);box-shadow:0 1px 0 #bdd1e4}
+#ckCapture .capture-actions,#ckCapture .capture-options{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+#ckCapture button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0 12px;min-height:36px;border:1px solid #c9d8e8;background:white;color:var(--ck-deep);border-radius:9px;font:inherit;font-size:13px;font-weight:700;letter-spacing:-.025em;white-space:nowrap}
+#ckCapture button:hover,#ckCapture button[aria-expanded=true]{color:#125486;background:#e9f2fa;border-color:#9dbad5}
+#ckCapture button.ckcap-primary{background:var(--ck-deep);color:#fff;border-color:transparent;min-height:40px;padding-inline:20px}
+#ckCapture button.ckcap-primary:hover{background:#1b5385}
+#ckCapture #captureClose{min-width:36px;padding:0;border-color:#ffffff38;color:white;background:#ffffff10}
+#ckCapture #captureClose:hover{background:#ffffff25}
+#ckCapture .capture-status{padding:10px 14px;margin-top:14px;border-radius:9px;font-size:13px;font-weight:650;background:#eff6ff;color:#194c86;word-break:keep-all}
+#ckCapture [data-tone="ok"]{background:#e9f7f4;color:#0c645b}
+#ckCapture [data-tone="warn"]{background:#fff5e3;color:#854206}
+#ckCapture .capture-options button{margin-top:8px;font-size:12px;min-height:31px}
+#ckCapture .capture-original{overflow:auto;margin-top:12px;background:#f4f7fb;border:1px solid var(--ck-edge);border-radius:10px;max-height:180px}
+#ckCapture .capture-original img{display:block;max-width:100%;max-height:165px;margin:auto;cursor:zoom-in}
+#ckCapture .capture-original img.full{max-width:none;max-height:none;cursor:zoom-out}
+#ckCapture .capture-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px;margin-top:16px}
+#ckCapture .ckcap-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+#ckCapture label{font-size:12px;font-weight:700;color:#44607c}
+#ckCapture input,#ckCapture select,#ckCapture textarea{box-sizing:border-box;font:inherit;font-size:14px;font-weight:550;letter-spacing:-.01em;min-height:39px;min-width:0;width:100%;padding:6px 10px;color:#103861;background:#fcfdff;border:1px solid #c8d7e7;border-radius:8px;box-shadow:none}
+#ckCapture :is(button,input,textarea,select):focus-visible{outline:3px solid #3c94d14d;outline-offset:1px;border-color:#3389c3}
+#ckCapture .capture-text{margin-top:14px}
+#ckCapture textarea{resize:vertical;min-height:96px}
+#ckCapture .capture-text .capture-actions{margin-top:14px}
+#ckCapture .capture-note,#ckCapture footer{margin:14px 0;color:var(--ck-soft);font-size:12px;line-height:1.6;word-break:keep-all}
+#ckCapture footer{margin-bottom:0;text-align:center;font-size:11.5px}
+@media(max-width:660px){
+  #ckCapture header{padding:13px 16px}
+  #ckCapture .capture-main{padding:14px}
+  #ckCapture .capture-drop{padding:13px;gap:9px}
+  #ckCapture .capture-icon{display:none}
+  #ckCapture .capture-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #ckCapture .capture-drop .capture-actions{width:100%}
+  #ckCapture .capture-drop button{flex:1}
+  #ckCapture .capture-review .capture-actions{position:sticky;bottom:0;padding:10px 0;background:white}
+  #ckCapture input,#ckCapture select{padding-inline:7px}
+}
+@media print{#ckCapture,#ckCapture::backdrop{display:none!important}}
+/* 이전 검진 비교 */
+#ckCompare{min-width:0;color:#193c60;font-size:12px}
+#ckCompare[hidden],#comparePages:empty{display:none!important}
+.ckd-summary,.ckd-alert{padding:10px 0;font-weight:700;line-height:1.6}
+.ckd-alert{color:#915522}
+.ckd-wrap{overflow:auto;max-height:246px;border:1px solid #d6e1ec;border-radius:10px}
+.ckd-table{width:100%;min-width:532px;border-spacing:0;table-layout:fixed;color:#354c65;background:#fff;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.2;letter-spacing:-.02em}
+.ckd-table th,.ckd-table td{text-align:right;white-space:nowrap;padding:7px 9px;border:0}
+.ckd-table thead th{position:sticky;top:0;background:#14395e;color:#fff;font-size:11px}
+.ckd-table th:first-child{width:33%;text-align:left}
+.ckd-table th:nth-child(2){width:13%}
+.ckd-table thead small{display:block;font-size:10px;font-weight:500;color:#cfdeef;margin-top:3px}
+.ckd-table tbody small{margin-left:6px;font-size:10px;color:#637c97;font-weight:600}
+.ckd-table tbody tr+tr>*{border-top:1px solid #e5edf5}
+.ckd-table tbody tr:nth-child(even){background:#f8fafc}
+.ckd-table td:nth-child(2){color:#62768b;font-size:.92em}
+.ckd-table td:nth-child(4){font-weight:750;color:#15426d;background:#edf5fc}
+.ckd-table td:last-child{font-weight:750;color:#136965}
+.ckd-note{font-size:11px;line-height:1.65;color:#5c7089;margin:9px 0;word-break:keep-all}
+.page.ckd-page{display:flex;flex-direction:column;padding-bottom:19.2mm}
+.ckd-page>.band{flex:0 0 18mm;height:18mm}
+.ckd-head{margin:1mm 0 5mm;color:#13395f;position:relative;border-left:1mm solid #318b91;padding-left:3.5mm}
+.ckd-head span{color:#457386;font-size:7pt;letter-spacing:.2em;font-weight:700}
+.ckd-head h2{font-size:15pt;line-height:1.3;letter-spacing:-.04em;margin:1mm 0 0}
+.ckd-head div{position:absolute;right:0;bottom:1mm;font-size:9pt;font-weight:600;white-space:pre;color:#486886}
+.ckd-page .ckd-wrap{max-height:none;overflow:hidden;border-radius:2.6mm}
+.ckd-page .ckd-table{min-width:0;font-size:9pt}
+.ckd-page .ckd-table th,.ckd-page .ckd-table td{padding:0 3mm;height:10mm}
+.ckd-page .ckd-table thead th{height:13mm;position:static}
+.ckd-page .ckd-table th:first-child{width:36%}
+.ckd-table tbody td.ckd-long{font-size:9px;letter-spacing:-.04em;padding:0 4px}
+.ckd-page .ckd-note{margin:4mm 0 0;padding:3mm 4mm;background:#f1f6fa;border-radius:2mm;font-size:8pt}
+@media print{#ckCompare{display:none!important}}
+</style>
 </head>
 <body>
 
@@ -1587,11 +1712,13 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
     <button class="tb-btn" id="btnLabOcr" title="혈액·생화학 검사 결과지(장비 화면·인쇄지 사진·결과지 PDF)에서 수치를 읽어 정상 범위와 대조합니다 (사진·PDF는 PC 안에서만 처리)"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H5v17h14V4h-4m-6-2h6v5H9zM7.5 14H10l1.5-3 2 6 1.5-3h1.5"/></svg>검사지<span class="tb-sub">사진·PDF</span></button>
     <button class="tb-btn" id="btnAddPhoto" title="사진(또는 PDF)을 골라 지금 블록에 넣습니다"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-5 3 3 5-6 4 4"/></svg>사진 추가</button>
     <div class="tb-group tb-drafts">
-      <button class="tb-btn" id="btnTempSave" aria-label="임시저장" title="지금 작성 중인 검진서를 환자 이름으로 임시저장합니다 (사진 포함 · 이 브라우저에만 저장)"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h12l5 5v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM7 3v6h9V3M7 21v-8h10v8"/></svg><span>임시저장</span></button>
+      <button class="tb-btn" id="btnTempSave" aria-label="임시저장" title="차트번호와 환자명, 검진일로 저장합니다. 클라우드 연결 시 다른 PC에서도 열 수 있습니다."><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h12l5 5v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM7 3v6h9V3M7 21v-8h10v8"/></svg><span>임시저장</span></button>
       <button class="tb-btn" id="btnTempList" aria-controls="tmpPanel" aria-expanded="false" title="임시저장한 검진서 목록 — 여러 환자를 동시에 보관하고 골라 불러옵니다"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 17V6a2 2 0 0 1 2-2h5l3 3h7a2 2 0 0 1 2 2v2M2 18l2-7h18l-2 8a1.5 1.5 0 0 1-1.5 1H4a2 2 0 0 1-2-2Z"/></svg>저장 목록<b id="tempCount">0</b></button>
       <div class="arc-panel" id="tmpPanel">
         <div class="arc-head"><b>임시저장 목록</b><button type="button" class="arc-cloud" id="tmpCloud" title="Supabase 클라우드에 연결하면 다른 PC·폰에서도 같은 임시저장 목록을 엽니다">☁️ 클라우드 연결</button><button type="button" class="arc-x" id="tmpClose" title="닫기">✕</button></div>
         <div class="arc-cur" id="tmpCur"></div>
+        <input type="search" id="ckDraftSearch" placeholder="차트번호 또는 환자명 검색" aria-label="차트번호 또는 환자명 검색" autocomplete="off">
+        <div class="ck-find-note">재검진은 이전 수치만 비교합니다. 차트번호 없는 기록은 불러온 뒤 번호를 입력하고 임시저장해 주세요.</div>
         <div class="arc-list" id="tmpList"></div>
         <div class="tmp-io">
           <button type="button" id="tmpExport">⤓ 이 기기 파일로 내보내기(.json)</button>
@@ -1659,16 +1786,18 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   <span class="appx-how" id="appendixHow">자동 · 품종·검사지 연동</span>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText" role="status">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19a5 5 0 0 1-1-9.9A7 7 0 0 1 19.5 11a4 4 0 0 1-1 8H7Z"/><path class="cloud-check" d="m9.5 13 2 2 4-4"/></svg><span id="cloudBarText">클라우드 미연결</span></button>
-    <button type="button" class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261226-1</button></div>
+    <button type="button" class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261226-2</button></div>
   <details class="tb-help" id="checkupHelp">
     <summary title="작성 방법"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 1 1 4.2 2.6c-1.2.7-1.5 1.2-1.5 2M12 17h.01"/></svg><span>사용법</span></summary>
     <div class="tb-tips">
       <strong>검진서 작성 방법</strong>
       <dl>
+        <dt>캡처</dt><dd>플러스벳에서 한 환자의 정보를 캡처하고 <kbd>Ctrl + V</kbd>로 붙여 넣으세요. 차트번호와 체중을 확인한 뒤 적용하세요.</dd>
         <dt>입력</dt><dd>칸을 눌러 입력하고 정상·주의·이상 중 하나를 선택하세요. 기본값은 정상입니다.</dd>
         <dt>사진</dt><dd>사진이나 PDF를 원하는 칸으로 끌어 놓거나 <kbd>Ctrl + V</kbd>로 붙여 넣으세요.</dd>
-        <dt>저장</dt><dd>임시저장한 검진서는 저장 목록에서 엽니다. 이전 작업은 도구의 보관함에서 확인하세요.</dd>
-        <dt>파일</dt><dd>다른 PC로 옮길 때는 도구에서 JSON 파일로 저장한 뒤 불러오세요.</dd>
+        <dt>저장</dt><dd>같은 차트번호·환자명·검진일로 임시저장하면 해당 기록을 갱신합니다. 번호가 없으면 새로 작성할 때마다 별도로 저장합니다.</dd>
+        <dt>재검진</dt><dd>저장 목록에서 이전 검진의 재검진 버튼을 누르세요. 이번 검진과 공통으로 기록한 체중과 혈액검사 수치를 비교합니다.</dd>
+        <dt>공유</dt><dd>다른 PC에서 같은 계정으로 클라우드에 연결하면 임시저장 목록을 열 수 있습니다. 도구에서 JSON 파일로 옮길 수도 있습니다.</dd>
         <dt>인쇄</dt><dd>용지는 A4, 여백은 없음으로 설정하고 배경 그래픽을 켜세요.</dd>
       </dl>
     </div>
@@ -1864,6 +1993,24 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 </div>
 
 
+<section class="screen-only ck-tools" aria-label="환자 정보와 재검진">
+  <div class="ck-tools-main">
+    <button type="button" id="ckCaptureBtn" aria-haspopup="dialog" title="플러스벳에서 환자 정보가 보이는 부분을 캡처해 붙여넣으세요">
+      <svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="10" r="2.7"/><path d="M7.5 17c1-4 8-4 9 0"/></svg>
+      플러스벳 캡처 <kbd>Ctrl+V</kbd>
+    </button>
+    <label class="ck-id" for="ckChartNo">차트번호
+      <input type="text" id="ckChartNo" data-k="pt_chart" placeholder="직접 입력 또는 캡처" spellcheck="false" autocomplete="off" aria-describedby="ckIdHint">
+      <span id="ckIdHint">인쇄 제외</span>
+    </label>
+    <button type="button" id="ckHistoryBtn" aria-controls="tmpPanel" title="임시저장에서 이전 검진을 찾아 비교합니다">
+      <svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 9a9 9 0 1 1 .3 7M3 4v6h6m3-3v5l3 2"/></svg>
+      재검진 <span>이전 기록</span>
+    </button>
+  </div>
+  <div id="ckPrior" hidden><strong id="ckPriorLabel"></strong><button type="button" id="ckDetach">비교 해제</button></div>
+  <div id="ckCompare" hidden></div>
+</section>
 <div id="doc">
   <!-- ================= PAGE 1 ================= -->
   <section class="page page1">
@@ -2066,6 +2213,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </section>
 
   <div id="flowPages"></div>
+  <div id="comparePages"></div>
   <div id="photoPages"></div>
   <div id="appendixPages"></div>
 </div>
@@ -3113,12 +3261,42 @@ function currentName(){ var el = $('[data-k="pt_name"]'); return el ? String(el.
 function currentDateRaw(){ var el = $('[data-k="pt_date"]'); return el ? String(el.value || '').trim() : ''; }
 /* 입력칸의 어떤 날짜 표기(2026. 12. 12. / 2026-12-12 / 2026년 12월 12일)든 2026-12-12 로 */
 function dateKey(raw){
+  if(ckCompareDate(raw))return ckCompareDate(raw);
   var m = String(raw == null ? '' : raw).match(/(\d{4})\D{0,3}(\d{1,2})\D{0,3}(\d{1,2})/);
   if(m) return m[1] + '-' + ('0' + m[2]).slice(-2) + '-' + ('0' + m[3]).slice(-2);
   var d = new Date(), p = function(n){ return (n < 10 ? '0' : '') + n; };
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
 }
-function identityOf(o){ return String((o && o.name) || '').trim() + '|' + String((o && o.dateKey) || ''); }
+/* 차트번호는 문자열로 유지한다. 번호 없는 문서는 명시적으로 불러온 초안만 갱신한다. */
+var ckPrevious = null, ckBirth = '', ckSpecies = '', ckDraftKey = ckNewKey();
+function ckNewKey(){
+  var a = crypto.getRandomValues(new Uint32Array(4));
+  return Array.from(a, function(n){return n.toString(16).padStart(8,'0');}).join('');
+}
+function ckChart(){return $('#ckChartNo').value.trim();}
+function ckNumber(row){
+  var p = row.payload || row, f = p.fields || {};
+  return String(f.pt_chart != null ? f.pt_chart : p.chartNo || '').trim();
+}
+function identityOf(row){
+  var p = row.payload || row, f = p.fields || {};
+  var name = String(f.pt_name != null ? f.pt_name : p.name || '').trim();
+  var chart = ckNumber(row), day = ckCompareDate(f.pt_date) || p.dateKey || row.dateKey;
+  if(chart && name && ckCompareDate(f.pt_date)) return JSON.stringify(['chart',chart,name,day]);
+  if(p.draftKey) return JSON.stringify(['draft',p.draftKey,chart,name,day]);
+  return JSON.stringify(['legacy',row.cloudId || row.id || p.savedAt,name,day]);
+}
+function ckLinked(){
+  return ckPrevious && ckPrevious.name === currentName() && ckPrevious.chartNo === ckChart() &&
+         ckPrevious.dateKey && ckPrevious.dateKey < ckCompareDate(currentDateRaw()) ? ckPrevious : null;
+}
+function ckToday(){return new Date(Date.now()+32400000).toISOString().slice(0,10);}
+function ckAge(birth, date){
+  if(!birth || !date || date < birth) return '';
+  var b=birth.split('-').map(Number), d=date.split('-').map(Number);
+  var months=(d[0]-b[0])*12+d[1]-b[1]-(d[2]<b[2]?1:0);
+  return (months>=12?Math.floor(months/12)+'세 ':'')+months%12+'개월';
+}
 
 /* 화면 상태 전체를 하나의 객체로 — 자동저장·파일 저장·보관함이 모두 이 모양을 쓴다.
    사진·블록은 그 시점의 복사본으로 떠 둔다(나중에 화면이 바뀌어도 저장본은 그대로). */
@@ -3127,6 +3305,7 @@ function buildPayload(){
   var raw = String(f.pt_date || '').trim();
   return { v:2, app:'wecare-checkup-editor', savedAt:new Date().toISOString(),
            name:String(f.pt_name || '').trim(), dateRaw:raw, dateKey:dateKey(raw),
+           draftKey:ckDraftKey, previous:ckLinked(), patientBirth:ckBirth, patientSpecies:ckSpecies,
            fields:f, photoVisible:state.photoVisible, appendixMode:appendixMode(), labs:(state.labs || []).slice(),
            labsDesc:state.labsDesc !== false, labNotes:(state.labNotes == null ? null : String(state.labNotes)),
            labNotesAuto:(state.labNotesAuto == null ? null : String(state.labNotesAuto)),
@@ -3161,7 +3340,7 @@ function payloadWork(p){
 
 /* ---------------- export / autosave ---------------- */
 var saveTimer = null;
-var lastPayload = null;          // 마지막으로 저장한 상태 — 환자(이름·검진일)가 바뀌었는지 판단
+var lastPayload = null;          // 마지막으로 저장한 상태 — 환자(차트번호·이름·검진일)가 바뀌었는지 판단
 function scheduleSave(){ clearTimeout(saveTimer); saveTimer = setTimeout(save, 250); }
 
 function save(){
@@ -3170,7 +3349,7 @@ function save(){
   state.fields = collectFields();
   var payload = buildPayload();
   var prev = lastPayload;
-  // 같은 환자(이름·검진일)를 이어서 쓰고 있으면 '처음 본 시각'을 유지한다
+  // 같은 환자(차트번호·이름·검진일)를 이어서 쓰고 있으면 '처음 본 시각'을 유지한다
   payload.firstSeen = (prev && identityOf(prev) === identityOf(payload) && prev.firstSeen) ? prev.firstSeen : Date.now();
   lastPayload = payload;
   var ok = writeAuto(payload);
@@ -3186,10 +3365,7 @@ function writeAuto(payload){
   }catch(err){
     // 대부분 사진 용량 초과 — 사진을 뺀 텍스트만 저장하고 알려준다
     try{
-      var slim = { v:payload.v, app:payload.app, savedAt:payload.savedAt, name:payload.name, dateRaw:payload.dateRaw,
-                   dateKey:payload.dateKey, fields:payload.fields, labs:payload.labs || [], photos:[],
-                   photoVisible:payload.photoVisible, appendixMode:payload.appendixMode, firstSeen:payload.firstSeen, d:1, photosSkipped:true,
-                   pd:(payload.pd || []).map(function(b){ return { id:b.id, desc:b.desc, photos:[] }; }) };
+      var slim = cloudSlimPayload(payload);
       localStorage.setItem(KEY, JSON.stringify(slim));
       status('사진은 용량 초과로 임시저장 안 됨 · 파일 저장으로 보관', true);
       return true;
@@ -3262,6 +3438,11 @@ function stripLegacyCheckPoints(html){
 function applyPayload(d){
   if(!d || typeof d !== 'object' || Array.isArray(d)) return false;
   if(!d.fields && !d.photos && !d.pd) return false;
+  ckDraftKey = typeof d.draftKey==='string' && /^[0-9a-f]{32}$/.test(d.draftKey) ? d.draftKey : ckNewKey();
+  ckPrevious = ckSnapshot(d.previous);
+  ckBirth = ckCompareDate(d.patientBirth);
+  ckSpecies = /^(dog|cat)$/.test(d.patientSpecies||'') ? d.patientSpecies : '';
+  ckClearFields();
   var f = d.fields || {}, cp = stripLegacyCheckPoints(f.check_points);
   if(cp.changed){
     var copy = {}, k;
@@ -3301,6 +3482,8 @@ function applyPayload(d){
                return { id: ph.id || uid(), src: ph.src }; }) };
   });
   syncPhotoBtn(); syncPid(); renderPd(); syncMetricBlank(); snipResetState();
+  if(ckSpecies)labSpeciesSel.value=ckSpecies;
+  ckPrevious = ckLinked();
   renderAppendix();
   return true;
 }
@@ -3320,7 +3503,7 @@ function retainAuto(){
   }
   tempAll().then(function(list){
     function same(a,b){
-      return ['fields','photos','pd','labs','labNotes','labNotesOn','labsDesc','photoVisible','appendixMode','examLocked'].every(function(k){
+      return ['fields','previous','patientBirth','patientSpecies','photos','pd','labs','labNotes','labNotesOn','labsDesc','photoVisible','appendixMode','examLocked'].every(function(k){
         return JSON.stringify(a[k])===JSON.stringify(b[k]);
       });
     }
@@ -3468,7 +3651,7 @@ function parkCurrent(){
    이름을 타이핑하는 중간 상태(초 → 초코)나 방금 바뀐 이름은 담지 않는다. */
 function shouldPark(prev, cur){
   if(identityOf(prev) === identityOf(cur)) return false;
-  if(prev.dateKey && cur.dateKey && prev.dateKey === cur.dateKey && prev.name && cur.name &&
+  if(ckNumber(prev)===ckNumber(cur) && prev.dateKey && cur.dateKey && prev.dateKey === cur.dateKey && prev.name && cur.name &&
      (cur.name.indexOf(prev.name) === 0 || prev.name.indexOf(cur.name) === 0)) return false;
   if(prev.firstSeen && (Date.now() - prev.firstSeen) < 1200) return false;
   return true;
@@ -3480,11 +3663,11 @@ function schedulePark(prev){
 }
 function flushParks(){
   var q = parkQueue; parkQueue = [];
-  var cur = { name: currentName(), dateKey: dateKey(currentDateRaw()) };
+  var cur = buildPayload();
   q.forEach(function(p){
     if(!payloadWork(p)) return;
     if(identityOf(p) === identityOf(cur)) return;
-    if(p.dateKey === cur.dateKey && p.name && cur.name &&
+    if(ckNumber(p)===ckNumber(cur) && p.dateKey === cur.dateKey && p.name && cur.name &&
        (cur.name.indexOf(p.name) === 0 || p.name.indexOf(cur.name) === 0)) return;
     archiveUpsert(p);
   });
@@ -3499,6 +3682,7 @@ function renderArchive(){
   var n = doc.createElement('div'); n.className = 'n';
   n.textContent = (currentName() || '이름 없음') + ' · 검진일 ' + dateKey(currentDateRaw()) +
                   ' · 사진 ' + state.photos.length + '장 · 블록 ' + state.pd.length + '개';
+  if(ckChart())n.textContent += ' · #' + ckChart();
   var btn = doc.createElement('button');
   btn.type = 'button'; btn.setAttribute('data-act', 'park');
   var has = hasWork();
@@ -3520,6 +3704,7 @@ function renderArchive(){
     row.className = 'arc-row'; row.setAttribute('data-arc', rec.id);
     var m = doc.createElement('div'); m.className = 'm';
     var nn = doc.createElement('div'); nn.className = 'n'; nn.textContent = rec.name || '이름 없음';
+    if(ckNumber(rec))nn.textContent += ' · #' + ckNumber(rec);
     var ss = doc.createElement('div'); ss.className = 's';
     var ph = (rec.payload.photos || []).length;
     ss.textContent = '검진일 ' + (rec.dateKey || '-') + ' · 사진 ' + ph + '장 · ' + fmtAt(rec.at);
@@ -3852,7 +4037,7 @@ function layoutPhotos(){
   syncPid(); numberPages(); restoreFocus(f);
 }
 
-function layoutAll(){ renderLabDoc(); layoutFlow(); layoutPhotos(); renderAppendix(); }
+function layoutAll(){ renderLabDoc(); layoutFlow(); layoutPhotos(); renderAppendix(); ckRefresh(); }
 
 /* 사진 칸 높이만 바뀌었을 때: 카드를 다시 만들지 않고 줄만 다시 나눈다(입력 포커스 유지) */
 function reflowPhotos(){
@@ -4884,6 +5069,8 @@ doc.addEventListener('input', function(e){
     scheduleSave();
     var fk = el.getAttribute('data-k');
     if(fk.indexOf('pt_') === 0) syncPid();
+    if(fk === 'pt_name' || fk === 'pt_chart'){ckBirth='';ckSpecies='';}
+    if(fk === 'wt' || fk === 'pt_date' || fk === 'pt_name' || fk === 'pt_chart')ckRefresh();
     if(fk === 'pt_breed') scheduleAppendix();
     if(fk === 'bcs'){ syncBcsPrint(); highlightAppendixBcs(); }
     if(fk === 'memo') scheduleBcsHighlight();
@@ -4975,11 +5162,7 @@ doc.addEventListener('click', function(e){
   moreOpen(false);
 });
 window.addEventListener('resize', function(){ if(moreIsOpen()) morePlace(); });
-$('#btnReset').addEventListener('click', function(){
-  if(!confirm('작성 중인 내용을 보관함에 담고 새로 시작할까요?\n(보관함에서 다시 불러올 수 있습니다)')) return;
-  parkCurrent();
-  lastPayload = null; parkQueue = []; clearTimeout(parkTimer);
-  try{ localStorage.removeItem(KEY); }catch(e){}
+function ckClearFields(){
   $$('[data-k]').forEach(function(el){
     if(el.type === 'checkbox') el.checked = false;
     else if(el.isContentEditable) el.innerHTML = '';
@@ -4989,6 +5172,12 @@ $('#btnReset').addEventListener('click', function(){
   applyChipDefaults(false);
   applyFieldDefaults();
   applyCkDefaults();
+}
+function ckReset(){
+  ckDraftKey=ckNewKey(); ckPrevious=null; ckBirth=''; ckSpecies='';
+  lastPayload = null; parkQueue = []; clearTimeout(parkTimer);
+  try{ localStorage.removeItem(KEY); }catch(e){}
+  ckClearFields();
   syncMetricBlank();
   state.photos = [];
   state.photoVisible = true;
@@ -5004,6 +5193,11 @@ $('#btnReset').addEventListener('click', function(){
   snipResetState();
   syncPhotoBtn();
   $('[data-k="issue_y"]').value = String(new Date().getFullYear());
+}
+$('#btnReset').addEventListener('click', function(){
+  if(!confirm('작성 중인 내용을 보관함에 담고 새로 시작할까요?\n(보관함에서 다시 불러올 수 있습니다)')) return;
+  parkCurrent();
+  ckReset();
   layoutAll(); save();
   status('새로 시작합니다 · ' + nowLabel(), false);
   toast('초기화했습니다');
@@ -5096,6 +5290,7 @@ function sampleXray(){
 }
 
 function hasWork(){
+  if(state.labs.length) return true;
   if(state.photos.length) return true;
   if(state.pd.length) return true;
   var els = $$('[data-k]');
@@ -5126,6 +5321,7 @@ $('#btnExample').addEventListener('click', function(){
   parkCurrent();
   lastPayload = null; parkQueue = []; clearTimeout(parkTimer);
 
+  ckReset();
   setField('pt_name','몽치'); setField('pt_breed','말티즈'); setField('pt_sex','중성화 수컷');
   setField('pt_age','8년 3개월'); setField('pt_date','2026. 12. 12.');
   setField('wt','5.4'); setField('temp','38.7'); setField('hr','96'); setField('rr','22');
@@ -7346,8 +7542,8 @@ function tempLabel(rec){
   var name = String((rec && rec.name) || '').trim();
   var age = String((rec && rec.age) || '').trim();
   var at = tempAtLabel(rec && rec.at);
-  if(!name) return '미입력 환자 · 임시저장 (' + at + ')';
-  return name + (age ? ' · ' + age : '') + ' (' + at + ')';
+  var tag = ckNumber(rec) ? ' · #' + ckNumber(rec) : ' · 번호 없음';
+  return (name || '미입력 환자') + (age ? ' · ' + age : '') + tag + ' (' + at + ')';
 }
 function idbOpen(){
   if(tempDBSettled) return Promise.resolve(tempDB);
@@ -7393,7 +7589,7 @@ function tempLSWrite(list){
       for(var k in r.payload){ if(Object.prototype.hasOwnProperty.call(r.payload, k)) p[k] = r.payload[k]; }
       p.photos = []; p.photosSkipped = true;
       p.pd = (p.pd || []).map(function(b){ return { id:b.id, desc:b.desc, photos:[] }; });
-      return { id:r.id, name:r.name, age:r.age, dateKey:r.dateKey, at:r.at, payload:p };
+      return Object.assign({},r,{payload:p});
     });
     try{ localStorage.setItem(TEMP_LS, JSON.stringify(slim)); return true; }catch(e2){ return false; }
   }
@@ -7432,7 +7628,7 @@ function tempDel(id){
 function tempRefreshCount(){
   var el = $('#tempCount');
   if(!el) return;
-  tempAll().then(function(list){ el.textContent = String((list || []).length); });
+  tempAll().then(function(list){ el.textContent = String(tempMerged(list).length); });
 }
 
 function tempExport(rec){
@@ -7445,7 +7641,7 @@ function tempExport(rec){
 }
 function tempRemove(rec){
   if(!rec) return;
-  var cloudOn = !rec.auto && cloudReady();
+  var cloudOn = !!rec.cloudId && !rec.auto && cloudReady();
   if(!confirm('임시저장 「' + tempLabel(rec) + '」을 지울까요?\n' + (cloudOn ? '(☁️ 클라우드에 저장된 같은 검진서도 함께 지워집니다 · ' : '(') + '되돌릴 수 없습니다)')) return;
   tempDel(rec.id).then(function(){
     tempRefreshCount();
@@ -7463,6 +7659,8 @@ function tempRemove(rec){
 }
 function tempSave(){
   if(!hasWork()){ toast('임시저장할 내용이 없습니다 — 환자 이름부터 입력해 주세요'); return; }
+  if(ckChart() && currentDateRaw() && !ckCompareDate(currentDateRaw())){toast('검진일을 확인해 주세요.');return;}
+  if(ckChart() && !currentDateRaw()){setField('pt_date',ckToday());examAutoSync();syncPid();layoutAll();save();}
   var p = buildPayload();
   p.firstSeen = Date.now();
   var rec = { id:'t' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
@@ -7516,18 +7714,25 @@ function tempRender(){
   n.textContent = (currentName() || '이름 없음') + (asmField('pt_age') ? ' · ' + asmField('pt_age') : '') +
                   ' · 검진일 ' + dateKey(currentDateRaw()) + ' · 사진 ' + state.photos.length + '장';
   cur.appendChild(l); cur.appendChild(n);
+  if(ckChart())n.textContent += ' · #' + ckChart();
+  var seq=++ckRenderSeq;
   var box = $('#tmpList');
   box.textContent = '';
   tempAll().then(function(list){
+    if(seq!==ckRenderSeq)return;
     box.textContent = '';
     var rows = tempMerged(list);
     var el = $('#tempCount');
     if(el) el.textContent = String(rows.length);
+    var query=$('#ckDraftSearch').value.trim().toLowerCase();
+    if(query)rows=rows.filter(function(it){
+      var chart=ckNumber(it.rec).toLowerCase();
+      return ckExact ? ckNumber(it.rec)===$('#ckDraftSearch').value : chart.includes(query) || String(it.rec.name||'').toLowerCase().includes(query);
+    });
     if(!rows.length){
       var e = doc.createElement('div');
       e.className = 'arc-empty';
-      e.textContent = '아직 임시저장한 검진서가 없습니다. 환자 정보를 입력한 뒤 위의 💾 임시저장을 누르면 이름·나이·저장시각으로 목록에 남습니다' +
-        (cloudReady() ? ' (☁️ 클라우드에 연결되어 있으면 다른 기기에서 저장한 것도 함께 뜹니다)' : '');
+      e.textContent = query ? '일치하는 기록이 없습니다. 검색어를 지우면 전체 목록이 열립니다.' : '아직 임시저장한 검진서가 없습니다.';
       box.appendChild(e);
       return;
     }
@@ -7544,14 +7749,19 @@ function tempRender(){
       nn.appendChild(doc.createTextNode((rec.auto?'[이 기기 자동저장] ':'')+tempLabel(rec)));
       var ss = doc.createElement('div'); ss.className = 's';
       var ph = ((rec.payload && rec.payload.photos) || []).length;
-      ss.textContent = '검진일 ' + (rec.dateKey || '-') + ' · 사진 ' + ph + '장' +
+      ss.textContent = '검진일 ' + (ckCompareDate((rec.payload.fields || {}).pt_date) || '미입력') + ' · 사진 ' + ph + '장' +
         ((rec.payload && rec.payload.photosSkipped) ? ' (사진 미포함)' : '') +
         (it.cloud ? (it.newer ? ' · ☁️ 다른 기기에서 최근 저장' : ' · ☁️ 클라우드') : '');
       m.appendChild(nn); m.appendChild(ss);
       var b1 = doc.createElement('button'); b1.type = 'button'; b1.setAttribute('data-act', 'load'); b1.textContent = '불러오기';
       var b3 = doc.createElement('button'); b3.type = 'button'; b3.setAttribute('data-act', 'export'); b3.title = '이 항목을 .json 파일로 내보내기 (다른 기기로 옮길 때)'; b3.textContent = '⤓ 파일';
       var b2 = doc.createElement('button'); b2.type = 'button'; b2.className = 'del'; b2.setAttribute('data-act', 'delete'); b2.textContent = '삭제';
-      row.appendChild(m); row.appendChild(b1); row.appendChild(b3); row.appendChild(b2);
+      row.appendChild(m); row.appendChild(b1);
+      if(ckNumber(rec)){
+        var follow = doc.createElement('button'); follow.type='button'; follow.setAttribute('data-act','followup');
+        follow.textContent='재검진'; follow.title='이전 검사 수치는 비교표에만 사용합니다.'; row.appendChild(follow);
+      }
+      row.appendChild(b3); row.appendChild(b2);
       box.appendChild(row);
     });
   });
@@ -7580,8 +7790,7 @@ function tempLoad(rec){
   var label = tempLabel(rec);
   /* 지금 작업은 잃지 않게 보관함에 먼저 담는다(같은 환자면 그대로 둔다) */
   if(hasWork()){
-    var cur = { name:currentName(), dateKey:dateKey(currentDateRaw()) };
-    if(identityOf(cur) !== identityOf(rec)) parkCurrent();
+    if(identityOf(buildPayload()) !== identityOf(rec)) parkCurrent();
   }
   lastPayload = null; parkQueue = []; clearTimeout(parkTimer);
   applyPayload(rec.payload);
@@ -7596,7 +7805,7 @@ function tempLoad(rec){
   status('임시저장에서 불러옴 · ' + nowLabel(), false);
 }
 $('#btnTempSave').addEventListener('click', tempSave);
-$('#btnTempList').addEventListener('click', function(e){ e.stopPropagation(); tempToggle(); });
+$('#btnTempList').addEventListener('click', function(e){ e.stopPropagation(); $('#ckDraftSearch').value=''; ckExact=false; tempToggle(); });
 $('#tmpClose').addEventListener('click', function(){ tempToggle(false); });
 doc.addEventListener('keydown', function(e){
   if(e.key !== 'Escape' || !tempPanel.classList.contains('open')) return;
@@ -7621,6 +7830,7 @@ if(tempPanel){
       tempMerged(list).forEach(function(it){ if(it.rec.id === id) rec = it.rec; });
       if(!rec) return;
       if(btn.getAttribute('data-act') === 'load') tempLoad(rec);
+      else if(btn.getAttribute('data-act') === 'followup') ckFollowup(rec);
       else if(btn.getAttribute('data-act') === 'export') tempExport(rec);
       else tempRemove(rec);
     });
@@ -7646,7 +7856,7 @@ else tempBootSoon();
    · 행 본문은 memo(JSON) 하나. 작성기 초안은 patients 표의 환자와 연결되지 않으므로
      patient_id 는 비우고, data_url·thumb_url·storage_path 도 비워 EMR 사진함·자료 보관함
      필터(dataUrl||thumbUrl||storagePath)에 걸리지 않게 한다.
-   · 행 id 는 '환자이름|검진일' 해시로 정해, 어느 기기에서 저장해도 같은 행을 덮어쓴다.
+   · 차트번호·이름·검진일이 모두 같아야 같은 기록이다. 미입력 초안은 문서별로 구별한다.
    · 사진은 올릴 때만 긴 변 800px → 640px → 480px → 380px → 320px JPEG 로 단계별로 다시 줄여 담는다(이 기기 원본은
      그대로). 그래도 행 상한(2.5MB)을 넘으면 그때만 사진을 빼고 글만 올린다. EMR 이 이 표를
      오프라인 캐시에 함께 담기 때문에 큰 사진을 그대로 올리면 EMR 캐시·회선 부담이 커진다.
@@ -7802,6 +8012,7 @@ function cloudSync(loud){
   cloudSyncing = true; cloudPaint();
   return cloudList().then(function(rows){
     cloudSyncing = false; cloudPaint();
+    tempRefreshCount();
     if(tempPanel && tempPanel.classList.contains('open')) tempRender();
     if(loud) toast('☁️ 클라우드 ' + rows.length + '건을 받아 왔습니다');
     return rows;
@@ -7834,15 +8045,13 @@ function cloudPaint(){
   }
 }
 
-/* '이름|검진일' 이 같으면 같은 행 — 어느 기기에서 저장해도 덮어쓴다 */
-function cloudHash(str){
-  var s = String(str || ''), h = 2166136261;
-  for(var i = 0; i < s.length; i++){ h ^= s.charCodeAt(i); h = (h * 16777619) >>> 0; }
-  return ('0000000' + h.toString(16)).slice(-8);
-}
-function cloudDraftId(rec){
-  var day = String((rec && rec.dateKey) || '').replace(/[^0-9]/g, '').slice(0, 8);
-  return 'ckdraft_' + (day || '00000000') + '_' + cloudHash(identityOf(rec));
+/* 차트번호와 이름은 클라우드 요청 주소에 노출하지 않는다. */
+async function cloudDraftId(rec){
+  var day = String(rec.dateKey || '').replace(/[^0-9]/g, '').slice(0, 8);
+  var bytes = new TextEncoder().encode(identityOf(rec));
+  var digest = await crypto.subtle.digest('SHA-256',bytes);
+  var key = Array.from(new Uint8Array(digest).slice(0,16),function(b){return b.toString(16).padStart(2,'0');}).join('');
+  return 'ckdraft_' + (day || '00000000') + '_' + key;
 }
 function cloudSlimPayload(p){
   var out = {};
@@ -7931,9 +8140,9 @@ function cloudPushRow(id, doc){
    · 사진은 1차 800px·0.75 → 2차 640px·0.66 → 3차 480px·0.58 → 4차 380px·0.52 → 5차 320px·0.48 로
      단계마다 원본에서 다시 줄여 CLOUD_CAP(2.5MB) 안에 들어오면 그 단계로 올린다 — 사진 40장이어도 빠지지 않게.
    · 5차까지 줄여도 넘거나 서버가 413 을 주면 그때만 사진만 빼고 다시(최후 안전장치) */
-function cloudPush(rec){
+async function cloudPush(rec){
   if(!cloudReady() || !rec || !rec.payload) return Promise.resolve(null);
-  var id = rec.cloudId || cloudDraftId(rec);
+  var id = rec.cloudId || await cloudDraftId(rec);
   var slim = false, used = 0;
   function docFor(payload, dropPhotos){
     return { kind:'checkup-draft', v:1, app:'wecare-checkup-editor',
@@ -7978,11 +8187,10 @@ function cloudPush(rec){
     return { id:id, slim:slim, stage:used };
   });
 }
-/* 같은 환자이름·검진일 행을 클라우드에서 지운다(예전 id 가 남아 있으면 그것도) */
+/* 목록에서 직접 선택한 클라우드 행만 삭제. 번호 없는 과거 기록은 이름으로 추정하지 않는다. */
 function cloudRemoveRow(rec){
-  if(!cloudReady() || !rec) return Promise.resolve(false);
-  var ids = [rec.cloudId || cloudDraftId(rec)], key = identityOf(rec);
-  (cloudRows || []).forEach(function(r){ if(identityOf(r) === key && ids.indexOf(r.id) < 0) ids.push(r.id); });
+  if(!cloudReady() || !rec || !rec.cloudId) return Promise.resolve(false);
+  var ids = [rec.cloudId];
   return Promise.all(ids.map(function(x){
     return cloudCall('/rest/v1/attachments?id=eq.' + encodeURIComponent(x), { method:'DELETE' });
   })).then(function(){
@@ -9621,6 +9829,941 @@ window.__wcAppendix = {
   isOpen: function(){ return !!appendixOpen; }
 };
 
+
+/* 이전 검진 비교. 검진일 미입력 시 오늘 날짜로 대신하는 저장용 dateKey를 사용하지 않는다. */
+function ckCompareDate(raw){
+  var s = String(raw || '').trim();
+  var m = s.match(/^(\d{4})(\d\d)(\d\d)$/) ||
+          s.match(/^(\d{4})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{1,2})\.?$/) ||
+          s.match(/^(\d{4})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일?$/);
+  if(!m) return '';
+  var d = new Date(Date.UTC(+m[1], +m[2]-1, +m[3]));
+  if(d.getUTCFullYear() !== +m[1] || d.getUTCMonth()+1 !== +m[2] || d.getUTCDate() !== +m[3]) return '';
+  return d.toISOString().slice(0,10);
+}
+function ckCompareValue(raw, weight){
+  if(typeof raw !== 'string' && typeof raw !== 'number') return null;
+  var s = String(raw).trim();
+  if(weight && /^\d{1,7}\s*g$/i.test(s)){
+    var grams = Number(s.replace(/g$/i,''));
+    return grams > 0 ? grams/1000 : null;
+  }
+  if(weight) s = s.replace(/\s*(kg|㎏)$/i,'').replace(/^(\d+),(\d{1,2})$/, '$1.$2');
+  if(!/^(?:\d+|\d*\.\d{1,6})$/.test(s) || +s >= 1e8 || (weight && +s <= 0)) return null;
+  return +s;
+}
+function ckCompareUnit(u){
+  return String(u || '').trim().replace(/\s/g,'').replace(/[μµ]/g,'u').replace(/10\^3/g,'10³').replace(/10\^6/g,'10⁶');
+}
+function ckSnapshot(p){
+  if(!p || typeof p !== 'object') return null;
+  var f = p.fields || {}, seen = Object.create(null);
+  var raw = p.fields ? f.pt_date : (p.dateRaw != null ? p.dateRaw : p.dateKey);
+  (Array.isArray(p.labs) ? p.labs : []).forEach(function(r){
+    if(!r || r.pick === false || typeof r.key !== 'string' || r.key === 'USG' ||
+       !Object.prototype.hasOwnProperty.call(LAB_REFS,r.key)) return;
+    var k = r.key, unit = LAB_REFS[k].u, value = ckCompareValue(r.value,false);
+    /* 어느 쪽이든 중복·단위 불일치·비수치가 있으면 해당 코드 전체 제외 */
+    if(k in seen || value == null || !unit || ckCompareUnit(r.unit) !== ckCompareUnit(unit)) seen[k] = null;
+    else seen[k] = {key:k, unit:unit, value:value};
+  });
+  var keys = Object.keys(seen);
+  return {
+    name:String(f.pt_name != null ? f.pt_name : p.name || '').trim(),
+    chartNo:String(f.pt_chart != null ? f.pt_chart : p.chartNo || '').trim(),
+    dateKey:ckCompareDate(raw), weight:ckCompareValue(p.fields ? f.wt : p.weight,true),
+    labs:keys.map(function(k){ return seen[k]; }).filter(Boolean),
+    skipped:keys.some(function(k){ return !seen[k]; }) || (!p.fields && p.skipped === true)
+  };
+}
+function ckCompareRows(a,b){
+  var rows = [], first = Object.create(null);
+  function add(name, code, unit, old, now){
+    var delta = Number((now-old).toFixed(6));
+    rows.push({name:name,code:code,unit:unit,old:old,now:now,
+               delta:(delta > 0 ? '+' : '') + delta + (unit === '%' ? ' %p' : '')});
+  }
+  if(a.weight != null && b.weight != null) add('체중','','kg',a.weight,b.weight);
+  a.labs.forEach(function(r){ first[r.key] = r.value; });
+  b.labs.forEach(function(r){
+    if(r.key in first) add(LAB_REFS[r.key].n,labKeyLabel(r.key),r.unit,first[r.key],r.value);
+  });
+  return rows;
+}
+function ckDeltaEl(parent, tag, cls, value){
+  var el = document.createElement(tag);
+  if(cls) el.className = cls;
+  if(value != null) el.textContent = value;
+  parent.appendChild(el);
+  return el;
+}
+function ckCompareTable(host, rows, a, b){
+  var wrap = ckDeltaEl(host,'div','ckd-wrap');
+  var table = ckDeltaEl(wrap,'table','ckd-table'), tr = table.createTHead().insertRow();
+  ['검사 항목','단위','이전','이번','변화량'].forEach(function(s,i){
+    var th = ckDeltaEl(tr,'th','',s);
+    th.scope = 'col';
+    if(i===2 || i===3) ckDeltaEl(th,'small','',i===2 ? a.dateKey : b.dateKey);
+  });
+  var body = table.createTBody();
+  rows.forEach(function(r){
+    var tr = body.insertRow(), th = ckDeltaEl(tr,'th','',r.name);
+    th.scope = 'row';
+    if(r.code && r.code !== r.name) ckDeltaEl(th,'small','',r.code);
+    [r.unit,r.old,r.now,r.delta].forEach(function(s){ ckDeltaEl(tr,'td',String(s).length > 11 ? 'ckd-long' : '',s); });
+  });
+}
+function ckRenderCompare(){
+  var host = $('#ckCompare'), paper = $('#comparePages');
+  if(!paper || !host) return;
+  var old = ckSnapshot(ckPrevious), wt = $('[data-k="wt"]');
+  var now = ckSnapshot({name:currentName(),dateRaw:currentDateRaw(),chartNo:ckChart(),weight:wt && wt.value,labs:state.labs});
+  var hadPages = !!paper.firstElementChild;
+  host.textContent = ''; paper.textContent = ''; host.hidden = !old;
+  if(hadPages) numberPages();
+  if(!old) return;
+  function warn(s){ ckDeltaEl(host,'div','ckd-alert',s + ' 비교표는 인쇄되지 않습니다.'); }
+  if(!old.name || !old.chartNo || !now.name || !now.chartNo) return warn('두 검진에 환자명과 차트번호가 모두 필요합니다.');
+  if(now.chartNo !== old.chartNo || now.name !== old.name) return warn('차트번호 또는 환자명이 일치하지 않습니다.');
+  if(!old.dateKey || !now.dateKey) return warn((!old.dateKey ? '이전' : '이번') + ' 검진일을 확인해 주세요.');
+  if(old.dateKey >= now.dateKey) return warn('이번 검진보다 앞선 날짜의 기록을 선택해 주세요.');
+  var rows = ckCompareRows(old,now);
+  var skipped = old.skipped || now.skipped ? ' 중복 항목, 단위가 맞지 않거나 수치를 확인할 수 없는 항목은 제외합니다.' : '';
+  if(!rows.length){
+    var msg = !old.labs.length && old.weight == null ? '이전 검진에 비교 가능한 수치가 없습니다.' :
+              !now.labs.length && now.weight == null ? '이번 체중 또는 혈액검사 수치를 입력해 주세요.' :
+              '두 검진에 공통으로 기록된 체중 또는 혈액검사 수치가 없습니다.';
+    return warn(msg + skipped);
+  }
+  var n = Math.ceil(rows.length / 18), size = Math.ceil(rows.length / n);
+  ckDeltaEl(host,'div','ckd-summary','이전 검진 대비 변화 · ' + rows.length + '개 항목 · 인쇄 ' + n + '쪽 추가');
+  ckCompareTable(host,rows,old,now);
+  ckDeltaEl(host,'div','ckd-note','양쪽에 기록된 동일 단위의 항목만 비교합니다.' + skipped);
+  for(var i=0; i<rows.length; i+=size){
+    var page = $('#tplFlowPage').content.firstElementChild.cloneNode(true);
+    page.classList.replace('flowpage','ckd-page');
+    $('.band-kr',page).textContent = '건강검진 결과안내서 · 검진 비교';
+    var body = $('.vbody',page), head = ckDeltaEl(body,'div','ckd-head');
+    ckDeltaEl(head,'span','','FOLLOW-UP  /  ' + (1+i/size) + ' OF ' + n);
+    ckDeltaEl(head,'h2','','이전 검진과의 변화');
+    ckDeltaEl(head,'div','',old.dateKey + '   →   ' + now.dateKey);
+    ckCompareTable(body,rows.slice(i,i+size),old,now);
+    ckDeltaEl(body,'div','ckd-note','두 검진에서 같은 단위로 기록한 수치만 비교했습니다. 변화량은 이번 수치에서 이전 수치를 뺀 값입니다.' +
+      (rows.some(function(r){ return r.unit === '%'; }) ? ' 비율의 차이는 퍼센트포인트(%p)로 표시합니다.' : ''));
+    paper.appendChild(page);
+  }
+  syncPid(); numberPages();
+}
+function ckRefresh(){
+  $('#ckPrior').hidden = !ckPrevious;
+  $('#ckPriorLabel').textContent = ckPrevious ? '이전 검진  ·  ' + ckPrevious.dateKey : '';
+  ckRenderCompare();
+}
+function ckPark(){
+  if(!hasWork()) return true;
+  var result = parkCurrent();
+  if(result === 'ok') return true;
+  return confirm('보관함 공간이 부족합니다. 사진을 포함한 검진서를 이미 임시저장하거나 파일로 내려받으셨다면 확인을 눌러 진행하세요.');
+}
+function ckApplyCapture(p){
+  if(!p.name && !p.chartNo && !p.breed && !p.sex && !p.ageText && !p.birth && !p.weight && !p.species){
+    alert('보고서에 적용할 환자 정보를 확인해 주세요.'); return false;
+  }
+  var chart=ckChart(), name=currentName();
+  var conflict = (p.chartNo && chart && p.chartNo!==chart) || (name && p.name && p.name!==name);
+  if(conflict){
+    if(!confirm('현재 환자와 차트번호 또는 이름이 다릅니다. 현재 검진서를 보관하고 새 환자로 시작할까요?')) return false;
+    if(!ckPark()) return false;
+    ckReset();
+  }else if(hasWork() && !(chart && p.chartNo===chart)){
+    if(!confirm('차트번호로 동일 환자임을 확인할 수 없습니다. 현재 검진서의 환자가 맞습니까?')) return false;
+  }
+  var date=ckCompareDate(currentDateRaw()) || ckToday();
+  var weightChanged = p.weight && p.weight!==asmField('wt');
+  var fields = {pt_name:p.name,pt_chart:p.chartNo,pt_breed:p.breed,pt_sex:p.sex,
+    pt_age:p.ageText || ckAge(p.birth,date),wt:p.weight};
+  var change = Object.keys(fields).some(function(k){return fields[k] && asmField(k) && asmField(k)!==fields[k];});
+  if(change && !confirm('기존에 입력한 값과 다른 항목이 있습니다. 캡처에서 확인한 값으로 변경할까요?')) return false;
+  Object.keys(fields).forEach(function(k){if(fields[k]) setField(k,fields[k]);});
+  if(!currentDateRaw()) setField('pt_date',date);
+  if(p.birth) ckBirth = p.birth;
+  if(p.species){ckSpecies=p.species; labSpeciesSel.value=ckSpecies;}
+  if(weightChanged) setChip('wt','');
+  examAutoSync(); syncMetricBlank(); syncPid(); layoutAll(); save();
+  toast('환자 정보를 적용했습니다' + (ckChart() ? '' : ' · 차트번호를 입력하면 이전 검진을 찾을 수 있습니다'));
+  return true;
+}
+function ckFollowup(rec){
+  var p=rec.payload, prev=ckSnapshot(p), today=ckToday();
+  if(!p.fields || !prev || !prev.chartNo || !prev.name || !prev.dateKey){
+    toast('이전 검진서를 불러와 차트번호, 환자명, 검진일을 입력하고 임시저장해 주세요.'); return;
+  }
+  var chart=ckChart(), name=currentName(), day=ckCompareDate(currentDateRaw());
+  if((chart && chart!==prev.chartNo) || (name && name!==prev.name)){
+    toast('현재 환자와 차트번호 또는 이름이 다릅니다. 다른 환자는 새 검진서에서 시작해 주세요.'); return;
+  }
+  if(currentDateRaw() && !day){toast('이번 검진일을 확인해 주세요.');return;}
+  var fromSaved=day===prev.dateKey && chart===prev.chartNo && name===prev.name && day<today;
+  if((fromSaved ? today : (day || today))<=prev.dateKey){
+    toast('이번 검진보다 앞선 날짜의 기록을 선택해 주세요.');return;
+  }
+  if(fromSaved){
+    if(!confirm('작성 중인 검진을 보관하고 오늘 날짜로 새 재검진을 시작할까요? 이번 검사값은 비워 둡니다.'))return;
+    if(!ckPark())return;
+    ckReset();
+  }else if(hasWork() && !chart){
+    toast('작성 중인 검진서에 차트번호를 먼저 입력해 주세요.'); $('#ckChartNo').focus(); return;
+  }
+  /* 이미 입력한 이번 검진은 그대로 두고, 빈 인적사항만 보충한다. */
+  setField('pt_chart',prev.chartNo); setField('pt_name',prev.name);
+  if(!currentDateRaw())setField('pt_date',today);
+  ['pt_sex','pt_breed'].forEach(function(k){ if(!asmField(k) && p.fields[k]) setField(k,p.fields[k]); });
+  if(!ckBirth)ckBirth=ckCompareDate(p.patientBirth);
+  if(ckBirth && !asmField('pt_age'))setField('pt_age',ckAge(ckBirth,ckCompareDate(currentDateRaw())));
+  if(!ckSpecies && /^(cat|dog)$/.test(p.patientSpecies||''))ckSpecies=p.patientSpecies;
+  if(!state.labs.length)labSpeciesSel.value=ckSpecies || labRowSpecies();
+  ckPrevious=prev;
+  tempToggle(false); syncPid(); examAutoSync(); syncMetricBlank(); layoutAll(); save();
+  window.scrollTo({top:0,behavior:'smooth'});
+  toast(prev.dateKey+' 검진을 비교용으로 연결했습니다.');
+}
+$('#ckDetach').addEventListener('click',function(){ckPrevious=null; ckRefresh(); save();});
+var ckExact=false, ckRenderSeq=0;
+$('#ckDraftSearch').addEventListener('input',function(){ckExact=false;tempRender();});
+$('#ckHistoryBtn').addEventListener('click',function(e){
+  e.stopPropagation();
+  $('#ckDraftSearch').value=ckChart() || currentName(); ckExact=!!ckChart();
+  tempToggle(true); $('#ckDraftSearch').focus(); $('#ckDraftSearch').select();
+});
+// 플러스벳 환자 정보 캡처 · heart-report/patient-capture.js와 같은 판독기, 검진서용 입력창
+;(function(){
+'use strict';
+const FIELDS = [
+  ['name', '환자명'], ['chartNo', '차트번호'], ['ownerName', '보호자 (대조용)'],
+  ['species', '종', { dog: '강아지', cat: '고양이' }], ['breed', '품종'],
+  ['sex', '성별', { M: '수컷', MN: '중성화 수컷', F: '암컷', FS: '중성화 암컷' }],
+  ['birth', '생년월일', 'date'], ['ageText', '나이'], ['weight', '체중 (kg)', 'number'],
+];
+
+// 여러 칸이 한 줄로 합쳐지거나, 한글 라벨 사이에 공백이 생긴 경우도 구분한다.
+// 주소·연락처 등은 값의 끝을 찾는 데만 쓴다.
+const LABELS = {
+  skip: '동물등록번호|보호자등록번호|보호자번호|보호자연락처|소유자번호|연락처|휴대전화|휴대폰|전화번호|전화|주소|이메일|검사일|진료일|접수일|접수번호|담당의|환자정보|보호자정보|phone|address|email|date',
+  chartNo: '차트번호|차트No|환자등록번호|환자번호|등록번호|동물번호|환자ID|차트|chart number|chart no|patient id|patient no|reg no',
+  name: '환자명|동물명|동물이름|환자이름|반려동물명|반려동물이름|환자|수진자명|patient name|pet name|animal name|patient',
+  ownerName: '보호자성함|보호자이름|보호자성명|보호자명|보호자|소유자명|소유자|고객명|owner name|owner|client name|client|guardian',
+  species: '축종/품종|종/품종|동물종류|동물종|축종|종류|종|species',
+  breed: '견종|묘종|품종|breed',
+  sex: '성별|sex|gender',
+  neuter: '중성화여부|중성화',
+  birth: '생년월일|생일|출생일|birth date|date of birth|birth|dob',
+  ageText: '나이|연령|age',
+  weight: '몸무게|체중|체증|body weight|weight|bw',
+};
+const lookup = new Map(Object.entries(LABELS).flatMap(([field, names]) =>
+  names.split('|').map(n => [n.replaceAll(' ', '').toLowerCase(), field])));
+const labelKey = label => lookup.get(label.replace(/\s/g, '').toLowerCase());
+const LABEL = new RegExp([...lookup.keys()].sort((a, b) => b.length - a.length)
+  .map(n => {
+    if (n === '종') return '(?<![가-힣])종(?=\\s|[:=]|고양이|강아지|개(?![가-힣]))';
+    if (n === '중성화') return '중\\s*성\\s*화(?=\\s*[:=]|\\s+(?:예|완료|유|O|Y|Yes|1|true|아니오|미완료|무|X|N|No|0|false)(?:\\s|$))';
+    if (n === 'dateofbirth') return '\\bdate\\s*of\\s*birth\\b';
+    if (/^[a-z]/.test(n)) return '(?<![a-z])' + n.replace(/(name|number|no|id|date|weight|ofbirth)$/, '\\s*$1') + '(?![a-z])';
+    return [...n].join('\\s*');
+  }).join('|'), 'gi');
+const SPECIES = /^(강아지|개|견|고양이|묘|canine|dog|feline|cat)(?=$|[\s,/(·-])/i;
+const AGE = /(?:^|[^\d])(\d{1,2})\s*(?:세|살|년|y(?:ears?|rs?)?)(?:\s*(\d{1,2})\s*(?:개월|달|m(?:onths?|os?)?))?/i;
+const KG = /(?:^|[^\d.,])(\d{1,3}(?:[.,]\d{1,3})?)\s*k\s*g\b/i;
+const clean = s => s.replace(/^[\s:;=\-–—_/|·,.#”"']+|[\s:;=\-–—_/|·,.、”"']+$/g, '').replace(/\s+/g, ' ');
+const joinHangul = s => s.replace(/([가-힣])\s+(?=[가-힣])/g, '$1');
+
+function sexCode(s) {
+  const sex = s.toUpperCase().replace(/^(MN|FS|SF|CM|MC|NM|FN|NF)\s+.+$/, '$1')
+    .replace(/^(중성화\s*[암수]컷?)\s*\([A-Z ]+\)$/, '$1').replace(/[\s./()\-]/g, '');
+  if (/^(CM|MC|MN|NM|NEUTEREDMALE|MALE(NEUTERED|CASTRATED)|CASTRATEDMALE|중성화(수컷?|남아)|(수컷?|남아)중성화)$/.test(sex)) return 'MN';
+  if (/^(SF|FS|FN|NF|SPAYEDFEMALE|FEMALESPAYED|중성화(암컷?|여아)|(암컷?|여아)중성화)$/.test(sex)) return 'FS';
+  if (/^(M|MALE|수컷?|남아|♂)$/.test(sex)) return 'M';
+  if (/^(F|FEMALE|암컷?|여아|♀)$/.test(sex)) return 'F';
+  return '';
+}
+function weightKg(value) {
+  const n = Number(value.replace(',', '.'));
+  return n > 0 && n <= 150 ? String(n) : '';
+}
+function birthDate(value) {
+  const m = value.match(/^((?:19|20)\d{2})\s*[-./년]?\s*(\d\d?)\s*[-./월]?\s*(\d\d?)(?!\d)/);
+  if (!m) return '';
+  const iso = m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+  const date = new Date(iso);
+  return date <= new Date() && date.toISOString().slice(0, 10) === iso ? iso : '';
+}
+function readAge(value) {
+  const m = value.match(AGE);
+  if (m && +m[1] < 45) return Number(m[1]) + '세' + (+m[2] ? ' ' + Number(m[2]) + '개월' : '');
+  const months = value.match(/^(\d{1,3})\s*(?:개월|달|months?|mo|m)$/i);
+  if (months) return Number(months[1]) + '개월';
+  return /^\d{1,2}$/.test(value) && +value < 45 ? value + '세' : '';
+}
+
+// 플러스벳의 한 줄 진료 화면에는 보호자(고객번호), 전화번호, 환자(차트번호)가 차례로 나온다.
+// 환자 이름과 번호가 함께 보일 때만 번호를 가져오고, 전화번호나 체표면적은 보관하지 않는다.
+function readChip(str) {
+  const match = String(str).normalize('NFKC').trim()
+    .match(/([가-힣a-zA-Z][가-힣a-zA-Z0-9.'-]{0,22})\s*[(\[]\s*(\d{1,10})\s*[)\]]/);
+  return match ? { name: match[1], chartNo: match[2] } : null;
+}
+
+function barDetails(source) {
+  const s = String(source || '').normalize('NFKC').replace(/\s+/g, '');
+  const values = {};
+  const breed = s.match(/(고양이|강아지|개|견|묘|dog|cat|canine|feline)[/|](.{1,32}?)(?=성별|성명|[|,]|(?:CM|MN|FS|SF|NM|MC|NF|FN)나이|$)/i);
+  if (breed) {
+    values.species = /^(고양이|묘|cat|feline)$/i.test(breed[1]) ? 'cat' : 'dog';
+    if (/^[가-힣a-z.&'\-]+$/i.test(breed[2]) && !/나이|체중|개월|성별/.test(breed[2])) values.breed = clean(breed[2]).replace(/숫헤어/g, '숏헤어');
+  }
+  const code = s.match(/(?:성별|성명|sex)[:=]?(CM|MN|FS|SF|NM|MC|NF|FN|M|F|중성화[암수]컷?|[암수]컷)/i)
+    || s.match(/(CM|MN|FS|SF|NM|MC|NF|FN)(?=나이|연령|\d{1,2}세)/i);
+  if (code && sexCode(code[1])) values.sex = sexCode(code[1]);
+  const age = s.match(/(\d{1,2}(?:세|살|년)(?:\d{1,2}개월)?|\d{1,2}개월)/);
+  if (age && readAge(age[1])) values.ageText = readAge(age[1]);
+  // kg 바로 앞만 사용한다. kg 뒤의 괄호는 체표면적이다.
+  const kilos = [...s.matchAll(/(?<![0-9.,])(\d{1,3}(?:[.,]\d{1,3})?)kg(?=\(|\s|$|[^a-z0-9])/gi)];
+  if (kilos.length === 1 && weightKg(kilos[0][1])) values.weight = weightKg(kilos[0][1]);
+  return values;
+}
+
+function parsePlusVetBar(source) {
+  const text = String(source).replace(/[\t\n]/g, ' ');
+  const header = text.match(/종\s*\/\s*품\s*종|(?:개|견|묘|강아지|고양이|dog|cat)\s*\//i);
+  if (!header || !/체\s*표\s*면\s*적|접\s*수|k\s*g\s*\(/i.test(text)) return null;
+  const prefix = text.slice(0, header.index);
+  const parts = prefix.split(/01[016789][ -]?\d{3,4}[ -]?\d{4}/);
+  const chips = [...prefix.matchAll(/[가-힣a-zA-Z][가-힣a-zA-Z0-9.'-]{0,22}\s*[(\[]\s*\d{1,10}\s*[)\]]/g)].map(m => readChip(m[0]));
+  if (parts.length > 2 || chips.length > 2 || (text.match(/체\s*표\s*면\s*적/g) || []).length > 1) return {};
+  const values = barDetails(text.slice(header.index));
+  const pet = parts.length === 2 ? readChip(parts[1]) : chips.length === 2 ? chips[1] : null;
+  const owner = parts.length === 2 ? readChip(parts[0]) : chips.length === 2 ? chips[0] : null;
+  if (pet) Object.assign(values, pet);
+  if (owner) values.ownerName = owner.name;
+  return values;
+}
+
+function parsePatientText(text) {
+  const lines = String(text || '').slice(0, 12000).normalize('NFKC').replace(/[\u200b\ufeff]/g, '')
+    .split(/[\r\n]+/).map(s => s.trim()).filter(Boolean).slice(0, 50);
+  const result = {};
+  // 플러스벳 진단 검사 결과의 '동물 등록 번호'는 짧은 원내 번호일 때만 후보로 쓴다.
+  // 별도의 차트번호가 있으면 그 값을 우선하고 장문의 동물등록 식별자는 제외한다.
+  const header = lines.slice(0, 24).join(' ');
+  const bar = parsePlusVetBar(header);
+  if (bar) return bar;
+  const clinicNo = /동\s*물\s*명/.test(header) && /축\s*종\s*\/\s*품\s*종/.test(header)
+    ? header.match(/동\s*물\s*등\s*록\s*번\s*호\s*[:#]?\s*(\d{1,8})(?=\s|$)/)?.[1] : '';
+  let ambiguous = false, neutered = false;
+  function put(key, v) {
+    if (!v) return;
+    if (result[key] && result[key] !== v && ['chartNo', 'name', 'ownerName', 'species'].includes(key)) ambiguous = true;
+    if (!result[key]) result[key] = v;
+  }
+  function read(field, raw) {
+    const s = clean(raw).split(/[|;\t]/)[0].trim();
+    if (!s || field === 'skip') return;
+    if (field === 'chartNo') {
+      const id = s.match(/^([A-Z0-9-]{1,20})(?:\s|$)/i)?.[1];
+      if (id && /\d/.test(id) && !/^01\d-?\d{3,4}-?\d{4}$/.test(id)) put(field, id);
+    } else if (field === 'name' || field === 'ownerName') {
+      const id = s.match(/[(\[]\s*(\d{2,10})\s*[)\]]$/);
+      const v = joinHangul(s.replace(/^(\S+)\s+(?:[A-Z0-9]{2,4}\s+)?(?:고양이|강아지|개|묘|견|feline|canine|dog|cat)$/i, '$1').replace(/^\d+\s*[.):]?\s*/, '').replace(/[(\[].*$/, '').trim());
+      if (field === 'name' && id) put('chartNo', id[1]);
+      if (/^[가-힣a-z][가-힣a-z0-9 .'-]{0,24}$/i.test(v) && !/^(정보|이름|성함|성명|번호|없음)$/.test(v)) put(field, v);
+    } else if (field === 'species' || field === 'breed') {
+      const tag = s.match(SPECIES)?.[1];
+      if (tag) put('species', /^(고양이|묘|feline|cat)$/i.test(tag) ? 'cat' : 'dog');
+      const breed = clean(s.slice(tag?.length || 0).replace(/[()]/g, '')).replace(/숫헤어/g, '숏헤어');
+      if (breed && (tag || field === 'breed') && /^[가-힣a-z .&'-]{1,40}$/i.test(breed)) put('breed', breed);
+    } else if (field === 'sex') put(field, sexCode(s));
+    else if (field === 'neuter') neutered = /^(예|완료|유|O|Y|Yes|1|true)$/i.test(s);
+    else if (field === 'ageText') put(field, readAge(s));
+    else if (field === 'birth') put(field, birthDate(s));
+    else if (field === 'weight') {
+      const num = s.match(/^(?:\(kg\)\s*:?\s*)?(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:kg)?$/i);
+      if (num) put(field, weightKg(num[1]));
+    }
+  }
+  // 표를 복사한 경우에는 첫 행의 열 이름으로 단일 환자의 행을 매핑한다.
+  const columns = (lines[0] || '').split('\t').map(labelKey);
+  if (columns.includes('name') && columns.filter(Boolean).length >= 2 && columns.every(Boolean)) {
+    if (lines.length !== 2) return {};
+    const row = lines[1].split('\t');
+    if (row.length !== columns.length) return {};
+    columns.forEach((key, i) => read(key, row[i]));
+    lines.length = 0;
+  }
+  for (const [index, line] of lines.entries()) {
+    const marks = [...line.matchAll(LABEL)];
+    const next = lines[index + 1] || '';
+    marks.forEach((mark, i) => {
+      const key = labelKey(mark[0]);
+      const value = clean(line.slice(mark.index + mark[0].length, marks[i + 1]?.index));
+      if (value) read(key, value);
+      else if (marks.length === 1 && next.length < 60 && !next.match(LABEL)) read(key, next);
+    });
+    // 무라벨 한 줄 형식은 종과 성별 등 환자 머리말임이 분명할 때만 사용한다.
+    if (!marks.length || (marks.length === 1 && labelKey(marks[0][0]) === 'name')) {
+      const body = marks.length ? line.slice(marks[0].index + marks[0][0].length) : line;
+      const parts = body.split(/[/|·\t]/).map(clean).filter(Boolean);
+      const i = parts.findIndex(p => SPECIES.test(p));
+      const hasId = /\(\d{2,10}\)$/.test(parts[0]) && AGE.test(body) && KG.test(body);
+      if ((i >= 0 || hasId) && parts.length >= 4 && parts.some(sexCode)) {
+        if (i === 1 || hasId) read('name', parts[0]);
+        if (i >= 0) read('species', parts[i]);
+        const breed = parts[Math.max(i, 0) + 1];
+        if (breed && !sexCode(breed)) read('breed', breed);
+        put('sex', parts.map(sexCode).find(Boolean));
+        if (AGE.test(line)) put('ageText', readAge(line));
+      }
+    }
+    // 일부 작은 표에서는 종 또는 체중 값만 읽힌다.
+    const species = line.match(/(?:^|[\s|,])(고양이|강아지|feline|canine|dog|cat)(?=$|[\s|,/])/i);
+    if (species && (marks.length || result.name || line === species[1])) read('species', species[1]);
+    const kg = line.match(KG);
+    if (kg && (marks.length || result.name)) put('weight', weightKg(kg[1]));
+    // '나이' 라벨이 깨진 경우에도 단위가 명확한 나이는 읽는다.
+    if (result.name && !result.ageText) {
+      const age = line.match(/(?:^|\s)\d{1,2}\s*(?:세|살|Y)\s*\d{1,2}\s*(?:개월|M)(?![a-z])/i);
+      if (age) put('ageText', readAge(age[0]));
+    }
+  }
+  if (ambiguous) return {};
+  if (clinicNo && !result.chartNo) result.chartNo = clinicNo;
+  if (neutered && ['M', 'F'].includes(result.sex)) result.sex = result.sex === 'M' ? 'MN' : 'FS';
+  if (!result.species && result.breed) {
+    const b = result.breed.replace(/\s/g, '');
+    if (/코리안숏|코숏|러시안블루|페르시안|스코티시폴드|샴|벵갈|먼치킨|메인쿤|숏헤어|랙돌|아비시니안|shorthair|persian|siamese|ragdoll|russianblue/i.test(b)) result.species = 'cat';
+    else if (/푸들|말티즈|비숑|시츄|요크셔|포메라니안|리트리버|테리어|진돗개|치와와|웰시코기|닥스훈트|슈나우저|poodle|maltese|retriever|chihuahua|shihtzu|terrier|pomeranian/i.test(b)) result.species = 'dog';
+  }
+  return result;
+}
+
+// 작은 UI 글자를 확대하고 대비를 높이되 한글 획은 이진화하지 않는다.
+async function prepare(file, maxScale = 4) {
+  if (!/^image\/(png|jpe?g|webp|bmp|gif)$/i.test(file.type) || file.size > 16 * 1024 * 1024) throw new Error('image');
+  const bitmap = await createImageBitmap(file);
+  const canvas = document.createElement('canvas');
+  const { width, height } = bitmap;
+  const scale = Math.min(maxScale, 3200 / Math.max(width, height), Math.sqrt(5200000 / (width * height)));
+  canvas.width = Math.max(1, Math.round(width * scale));
+  canvas.height = Math.max(1, Math.round(height * scale));
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  try {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  } finally { bitmap.close(); }
+  const frame = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const p = frame.data;
+  let min = 255, max = 0, total = 0;
+  for (let i = 0; i < p.length; i += 4) {
+    p[i] = .299 * p[i] + .587 * p[i + 1] + .114 * p[i + 2];
+    min = Math.min(min, p[i]); max = Math.max(max, p[i]); total += p[i];
+  }
+  const invert = total * 4 / p.length < (min + max) / 2;
+  const k = 255 / Math.max(1, max - min);
+  for (let i = 0; i < p.length; i += 4) {
+    p[i] = p[i + 1] = p[i + 2] = (invert ? max - p[i] : p[i] - min) * k;
+  }
+  ctx.putImageData(frame, 0, 0);
+  return canvas;
+}
+
+// 한국어 본문에서 소수점 또는 kg가 빠진 경우 해당 단어의 원본 픽셀만 다시 읽는다.
+// 여러 체중이 보이거나 이미 읽은 값과 다르면 직접 대조하도록 비운다.
+async function checkWeight(job, blocks, values) {
+  if (!Object.keys(values).length) return;
+  const candidates = [];
+  for (const block of blocks || []) for (const para of block.paragraphs) for (const line of para.lines) {
+    const words = line.words;
+    words.forEach((word, i) => {
+      const prev = words.slice(Math.max(0, i - 3), i).map(w => w.text).join('');
+      if (/^\D{0,2}\d{1,4}([.,]\d+)?kg$/i.test(word.text) ||
+          (/(체[중증]|몸무게|weight|bw)[:=]?$/i.test(prev) && /\d/.test(word.text))) candidates.push(word);
+    });
+  }
+  if (candidates.length > 1) { delete values.weight; job.weightConflict = true; return; }
+  if (!candidates.length) return;
+  const word = candidates[0];
+  // 한글 OCR이 kg를 숫자로 합쳐 4.2 kg를 4.218처럼 읽기도 한다.
+  // 단위까지 읽힌 소수만 그대로 쓰고, 나머지는 해당 단어를 영문으로 다시 읽는다.
+  if (values.weight?.includes('.') && /kg$/i.test(word.text)) return;
+  const { x0, x1, y0, y1 } = word.bbox;
+  const w = x1 - x0 + 6, h = y1 - y0 + 6;
+  const crop = document.createElement('canvas');
+  crop.width = w + 42;
+  crop.height = h + 42;
+  const ctx = crop.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, crop.width, crop.height);
+  ctx.drawImage(job.canvas, x0 - 3, y0 - 3, w, h, 21, 21, w, h);
+  try {
+    await job.worker.reinitialize('eng', 1);
+    if (!job.worker) return;
+    await job.worker.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: '0123456789.,kgKG' });
+    if (!job.worker) return;
+    const text = (await job.worker.recognize(crop)).data.text.trim();
+    const match = text.match(/^(\d{1,3}[.,]\d{1,3})\s*kg$/i);
+    if (!match) return;
+    if (!word.text.replace(/\D/g, '').startsWith(match[1].replace(/\D/g, ''))) {
+      delete values.weight;
+      job.weightConflict = true;
+      return;
+    }
+    const kg = weightKg(match[1]);
+    if (kg && !values.weight) values.weight = kg;
+    else if (kg && values.weight !== kg) { delete values.weight; job.weightConflict = true; }
+  } finally {
+    crop.width = crop.height = 0;
+  }
+}
+
+// 화면 배율·좌우 여백과 이름 길이가 달라져도 글자가 모이는 행과 열로 영역을 구분한다.
+function bands(histogram, gap, minWidth = 1) {
+  const groups = [];
+  histogram.forEach((count, x) => {
+    if (!count) return;
+    const last = groups.at(-1);
+    if (last && x - last.end <= gap) last.end = x + 1;
+    else groups.push({ start: x, end: x + 1 });
+  });
+  return groups.filter(group => group.end - group.start >= minWidth);
+}
+
+function locateBar(canvas) {
+  const { width: w, height: h } = canvas;
+  if (w < 260 || w / h < 3.5) return null;
+  const pixels = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const neutral = i => {
+    const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
+    return .3*r + .59*g + .11*b < 194 && Math.max(r,g,b) - Math.min(r,g,b) < 60;
+  };
+  const density = new Uint32Array(h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) if (neutral((y*w+x)*4)) density[y]++;
+    if (density[y] > w * .68) density[y] = 0;
+  }
+  const peak = Math.max(...density);
+  if (peak < w * .06) return null;
+  const lines = bands(density.map(v => v >= peak * .16 ? 1 : 0), 1, 6);
+  if (lines.length !== 1) return null;
+  const line = lines[0], size = line.end - line.start;
+  const ink = new Uint32Array(w), blue = new Uint32Array(w);
+  for (let y = line.start; y < line.end; y++) for (let x = 0; x < w; x++) {
+    const i = 4*(y*w+x);
+    if (neutral(i)) ink[x]++;
+    if (pixels[i+2] - pixels[i] > 70 && pixels[i+2] - pixels[i+1] > 25 && pixels[i] < 150) blue[x]++;
+  }
+  const marks = bands(blue, .5*size, 2.5*size);
+  // 파란색 통화 링크와 접수 버튼 사이의 선택 칸이 환자이다.
+  // 숫자 몇 획이 진한 전화번호와 배경 전체가 채워진 접수 버튼을 구분한다.
+  const submit = marks.find(b => {
+    const width = b.end - b.start;
+    const coverage = blue.slice(b.start,b.end).reduce((sum,v) => sum+v, 0) / (width*size);
+    return coverage >= .64 && width < 8*size && b.end < w * .77;
+  });
+  if (!submit) return null;
+  const phone = marks.filter(b => b.end < submit.start).at(-1);
+  const fields = bands(ink, Math.round(size * .53), size * 1.8);
+  const widest = list => list.sort((a,b) => (b.end-b.start) - (a.end-a.start))[0];
+  const candidates = fields.filter(b => b.end < submit.start && b.start >= (phone?.end || 0));
+  const pet = candidates.at(-1);
+  if (!pet || submit.start - pet.end > 4*size) return null;
+  const owner = phone && widest(fields.filter(b => b.end < phone.start));
+  const info = bands(ink, Math.round(size * 1.04), size * 2.2).filter(b => b.start > submit.end);
+  if (info.length < 2) return null;
+  // 밝은 회색 라벨을 빼고 우측의 실제 값만 한 번 더 읽을 수 있도록 위치를 잡는다.
+  const valueInk = new Uint32Array(w);
+  for (let y = line.start; y < line.end; y++) for (let x = submit.end; x < w; x++) {
+    const i = 4*(y*w+x);
+    if (neutral(i) && pixels[i+1] < 120) valueInk[x]++;
+  }
+  const values = bands(valueInk, Math.round(size*.43), size*.68);
+  const focus = info.map(field => widest(values.filter(v => v.start >= field.start && v.end <= field.end)));
+  return { pet, owner, info, focus, size, line };
+}
+
+async function readBar(job, image, valid) {
+  if (job.canvas.width / job.canvas.height < 3.5) return null;
+  const bitmap = await createImageBitmap(image);
+  const raw = document.createElement('canvas');
+  raw.width = Math.min(4000, bitmap.width);
+  raw.height = Math.max(1, Math.round(bitmap.height * raw.width / bitmap.width));
+  const ctx = raw.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0,0,raw.width,raw.height);
+  ctx.drawImage(bitmap,0,0,raw.width,raw.height);
+  bitmap.close();
+  try {
+    const layout = locateBar(raw);
+    if (!layout || !valid()) return null;
+    const { pet, owner, info, focus, size, line } = layout;
+    await job.worker.setParameters({ tessedit_pageseg_mode:'7', preserve_interword_spaces:'1' });
+    const read = async (box, target = 72) => {
+      if (!valid() || !box) return '';
+      const margin = Math.max(1, Math.round(.28 * size));
+      const x = Math.max(0,box.start-margin), y = Math.max(0,line.start-Math.round(.5*size));
+      const w = Math.min(raw.width,box.end+margin)-x;
+      const h = Math.min(raw.height,line.end+Math.round(.5*size))-y;
+      const scale = Math.min(8, Math.round(target/size) || 1, 3200/w);
+      const crop = document.createElement('canvas');
+      crop.width = Math.round(w*scale)+40;
+      crop.height = Math.round(h*scale)+40;
+      const t = crop.getContext('2d');
+      t.fillStyle = '#fff'; t.fillRect(0,0,crop.width,crop.height);
+      t.imageSmoothingQuality = 'high';
+      t.drawImage(raw,x,y,w,h,20,20,crop.width-40,crop.height-40);
+      try { return (await job.worker.recognize(crop)).data.text.trim(); }
+      finally { crop.width = crop.height = 0; }
+    };
+    const whole = { start:info[0].start, end:info.at(-1).end };
+    const detail = barDetails(await read(whole));
+    const petInfo = readChip(joinHangul(await read(pet)));
+    const ownerInfo = readChip(joinHangul(await read(owner)));
+    if (!petInfo && Object.keys(detail).length < 2) return null;
+    if (info.length === 4) {
+      for (const [i,key] of ['species','sex','ageText','weight'].entries()) {
+        if (detail[key] && (key !== 'species' || detail.breed) && key !== 'weight') continue;
+        const rawField = await read(info[i], 60);
+        const single = barDetails(rawField);
+        if (key === 'sex' && !single.sex) {
+          const token = rawField.trim().match(/(?:^|[^a-z])(CM|MN|FS|SF|NM|MC|NF|FN|M|F)$/i);
+          single.sex = token ? sexCode(token[1]) : sexCode(await read(focus[i]));
+        }
+        if (key === 'weight' && !single.weight && focus[i]) {
+          single.weight = barDetails(await read(focus[i])).weight;
+        }
+        const value = single[key];
+        if (key === 'weight' && value && detail.weight && detail.weight !== value) {
+          if (Number(value) === Number(detail.weight) || value.includes('.') && !detail.weight.includes('.') &&
+              value.replace('.','') === detail.weight) detail.weight = value;
+          else if (!(detail.weight.includes('.') && !value.includes('.') && detail.weight.replace('.','') === value)) delete detail.weight;
+        } else if (value) {
+          detail[key] = value;
+          if (key === 'species' && single.breed) detail.breed = single.breed;
+        }
+      }
+    }
+    if (petInfo) Object.assign(detail, petInfo);
+    if (ownerInfo) detail.ownerName = ownerInfo.name;
+    return detail;
+  } finally { raw.width = raw.height = 0; }
+}
+
+function reviewField([key, label, type]) {
+  const attrs = 'id="capture-' + key + '" data-capture="' + key + '" autocomplete="off"';
+  const control = typeof type === 'object'
+    ? '<select ' + attrs + '><option value="">선택</option>' + Object.entries(type)
+      .map(([v, text]) => '<option value="' + v + '">' + text + '</option>').join('') + '</select>'
+    : '<input ' + attrs + ' type="' + (type || 'text') + '" ' +
+      (key === 'weight' ? 'inputmode="decimal" min="0.001" max="150" step="0.001"' : '') + '>';
+  return '<div class="ckcap-field"><label for="capture-' + key + '">' + label + '</label>' + control + '</div>';
+}
+
+
+  const root = document.createElement('dialog');
+  root.id = 'ckCapture';
+  root.className = 'screen-only no-print';
+  root.setAttribute('aria-labelledby','ckCaptureTitle');
+  document.body.appendChild(root);
+  const $ = sel => root.querySelector(sel);
+  root.innerHTML = `
+    <header>
+      <div><small>PLUSVET</small><h2 id="ckCaptureTitle">환자 정보 불러오기</h2></div>
+      <button type="button" id="captureClose" aria-label="닫기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M5 5L19 19M19 5L5 19"/></svg></button>
+    </header>
+    <div class="capture-main">
+    <div class="capture-drop">
+      <svg class="capture-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="9" r="2.5"/><path d="M7 17a5.5 5.5 0 0 1 10 0"/>
+      </svg>
+      <div class="capture-desc"><strong>플러스벳 상단을 캡처해 <kbd>Ctrl+V</kbd></strong><small>환자 한 명의 정보가 보이는 이미지를 끌어놓아도 됩니다.</small></div>
+      <div class="capture-actions">
+        <input type="file" hidden id="captureFile" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif">
+        <button type="button" id="captureChoose">이미지 선택</button>
+        <button type="button" id="captureTextBtn" aria-expanded="false" aria-controls="captureTextBox">텍스트 입력</button>
+      </div>
+    </div>
+    <div class="capture-status" role="status" aria-live="polite" hidden></div>
+    <div class="capture-options">
+      <button type="button" id="captureStop" hidden>인식 취소</button>
+      <button type="button" id="capturePhoto" hidden>검사 사진으로 추가</button>
+    </div>
+    <div class="capture-text" id="captureTextBox" hidden>
+      <div class="ckcap-field"><label for="captureText">플러스벳에서 복사한 환자 정보</label>
+        <textarea id="captureText" placeholder="환자명, 품종, 성별, 체중 등 항목명과 값을 함께 붙여넣으세요." rows="3" maxlength="12000" spellcheck="false" autocomplete="off"></textarea>
+      </div>
+      <div class="capture-actions"><button type="button" id="captureTextCancel">취소</button>
+        <button type="button" class="ckcap-primary" id="captureParse">정보 읽기</button></div>
+    </div>
+    <div class="capture-review" hidden>
+      <div class="capture-original" hidden><img alt="대조용 플러스벳 원본" title="클릭하여 원본 크기로 보기"></div>
+      <div class="capture-grid">${FIELDS.map(reviewField).join('')}</div>
+      <p class="capture-note">차트번호와 환자명, 체중의 소수점을 원본과 대조해 주세요. 빈칸은 기존 값을 유지합니다.</p>
+      <div class="capture-actions"><button type="button" id="captureCancel">취소</button>
+        <button type="button" class="ckcap-primary" id="captureApply">환자 정보 적용</button></div>
+    </div>
+    <footer>이 기기에서만 인식합니다. 환자 정보로 적용한 캡처 원본은 보고서에 저장되지 않습니다.</footer>
+    </div>`;
+  const drop = $('.capture-drop'), file = $('#captureFile'), status = $('.capture-status');
+  const textBox = $('.capture-text'), text = $('#captureText'), review = $('.capture-review');
+  const inputs = [...root.querySelectorAll('[data-capture]')];
+  const original = $('.capture-original img');
+  let active;
+  function say(message = '', tone = '') {
+    status.hidden = !message;
+    status.textContent = message;
+    status.dataset.tone = tone;
+  }
+  function stop(job) {
+    if (!job) return;
+    clearTimeout(job.timer);
+    if (job.worker) {
+      Promise.resolve(job.worker.terminate()).catch(() => {});
+      job.worker = null;
+    }
+    if (job.canvas) {
+      job.canvas.width = job.canvas.height = 0;
+      job.canvas = null;
+    }
+  }
+  function reset() {
+    stop(active);
+    active = null;
+    if (original.hasAttribute('src')) URL.revokeObjectURL(original.src);
+    original.removeAttribute('src');
+    original.classList.remove('full');
+    $('#capturePhoto').hidden = true;
+    original.parentNode.hidden = true;
+    say();
+    file.value = text.value = '';
+    inputs.forEach(el => { el.value = ''; });
+    $('#captureStop').hidden = textBox.hidden = review.hidden = true;
+    $('#captureTextBtn').setAttribute('aria-expanded', 'false');
+    drop.classList.remove('is-over');
+  }
+
+  function openCapture() {
+    if (!root.open) {
+      reset();
+      root.showModal();
+      $('#captureChoose').focus({ preventScroll:true });
+    }
+  }
+  function closeCapture() { reset(); root.close(); }
+  function patientInfo() {
+    const val = k => document.querySelector('[data-k="' + k + '"]')?.value.trim() || '';
+    return { name: val('pt_name'), chartNo: val('pt_chart'), breed: val('pt_breed'), sex: val('pt_sex'),
+      age: val('pt_age'), date: val('pt_date'), weight: val('wt') };
+  }
+  function start() {
+    openCapture();
+    reset();
+    const patient = patientInfo();
+    active = { patient, before: JSON.stringify(patient) };
+    return active;
+  }
+  function current(job) {
+    if (!job || job !== active || !root.open) return false;
+    if (job.before === JSON.stringify(patientInfo())) return true;
+    reset();
+    say('작성 중인 환자 정보가 바뀌었습니다. 캡처를 다시 넣어 주세요.', 'warn');
+    return false;
+  }
+  function showResult(job, values, image) {
+    if (!current(job)) return;
+    stop(job);
+    $('#captureStop').hidden = true;
+    const count = Object.keys(values).length;
+    if (!count) {
+      say('환자 한 명의 정보만 보이도록 항목명과 값을 함께 캡처하거나 텍스트로 입력해 주세요.', 'warn');
+      return;
+    }
+    textBox.hidden = true;
+    text.value = '';
+    $('#captureTextBtn').setAttribute('aria-expanded', 'false');
+    inputs.forEach(el => { el.value = values[el.dataset.capture] || ''; });
+    if (image) {
+      original.src = URL.createObjectURL(image);
+      original.parentNode.hidden = false;
+    }
+    review.hidden = false;
+    const differs = ['name', 'chartNo', 'ownerName'].some(key => values[key] && job.patient[key] && job.patient[key] !== values[key]);
+    if (differs) say('작성 중인 환자와 정보가 다릅니다. 차트번호와 환자명을 확인해 주세요.', 'warn');
+    else if (job.weightConflict) say('체중이 서로 다르게 읽혀 비워 두었습니다. 원본을 확인하고 직접 입력해 주세요.', 'warn');
+    else say(count + '개 항목을 읽었습니다. 내용을 확인하고 적용해 주세요.', 'ok');
+  }
+  async function readImage(image, neutral = false) {
+    const job = start();
+    if (neutral) {
+      job.photo = image;
+      $('#capturePhoto').hidden = false;
+    }
+    say('이 기기에서 환자 정보를 읽는 중입니다. 처음에는 조금 더 걸립니다.', 'busy');
+    function failed() {
+      if (!current(job)) return;
+      stop(job);
+      if (active) active = { patient: job.patient, before: job.before, photo: job.photo };
+      $('#captureStop').hidden = true;
+      say('이미지를 읽지 못했습니다. PNG·JPG 캡처(16MB 이하)로 다시 시도하거나 텍스트로 입력해 주세요.', 'warn');
+    }
+    $('#captureStop').hidden = false;
+    job.timer = setTimeout(() => {
+      if (!current(job)) return;
+      stop(job);
+      if (active) active = { patient: job.patient, before: job.before, photo: job.photo };
+      $('#captureStop').hidden = true;
+      say('인식 시간이 길어져 중단했습니다. 환자 정보만 작게 캡처해 주세요.', 'warn');
+    }, 75000);
+    try {
+      const canvas = await prepare(image);
+      if (!current(job)) return;
+      job.canvas = canvas;
+      const engine = await loadTesseract();
+      if (!current(job)) return;
+      job.worker = await engine.createWorker('kor+eng', 1, {
+        ...labWorkerPaths(),
+        errorHandler: failed,
+        logger(msg) {
+          if (msg.status === 'recognizing text' && job === active) say('환자 정보 읽는 중 · ' + Math.round(msg.progress * 100) + '%', 'busy');
+        },
+      });
+      if (!current(job)) { stop(job); return; }
+      const bar = await readBar(job, image, () => current(job));
+      if (!current(job)) return;
+      if (bar) return showResult(job, bar, image);
+      await job.worker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
+      if (!current(job)) return;
+      const result = await job.worker.recognize(canvas, {}, { blocks: true });
+      if (!current(job)) return;
+      const values = parsePatientText(result.data.text);
+      // 확대율에 따라 작은 한글 획이 사라질 수 있다. 표의 빈칸만 한 번 더 확인한다.
+      if (!values.name || !values.sex || !values.species ||
+          (!values.breed && /품종|축종|breed/i.test(result.data.text))) {
+        const retry = await prepare(image, 3);
+        if (!current(job)) return;
+        if (retry.width === canvas.width) await job.worker.setParameters({ tessedit_pageseg_mode: '11' });
+        if (!current(job)) return;
+        const other = parsePatientText((await job.worker.recognize(retry)).data.text);
+        retry.width = retry.height = 0;
+        const consistent = ['name', 'chartNo', 'ownerName', 'species'].every(k => !values[k] || !other[k] || other[k] === values[k]);
+        if (consistent) {
+          for (const k of ['name', 'species', 'breed', 'sex', 'ageText', 'birth', 'chartNo', 'ownerName', 'weight']) {
+            if (!values[k] && other[k]) values[k] = other[k];
+          }
+        }
+      }
+      if (!current(job)) return;
+      await checkWeight(job, result.data.blocks, values);
+      showResult(job, values, image);
+    } catch { failed(); }
+  }
+
+  // 검사 결과·사진 칸·다른 입력창에서는 기존 붙여넣기 경로를 사용한다.
+  const patientSelector = '[data-k^="pt_"], #ckChartNo, #ckCaptureBtn, .pcard .pf';
+  const otherSelector = '[data-pb], #photoPages, .pzone, [contenteditable], input, textarea, select, button, .ocrw, .snip-panel, .arc-panel, .tb-menu';
+  function destination(event) {
+    if (event.defaultPrevented || document.querySelector('.ocrw:not([hidden]),dialog[open]:not(#ckCapture)')) return '';
+    if (root.open) return 'capture';
+    const target = event.target?.closest && event.target !== document.body ? event.target : document.activeElement;
+    if (target?.closest(patientSelector)) return 'capture';
+    if (target?.closest(otherSelector) || pasteBlock()) return '';
+    return 'neutral';
+  }
+  function consume(event) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.type === 'drop') {
+      dragDepth = 0;
+      document.body.classList.remove('dragging');
+      drop.classList.remove('is-over');
+    }
+  }
+  function receive(event) {
+    const dest = destination(event);
+    if (!dest) return;
+    const data = event.clipboardData || event.dataTransfer;
+    if (!data) return;
+    const files = Array.from(data.files || []);
+    if (!files.length) {
+      for (const item of Array.from(data.items || [])) {
+        const file = item.kind === 'file' && item.getAsFile();
+        if (file) files.push(file);
+      }
+    }
+    if (files.length) {
+      // 검진 사진의 다중 첨부와 PDF는 기존 도구에 맡긴다.
+      if (dest === 'neutral' && (event.type === 'drop' || files.length !== 1 || !files[0].type.startsWith('image/'))) return;
+      if (!root.open && !files.some(f => f.type.startsWith('image/'))) return;
+      consume(event);
+      if (files.length !== 1 || !files[0].type.startsWith('image/')) {
+        openCapture();
+        say('환자 정보가 보이는 이미지 한 장만 넣어 주세요.', 'warn');
+      } else readImage(files[0], dest === 'neutral');
+      return;
+    }
+    if (root.open && event.target?.closest?.('input,textarea,select')) return;
+    const raw = data.getData?.('text/plain');
+    if (!raw) return;
+    const values = parsePatientText(raw);
+    if (!root.open && Object.keys(values).length < 2) return;
+    consume(event);
+    showResult(start(), values);
+  }
+  window.addEventListener('paste', receive, true);
+  window.addEventListener('drop', receive, true);
+  for (const name of ['dragover','dragenter','dragleave']) {
+    window.addEventListener(name, e => {
+      if (destination(e) !== 'capture' || !e.dataTransfer) return;
+      consume(e);
+      if (root.open) drop.classList.toggle('is-over', name !== 'dragleave');
+    }, true);
+  }
+  document.getElementById('ckCaptureBtn')?.addEventListener('click', openCapture);
+  root.addEventListener('cancel', e => { e.preventDefault(); closeCapture(); });
+  root.addEventListener('close', () => { if (!root.open) reset(); });
+  $('#captureClose').onclick = closeCapture;
+  original.onclick = () => original.classList.toggle('full');
+  $('#capturePhoto').onclick = () => {
+    if (!current(active) || !active.photo) return;
+    if (!confirm('이 이미지를 보호자용 보고서에 검사 사진으로 첨부할까요? 환자 정보와 연락처가 보이지 않는지 확인해 주세요.')) return;
+    const image = active.photo;
+    closeCapture();
+    addFiles([image]);
+  };
+  $('#captureChoose').onclick = () => file.click();
+  file.onchange = () => { if (file.files[0]) readImage(file.files[0]); };
+  $('#captureTextBtn').onclick = () => {
+    if (!textBox.hidden) { reset(); return; }
+    start();
+    textBox.hidden = false;
+    $('#captureTextBtn').setAttribute('aria-expanded', 'true');
+    text.focus();
+  };
+  $('#captureParse').onclick = () => showResult(active, parsePatientText(text.value));
+  $('#captureCancel').onclick = closeCapture;
+  $('#captureStop').onclick = $('#captureTextCancel').onclick = reset;
+  $('#captureApply').onclick = () => {
+    if (!current(active)) return;
+    const patch = {};
+    for (const el of inputs) {
+      if (!el.reportValidity()) return;
+      if (el.value.trim()) patch[el.dataset.capture] = el.value.trim();
+    }
+    if (!Object.keys(patch).length) { say('적용할 값이 없습니다.', 'warn'); return; }
+    if (patch.sex) patch.sex = $('#capture-sex').selectedOptions[0].textContent;
+    if (patch.birth && !birthDate(patch.birth)) { say('생년월일을 확인해 주세요.', 'warn'); return; }
+    if (ckApplyCapture(patch)) closeCapture();
+  };
+})();
 
 /* ---------------- boot ---------------- */
 window.addEventListener('pagehide',function(){ if(saveTimer) save(); });
