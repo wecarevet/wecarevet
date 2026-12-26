@@ -67,6 +67,49 @@ function readAge(value) {
   return /^\d{1,2}$/.test(value) && +value < 45 ? value + '세' : '';
 }
 
+// 플러스벳의 한 줄 진료 화면에는 보호자(고객번호), 전화번호, 환자(차트번호)가 차례로 나온다.
+// 환자 이름과 번호가 함께 보일 때만 번호를 가져오고, 전화번호나 체표면적은 보관하지 않는다.
+function readChip(str) {
+  const match = String(str).normalize('NFKC').trim()
+    .match(/([가-힣a-zA-Z][가-힣a-zA-Z0-9.'-]{0,22})\s*[(\[]\s*(\d{1,10})\s*[)\]]/);
+  return match ? { name: match[1], chartNo: match[2] } : null;
+}
+
+function barDetails(source) {
+  const s = String(source || '').normalize('NFKC').replace(/\s+/g, '');
+  const values = {};
+  const breed = s.match(/(고양이|강아지|개|견|묘|dog|cat|canine|feline)[/|](.{1,32}?)(?=성별|성명|[|,]|(?:CM|MN|FS|SF|NM|MC|NF|FN)나이|$)/i);
+  if (breed) {
+    values.species = /^(고양이|묘|cat|feline)$/i.test(breed[1]) ? 'cat' : 'dog';
+    if (/^[가-힣a-z.&'\-]+$/i.test(breed[2]) && !/나이|체중|개월|성별/.test(breed[2])) values.breed = clean(breed[2]).replace(/숫헤어/g, '숏헤어');
+  }
+  const code = s.match(/(?:성별|성명|sex)[:=]?(CM|MN|FS|SF|NM|MC|NF|FN|M|F|중성화[암수]컷?|[암수]컷)/i)
+    || s.match(/(CM|MN|FS|SF|NM|MC|NF|FN)(?=나이|연령|\d{1,2}세)/i);
+  if (code && sexCode(code[1])) values.sex = sexCode(code[1]);
+  const age = s.match(/(\d{1,2}(?:세|살|년)(?:\d{1,2}개월)?|\d{1,2}개월)/);
+  if (age && readAge(age[1])) values.ageText = readAge(age[1]);
+  // kg 바로 앞만 사용한다. kg 뒤의 괄호는 체표면적이다.
+  const kilos = [...s.matchAll(/(?<![0-9.,])(\d{1,3}(?:[.,]\d{1,3})?)kg(?=\(|\s|$|[^a-z0-9])/gi)];
+  if (kilos.length === 1 && weightKg(kilos[0][1])) values.weight = weightKg(kilos[0][1]);
+  return values;
+}
+
+function parsePlusVetBar(source) {
+  const text = String(source).replace(/[\t\n]/g, ' ');
+  const header = text.match(/종\s*\/\s*품\s*종|(?:개|견|묘|강아지|고양이|dog|cat)\s*\//i);
+  if (!header || !/체\s*표\s*면\s*적|접\s*수|k\s*g\s*\(/i.test(text)) return null;
+  const prefix = text.slice(0, header.index);
+  const parts = prefix.split(/01[016789][ -]?\d{3,4}[ -]?\d{4}/);
+  const chips = [...prefix.matchAll(/[가-힣a-zA-Z][가-힣a-zA-Z0-9.'-]{0,22}\s*[(\[]\s*\d{1,10}\s*[)\]]/g)].map(m => readChip(m[0]));
+  if (parts.length > 2 || chips.length > 2 || (text.match(/체\s*표\s*면\s*적/g) || []).length > 1) return {};
+  const values = barDetails(text.slice(header.index));
+  const pet = parts.length === 2 ? readChip(parts[1]) : chips.length === 2 ? chips[1] : null;
+  const owner = parts.length === 2 ? readChip(parts[0]) : chips.length === 2 ? chips[0] : null;
+  if (pet) Object.assign(values, pet);
+  if (owner) values.ownerName = owner.name;
+  return values;
+}
+
 export function parsePatientText(text) {
   const lines = String(text || '').slice(0, 12000).normalize('NFKC').replace(/[\u200b\ufeff]/g, '')
     .split(/[\r\n]+/).map(s => s.trim()).filter(Boolean).slice(0, 50);
@@ -74,6 +117,8 @@ export function parsePatientText(text) {
   // 플러스벳 진단 검사 결과의 '동물 등록 번호'는 짧은 원내 번호일 때만 후보로 쓴다.
   // 별도의 차트번호가 있으면 그 값을 우선하고 장문의 동물등록 식별자는 제외한다.
   const header = lines.slice(0, 24).join(' ');
+  const bar = parsePlusVetBar(header);
+  if (bar) return bar;
   const clinicNo = /동\s*물\s*명/.test(header) && /축\s*종\s*\/\s*품\s*종/.test(header)
     ? header.match(/동\s*물\s*등\s*록\s*번\s*호\s*[:#]?\s*(\d{1,8})(?=\s|$)/)?.[1] : '';
   let ambiguous = false, neutered = false;
@@ -235,6 +280,138 @@ async function checkWeight(job, blocks, values) {
   }
 }
 
+// 화면 배율·좌우 여백과 이름 길이가 달라져도 글자가 모이는 행과 열로 영역을 구분한다.
+function bands(histogram, gap, minWidth = 1) {
+  const groups = [];
+  histogram.forEach((count, x) => {
+    if (!count) return;
+    const last = groups.at(-1);
+    if (last && x - last.end <= gap) last.end = x + 1;
+    else groups.push({ start: x, end: x + 1 });
+  });
+  return groups.filter(group => group.end - group.start >= minWidth);
+}
+
+function locateBar(canvas) {
+  const { width: w, height: h } = canvas;
+  if (w < 260 || w / h < 3.5) return null;
+  const pixels = canvas.getContext('2d').getImageData(0, 0, w, h).data;
+  const neutral = i => {
+    const r = pixels[i], g = pixels[i+1], b = pixels[i+2];
+    return .3*r + .59*g + .11*b < 194 && Math.max(r,g,b) - Math.min(r,g,b) < 60;
+  };
+  const density = new Uint32Array(h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) if (neutral((y*w+x)*4)) density[y]++;
+    if (density[y] > w * .68) density[y] = 0;
+  }
+  const peak = Math.max(...density);
+  if (peak < w * .06) return null;
+  const lines = bands(density.map(v => v >= peak * .16 ? 1 : 0), 1, 6);
+  if (lines.length !== 1) return null;
+  const line = lines[0], size = line.end - line.start;
+  const ink = new Uint32Array(w), blue = new Uint32Array(w);
+  for (let y = line.start; y < line.end; y++) for (let x = 0; x < w; x++) {
+    const i = 4*(y*w+x);
+    if (neutral(i)) ink[x]++;
+    if (pixels[i+2] - pixels[i] > 70 && pixels[i+2] - pixels[i+1] > 25 && pixels[i] < 150) blue[x]++;
+  }
+  const marks = bands(blue, .5*size, 2.5*size);
+  // 파란색 통화 링크와 접수 버튼 사이의 선택 칸이 환자이다.
+  // 숫자 몇 획이 진한 전화번호와 배경 전체가 채워진 접수 버튼을 구분한다.
+  const submit = marks.find(b => {
+    const width = b.end - b.start;
+    const coverage = blue.slice(b.start,b.end).reduce((sum,v) => sum+v, 0) / (width*size);
+    return coverage >= .64 && width < 8*size && b.end < w * .77;
+  });
+  if (!submit) return null;
+  const phone = marks.filter(b => b.end < submit.start).at(-1);
+  const fields = bands(ink, Math.round(size * .53), size * 1.8);
+  const widest = list => list.sort((a,b) => (b.end-b.start) - (a.end-a.start))[0];
+  const candidates = fields.filter(b => b.end < submit.start && b.start >= (phone?.end || 0));
+  const pet = candidates.at(-1);
+  if (!pet || submit.start - pet.end > 4*size) return null;
+  const owner = phone && widest(fields.filter(b => b.end < phone.start));
+  const info = bands(ink, Math.round(size * 1.04), size * 2.2).filter(b => b.start > submit.end);
+  if (info.length < 2) return null;
+  // 밝은 회색 라벨을 빼고 우측의 실제 값만 한 번 더 읽을 수 있도록 위치를 잡는다.
+  const valueInk = new Uint32Array(w);
+  for (let y = line.start; y < line.end; y++) for (let x = submit.end; x < w; x++) {
+    const i = 4*(y*w+x);
+    if (neutral(i) && pixels[i+1] < 120) valueInk[x]++;
+  }
+  const values = bands(valueInk, Math.round(size*.43), size*.68);
+  const focus = info.map(field => widest(values.filter(v => v.start >= field.start && v.end <= field.end)));
+  return { pet, owner, info, focus, size, line };
+}
+
+async function readBar(job, image, valid) {
+  if (job.canvas.width / job.canvas.height < 3.5) return null;
+  const bitmap = await createImageBitmap(image);
+  const raw = document.createElement('canvas');
+  raw.width = Math.min(4000, bitmap.width);
+  raw.height = Math.max(1, Math.round(bitmap.height * raw.width / bitmap.width));
+  const ctx = raw.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0,0,raw.width,raw.height);
+  ctx.drawImage(bitmap,0,0,raw.width,raw.height);
+  bitmap.close();
+  try {
+    const layout = locateBar(raw);
+    if (!layout || !valid()) return null;
+    const { pet, owner, info, focus, size, line } = layout;
+    await job.worker.setParameters({ tessedit_pageseg_mode:'7', preserve_interword_spaces:'1' });
+    const read = async (box, target = 72) => {
+      if (!valid() || !box) return '';
+      const margin = Math.max(1, Math.round(.28 * size));
+      const x = Math.max(0,box.start-margin), y = Math.max(0,line.start-Math.round(.5*size));
+      const w = Math.min(raw.width,box.end+margin)-x;
+      const h = Math.min(raw.height,line.end+Math.round(.5*size))-y;
+      const scale = Math.min(8, Math.round(target/size) || 1, 3200/w);
+      const crop = document.createElement('canvas');
+      crop.width = Math.round(w*scale)+40;
+      crop.height = Math.round(h*scale)+40;
+      const t = crop.getContext('2d');
+      t.fillStyle = '#fff'; t.fillRect(0,0,crop.width,crop.height);
+      t.imageSmoothingQuality = 'high';
+      t.drawImage(raw,x,y,w,h,20,20,crop.width-40,crop.height-40);
+      try { return (await job.worker.recognize(crop)).data.text.trim(); }
+      finally { crop.width = crop.height = 0; }
+    };
+    const whole = { start:info[0].start, end:info.at(-1).end };
+    const detail = barDetails(await read(whole));
+    const petInfo = readChip(joinHangul(await read(pet)));
+    const ownerInfo = readChip(joinHangul(await read(owner)));
+    if (!petInfo && Object.keys(detail).length < 2) return null;
+    if (info.length === 4) {
+      for (const [i,key] of ['species','sex','ageText','weight'].entries()) {
+        if (detail[key] && (key !== 'species' || detail.breed) && key !== 'weight') continue;
+        const rawField = await read(info[i], 60);
+        const single = barDetails(rawField);
+        if (key === 'sex' && !single.sex) {
+          const token = rawField.trim().match(/(?:^|[^a-z])(CM|MN|FS|SF|NM|MC|NF|FN|M|F)$/i);
+          single.sex = token ? sexCode(token[1]) : sexCode(await read(focus[i]));
+        }
+        if (key === 'weight' && !single.weight && focus[i]) {
+          single.weight = barDetails(await read(focus[i])).weight;
+        }
+        const value = single[key];
+        if (key === 'weight' && value && detail.weight && detail.weight !== value) {
+          if (Number(value) === Number(detail.weight) || value.includes('.') && !detail.weight.includes('.') &&
+              value.replace('.','') === detail.weight) detail.weight = value;
+          else if (!(detail.weight.includes('.') && !value.includes('.') && detail.weight.replace('.','') === value)) delete detail.weight;
+        } else if (value) {
+          detail[key] = value;
+          if (key === 'species' && single.breed) detail.breed = single.breed;
+        }
+      }
+    }
+    if (petInfo) Object.assign(detail, petInfo);
+    if (ownerInfo) detail.ownerName = ownerInfo.name;
+    return detail;
+  } finally { raw.width = raw.height = 0; }
+}
+
 function reviewField([key, label, type]) {
   const attrs = 'id="capture-' + key + '" data-capture="' + key + '" autocomplete="off"';
   const control = typeof type === 'object'
@@ -245,7 +422,60 @@ function reviewField([key, label, type]) {
   return '<div class="field"><label for="capture-' + key + '">' + label + '</label>' + control + '</div>';
 }
 
-export function initPatientCapture({ onApply, getPatient, toast, loadTesseract, onShow }) {
+// 클립보드의 플러스벳 캡처와 보호자에게 보낼 초음파 사진은 별도 경로로 처리한다.
+// 밝고 긴 환자 정보 띠가 사진 칸에 붙여넣어져도 보고서 사진에는 넣지 않는다.
+async function pasteKind(file) {
+  const bitmap = await createImageBitmap(file);
+  const c = document.createElement('canvas');
+  const ratio = bitmap.width / bitmap.height;
+  c.width = 128;
+  c.height = Math.min(150, Math.max(12, Math.round(128/ratio)));
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0,0,c.width,c.height);
+  ctx.drawImage(bitmap,0,0,c.width,c.height);
+  bitmap.close();
+  const p = ctx.getImageData(0,0,c.width,c.height).data;
+  let dark = 0, light = 0;
+  for (let i = 0; i < p.length; i+=4) {
+    const l = .3*p[i]+.59*p[i+1]+.11*p[i+2];
+    if (l < 69) dark++;
+    if (l > 205) light++;
+  }
+  const total = p.length / 4;
+  if (ratio > 3.5 && light > .42*total) return 'patient';
+  if (ratio < 3.5 && dark > .48*total && light < .22*total) return 'echo';
+  if (light > .85*total && dark < .08*total) return 'patient';
+  return 'review';
+}
+
+function askPasteKind(file) {
+  const picker = document.createElement('dialog');
+  picker.className = 'paste-picker';
+  picker.setAttribute('aria-label','붙여넣을 위치 선택');
+  picker.innerHTML = `<form method="dialog">
+    <h2>어떤 사진인가요?</h2>
+    <img alt="붙여넣을 사진 확인">
+    <p class="hint">심초음파 사진은 보호자용 보고서에 표시됩니다. 환자 정보 화면은 플러스벳으로 선택하세요.</p>
+    <div class="capture-actions">
+      <button class="abtn sm" value="cancel" autofocus>취소</button>
+      <button class="abtn sm" value="patient">플러스벳 환자 정보</button>
+      <button class="abtn sm primary" value="echo">심초음파 사진</button>
+    </div></form>`;
+  const url = URL.createObjectURL(file);
+  picker.querySelector('img').src = url;
+  document.body.appendChild(picker);
+  return new Promise(resolve => {
+    picker.addEventListener('close', () => {
+      URL.revokeObjectURL(url);
+      picker.remove();
+      resolve(picker.returnValue);
+    }, { once:true });
+    picker.showModal();
+  });
+}
+
+export function initPatientCapture({ onApply, getPatient, getTarget, onEchoPaste, toast, loadTesseract, onShow }) {
   const root = document.getElementById('patientCapture');
   const $ = sel => root.querySelector(sel);
   root.innerHTML = `
@@ -253,7 +483,7 @@ export function initPatientCapture({ onApply, getPatient, toast, loadTesseract, 
       <svg class="capture-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="9" r="2.5"/><path d="M7 17a5.5 5.5 0 0 1 10 0"/>
       </svg>
-      <div class="capture-desc"><strong>플러스벳 환자 정보</strong><small>캡처 후 <kbd>Ctrl+V</kbd> 또는 여기로 끌어 놓기</small></div>
+      <div class="capture-desc"><strong>플러스벳 환자 정보</strong><small>플러스벳 상단 바를 캡처해 <kbd>Ctrl+V</kbd></small></div>
       <div class="capture-actions">
         <input type="file" hidden id="captureFile" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif">
         <button type="button" class="abtn sm" id="captureChoose">이미지 선택</button>
@@ -272,7 +502,7 @@ export function initPatientCapture({ onApply, getPatient, toast, loadTesseract, 
     <div class="capture-review" hidden>
       <div class="capture-original" hidden><img alt="대조용 플러스벳 원본"></div>
       <div class="grid g3">${FIELDS.map(reviewField).join('')}</div>
-      <p class="hint">환자명과 체중의 소수점을 확인해 주세요. 빈칸은 기존 값을 유지하며 캡처 원본은 저장하지 않습니다.</p>
+      <p class="hint">차트번호와 환자명, 체중을 확인해 주세요. 체중은 최근 검사 회차에 입력됩니다. 캡처 원본은 저장하지 않습니다.</p>
       <div class="capture-actions"><button type="button" class="abtn sm" id="captureCancel">취소</button>
         <button type="button" class="abtn sm primary" id="captureApply">환자 정보 적용</button></div>
     </div>`;
@@ -311,18 +541,21 @@ export function initPatientCapture({ onApply, getPatient, toast, loadTesseract, 
     $('#captureTextBtn').setAttribute('aria-expanded', 'false');
     drop.classList.remove('is-over');
   }
+  const targetState = v => JSON.stringify([v?.id, v?.date, v?.weight]);
   function start() {
     reset();
     onShow?.();
     const patient = getPatient();
-    active = { patient, before: JSON.stringify(patient) };
+    const target = getTarget?.();
+    active = { patient, before: JSON.stringify(patient), target, beforeTarget: targetState(target) };
     return active;
   }
   function current(job) {
     if (!job || job !== active) return false;
-    if (job.patient === getPatient() && job.before === JSON.stringify(getPatient())) return true;
+    if (job.patient === getPatient() && job.before === JSON.stringify(getPatient()) &&
+        job.target === getTarget?.() && job.beforeTarget === targetState(getTarget?.())) return true;
     reset();
-    toast('환자 정보가 바뀌어 인식 결과를 취소했습니다. 다시 넣어 주세요.');
+    toast('환자 정보나 검사 회차가 바뀌어 인식 결과를 취소했습니다. 다시 넣어 주세요.');
     return false;
   }
   function showResult(job, values, image) {
@@ -375,14 +608,17 @@ export function initPatientCapture({ onApply, getPatient, toast, loadTesseract, 
         },
       });
       if (!current(job)) { stop(job); return; }
+      const bar = await readBar(job, image, () => current(job));
+      if (!current(job)) return;
+      if (bar) return showResult(job, bar, image);
       await job.worker.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
       if (!current(job)) return;
       const result = await job.worker.recognize(canvas, {}, { blocks: true });
       if (!current(job)) return;
       const values = parsePatientText(result.data.text);
       // 확대율에 따라 작은 한글 획이 사라질 수 있다. 표의 빈칸만 한 번 더 확인한다.
-      if (Object.keys(values).length && (!values.name || !values.sex || !values.species ||
-          (!values.breed && /품종|축종|breed/i.test(result.data.text)))) {
+      if (!values.name || !values.sex || !values.species ||
+          (!values.breed && /품종|축종|breed/i.test(result.data.text))) {
         const retry = await prepare(image, 3);
         if (!current(job)) return;
         if (retry.width === canvas.width) await job.worker.setParameters({ tessedit_pageseg_mode: '11' });
@@ -391,7 +627,7 @@ export function initPatientCapture({ onApply, getPatient, toast, loadTesseract, 
         retry.width = retry.height = 0;
         const consistent = ['name', 'chartNo', 'ownerName', 'species'].every(k => !values[k] || !other[k] || other[k] === values[k]);
         if (consistent) {
-          for (const k of ['name', 'species', 'breed', 'sex', 'ageText', 'birth']) {
+          for (const k of ['name', 'species', 'breed', 'sex', 'ageText', 'birth', 'chartNo', 'ownerName', 'weight']) {
             if (!values[k] && other[k]) values[k] = other[k];
           }
         }
@@ -401,14 +637,38 @@ export function initPatientCapture({ onApply, getPatient, toast, loadTesseract, 
       showResult(job, values, image);
     } catch { failed(); }
   }
+  let handling = Promise.resolve();
   function paste(event) {
     if (event.defaultPrevented || document.querySelector('dialog[open]')) return;
     const data = event.clipboardData;
-    const image = Array.from(data?.files || []).find(f => f.type.startsWith('image/'))
-      || Array.from(data?.items || []).find(i => i.kind === 'file' && i.type.startsWith('image/'))?.getAsFile();
-    if (!image) return;
+    const images = Array.from(data?.files || []).filter(f => f.type.startsWith('image/'));
+    if (!images.length) {
+      const file = Array.from(data?.items || []).find(i => i.kind === 'file' && i.type.startsWith('image/'))?.getAsFile();
+      if (file) images.push(file);
+    }
+    if (!images.length) return;
     event.preventDefault();
-    readImage(image);
+    const patient = getPatient(), target = getTarget?.();
+    const before = JSON.stringify(patient);
+    const unchanged = () => patient === getPatient() && before === JSON.stringify(getPatient()) && target === getTarget?.();
+    // 사진을 연달아 붙여넣어도 앞선 사진의 인식이 끝난 다음 같은 환자와 회차에만 추가한다.
+    handling = handling.then(async () => {
+      for (const image of images.slice(0,2)) {
+        if (!unchanged()) return;
+        let kind = await pasteKind(image);
+        if (!unchanged()) return;
+        if (kind === 'review') kind = await askPasteKind(image);
+        if (!unchanged()) return;
+        if (kind === 'patient') return readImage(image);
+        if (kind !== 'echo') return;
+        if (!review.hidden || !textBox.hidden || !$('#captureStop').hidden) {
+          onShow?.();
+          return toast('환자 정보를 먼저 적용하거나 취소한 뒤 사진을 붙여넣어 주세요.');
+        }
+        await onEchoPaste(image);
+      }
+      if (images.length > 2) toast('심초음파 사진은 최대 2장까지 첨부됩니다.');
+    }).catch(() => toast('사진을 읽을 수 없습니다. 사진을 다시 복사하거나 파일을 선택해 주세요.'));
   }
   document.addEventListener('paste', paste);
   const frame = document.getElementById('preview');

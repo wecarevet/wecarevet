@@ -186,6 +186,17 @@ dialog::backdrop{background:#09244170;backdrop-filter:blur(3px)}
 .draft-info{flex:1 1 256px;min-width:0}
 .draft-info strong{font-size:15px;display:block;margin-bottom:4px;color:var(--navy)}
 .draft-info small{display:block}
+.draft-actions{flex-wrap:wrap}
+.draft-actions .abtn{padding-inline:9px}
+.archive-choice{margin:-5px 16px 12px;min-height:24px;color:var(--mid);font-size:12.5px;font-weight:500}
+.archive-choice input{width:15px;height:15px}
+.history-link{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:11px 14px;margin-bottom:14px;background:#eaf3fb;color:var(--navy);border-radius:9px;font-size:13.5px;font-weight:600}
+.history-link:hover{background:#dfeefa}
+.history-link::after{content:'보기';flex:none;color:var(--blue)}
+.history-link[aria-expanded=true]::after{content:'접기'}
+.visit.history .visit-btns{display:none}
+.visit.history :disabled{color:var(--mid);background-color:var(--soft);opacity:1}
+.visit.history[hidden]+.visit:not(.history){margin-top:0;border:0;padding-top:0}
 .draft-empty{text-align:center;padding:32px 0}
 .draft-foot{display:flex;justify-content:end}
 @media(max-width:1260px){
@@ -282,3 +293,22 @@ dialog::backdrop{background:#09244170;backdrop-filter:blur(3px)}
 .capture-original img{display:block;max-width:100%;margin:auto}
 #patientPanel:has(.capture-review:not([hidden])) :is(.patient-fields,#openExample){display:none}
 #patientPanel:has(.capture-review:not([hidden])) #patientCapture{margin-bottom:0}
+#echoPaste{background:var(--soft);padding:12px 14px;border-radius:10px;border:1px dashed #b6cbe0}
+#echoPaste:focus-within{background:#edf6ff;border-color:var(--blue)}
+#echoPaste .file-btn{background:white}
+.paste-picker{max-width:480px}
+.paste-picker h2{font-size:18px;color:var(--navy)}
+.paste-picker img{display:block;max-width:100%;max-height:40vh;margin:14px auto}
+.paste-picker .capture-actions{margin-top:16px}
+#cloudBadge{flex:none;font-weight:700;color:var(--blue);font-size:12px;border:1px solid #c6d8ef;background:#f1f7ff;border-radius:7px;padding:5px 10px;margin-left:14px}
+#cloudBadge[data-ok=true]{color:var(--green);background:#ebf7f1;border-color:#c5e5d7}
+#cloudDialog{width:min(410px,94vw);gap:14px;font-size:14px;line-height:1.5}
+#cloudDialog form,#cloudDialog label{display:grid;gap:8px}
+#cloudDialog form{gap:15px}
+#cloudDialog input{display:block;width:100%;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:16px}
+#cloudDialog small{font-size:13px;color:var(--muted)}
+.draft-link{color:var(--blue);font-size:13px;font-weight:600;margin-left:auto}
+.draft-actions [data-act=sync]{color:var(--blue)}
+.draft-row[data-source=cloud] .draft-info small:last-child{color:var(--green)}
+@media(max-width:720px){#cloudBadge{margin-left:0;font-size:11px;padding:5px 6px}}
+@media(max-width:535px){#saveState{display:none}#cloudBadge{margin-left:auto}.draft-head h2{font-size:16px}}

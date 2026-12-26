@@ -786,7 +786,7 @@ function trendGeometry(series, { limit = null, width = 300, height = 96, padX = 
   };
   const yOf = (v) => padTop + plotH - ((v - min) / (max - min)) * plotH;
   const points = pts.map((p) => ({ ...p, x: Math.round(xOf(p.i) * 10) / 10, y: Math.round(yOf(p.value) * 10) / 10 }));
-  const path = points.map((p, i) => `${i ? 'L' : 'M'}${p.x},${p.y}`).join(' ');
+  const path = points.map((p, i) => `${i && p.i === points[i - 1].i + 1 ? 'L' : 'M'}${p.x},${p.y}`).join(' ');
   return {
     points,
     path,
@@ -843,7 +843,9 @@ function heartVisitsOf(pacs = [], patient = {}) {
     if (!date) continue;
     const meas = st.echoMeasure || {};
     let assess = null;
-    try { assess = echoAssessment(meas, patient); } catch { assess = null; }
+    // 환자 정보의 체중은 이번 검사에서만 보완한다. 과거 회차는 당시 체중으로만 계산한다.
+    const subject = st === studies.at(-1) ? patient : { ...patient, weight: null };
+    try { assess = echoAssessment(meas, subject); } catch { assess = null; }
     if (!assess) continue;
     const v = assess.values;
     const mine = mineScore2({ laAo: v.laAo, lviddn: v.lviddn, e: v.e });
@@ -856,6 +858,12 @@ function heartVisitsOf(pacs = [], patient = {}) {
       date,
       dateLabel: shortDate(date),
       weight: v.weight || num(meas.weight) || null,
+      la: v.la || null,
+      ao: v.ao || null,
+      lvidd: v.lvidd || null,
+      lvids: v.lvids || null,
+      ePrime: v.ePrime || null,
+      vhs: num(st.imagingVhs),
       laAo: v.laAo || null,
       lviddn: v.lviddn || null,
       fs: v.fs || null,
@@ -902,10 +910,10 @@ function latestVhs(pacs = [], patient = {}) {
 }
 
 function deltaOf(metric, visits) {
-  const filled = visits.filter((v) => num(v[metric.key]) !== null);
-  if (filled.length < 2) return null;
-  const latest = filled[filled.length - 1];
-  const prev = filled[filled.length - 2];
+  // '직전 대비'는 서로 이웃한 두 회차 모두에 같은 측정값이 있을 때만 계산한다.
+  const latest = visits.at(-1);
+  const prev = visits.at(-2);
+  if (num(latest?.[metric.key]) === null || num(prev?.[metric.key]) === null) return null;
   const diff = Number(metric.key === 'fs' ? fmt(latest[metric.key], 1) : latest[metric.key])
     - Number(metric.key === 'fs' ? fmt(prev[metric.key], 1) : prev[metric.key]);
   const worse = metric.worseUp ? diff > 0 : diff < 0;
@@ -979,14 +987,15 @@ function buildHeartReport({ patient = {}, pacs = [], soaps = [] } = {}, { today 
   const previous = visits.length > 1 ? visits[visits.length - 2] : null;
   const shown = visits.slice(-Math.max(1, trendPoints));
   const omitted = Math.max(0, visits.length - shown.length);
-  const vhs = latestVhs(pacs, patient);
-  const mine = latest && ['B1','B2'].includes(latest.stage) && !isCM ? latest.mine : null;
+  const lastVhs = latestVhs(pacs, patient);
+  const vhs = lastVhs && lastVhs.date === latest?.date ? lastVhs : null;
+  const mine = latest?.mine?.complete && ['B1','B2'].includes(latest.stage) && !isCM ? latest.mine : null;
   const stage = latest ? latest.stage : '-';
   const hasMmvd = !isCM && stage !== 'A' && (['B1', 'B2', 'C', 'D'].includes(stage) || Boolean(latest && latest.mrGrade));
   const highRiskB2 = isHighRiskB2(stage, mine);
 
   // TR 또는 수의사가 입력한 PH 평가가 기록된 경우에만 카드가 붙는다.
-  const trVisits = visits.filter((v) => v.trPresent || num(v.trVmax) > 0 || num(v.trpg) > 0 || (v.phGrade && v.phGrade !== '없음'));
+  const trVisits = visits.filter((v) => v.trPresent || v.trVmax || v.trpg || v.phGrade);
   const hasTrPh = trVisits.includes(latest);
   const trph = hasTrPh ? {
     trPresent: Boolean(latest && latest.trPresent),
@@ -1018,7 +1027,7 @@ function buildHeartReport({ patient = {}, pacs = [], soaps = [] } = {}, { today 
       delta: deltaOf(m, visits),
       hasData: filled.length > 0,
     };
-  }).filter((t) => t.hasData && !(isCM && t.key === 'lviddn') && (!t.onlyTr || hasTrPh));
+  }).filter((t) => t.hasData && t.last.date === latest.date && !(isCM && t.key === 'lviddn') && (!t.onlyTr || hasTrPh));
 
   const worsening = (() => {
     const la = trends.find((t) => t.key === 'laAo');
@@ -1033,8 +1042,8 @@ function buildHeartReport({ patient = {}, pacs = [], soaps = [] } = {}, { today 
     { label: '심잡음', limit: '3/6 이상', value: latest && latest.murmurGrade ? `${latest.murmurGrade}/6` : '', met: Boolean(latest && latest.murmurGrade >= 3), raw: latest ? latest.murmurGrade : null },
     { label: 'LA/Ao', limit: '1.6 이상', value: latest && latest.laAo ? fmt(latest.laAo, 2) : '', met: Boolean(latest && latest.laAo >= ECHO_LIMITS.laAo) },
     { label: 'LVIDDn', limit: '1.7 이상', value: latest && latest.lviddn ? fmt(latest.lviddn, 2) : '', met: Boolean(latest && latest.lviddn >= ECHO_LIMITS.lviddn) },
-    { label: 'VHS', limit: '10.5 초과', value: vhs ? fmt(vhs.value, 1) : '미입력', met: Boolean(vhs && vhs.high), missing: !vhs },
-  ];
+    { label: 'VHS', limit: '10.5 초과', value: vhs ? fmt(vhs.value, 1) : '', met: Boolean(vhs && vhs.high) },
+  ].filter((item) => item.value);
 
   const meta = {
     count: visits.length,
@@ -1143,8 +1152,8 @@ function conclusionOf(model) {
       : `심부전 증상이 동반된 ${stage} 단계입니다. 약물 치료와 함께 ${meta.months}개월마다 심장 검사로 상태를 확인합니다.`;
   } else if (isCM) {
     if (stage === 'B2') headline = `${cmD.name} B2 단계입니다. 좌심방이 확장된 상태로, 약물 치료와 함께 상태를 확인합니다. ${nextTxt}`;
-    else if (stage === 'B1') headline = `${cmD.name} B1 단계입니다. 심근 변화는 있으나 좌심방 크기는 정상 범위이며, 아직 심부전 증상은 없습니다. ${nextTxt}`;
-    else if (stage === 'A') headline = `아직 심근 비대나 좌심방 확장이 없는 단계(ACVIM A · 위험군)입니다. 정기 청진과 심장 검사로 변화를 지켜봅니다. ${nextTxt}`;
+    else if (stage === 'B1') headline = `${cmD.name} B1 단계입니다. 심근 변화는 있으나 아직 심부전 증상은 없습니다. ${nextTxt}`;
+    else if (stage === 'A') headline = `ACVIM A 단계(위험군)입니다. 정기 청진과 심장 검사로 변화를 지켜봅니다. ${nextTxt}`;
     else headline = `${cmD.name}으로 관리 중입니다. ${nextTxt}`;
   } else if (stage === 'B2') {
     headline = previous && worseKeys.length
@@ -1184,14 +1193,14 @@ function conclusionOf(model) {
     const changed = la.delta && la.delta.dir !== 'flat';
     sizeParts.push(changed
       ? `좌심방 크기(LA/Ao)는 지난 검사보다 ${la.delta.dir === 'up' ? '커졌습니다' : '작아졌습니다'}(${fx(la.delta.from, 2)} → ${fx(la.delta.to, 2)}) — ${over ? `확대 기준(${ECHO_LIMITS.laAo})을 넘었습니다` : `정상 기준(${ECHO_LIMITS.laAo}) 아래입니다`}`
-      : `좌심방 크기(LA/Ao)는 ${fx(la.last.value, 2)}로 ${previous ? '지난 검사와 비슷하고,' : '측정되었고,'} ${over ? `확대 기준(${ECHO_LIMITS.laAo})을 넘었습니다` : `정상 기준(${ECHO_LIMITS.laAo}) 아래입니다`}`);
+      : `좌심방 크기(LA/Ao)는 ${fx(la.last.value, 2)}로 ${la.delta ? '지난 검사와 비슷하고,' : '측정되었고,'} ${over ? `확대 기준(${ECHO_LIMITS.laAo})을 넘었습니다` : `정상 기준(${ECHO_LIMITS.laAo}) 아래입니다`}`);
   }
   if (!isCM && lv && lv.last && latest.lviddn) {
     const over = lv.last.value >= ECHO_LIMITS.lviddn;
     const changed = lv.delta && lv.delta.dir !== 'flat';
     sizeParts.push(changed
       ? `좌심실 크기(LVIDDn)는 지난 검사보다 ${lv.delta.dir === 'up' ? '커졌습니다' : '작아졌습니다'}(${fx(lv.delta.from, 2)} → ${fx(lv.delta.to, 2)}) — ${over ? `확대 기준(${ECHO_LIMITS.lviddn})을 넘었습니다` : `정상 기준(${ECHO_LIMITS.lviddn}) 아래입니다`}`
-      : `좌심실 크기(LVIDDn)는 ${fx(lv.last.value, 2)}로 ${previous ? '지난 검사와 비슷하고,' : '측정되었고,'} ${over ? `확대 기준(${ECHO_LIMITS.lviddn})을 넘었습니다` : `정상 기준(${ECHO_LIMITS.lviddn}) 아래입니다`}`);
+      : `좌심실 크기(LVIDDn)는 ${fx(lv.last.value, 2)}로 ${lv.delta ? '지난 검사와 비슷하고,' : '측정되었고,'} ${over ? `확대 기준(${ECHO_LIMITS.lviddn})을 넘었습니다` : `정상 기준(${ECHO_LIMITS.lviddn}) 아래입니다`}`);
   }
   if (sizeParts.length) {
     let line = `${sizeParts.join('. ')}.`;
@@ -1206,7 +1215,7 @@ function conclusionOf(model) {
     const low = model.patient.species === 'cat' ? 30 : 25;
     fnParts.push(fs.last.value >= low
       ? `심장이 수축하는 힘(FS ${fx(fs.last.value, 0)}%)은 충분히 유지되고 있습니다`
-      : `심장이 수축하는 힘(FS ${fx(fs.last.value, 0)}%)이 기준(${low}%)보다 낮아졌습니다`);
+      : `심장이 수축하는 힘(FS ${fx(fs.last.value, 0)}%)이 기준(${low}%)보다 낮습니다`);
   }
   if (!isCM && e && e.last && latest.e) {
     const over = e.last.value > 1.5;
@@ -1227,7 +1236,7 @@ function conclusionOf(model) {
     if (t.trPresent) parts.push('삼첨판 역류(TR)가 함께 있습니다');
     if (t.trpg) parts.push(`TRPG ${fx(t.trpg, 0)} mmHg의 우심실–우심방 압력차가 측정되었습니다`);
     if (t.phGrade && t.phGrade !== '없음') parts.push(`수의사 평가상 PH 가능성은 ${t.phGrade}입니다`);
-    if (parts.length) paragraphs.push(`${parts.join(', ')}. TRPG만으로 폐동맥압이나 PH 가능성을 확정하지 않으며, 관련 심장 구조와 임상 소견을 함께 평가합니다.`);
+    if (parts.length) paragraphs.push(`${parts.join(', ')}.${t.trpg ? ' TRPG만으로 폐동맥압이나 PH 가능성을 확정하지 않으며, 관련 심장 구조와 임상 소견을 함께 평가합니다.' : ''}`);
   }
   // ⑤ 좋아진 점
   if (betterKeys.length) {
@@ -1279,6 +1288,8 @@ function heartReportPlainText(model, { clinic = DEFAULT_CLINIC.name, today = tod
   if (model.hasMmvd && model.mine && model.mine.total !== null) lines.push(`MINE score 2: ${model.mine.total}점 (${model.mine.label})`);
   const parts = [];
   if (v.laAo) parts.push(`LA/Ao ${fx(v.laAo, 2)}`);
+  else if (v.la) parts.push(`LA ${fmt(v.la, 2)} mm`);
+  else if (v.ao) parts.push(`Ao ${fmt(v.ao, 2)} mm`);
   if (model.isCM && v.wallMax) parts.push(`심벽 두께 최대 ${fx(v.wallMax, 1)} mm`);
   if (!model.isCM && v.lviddn) parts.push(`LVIDDn ${fx(v.lviddn, 2)}`);
   if (v.fs) parts.push(`FS ${fx(v.fs, 0)}%`);
@@ -1286,7 +1297,12 @@ function heartReportPlainText(model, { clinic = DEFAULT_CLINIC.name, today = tod
   if (parts.length) lines.push(parts.join(' · '));
   if (model.hasTrPh) {
     const t = model.trph;
-    lines.push(`삼첨판 역류${t.trpg ? ` · TRPG ${fx(t.trpg, 0)} mmHg (우심실–우심방 압력차)` : ''}${t.phGrade ? ` · PH 수의사 평가 ${t.phGrade}` : ''}`);
+    lines.push([
+      t.trPresent && '삼첨판 역류',
+      t.trVmax && `TR Vmax ${fx(t.trVmax, 1)} m/s`,
+      t.trpg && `TRPG ${fx(t.trpg, 0)} mmHg (우심실–우심방 압력차)`,
+      t.phGrade && `PH 수의사 평가 ${t.phGrade}`,
+    ].filter(Boolean).join(' · '));
   }
   lines.push(model.conclusion.headline);
   lines.push(`다음 검사: ${fmtDate(model.meta.nextDue)}`);
@@ -1298,7 +1314,7 @@ function heartReportPlainText(model, { clinic = DEFAULT_CLINIC.name, today = tod
 
 const HRHtml = (() => {
   const { escapeHtml: h, fmtDate, todayISO } = HRUtil;
-  const { mineScore2, mineScoreClassic, MINE2_CUTS, MINE2_GRADES, MINE_GRADES } = HRMine;
+  const { mineScoreClassic, MINE2_CUTS, MINE2_GRADES } = HRMine;
   const { ECHO_LIMITS } = HREcho;
   const { heartFigureSvg, HEART_FIGURE_CSS } = HRFigure;
 // 보호자용 심장 보고서 — 단일 HTML 문서 문자열 (오프라인·카톡에서 그대로 열린다)
@@ -1356,12 +1372,11 @@ h2.sec-title::after { content: ""; height: 1px; flex: 1; background: linear-grad
 .patient-grid div:not(:nth-child(3n+1)) { border-left: 1px solid var(--line-2); }
 .patient-grid span { display: block; font-size: 11px; color: var(--ink-3); font-weight: 600; margin-bottom: 3px; letter-spacing: .03em; }
 .patient-grid b { display: block; font-size: 14px; line-height: 1.4; color: var(--navy); }
-.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(6px, 2vw, 13px); }
+.metrics { display: grid; grid-template-columns: repeat(var(--count), minmax(0, 1fr)); gap: clamp(6px, 2vw, 13px); }
 .measure { padding: 12px clamp(10px, 2.6vw, 17px); border-radius: 10px; background: var(--soft); border: 1px solid var(--line); }
 .measure b { display: block; color: var(--accent); font-size: 13px; font-weight: 750; }
 .measure strong { display: block; font-size: clamp(24px, 4.7vw, 29px); font-weight: 750; line-height: 1.3; margin: 3px 0; letter-spacing: -.035em; }
 .measure small { font-size: 12px; margin-left: 3px; color: var(--ink-3); letter-spacing: 0; }
-.measure .pending { color: #a4b5c9; font-weight: 500; }
 .measure span { font-size: 12px; color: var(--ink-3); display: block; line-height: 1.4; }
 .awaiting { display: flex; align-items: center; margin: 14px 0 0; gap: 8px; font-size: 13px; color: var(--ink-3); }
 .awaiting::before { content: ""; display: inline-block; flex: none; width: 7px; height: 7px; background: #6a91bd; border-radius: 50%; margin: 0 3px; }
@@ -1406,7 +1421,7 @@ table.cmp th, table.cmp td { padding: 7px 8px; border-bottom: 1px solid var(--li
 table.cmp th:first-child, table.cmp td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); font-weight: 700; color: var(--ink-2); width: 84px; }
 table.cmp thead th { font-size: 11px; color: var(--ink-3); font-weight: 700; background: #f0f5fa; min-width: 52px; }
 table.cmp thead th:first-child { z-index: 2; }
-table.cmp tbody td:nth-last-child(2) { background: var(--soft); font-weight: 700; }
+table.cmp.with-delta tbody td:nth-last-child(2), table.cmp:not(.with-delta) tbody td:last-child { background: var(--soft); font-weight: 700; }
 table.cmp tbody tr:hover td { background: var(--accent-soft); }
 table.cmp tbody tr:last-child td, table.cmp tbody tr:last-child th { border-bottom: 0; }
 table.cmp td.late { font-weight: 800; }
@@ -1511,10 +1526,10 @@ ${HEART_FIGURE_CSS}
 }
 `;
 
-/** 한 회차의 값 칸 — 결측은 '·' */
+/** 비교표에서 개별 회차의 결측값은 빈칸으로 둔다. */
 function cell(value, digits = 2, { tone = '', unit = '' } = {}) {
   if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) {
-    return '<td><span style="color:#8aa2bc">·</span></td>';
+    return '<td></td>';
   }
   return `<td class="${tone}">${fx(value, digits)}${unit ? `<span class="mini"> ${unit}</span>` : ''}</td>`;
 }
@@ -1580,92 +1595,82 @@ function trendCard(t) {
 /** 검사 항목별 비교 표 */
 function comparisonTable(model) {
   const visits = model.visits;
+  // 한 번이라도 측정한 항목만 남기고, 측정하지 않은 날짜의 칸은 비운다.
   const rows = [
-    { key: 'stage', label: '병기', get: (v) => (v.stage && v.stage !== '-' ? v.stage : '·') },
-    ...(model.hasMmvd && model.mine ? [{ key: 'mine', label: 'MINE score 2', get: (v) => (v.mine && v.mine.total !== null ? String(v.mine.total) : '·'), unit: '점' }] : []),
-    { key: 'laAo', label: 'LA/Ao', digits: 2, get: (v) => v.laAo },
-    { key: 'lviddn', label: 'LVIDDn', digits: 2, get: (v) => v.lviddn },
-    { key: 'fs', label: 'FS', digits: 0, get: (v) => v.fs, unit: '%' },
-    { key: 'e', label: 'E파', digits: 2, get: (v) => v.e, unit: 'm/s' },
-    { key: 'weight', label: '체중', digits: 2, get: (v) => v.weight, unit: 'kg' },
-  ];
-  if (model.isCM) {
-    const drop = ['lviddn'];
-    if (model.stage === 'HCM') drop.push('stage');
-    for (const key of drop) { const i = rows.findIndex((r) => r.key === key); if (i >= 0) rows.splice(i, 1); }
-    if (visits.some((v) => v.wallMax)) {
-      const i = rows.findIndex((r) => r.key === 'laAo');
-      rows.splice(i >= 0 ? i + 1 : 1, 0, { key: 'wallMax', label: '심벽 두께(최대)', digits: 1, get: (v) => v.wallMax, unit: 'mm' });
-    }
-  }
-  if (visits.some(v => v.trPresent || v.trpg || v.phGrade)) {
-    const wi = rows.findIndex((r) => r.key === 'weight');
-    rows.splice(wi >= 0 ? wi : rows.length, 0,
-      { key: 'trVmax', label: 'TR Vmax', digits: 1, get: (v) => v.trVmax, unit: 'm/s' },
-      { key: 'trpg', label: 'TRPG', digits: 1, get: (v) => v.trpg, unit: 'mmHg' },
-      { key: 'ph', label: 'PH 평가', get: (v) => (v.phGrade ? v.phGrade : '미평가') });
-  }
-  const head = `<tr><th>항목</th>${visits.map((v) => `<th title="${h(fmtDate(v.date))}">${h(v.dateLabel)}</th>`).join('')}<th class="delta">변화</th></tr>`;
-  const body = rows.map((row) => {
-    const cells = visits.map((v) => {
-      const raw = row.get(v);
-      if (row.key === 'stage' || row.key === 'ph') {
-        const txt = raw === '·' ? '<span style="color:#8aa2bc">·</span>' : h(raw);
-        const tone = row.key === 'stage' ? (/^[CD]$/.test(raw) ? 't-red' : (/^B2$/.test(raw) ? 't-amber' : '')) : (/높음|중간/.test(raw) ? 't-amber' : '');
-        return `<td class="${tone}">${txt}</td>`;
+    { key: 'stage', label: '병기', text: true, get: v => v.stage !== '-' && v.stage !== 'HCM' ? v.stage : '' },
+    { key: 'mine', label: 'MINE score 2', digits: 0, unit: '점', get: v => ['B1','B2'].includes(v.stage) ? v.mine?.total : null },
+    { key: 'murmurGrade', label: '심잡음', text: true, get: v => v.murmurGrade ? `${v.murmurGrade}/6` : '' },
+    { key: 'mrGrade', label: '승모판 역류', text: true },
+    { key: 'la', label: 'LA', digits: 1, unit: 'mm' },
+    { key: 'ao', label: 'Ao', digits: 1, unit: 'mm' },
+    { key: 'laAo', label: 'LA/Ao', digits: 2 },
+    { key: 'lvidd', label: 'LVIDd', digits: 1, unit: 'mm' },
+    { key: 'lvids', label: 'LVIDs', digits: 1, unit: 'mm' },
+    model.isCM ? { key: 'wallMax', label: '심벽 두께(최대)', digits: 1, unit: 'mm' }
+      : { key: 'lviddn', label: 'LVIDDn', digits: 2 },
+    { key: 'fs', label: 'FS', digits: 0, unit: '%' },
+    { key: 'e', label: 'E파', digits: 2, unit: 'm/s' },
+    { key: 'a', label: 'A파', digits: 2, unit: 'm/s' },
+    { key: 'ePrime', label: 'E′', digits: 3, unit: 'm/s' },
+    { key: 'trPresent', label: '삼첨판 역류', text: true, get: v => v.trPresent ? '있음' : '' },
+    { key: 'trVmax', label: 'TR Vmax', digits: 1, unit: 'm/s' },
+    { key: 'trpg', label: 'TRPG', digits: 1, unit: 'mmHg' },
+    { key: 'ph', label: 'PH 평가', text: true, get: v => v.phGrade },
+    { key: 'vhs', label: 'VHS', digits: 1 },
+    { key: 'ntProBnp', label: 'NT-proBNP', digits: 0, unit: 'pmol/L' },
+    { key: 'weight', label: '체중', digits: 2, unit: 'kg' },
+  ].map(row => {
+    const values = visits.map(row.get || (v => v[row.key]));
+    const prev = values.at(-2), last = values.at(-1);
+    const delta = !row.text && Number.isFinite(prev) && Number.isFinite(last)
+      ? Number(fx(last, row.digits)) - Number(fx(prev, row.digits)) : null;
+    return { ...row, values, delta };
+  }).filter(row => row.values.some(value => value != null && value !== ''));
+  if (!rows.length) return '';
+  const compare = rows.some(row => row.delta !== null);
+  const head = `<tr><th>항목</th>${visits.map((v) => `<th title="${h(fmtDate(v.date))}">${h(v.dateLabel)}</th>`).join('')}${compare ? '<th class="delta">직전 대비</th>' : ''}</tr>`;
+  const body = rows.map(row => {
+    const cells = row.values.map(raw => {
+      if (row.text) {
+        const tone = /^[CD]$/.test(raw) ? 't-red' : (/B2|높음|중간/.test(raw) ? 't-amber' : '');
+        return `<td class="${tone}">${h(raw || '')}</td>`;
       }
-      if (row.key === 'mine') {
-        const n = v.mine && v.mine.total !== null ? v.mine.total : null;
-        return `<td class="${n !== null && n >= 7 ? 't-red' : ''}">${n === null ? '<span style="color:#8aa2bc">·</span>' : `${n}점`}</td>`;
-      }
-      return cell(raw, row.digits, { tone: model.isCM ? '' : cmpTone(row.key, raw, model.patient.species), unit: row.unit });
+      const tone = row.key === 'mine' && raw >= 7 ? 't-red' : (model.isCM ? '' : cmpTone(row.key, raw, model.patient.species));
+      return cell(raw, row.digits, { tone, unit: row.unit });
     }).join('');
-    // 변화 = 숫자 행만 (마지막 두 회차)
-    let delta = '<td class="delta"><span style="color:#8aa2bc">-</span></td>';
-    if (row.digits !== undefined) {
-      const vals = visits.map((v) => ({ v, n: Number(row.get(v)) })).filter((x) => Number.isFinite(x.n) && row.get(x.v) !== null);
-      if (vals.length >= 2) {
-        const a = vals[vals.length - 2].n;
-        const b = vals[vals.length - 1].n;
-        const diff = b - a;
-        const worse = row.key === 'fs' ? diff < 0 : diff > 0;
-        delta = `<td class="delta ${diff === 0 ? '' : (worse ? 't-red' : 't-green')}">${diff === 0 ? '유지' : `${diff > 0 ? '▲' : '▼'}${fx(Math.abs(diff), row.digits)}`}</td>`;
-      }
-    } else if (row.key === 'mine') {
-      const totals = visits.map((v) => (v.mine && v.mine.total !== null ? v.mine.total : null)).filter((n) => n !== null);
-      if (totals.length >= 2) {
-        const d = totals[totals.length - 1] - totals[totals.length - 2];
-        delta = `<td class="delta ${d > 0 ? 't-red' : (d < 0 ? 't-green' : '')}">${d === 0 ? '유지' : `${d > 0 ? '▲' : '▼'}${Math.abs(d)}`}</td>`;
-      }
+    let delta = '';
+    if (compare) {
+      const diff = row.delta;
+      // 단순 크기·체중 차이는 수치만 비교하고 호전/악화 색을 붙이지 않는다.
+      const directional = ['mine','laAo','lviddn','fs','e','trpg','trVmax','wallMax'].includes(row.key);
+      const worse = row.key === 'fs' ? diff < 0 : diff > 0;
+      const tone = directional && diff ? (worse ? 't-red' : 't-green') : '';
+      const change = diff === null ? '' : diff === 0 ? '유지' : `${diff > 0 ? '▲' : '▼'}${fx(Math.abs(diff), row.digits)}`;
+      delta = `<td class="delta ${tone}">${change}</td>`;
     }
     return `<tr data-row="${h(row.key)}"><th>${h(row.label)}</th>${cells}${delta}</tr>`;
   }).join('');
   const omitted = model.omitted ? `<div class="sec-sub">이전 ${model.omitted}회는 지면 관계로 생략하고 최근 ${visits.length}회를 보여 줍니다.</div>` : '';
-  return `${omitted}<div class="tblwrap"><table class="cmp${visits.length > 6 ? ' compact' : ''}" data-testid="heart-comparison">
+  return `${omitted}<div class="tblwrap"><table class="cmp${compare ? ' with-delta' : ''}${visits.length > 6 ? ' compact' : ''}" data-testid="heart-comparison">
       <thead>${head}</thead><tbody>${body}</tbody>
     </table></div>`;
 }
 
 /** B2 · MINE score 2 고위험 참고 표 */
 function criteriaCard(model) {
-  const rows = model.criteria.map((c) => `<tr><td>${h(c.label)}</td><td>${h(c.limit)}</td>
-      <td class="${c.missing ? '' : (c.met ? 't-red' : '')}">${h(c.value || '미입력')}${c.met ? '' : ''}</td></tr>`).join('');
-  const mine = model.mine;
-  const advRows = `
-    <tr><td>MINE score 2</td><td>7점 이상</td><td class="${mine && mine.total >= 7 ? 't-red' : ''}">${mine && mine.total !== null ? `${mine.total}점` : '미입력'}</td></tr>
-    <tr><td>NT-proBNP</td><td>&gt; 1,500 pmol/L</td><td>${model.latest && model.latest.ntProBnp ? h(fx(model.latest.ntProBnp, 0)) : '미입력'}</td></tr>`;
-  return `<div class="card">
-      <div class="sec-sub" style="margin:0 0 6px">B2 기준</div>
-      <table class="crit" data-testid="heart-b2-criteria">
-        <thead><tr><th>항목</th><th>기준</th><th>${h(model.latest ? fmtDate(model.latest.date) : '이번 검사')}</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
-      <div class="sec-sub" style="margin:14px 0 6px">MINE score 2 고위험 참고 항목</div>
-      <table class="crit" data-testid="heart-advanced-criteria">
-        <thead><tr><th>항목</th><th>기준</th><th>이번 검사</th></tr></thead>
-        <tbody>${advRows}</tbody>
-      </table>
-    </div>`;
+  const { latest, mine } = model;
+  const advanced = [];
+  if (mine?.complete) advanced.push({ label: 'MINE score 2', limit: '7점 이상', value: `${mine.total}점`, met: mine.total >= 7 });
+  if (latest.ntProBnp) advanced.push({ label: 'NT-proBNP', limit: '> 1,500 pmol/L', value: fx(latest.ntProBnp, 0) });
+  const table = (items, title, id) => !items.length ? '' : `
+      <div class="sec-sub" style="margin:8px 0 6px">${h(title)}</div>
+      <table class="crit" data-testid="${id}">
+        <thead><tr><th>항목</th><th>기준</th><th>${h(fmtDate(latest.date))}</th></tr></thead>
+        <tbody>${items.map(c => `<tr><td>${h(c.label)}</td><td>${h(c.limit)}</td><td class="${c.met ? 't-red' : ''}">${h(c.value)}</td></tr>`).join('')}</tbody>
+      </table>`;
+  const tables = table(model.criteria, 'B2 기준', 'heart-b2-criteria')
+    + table(advanced, '고위험 참고 항목', 'heart-advanced-criteria');
+  return tables ? `<div class="card">${tables}</div>` : '';
 }
 
 /** 심근병증 참고 카드(HCM·DCM·RCM) — MMVD 의 B2·MINE 표 대신 심벽 두께·좌심방·수축력·이완을 본다 */
@@ -1683,25 +1688,27 @@ function hcmCard(model) {
     { label: '수축력 (FS)', ref: `참고 ${fsLow}% 이상`, value: v.fs, tone: v.fs && v.fs < fsLow ? 't-red' : '', digits: 0, unit: '%' },
     { label: '이완 (E/A)', ref: '참고 0.8–2.0', value: v.ea, tone: v.ea && (v.ea > 2 || v.ea < 0.8) ? 't-amber' : '', digits: 2 },
     { label: '충만압 (E/E′)', ref: '참고 < 12', value: v.eePrime, tone: v.eePrime > 12 ? 't-amber' : '', digits: 2 },
-  ];
+  ].filter(r => r.value != null);
+  if (!rows.length) return '';
   const wallsNote = (v.walls && v.walls.length)
     ? `측정된 심벽 두께: ${v.walls.map((w) => fx(w, 1)).join(' · ')} mm — 최대 <b>${fx(v.wallMax, 1)} mm</b>${wg && wg.label ? ` (${h(wg.label)})` : ''}.`
-    : '심벽 두께는 단축면 측정값(D1·D2·D3, IVSd/LVPWd)을 넣으면 여기에 표시됩니다.';
+    : '';
   return `<div class="card" data-testid="heart-hcm-criteria" data-disease="${h(model.disease || 'HCM')}">
       ${d ? `<p class="sec-sub" style="margin:0 0 8px">${h(d.intro)}</p>` : ''}
       <table class="crit">
         <thead><tr><th>항목</th><th>참고</th><th>${h(v.date ? fmtDate(v.date) : '이번 검사')}</th></tr></thead>
         <tbody>${rows.map((r) => `<tr><td>${h(r.label)}</td><td>${h(r.ref)}</td>
-          <td class="${r.tone}">${r.value ? `${fx(r.value, r.digits)}${r.unit || ''}` : '미입력'}</td></tr>`).join('')}</tbody>
+          <td class="${r.tone}">${fx(r.value, r.digits)}${r.unit || ''}</td></tr>`).join('')}</tbody>
       </table>
-      <p class="note" style="text-align:left;margin:10px 0 0">${wallsNote}</p>
+      ${wallsNote ? `<p class="note" style="text-align:left;margin:10px 0 0">${wallsNote}</p>` : ''}
       <p class="note" style="text-align:left;margin:6px 0 0">벽 두께·유출로 폐쇄·혈류 상태는 심장초음파 판독지와 함께 설명드립니다. 수치 하나만으로 중증도나 수명을 판단하지 않습니다.</p>
     </div>`;
 }
 
 /** MINE score 2 점수표 */
 function mineCard(model) {
-  const mine = model.mine || mineScore2({});
+  const mine = model.mine;
+  if (!mine?.complete) return '';
   const points = mine.points || {};
   const rows = MINE2_CUTS.map((c) => {
     const pt = points[c.key];
@@ -1718,7 +1725,7 @@ function mineCard(model) {
       </table>
       </div>
       <div class="grade-strip">${grades}</div>
-      <p class="note" style="text-align:left;margin:10px 0 0">합계 <b>${mine.total !== null ? `${mine.total}점 · ${h(mine.label)}` : '계산 전'}</b>${classic.total !== null ? ` · 참고로 FS를 넣은 원본 MINE score는 ${classic.total}점(${h(classic.label)})입니다` : ''}.</p>
+      <p class="note" style="text-align:left;margin:10px 0 0">합계 <b>${mine.total}점 · ${h(mine.label)}</b>${classic.total !== null ? ` · 참고로 FS를 넣은 원본 MINE score는 ${classic.total}점(${h(classic.label)})입니다` : ''}.</p>
     </div>`;
 }
 
@@ -1756,13 +1763,13 @@ function trphCard(model) {
       <p class="sec-sub" style="margin:0 0 8px">오른쪽 심장(우심방·우심실)에 부담이 걸리는지 보는 항목입니다. 기록이 있는 회차에만 표시됩니다.</p>
       <table class="crit">
         <tbody>
-          <tr><td>삼첨판 역류(TR)</td><td>유무</td><td class="${t.trPresent ? 't-amber' : ''}">${t.trPresent ? '있음' : '미기록'}</td></tr>
-          <tr><td>TR Vmax</td><td>속도</td><td>${t.trVmax ? `${fx(t.trVmax, 1)} m/s` : '미입력'}</td></tr>
-          <tr><td>TRPG</td><td>4 × Vmax²</td><td>${t.trpg ? `${fx(t.trpg, 0)} mmHg` : '미입력'}</td></tr>
-          <tr><td>PH 가능성</td><td>수의사 평가</td><td class="${phTone}">${h(t.phGrade || '평가 전')}</td></tr>
+          ${t.trPresent ? '<tr><td>삼첨판 역류(TR)</td><td>유무</td><td class="t-amber">있음</td></tr>' : ''}
+          ${t.trVmax ? `<tr><td>TR Vmax</td><td>속도</td><td>${fx(t.trVmax, 1)} m/s</td></tr>` : ''}
+          ${t.trpg ? `<tr><td>TRPG</td><td>압력차</td><td>${fx(t.trpg, 0)} mmHg</td></tr>` : ''}
+          ${t.phGrade ? `<tr><td>PH 가능성</td><td>수의사 평가</td><td class="${phTone}">${h(t.phGrade)}</td></tr>` : ''}
         </tbody>
       </table>
-      <p style="margin:10px 0 0;font-size:13.5px;color:#344962">TRPG = 4 × TR Vmax²는 우심실과 우심방 사이의 압력차입니다. 이 값 하나만으로 폐동맥압이나 PH를 판정하지 않으며, 삼첨판 역류 속도와 심실·폐동맥·우심방/후대정맥의 구조적 소견을 함께 평가합니다.</p>
+      ${t.trpg ? `<p style="margin:10px 0 0;font-size:13.5px;color:#344962">TRPG = 4 × TR Vmax²는 우심실과 우심방 사이의 압력차입니다. 이 값 하나만으로 폐동맥압이나 PH를 판정하지 않으며, 삼첨판 역류 속도와 심실·폐동맥·우심방/후대정맥의 구조적 소견을 함께 평가합니다.</p>` : ''}
     </div>`;
 }
 
@@ -1888,7 +1895,7 @@ function reportHeader(model, clinic, date) {
     ['LA/Ao', '좌심방 크기', v.laAo, 2, ''],
     model?.isCM ? ['Wall', '최대 심벽 두께', v.wallMax, 1, 'mm'] : ['LVIDDn', '좌심실 크기', v.lviddn, 2, ''],
     ['FS', '심장 수축력', v.fs, 0, '%'],
-  ];
+  ].filter(([, , value]) => value != null);
   return `<header class="band">
     <svg class="ecg" viewBox="0 0 600 120" fill="none" preserveAspectRatio="none" aria-hidden="true">
       <path d="M0 62 H118 l10 -3 l7 8 l8 -46 l9 74 l9 -33 l8 6 H300 l12 -4 l8 9 l9 -50 l10 78 l10 -35 l8 6 H600"
@@ -1901,15 +1908,15 @@ function reportHeader(model, clinic, date) {
     <div class="band-right"><span class="band-en">CARDIOLOGY REPORT</span>심장검사 <em>결과안내서</em></div>
   </header>
   <section class="patient-grid" data-testid="heart-patient" aria-label="환자 정보">
-    ${rows.map(([k, val]) => `<div><span>${h(k)}</span><b>${h(val || '—')}</b></div>`).join('')}
+    ${rows.filter(([, val]) => val).map(([k, val]) => `<div><span>${h(k)}</span><b>${h(val)}</b></div>`).join('')}
   </section>
-  <h2 class="sec-title">주요 측정값 <small>Echocardiography</small></h2>
-  <div class="metrics">
+  ${metrics.length ? `<h2 class="sec-title">주요 측정값 <small>Echocardiography</small></h2>
+  <div class="metrics" style="--count:${metrics.length}">
     ${metrics.map(([key, label, value, digits, unit]) => `<div class="measure">
-      <b>${key}</b>${value == null ? '<strong class="pending">—</strong>' : `<strong>${fx(value, digits)}${unit ? `<small>${unit}</small>` : ''}</strong>`}
+      <b>${key}</b><strong>${fx(value, digits)}${unit ? `<small>${unit}</small>` : ''}</strong>
       <span>${label}</span>
     </div>`).join('')}
-  </div>`;
+  </div>` : ''}`;
 }
 
 // 검사일만 입력된 상태에서는 병기·진단·재검일을 표시하지 않는다.
@@ -1958,14 +1965,17 @@ function heartReportHtml(model, opts = {}) {
   const qaHtml = resolvedGuide ? hrQaSectionHtml(resolvedGuide) : '';
   const prognosisHtml = (resolvedGuide && resolvedGuide.prognosis && model.isCM && model.disease === 'HCM' && p.species === 'cat') ? hrPrognosisHtml() : '';
   const epigraphHtml = isCat ? hrCatEpigraphHtml() : '';
-  const imagesHtml = hrEchoImagesHtml(images);
+  const imagesHtml = hrEchoImagesHtml(images, v.laAo);
+  const comparison = comparisonTable(model);
+  const criteria = hcm ? hcmCard(model) : (model.hasMmvd ? criteriaCard(model) + mineCard(model) : '');
+  const trends = model.visits.length > 1 ? model.trends : [];
   const directorLine = [c.director ? `대표원장 ${c.director}` : '', (c.doctor && c.doctor !== c.director) ? `담당의 ${c.doctor}` : ''].filter(Boolean).join(' · ');
   const weightTxt = m.weightFrom && m.weightTo && Number(m.weightFrom) !== Number(m.weightTo)
     ? `체중 ${fx(m.weightFrom, 2)}kg → ${fx(m.weightTo, 2)}kg`
     : (m.weightTo ? `체중 ${fx(m.weightTo, 2)}kg` : '');
   const subParts = [
     m.count > 1 ? `심초음파 ${m.count}회 기록 (${(model.allVisits[0] || v).dateLabel} ~ ${v.dateLabel})` : '심초음파 1회 기록',
-    m.previousDate ? `직전 ${fmtDate(m.previousDate)} 대비` : '첫 검사',
+    m.previousDate ? `직전 검사 ${fmtDate(m.previousDate)}` : '첫 검사',
     weightTxt,
   ].filter(Boolean);
   const stageChip = `<span class="stage-chip chip-${model.conclusion.tone === 'none' ? 'blue' : model.conclusion.tone}" data-testid="heart-stage-chip">
@@ -2012,19 +2022,16 @@ function heartReportHtml(model, opts = {}) {
   </section>
   ${trphCard(model)}
 
-  ${model.trends.length ? `<h2 class="sec-title">수치 변화 한눈에 보기</h2>
-  <p class="sec-sub">${h(model.trends.map((t) => t.label).join(' · '))} ${hcm ? '' : '· 점선은 참고 기준입니다.'}</p>
-  <div class="trends">${model.trends.map(trendCard).join('')}</div>` : ''}
+  ${trends.length ? `<h2 class="sec-title">수치 변화 한눈에 보기</h2>
+  <p class="sec-sub">${h(trends.map((t) => t.label).join(' · '))}${trends.some(t => t.geo.limitY !== null) ? ' · 점선은 참고 기준입니다.' : ''}</p>
+  <div class="trends">${trends.map(trendCard).join('')}</div>` : ''}
 
-  <h2 class="sec-title">검사 항목별 비교</h2>
-  <p class="sec-sub">회차가 많아도 날짜가 겹치지 않게 옆으로 넘겨 볼 수 있습니다.</p>
-  ${comparisonTable(model)}
+  ${comparison ? `<h2 class="sec-title">${model.visits.length > 1 ? '검사 항목별 비교' : '검사 항목별 결과'}</h2>
+  ${model.visits.length > 3 ? '<p class="sec-sub">표를 옆으로 넘겨 이전 검사 결과를 볼 수 있습니다.</p>' : ''}
+  ${comparison}` : ''}
 
-  <h2 class="sec-title">${hcm ? `${h(model.diseaseName || 'HCM')} 참고 기준` : (model.hasMmvd ? '병기 · MINE score 기준' : '심장 크기 참고 기준')}</h2>
-  <p class="sec-sub">${hcm
-    ? `${h(model.diseaseName || 'HCM')}은 심벽 두께·좌심방 확장·이완 기능·폐수종 여부로 평가합니다.`
-    : (model.hasMmvd ? 'ACVIM(2019) B2 기준과 MINE score 2(Vezzosi 2025) 점수표입니다.' : '좌심방·좌심실 크기와 심장 기능의 추이를 참고합니다.')}</p>
-  ${hcm ? hcmCard(model) : (model.hasMmvd ? `${criteriaCard(model)}${mineCard(model)}` : '')}
+  ${criteria ? `<h2 class="sec-title">${hcm ? `${h(model.diseaseName || 'HCM')} 참고 기준` : (model.mine ? '병기 · MINE score 기준' : '병기 참고 기준')}</h2>
+  ${criteria}` : ''}
 
   ${qaHtml}
   ${prognosisHtml}
@@ -2039,7 +2046,7 @@ function heartReportHtml(model, opts = {}) {
     ${c.phone ? `Tel. ${h(c.phone)}` : ''}${c.phone && c.email ? ' · ' : ''}${c.email ? `E-mail ${h(c.email)}` : ''}<br />
     ${h(directorLine)}
     <div class="note">이 보고서는 ${h(c.name)}의 심초음파 기록 ${m.count}회를 바탕으로 작성되었습니다 (${h(fmtDate(today))}). 수치 해석과 치료 방향은 진료실에서 함께 설명드립니다.</div>
-    <div class="note">${hcm ? '심근병증은 심장초음파 판독지를 함께 확인해 주세요.' : !model.hasMmvd ? '' : 'ACVIM MMVD consensus (2019) · MINE score 2 (Vezzosi et al., 2025)'}${model.hasTrPh ? ' · ACVIM PH (2020)' : ''}</div>
+    <div class="note">${hcm ? '심근병증은 심장초음파 판독지를 함께 확인해 주세요.' : !model.hasMmvd ? '' : `ACVIM MMVD consensus (2019)${model.mine ? ' · MINE score 2 (Vezzosi et al., 2025)' : ''}`}${model.hasTrPh ? ' · ACVIM PH (2020)' : ''}</div>
   </div>
   </section>
 </main>
@@ -2054,7 +2061,7 @@ function heartReportHtml(model, opts = {}) {
 // 단계별 안내 · Q&A 기본 멘트 (ACVIM A / B1 / B2 / C / D / HCM)
 // 매번 다시 입력하던 단계별 안내 멘트와 보호자 Q&A 를 병기만 고르면 채운다.
 // {name} {la} {ao} {laAo} {lvidd} {lviddn} {fs} {e} {murmur} {valves} {recheck}
-// {nextDue} {date} {weight} {trpg} 토큰은 지금 입력된 값으로 바뀌고, 값이 없으면 '—'.
+// 기본 안내의 {measurements}와 {valveNote}에는 이번 회차에 기록된 소견만 넣는다.
 // ═══════════════════════════════════════════════════════════════════════════
 
 const PHILOSOPHY = {
@@ -2175,8 +2182,7 @@ const STAGE_GUIDE = {
     label: 'ACVIM B1', title: '심잡음은 있으나 심장 크기는 아직 정상 범위', recheck: '3~6개월',
     bullets: [
       '{name} 아이는 현재 ACVIM B1 단계의 이첨판 폐쇄부전(MMVD)으로 평가됩니다. 심잡음은 있지만 아직 심장이 커진 증거(심비대)는 없습니다.',
-      '이번 검사: LA {la} mm · Ao {ao} mm (LA/Ao {laAo}), LVIDDn {lviddn}, FS {fs}%, 심잡음 {murmur}. 심장 크기 확장 기준은 LA/Ao 1.6 이상, LVIDDn 1.7 이상입니다.',
-      '이번 검사에서 판막 소견은 {valves}입니다.',
+      '{measurements}', '{valveNote}',
       '현재는 심부전 증상이 없고 약물치료가 필요한 정도의 심장 확장도 나타나지 않은 단계입니다. 지금은 예방적 심장약을 시작하기보다, 변화가 생기는지 정기적으로 확인하는 것이 중요합니다.',
       '3~6개월 간격으로 심장초음파와 흉부 X-ray(VHS) 재검을 권장합니다. 강아지의 경우 B1에서 B2로 진행되는 데 평균적으로 2~3년이 걸리는 것으로 알려져 있습니다.',
     ],
@@ -2199,15 +2205,15 @@ const STAGE_GUIDE = {
     label: 'ACVIM B2', title: '심잡음과 심비대가 확인된 단계 — 내복약 시작', recheck: '3개월',
     bullets: [
       '{name} 아이는 현재 ACVIM B2 단계의 이첨판 폐쇄부전(MMVD)으로 평가됩니다. 심잡음과 함께 심장 크기 증가 기준을 충족한 단계이며, 아직 심부전 증상은 없습니다.',
-      'B2 진단 기준: 심잡음 3/6 이상(청진) · LA/Ao 1.6 이상(심장초음파 측정) · LVIDDn 1.7 이상(심장초음파 측정) · VHS 10.5 초과(흉부 X-ray).',
-      '이번 검사: LA {la} mm · Ao {ao} mm (LA/Ao {laAo}), LVIDDn {lviddn}, FS {fs}%, 심잡음 {murmur}. 이번 검사에서 판막 소견은 {valves}입니다.',
+      '병기 평가는 청진, 심장초음파, 흉부 영상과 임상 병력을 함께 고려합니다.',
+      '{measurements}', '{valveNote}',
       '이 단계부터는 내복약(피모벤단 등) 투여를 시작하는 단계입니다. 심장이 커진 상태에서 약을 일찍 시작하면 심부전으로 진행되는 것을 늦출 수 있다는 연구 결과가 있습니다.',
       '약물 복용 이유를 이해하고 꾸준히 먹이는 것이 가장 중요합니다. 증상이 없어 보여도 임의로 중단하지 마세요.',
-      '3개월 간격으로 재검을 권장합니다.',
+      '다음 심초음파는 {recheck} 뒤로 안내드립니다.',
     ],
     questions: [
       { q: '지금은 증상이 없는데 왜 약을 먹여야 하나요?', a: [
-        'B2는 심잡음 3/6 이상과 함께 심장 크기 증가(LA/Ao 1.6 이상, LVIDDn 1.7 이상, 심장초음파 측정)가 확인된 단계입니다. 이 단계에서 피모벤단 같은 심장약을 시작하면 심장 크기의 추가 확장과 심부전 증상 발현을 늦추는 데 도움이 된다는 근거가 충분합니다.',
+        'B2는 심잡음 3/6 이상과 함께 심장 크기 증가{sizeCriteria}가 확인된 단계입니다. 이 단계에서 피모벤단 같은 심장약을 시작하면 심장 크기의 추가 확장과 심부전 증상 발현을 늦추는 데 도움이 된다는 근거가 충분합니다.',
         '증상이 없을 때 시작하는 것이 가장 효과적입니다. 처방된 약은 꾸준히, 정해진 시간에 먹여 주세요. 구토·식욕 저하 같은 부작용이 보이면 임의로 중단하지 말고 병원에 알려 주세요.',
       ] },
       { q: '집에서는 어떤 변화를 살펴봐야 하나요?', a: [
@@ -2215,8 +2221,8 @@ const STAGE_GUIDE = {
         '잠잘 때 호흡수가 평소보다 지속적으로 빨라지거나(1분에 30회 초과), 기침·헐떡임·기력 저하·실신이 나타나면 예정된 검사일까지 기다리지 말고 병원에 알려 주세요.',
       ] },
       { q: '재검은 언제 필요한가요?', a: [
-        'B2 단계에서는 3개월 간격으로 심초음파 재검을 권장합니다. 재검에서는 심장 크기(LA/Ao·LVIDDn)와 MINE score 변화, 약물 반응을 확인합니다.',
-        '만약 검사 결과가 악화되었거나 MINE score 2가 7점 이상(고위험)이면 더 짧은 간격으로 경과를 볼 수 있습니다.',
+        '다음 심초음파는 {recheck} 뒤로 안내드립니다. 재검에서는 심장 크기{scoreFollowUp}, 약물 반응을 확인합니다.',
+        '검사 결과가 악화되었거나 {riskScore}에 해당하면 더 짧은 간격으로 경과를 볼 수 있습니다.',
       ] },
     ],
   },
@@ -2227,7 +2233,7 @@ const STAGE_GUIDE = {
       '이 단계부터는 심장약과 이뇨제를 함께 쓰며, 처방된 약을 정해진 시간에 빠짐없이 먹이는 것이 가장 중요합니다. 이뇨제는 보호자가 임의로 줄이거나 끊지 마세요.',
       '1~2개월 간격으로 재진을 권장하며, 상태에 따라 더 짧은 간격으로 확인합니다.',
       '수면호흡수(SRR)를 매일 기록하고, 호흡수 상승·기침·기력 저하·실신 같은 악화 신호가 보이면 즉시 내원해 주세요.',
-      '이번 검사: LA {la} mm · Ao {ao} mm (LA/Ao {laAo}), LVIDDn {lviddn}. 이번 검사에서 판막 소견은 {valves}입니다.',
+      '{measurements}', '{valveNote}',
     ],
     questions: [
       { q: '여러 약을 꼭 다 먹여야 하나요?', a: [
@@ -2249,7 +2255,7 @@ const STAGE_GUIDE = {
       '{name} 아이는 현재 ACVIM D 단계입니다. 고용량·복합 약물 조절에도 폐수종이 반복되는 난치성 심부전 단계이며, 말기 관리가 필요한 상태입니다.',
       '짧은 간격으로 밀착 추적하며, 약물 용량과 조합을 지속적으로 조절합니다.',
       '응급 상황(호흡 곤란·헐떡임·실신·복수 등)이 발생하면 지체 없이 내원해 주세요.',
-      '이번 검사: LA {la} mm · Ao {ao} mm (LA/Ao {laAo}), LVIDDn {lviddn}. 이번 검사에서 판막 소견은 {valves}입니다.',
+      '{measurements}', '{valveNote}',
     ],
     questions: [
       { q: '약을 더 추가하거나 용량을 늘려야 하나요?', a: [
@@ -2269,8 +2275,8 @@ const STAGE_GUIDE = {
     label: 'HCM', title: '비대성 심근증 — 벽두께·좌심방·이완을 보는 단계', recheck: '6개월',
     bullets: [
       '{name} 아이는 비대성 심근증(HCM)으로 관리 중입니다. 심실 벽이 두꺼워지는 질환으로, ACVIM MMVD 병기 대신 HCM 기준으로 평가합니다.',
-      'HCM은 좌심방 확장(LA/Ao), 수축력(FS), 이완(E/A·E/E\')과 폐수종 여부로 평가하며, 벽 두께와 유출로 폐쇄는 심초음파 판독지와 함께 설명드립니다.',
-      '이번 검사: LA {la} mm · Ao {ao} mm (LA/Ao {laAo}), FS {fs}%. 이번 검사에서 판막 소견은 {valves}입니다.',
+      'HCM은 좌심방 확장{laLabel}, 수축력, 이완 기능과 폐수종 여부로 평가하며, 벽 두께와 유출로 폐쇄는 심초음파 판독지와 함께 설명드립니다.',
+      '{measurements}', '{valveNote}',
       '6개월 간격으로 재검을 권장하며, 상태에 따라 더 자주 확인합니다.',
     ],
     questions: [
@@ -2291,17 +2297,18 @@ const STAGE_GUIDE = {
 /** 고양이 심근병증(HCM·DCM·RCM) 단계별 안내 멘트 · Q&A — {diseaseShort} {diseaseLabel} {diseaseIntro} {wallMax} {wallGrade} 토큰 사용 */
 const CAT_STAGE_GUIDE = {
   A: {
-    label: '{diseaseShort} A', title: '{diseaseLabel} 위험군(소인) — 아직 심근 비대·좌심방 확장 없음', recheck: '6~12개월',
+    label: '{diseaseShort} A', title: '{diseaseLabel} 위험군(소인)', recheck: '6~12개월',
     bullets: [
       '{diseaseIntro}',
-      '{name} 아이는 아직 심근 비대나 좌심방 확장이 뚜렷하지 않은 위험군(소인) 단계입니다. 이번 검사: LA {la} mm · Ao {ao} mm (LA/Ao {laAo}), 최대 심벽 두께 {wallMax} mm.',
+      '{name} 아이는 현재 위험군(소인) 단계입니다.',
+      '{measurements}',
       '현재는 심장약이 필요한 단계는 아닙니다. 정기적인 청진과 심장 검사로 변화를 지켜봅니다.',
       '6~12개월 간격의 정기 검진을 권장하며, 품종·가족력상 위험이 있으면 수의사와 상담해 간격을 정합니다.',
       '고양이는 증상을 잘 드러내지 않으므로, 잠잘 때의 호흡수와 평소 활동량을 꾸준히 관찰해 주세요.',
     ],
     questions: [
       { q: '지금 심장약을 먹이지 않아도 괜찮나요?', a: [
-        '아직 심근 비대나 좌심방 확장이 없는 위험군 단계로, 일반적으로 심장약은 필요하지 않습니다. 정기적인 청진과 심장초음파로 변화를 조기에 확인하는 것이 중요합니다.',
+        '위험군 단계에서는 일반적으로 심장약이 필요하지 않습니다. 정기적인 청진과 심장초음파로 변화를 조기에 확인하는 것이 중요합니다.',
         '추후 심근 비대나 좌심방 확장이 생기면 그 시점에 맞춰 약물 치료 필요성을 다시 평가합니다.',
       ] },
       { q: '집에서는 어떤 변화를 살펴봐야 하나요?', a: [
@@ -2314,11 +2321,11 @@ const CAT_STAGE_GUIDE = {
     ],
   },
   B1: {
-    label: '{diseaseShort} B1', title: '{diseaseLabel} — 심근 변화는 있으나 좌심방은 정상 (LA/Ao ≤ 1.5)', recheck: '3~6개월',
+    label: '{diseaseShort} B1', title: '{diseaseLabel} B1{laB1}', recheck: '3~6개월',
     bullets: [
       '{diseaseIntro}',
-      '{name} 아이는 현재 {diseaseLabel} B1 단계입니다. 심초음파에서 심근 변화 소견이 있으나 좌심방 크기는 정상 범위(LA/Ao ≤ 1.5)로, 아직 심부전 증상은 없습니다.',
-      '이번 검사: LA {la} mm · Ao {ao} mm (LA/Ao {laAo}), 최대 심벽 두께 {wallMax} mm ({wallGrade}), FS {fs}%.',
+      '{name} 아이는 현재 {diseaseLabel} B1 단계입니다. 심근 변화 소견이 있으나 아직 심부전 증상은 없습니다.',
+      '{measurements}',
       '현재는 약물치료가 필요한 정도의 심장 확장이나 울혈이 없는 단계입니다. 일반적으로 예방적 심장약은 투여하지 않으며, 아이의 위험도에 따라 개별적으로 평가합니다.',
       '3~6개월 간격으로 심장초음파와 흉부 X-ray 재검을 권장합니다.',
     ],
@@ -2332,23 +2339,23 @@ const CAT_STAGE_GUIDE = {
         '입을 벌리고 숨 쉬는 모습(개구호흡), 갑자기 뒷다리를 못 쓰거나 심한 통증·발이 차가워짐(동맥혈전색전증), 가만히 있어도 숨이 참이 보이면 즉시 내원해 주세요. 고양이는 증상을 잘 드러내지 않으므로 숨는 행동·활동량·식욕 변화도 함께 살펴 주세요.',
       ] },
       { q: '재검은 언제 필요한가요?', a: [
-        '일반적으로 3~6개월 간격으로 심장 재검을 진행합니다. 재검에서는 심근 두께와 좌심방 크기(LA/Ao), 심장 기능 변화를 비교합니다.',
+        '일반적으로 3~6개월 간격으로 심장 재검을 진행합니다. 재검에서는 심근 두께와 좌심방 크기{laLabel}, 심장 기능 변화를 비교합니다.',
         'B1 단계에 머무는 기간은 고양이마다 달라, 몇 년 이상 안정적으로 유지되는 아이도 있고, 심벽이 두껍거나 유전적 소인(MYBPC3 변이 등)이 있으면 1~2년 내 B2로 진행하기도 합니다.',
       ] },
     ],
   },
   B2: {
-    label: '{diseaseShort} B2', title: '{diseaseLabel} — 좌심방 확장 (LA/Ao ≥ 1.6, 1.5~1.6 경계 주의)', recheck: '3개월',
+    label: '{diseaseShort} B2', title: '{diseaseLabel} B2{laB2}', recheck: '3개월',
     bullets: [
       '{diseaseIntro}',
-      '{name} 아이는 현재 {diseaseLabel} B2 단계입니다. 심초음파에서 좌심방이 확장된 상태(LA/Ao ≥ 1.6 — 1.5~1.6은 경계로 주의)입니다.',
-      '이번 검사: LA {la} mm · Ao {ao} mm (LA/Ao {laAo}), 최대 심벽 두께 {wallMax} mm ({wallGrade}), FS {fs}%.',
+      '{name} 아이는 현재 {diseaseLabel} B2 단계입니다. 심초음파에서 좌심방이 확장된 상태입니다.',
+      '{measurements}',
       '좌심방이 커진 B2 단계부터는 내복약(항혈전제 등) 투여를 시작하거나 고려하는 단계입니다. 좌심방 확장은 폐수종과 혈전(동맥혈전색전증) 위험을 높이기 때문입니다.',
       '3개월 간격으로 재검을 권장하며, 폐수종·혈전 예방을 위해 호흡수와 활동 변화를 관찰합니다.',
     ],
     questions: [
       { q: '지금은 증상이 없는데 왜 약을 먹여야 하나요?', a: [
-        'B2는 좌심방이 확장된 단계(LA/Ao ≥ 1.6)로, 겉으로는 괜찮아 보여도 폐수종이나 혈전(동맥혈전색전증) 위험이 높아진 상태입니다. 이 단계부터는 항혈전제 등 내복약을 시작하거나 고려하며, 좌심방 확장과 혈류 정체가 있는지에 따라 약물을 선택합니다.',
+        'B2는 좌심방이 확장된 단계로, 겉으로는 괜찮아 보여도 폐수종이나 혈전(동맥혈전색전증) 위험이 높아진 상태입니다. 이 단계부터는 항혈전제 등 내복약을 시작하거나 고려하며, 좌심방 확장과 혈류 정체가 있는지에 따라 약물을 선택합니다.',
         '고양이는 증상을 잘 드러내지 않기 때문에, 증상이 없을 때 관리하는 것이 중요합니다. 처방된 약은 꾸준히 먹여 주세요.',
       ] },
       { q: '집에서는 어떤 변화를 살펴봐야 하나요?', a: [
@@ -2356,7 +2363,7 @@ const CAT_STAGE_GUIDE = {
         '입을 벌리고 숨 쉬는 모습(개구호흡), 갑자기 뒷다리를 못 쓰거나 심한 통증·발이 차가워짐(동맥혈전색전증), 가만히 있어도 숨이 참, 기력 저하가 보이면 예정된 검사일을 기다리지 말고 즉시 내원해 주세요.',
       ] },
       { q: '재검은 언제 필요한가요?', a: [
-        'B2 단계에서는 3개월 간격으로 심장초음파 재검을 권장합니다. 재검에서는 좌심방 크기(LA/Ao), 심근 두께, 혈류 정체·혈전 여부를 확인합니다.',
+        'B2 단계에서는 3개월 간격으로 심장초음파 재검을 권장합니다. 재검에서는 좌심방 크기{laLabel}, 심근 두께, 혈류 정체·혈전 여부를 확인합니다.',
         '상태 변화가 빠르거나 약물 조절이 필요하면 더 짧은 간격으로 경과를 볼 수 있습니다.',
       ] },
     ],
@@ -2366,7 +2373,7 @@ const CAT_STAGE_GUIDE = {
     bullets: [
       '{diseaseIntro}',
       '{name} 아이는 현재 {diseaseLabel} C 단계입니다. 폐수종(폐에 물이 차는 질환)이나 흉수 등 울혈성 심부전을 겪은 상태로, 이뇨제를 포함한 다제 심부전 치료가 필요한 단계입니다.',
-      '이번 검사: LA {la} mm · Ao {ao} mm (LA/Ao {laAo}), 최대 심벽 두께 {wallMax} mm. 이번 검사에서 판막 소견은 {valves}입니다.',
+      '{measurements}', '{valveNote}',
       '처방된 약은 정해진 시간에 빠짐없이 먹이고, 이뇨제는 보호자가 임의로 줄이거나 끊지 마세요.',
       '1~2개월 간격으로 재진을 권장하며, 수면호흡수(30회/분)를 매일 기록하고 악화 신호가 보이면 즉시 내원해 주세요.',
     ],
@@ -2391,7 +2398,7 @@ const CAT_STAGE_GUIDE = {
       '{name} 아이는 현재 {diseaseLabel} D 단계입니다. 약을 처방해도 폐수종이나 흉수가 자주 재발하는 난치성 심부전 단계로, 말기 관리가 필요한 상태입니다.',
       '짧은 간격으로 밀착 추적하며, 약물 용량과 조합을 지속적으로 조절합니다.',
       '응급 상황(개구호흡·호흡 곤란·실신·갑자기 뒷다리를 못 씀·복수/흉수 등)이 발생하면 지체 없이 내원해 주세요.',
-      '이번 검사: LA {la} mm · Ao {ao} mm (LA/Ao {laAo}), 최대 심벽 두께 {wallMax} mm. 이번 검사에서 판막 소견은 {valves}입니다.',
+      '{measurements}', '{valveNote}',
     ],
     questions: [
       { q: '약을 더 추가하거나 용량을 늘려야 하나요?', a: [
@@ -2447,7 +2454,7 @@ function guideTemplateInfo(stage, model) {
   const useCat = Boolean(ctx.feline && ctx.diseaseCode && ctx.diseaseCode !== 'MMVD');
   const tpl = (useCat ? CAT_STAGE_GUIDE : STAGE_GUIDE)[stage] || null;
   if (!tpl) return null;
-  return { label: applyGuideTokens(tpl.label, ctx), recheck: tpl.recheck, useCat };
+  return { label: applyGuideTokens(tpl.label, ctx), recheck: stage === ctx.stage && ctx.recheck || tpl.recheck, useCat };
 }
 
 /** 보고서 모델에서 단계별 안내 토큰에 넣을 값 묶음 */
@@ -2461,7 +2468,7 @@ function guidanceContext(model) {
   const def = (p.species === 'cat' && cm ? CAT_STAGE_GUIDE : STAGE_GUIDE)[stage] || null;
   const mr = latest && latest.mrGrade ? latest.mrGrade : '';
   const tr = Boolean(latest && latest.trPresent);
-  let valves = '정상(유의한 역류 없음)';
+  let valves = '';
   if (mr && tr) valves = '이첨판(승모판)·삼첨판 역류';
   else if (mr) valves = '이첨판(승모판) 역류';
   else if (tr) valves = '삼첨판 역류';
@@ -2480,9 +2487,9 @@ function guidanceContext(model) {
     diseaseIntro: cm ? cm.intro : '',
     stage,
     stageLabel: def ? def.label : stage,
-    la: f1(av.la),
-    ao: f1(av.ao),
-    lvidd: f1(av.lvidd),
+    la: av.la ? f1(av.la) : '',
+    ao: av.ao ? f1(av.ao) : '',
+    lvidd: av.lvidd ? f1(av.lvidd) : '',
     laAo: latest && latest.laAo ? f2(latest.laAo) : '',
     lviddn: latest && latest.lviddn ? f2(latest.lviddn) : '',
     fs: latest && latest.fs ? f0(latest.fs) : '',
@@ -2494,7 +2501,8 @@ function guidanceContext(model) {
     wallGrade: wg && wg.text ? wg.text : '',
     srr: p.species === 'cat' ? '30' : '35',
     weight: latest && latest.weight ? f2(latest.weight) : (p.weight ? f2(p.weight) : ''),
-    recheck: def ? def.recheck : '',
+    // B2 재검 문구는 종합 소견의 기존 날짜 계산과 같은 간격을 사용한다.
+    recheck: stage === 'B2' && model?.meta?.months ? `${model.meta.months}개월` : (def ? def.recheck : ''),
     nextDue: model && model.meta && model.meta.nextDue ? fmtDate(model.meta.nextDue) : '',
     date: latest && latest.date ? fmtDate(latest.date) : '',
     trpg: latest && latest.trpg ? String(Math.round(latest.trpg)) : '',
@@ -2502,10 +2510,10 @@ function guidanceContext(model) {
 }
 
 /** 문구 안의 {토큰}을 지금 값으로 바꾼다. 값이 없으면 '—' */
-function applyGuideTokens(text, ctx) {
+function applyGuideTokens(text, ctx, fallback = '—') {
   return String(text === null || text === undefined ? '' : text).replace(/\{([A-Za-z0-9_]+)\}/g, (_, key) => {
     const v = ctx && ctx[key] !== null && ctx[key] !== undefined ? String(ctx[key]) : '';
-    return v !== '' ? v : '—';
+    return v !== '' ? v : fallback;
   });
 }
 
@@ -2518,13 +2526,34 @@ function defaultGuide(stage, modelOrCtx) {
   const useCat = Boolean(ctx.feline && ctx.diseaseCode && ctx.diseaseCode !== 'MMVD');
   const tpl = (useCat ? CAT_STAGE_GUIDE : STAGE_GUIDE)[stage];
   if (!tpl) return null;
-  const sub = (s) => applyGuideTokens(s, ctx);
+  // 수치를 넣은 항목만 단위와 함께 조합한다. 직접 편집한 문구에는 적용하지 않는다.
+  const measured = [
+    ctx.la && `LA ${ctx.la} mm`,
+    ctx.ao && `Ao ${ctx.ao} mm${ctx.laAo ? ` (LA/Ao ${ctx.laAo})` : ''}`,
+    ctx.lviddn && `LVIDDn ${ctx.lviddn}`,
+    ctx.wallMax && `최대 심벽 두께 ${ctx.wallMax} mm${ctx.wallGrade ? ` (${ctx.wallGrade})` : ''}`,
+    ctx.fs && `FS ${ctx.fs}%`,
+    ctx.murmur && `심잡음 ${ctx.murmur}`,
+  ].filter(Boolean);
+  const tokens = {
+    ...ctx,
+    recheck: stage === ctx.stage && ctx.recheck || tpl.recheck,
+    measurements: measured.length ? `이번 검사 수치 · ${measured.join(' · ')}` : '',
+    valveNote: ctx.valves ? `이번 검사에서 판막 소견은 ${ctx.valves}입니다.` : '',
+    sizeCriteria: ctx.laAo && ctx.lviddn ? '(LA/Ao 1.6 이상, LVIDDn 1.7 이상)' : '',
+    laLabel: ctx.laAo ? '(LA/Ao)' : '',
+    laB1: ctx.laAo && Number(ctx.laAo) <= 1.5 ? ' — 심근 변화는 있으나 좌심방은 정상 범위 (LA/Ao ≤ 1.5)' : '',
+    laB2: ctx.laAo && Number(ctx.laAo) >= 1.6 ? ' — 좌심방 확장 (LA/Ao ≥ 1.6)' : '',
+    scoreFollowUp: ctx.laAo && ctx.lviddn && ctx.e ? '와 MINE score 변화' : ' 변화',
+    riskScore: ctx.laAo && ctx.lviddn && ctx.e ? 'MINE score 2가 7점 이상인 고위험군' : '고위험군',
+  };
+  const sub = s => applyGuideTokens(s, tokens, '').trim();
   return {
     stage,
     label: sub(tpl.label),
     title: sub(tpl.title),
-    recheck: tpl.recheck,
-    bullets: tpl.bullets.map(sub),
+    recheck: tokens.recheck,
+    bullets: tpl.bullets.map(sub).filter(Boolean),
     qa: tpl.questions.map((x) => ({ q: sub(x.q), a: x.a.map(sub) })),
   };
 }
@@ -2581,7 +2610,7 @@ function hrQaSectionHtml(guide) {
   <div class="qa-list">${cards}</div>`;
 }
 
-function hrEchoImagesHtml(images) {
+function hrEchoImagesHtml(images, laAo) {
   const list = (images || []).filter((x) => x && x.dataUrl);
   if (!list.length) return '';
   const figs = list.map((img, i) => `<figure class="echo-img" data-testid="heart-echo-image">
@@ -2589,7 +2618,7 @@ function hrEchoImagesHtml(images) {
       ${img.caption ? `<figcaption>${escapeHtml(img.caption)}</figcaption>` : ''}
     </figure>`).join('');
   return `<h2 class="sec-title">심장초음파 · 영상</h2>
-  <p class="sec-sub">이번 검사에서 촬영한 영상입니다. 좌심방(LA)·대동맥(Ao) 크기와 그 비율(LA/Ao)은 아래 수치 설명과 함께 봐 주세요.</p>
+  <p class="sec-sub">이번 검사에서 촬영한 영상입니다.${laAo ? ' 좌심방(LA)·대동맥(Ao) 크기와 그 비율(LA/Ao)은 수치 설명과 함께 봐 주세요.' : ''}</p>
   <div class="echo-imgs${list.length === 1 ? ' one' : ''}" data-testid="heart-echo-images">${figs}</div>`;
 }
 

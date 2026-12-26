@@ -6,6 +6,7 @@
  - 스크린샷: HR_SHOT_DIR (기본 /workspace/browser/heart-report-standalone)
  - 이 환경에서 chromium 라이브러리가 부족하면 LD_LIBRARY_PATH 를 붙인다(README 참고).
 """
+import base64
 import os
 import re
 import sys
@@ -108,6 +109,247 @@ def wait_settle(page, ms=260):
     page.wait_for_timeout(ms)
 
 
+def check_followup(browser):
+    print('11) 미입력 항목 숨김 · HTML 저장과 재진 기록')
+    ctx = browser.new_context(viewport={'width': 1440, 'height': 900}, accept_downloads=True)
+    page = ctx.new_page()
+    page.set_default_timeout(6000)
+    watch = Watch(page)
+    page.goto(BASE + '/heart-report.html', wait_until='networkidle')
+    today = page.input_value('[data-field=date]')
+    page.fill('#pName', '가상 환자')
+    page.fill('#pChart', '0001199')
+    page.fill('#pAgeText', '9세')
+    page.fill('[data-field=date]', '2024-03-15')
+    page.select_option('[data-field=stageOverride]', 'B2')
+    page.fill('[data-field=note]', '원내 전용 메모')
+    page.fill('[data-field=meds]', '이전 처방')
+    fr = frame_of(page)
+
+    def export_html():
+        with page.expect_download() as dl:
+            page.click('#btnSaveHtml')
+        page.wait_for_function("!document.querySelector('#btnTempSave').disabled")
+        return dl.value.path().read_text(encoding='utf-8')
+
+    page.uncheck('#keepHistory')
+    html = export_html()
+    body = fr.locator('body').inner_text()
+    check('병기만 입력 시 계측 카드·참고표 없음', not fr.locator('.metrics, .trend, .crit, .mine-tbl').count())
+    check('미입력 계측·임의 정상 판정 없음', not any(k in body for k in ('LA/Ao', 'LVIDDn', 'MINE', 'VHS', '미입력', '미측정', '정상(유의한 역류 없음)')), body[:600])
+    check('HTML에서 비어 있는 LA·Ao 및 원내 정보 제외', not any(k in html for k in ('data-row="la"', 'data-row="ao"', 'LA/Ao', '0001199', '원내 전용 메모')))
+    check('재진 보관 해제 시 자동 보관 안 함', page.inner_text('#tempCount') == '0')
+    check('B2 안내 간격이 종합 소견과 일치', page.evaluate("window.__hrApp.getModel().meta.months + '개월 뒤'") in page.input_value('#guideText'))
+    page.fill('[data-field=la]', '23')
+    wait_settle(page)
+    check('LA 단독 입력 시 Ao와 비율 생략', fr.locator('tr[data-row=la]').count() == 1 and not fr.locator('tr[data-row=ao],tr[data-row=laAo]').count() and 'LA/Ao' not in fr.locator('body').inner_text())
+    page.fill('[data-field=ao]', '10')
+    page.fill('[data-field=weight]', '6.4')
+    page.fill('[data-field=lvidd]', '27')
+    page.fill('[data-field=vhs]', '11')
+    wait_settle(page)
+    check('LA·Ao 입력하면 비율 복원', '2.30' in fr.locator('.metrics').inner_text())
+    page.fill('#guideText', '직전 검사 전용 안내')
+    # 기존 임시저장에서 사진이 첨부된 경우도 확인한다.
+    page.wait_for_timeout(450)
+    page.evaluate("""() => {
+        const state = window.__hrApp.getState();
+        state.images = [{id: 'test', dataUrl: document.createElement('canvas').toDataURL(), caption: '이전 사진'}];
+        localStorage.setItem('wc_heart_report_v1', JSON.stringify(state));
+    }""")
+    page.reload(wait_until='networkidle')
+    check('초진 사진 복원 및 보관 해제 설정 유지', page.locator('.img-item').count() == 1 and not page.is_checked('#keepHistory'))
+    page.check('#keepHistory')
+    old = page.evaluate("window.__hrApp.runNow().latest.lviddn")
+    export_html()
+    export_html()
+    check('HTML 반복 저장 시 같은 편집본만 갱신', page.inner_text('#tempCount') == '1')
+    page.once('dialog', lambda d: d.accept())
+    page.click('#btnNew')
+    page.fill('#pName', '가상 환자')
+    page.fill('#pChart', '1199')
+    wait_settle(page)
+    check('같은 이름·앞자리 0 다른 차트에는 재진 제안 없음', page.is_hidden('#chartHistory'))
+    page.fill('#pChart', '0001199')
+    page.click('#chartHistory')
+    page.wait_for_selector('[data-act=followup]')
+    check('차트번호로 이전 기록 찾기', page.input_value('.draft-search') == '0001199' and page.locator('.draft-row').count() == 1)
+    page.set_viewport_size({'width': 360, 'height': 800})
+    check('모바일 재진 목록 가로 넘침 없음', page.locator('.draft-list').evaluate('el => el.scrollWidth <= el.clientWidth'))
+    page.screenshot(path=str(SHOT_DIR / 'heart-followup-list.png'))
+    page.set_viewport_size({'width': 1440, 'height': 900})
+    page.once('dialog', lambda d: d.accept())
+    page.click('[data-act=followup]')
+    page.wait_for_selector('#draftDialog', state='hidden')
+    state = page.evaluate('window.__hrApp.getState()')
+    new = state['visits'][-1]
+    check('재진 중 다른 환자로 수기 전환 차단', not page.is_editable('#pChart') and not page.is_editable('#pName') and page.is_disabled('#pSpecies'))
+    check('오늘 회차는 이전 검사와 분리', len(state['visits']) == 2 and new['date'] == today and not any(new[k] for k in ['weight', 'la', 'ao', 'note', 'meds', 'stageOverride']) and not state['images'])
+    check('기존 체중 고정 및 직접 입력 나이 초기화', state['visits'][0]['weight'] == '6.4' and not state['patient']['ageText'] and 'weight' not in state['patient'])
+    page.click('#historyToggle')
+    check('이전 회차 읽기 전용', page.locator('.history [data-field=la]').is_disabled() and page.locator('.history').is_visible())
+    page.click('#historyToggle')
+    check('미입력 재진에 과거 판정 노출 안 함', page.evaluate('window.__hrApp.getModel().empty') and '직전 검사 전용 안내' not in fr.locator('body').inner_text())
+    downloads = []
+    page.on('download', lambda d: downloads.append(d.suggested_filename))
+    page.click('#btnSaveHtml')
+    check('이전 검사 HTML 오발행 방지', not downloads and '재진' in page.inner_text('#toast'))
+    current = page.locator('.visit:not(.history)')
+    current.locator('[data-field=weight]').fill('7.7')
+    current.locator('[data-field=stageOverride]').select_option('B2')
+    current.locator('[data-field=date]').fill('2024-03-15')
+    wait_settle(page)
+    check('이전 회차와 날짜 겹침 방지', page.evaluate('window.__hrApp.getModel().empty'))
+    current.locator('[data-field=date]').fill(today)
+    wait_settle(page)
+    model = page.evaluate('window.__hrApp.getModel()')
+    check('날짜별 체중과 검사값 유지', model['meta']['count'] == 2 and model['previous']['lviddn'] == old and not model['latest']['lviddn'] and not model['vhs'])
+    check('과거에만 있는 값은 비교표에만 표시', fr.locator('tr[data-row=laAo]').count() == 1 and 'LA/Ao' not in fr.locator('[data-testid=heart-guide]').inner_text() and not fr.locator('.metrics, .trend[data-metric=laAo]').count())
+    page.screenshot(path=str(SHOT_DIR / 'heart-followup-editor.png'))
+    current.locator('[data-field=la]').fill('22')
+    current.locator('[data-field=ao]').fill('10')
+    html = export_html()
+    check('재진 HTML에 두 회차 및 수치 변화 포함', '심초음파 2회 기록' in html and '2.30' in html and '2.20' in html and '직전 대비' in html)
+    check('이전 안내·사진·메모·차트번호 노출 없음', not any(k in html for k in ('직전 검사 전용 안내', '이전 사진', '이전 처방', '원내 전용 메모', '0001199')))
+    check('재진을 별도 보관', page.inner_text('#tempCount') == '2')
+    page.reload(wait_until='networkidle')
+    check('새로고침 후 재진 회차 복원', page.evaluate('window.__hrApp.getState().historyCount') == 1 and page.is_visible('#historyToggle'))
+    page.click('#btnTempList')
+    page.locator('.draft-row').first.locator('[data-act=followup]').click()
+    page.wait_for_function("document.querySelector('.draft-note').textContent.includes('오늘 검사')")
+    check('당일 중복 생성 방지', page.locator('.draft-row').count() == 2)
+    warnings = []
+    page.once('dialog', lambda d: (warnings.append(d.message), d.dismiss()))
+    page.locator('.draft-row').last.locator('[data-act=followup]').click()
+    page.wait_for_function("!document.querySelector('#btnTempSave').disabled")
+    check('중간 회차 누락 경고 및 취소', bool(warnings) and '이후 검사 기록' in warnings[0] and page.is_visible('#draftDialog'))
+    page.once('dialog', lambda d: d.accept())
+    page.locator('.draft-row').last.locator('[data-act=load]').click()
+    page.wait_for_selector('#draftDialog', state='hidden')
+    check('원본 보존', page.input_value('#guideText') == '직전 검사 전용 안내' and page.locator('.visit').count() == 1 and page.locator('.img-item').count() == 1 and page.is_editable('#pChart'))
+    watch.clean('재진')
+    ctx.close()
+
+    page = browser.new_page(accept_downloads=True)
+    page.add_init_script("Object.defineProperty(window, 'indexedDB', { value: undefined })")
+    page.goto(BASE + '/heart-report.html', wait_until='networkidle')
+    page.select_option('[data-field=stageOverride]', 'B2')
+    check('로컬 저장 차단 시에도 HTML 다운로드 가능', 'ACVIM B2' in export_html() and '보관하지 못했습니다' in page.inner_text('#toast'))
+    page.close()
+
+
+def check_visit_weight(browser):
+    print('12) 회차별 체중 · 구버전 복원 · 플러스벳 재진')
+    page = browser.new_page()
+    page.set_default_timeout(6000)
+    watch = Watch(page)
+    page.goto(BASE + '/heart-report.html', wait_until='networkidle')
+    legacy = dict(v=1, patient=dict(name='나비', chartNo='001015', species='dog', sex='MN', weight='4.8'),
+                  visits=[dict(date='2024-04-15', lvidd='25'), dict(date='2024-01-05', weight='4.2', lvidd='25')])
+    page.evaluate("s => localStorage.setItem('wc_heart_report_v1', JSON.stringify(s))", legacy)
+    page.reload(wait_until='networkidle')
+
+    def weights():
+        return page.evaluate("window.__hrApp.getState().visits.map(v => v.weight)")
+
+    check('구버전 복원 시 날짜 기준 마지막 회차만 보완', weights() == ['4.2', '4.8'])
+    check('이중 체중 제거', page.evaluate("!('weight' in window.__hrApp.getState().patient)"))
+    legacy['visits'][0]['weight'] = '4.9'
+    page.once('dialog', lambda d: d.accept())
+    page.set_input_files('#jsonInput', dict(name='legacy.json', mimeType='application/json',
+                                           buffer=json.dumps(legacy).encode('utf-8')))
+    page.wait_for_function("window.__hrApp.getState().visits.at(-1).weight === '4.9'")
+    check('JSON 회차 입력값 우선', weights() == ['4.2', '4.9'] and page.evaluate("window.__hrApp.getModel().patient.weight") == 4.9)
+    page.click('#btnTempSave')
+    page.wait_for_function("document.querySelector('#tempCount').textContent === '1'")
+    page.once('dialog', lambda d: d.accept())
+    page.click('#btnNew')
+
+    def review(weight):
+        page.click('#captureTextBtn')
+        page.fill('#captureText', f'환자명: 나비 차트번호: 001015 종: 강아지 성별: MN 체중: {weight} kg')
+        page.click('#captureParse')
+
+    review('5.16')
+    page.click('#captureApply')
+    check('체중만 입력한 상태는 검사 결과 미생성', weights() == ['5.16'] and page.evaluate('window.__hrApp.getModel().empty'))
+    page.click('#chartHistory')
+    page.once('dialog', lambda d: d.accept())
+    page.click('[data-act=followup]')
+    page.wait_for_selector('#draftDialog', state='hidden')
+    check('플러스벳 적용 후 재진 시작 시 새 체중 보존', weights() == ['4.2', '4.9', '5.16'])
+    field = page.locator('.visit:not(.history) [data-field=weight]')
+    page.locator('.visit:not(.history) [data-field=lvidd]').fill('25')
+    first = page.evaluate('window.__hrApp.runNow().allVisits.map(v => v.lviddn)')
+    review('5.37')
+    page.once('dialog', lambda d: d.dismiss())
+    page.click('#captureApply')
+    check('기존 체중 변경 취소', weights() == ['4.2', '4.9', '5.16'])
+    page.once('dialog', lambda d: d.accept())
+    page.click('#captureApply')
+    second = page.evaluate('window.__hrApp.runNow().allVisits.map(v => v.lviddn)')
+    check('최근 검사만 체중과 보정값 갱신', weights() == ['4.2', '4.9', '5.37'] and first[:-1] == second[:-1] and first[-1] != second[-1])
+    field.fill('')
+    check('체중 삭제 시 과거 체중으로 자동 보정하지 않음', page.evaluate('!window.__hrApp.runNow().latest.lviddn'))
+    page.click('#btnAddVisit')
+    check('빈 회차 추가 시 이전 체중 복사 안 함', weights() == ['4.2', '4.9', '', ''])
+    watch.clean('회차별 체중')
+    page.close()
+
+
+def check_clipboard(browser, synth, synth_wall):
+    print('13) 플러스벳 한 줄 정보 · 심초음파 사진 연속 붙여넣기')
+    page = browser.new_page(viewport={'width': 1440, 'height': 900})
+    page.context.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE)
+    watch = Watch(page)
+    page.goto(BASE + '/heart-report.html', wait_until='networkidle')
+    # 가상 보호자번호·환자번호와 체중·체표면적을 구분한다.
+    banner = ('가상보호자(9900) 010-0000-0000 예시별(007321) + 접수 '
+              '종/품종 고양이/샴 성별 CM 나이 8세3개월 체중/체표면적 5.68kg(0.321)')
+    page.click('#captureTextBtn')
+    page.evaluate('s => navigator.clipboard.writeText(s)', banner)
+    page.keyboard.press('Control+v')
+    check('텍스트 붙여넣기 유지', page.input_value('#captureText') == banner)
+    page.click('#captureParse')
+    values = page.evaluate("""Object.fromEntries(Array.from(document.querySelectorAll('[data-capture]'),
+        el => [el.dataset.capture, el.value]))""")
+    check('플러스벳 상단 바의 8개 항목을 분리하고 생년월일은 비워 둠',
+          values == dict(name='예시별', chartNo='007321', ownerName='가상보호자', species='cat',
+                         breed='샴', sex='MN', ageText='8세 3개월', weight='5.68', birth=''))
+    page.click('#captureApply')
+    check('연락처·보호자 번호·체표면적·원본은 보관하지 않음', page.evaluate("""() => {
+        const s = window.__hrApp.getState();
+        return !s.images.length && !/010-0000-0000|9900|0[.]321/.test(JSON.stringify(s));
+    }"""))
+
+    def paste_image(path):
+        page.evaluate("""async data => {
+            const bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+            const blob = new Blob([bytes], {type: 'image/png'});
+            await navigator.clipboard.write([new ClipboardItem({'image/png': blob})]);
+        }""", base64.b64encode(path.read_bytes()).decode('ascii'))
+        page.keyboard.press('Control+v')
+
+    page.focus('#echoPaste')
+    paste_image(synth)
+    paste_image(synth_wall)  # 첫 번째 사진의 OCR 완료를 기다리지 않는다.
+    page.wait_for_function("""document.querySelectorAll('#imgList .img-item').length === 2 &&
+        document.querySelector('#ocrStatus').innerText.includes('인식됨')""", timeout=120000)
+    check('연속 붙여넣기 시 두 사진의 계측값 반영', page.input_value('[data-field=la]') == '15.7'
+          and page.input_value('[data-field=wall1]') == '7.42' and page.is_hidden('.capture-review'))
+    preview = frame_of(page)
+    preview.locator('[data-testid=heart-echo-image]').nth(1).wait_for()
+    check('보호자 화면에 초음파 사진만 두 장 표시', preview.locator('[data-testid=heart-echo-image]').count() == 2)
+    preview.locator('body').click(position={'x': 5, 'y': 10})
+    paste_image(synth)
+    page.wait_for_function("document.querySelector('#ocrStatus').innerText.includes('최대 2')")
+    check('미리보기에서 붙여넣을 때도 2장 제한', page.locator('#imgList .img-item').count() == 2)
+    page.locator('[data-img-del]').first.click()
+    check('붙여넣은 사진 삭제', page.evaluate('window.__hrApp.getState().images.length') == 1)
+    watch.clean('사진 붙여넣기')
+    page.close()
+
+
 def run():
     SHOT_DIR.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix='wc-heart-report-'))
@@ -203,7 +445,7 @@ def run():
         check('새 환자: 예시 배지 사라짐', page.locator('[data-testid=pv-sample]').count() == 0)
         page.fill('#pName', '테스트 환자')
         page.fill('#pOwner', '테스트 보호자')
-        page.fill('#pWeight', '7.50')
+        check('체중은 검사 회차 한 곳에서만 입력', page.locator('#pWeight,[data-p=weight]').count() == 0 and page.locator('[data-field=weight]').count() == 1)
         page.fill('#pBreed', '말티즈')
         page.select_option('#pSex', 'MN')
         page.fill('#pBirth', '2019-05-01')
@@ -541,7 +783,6 @@ def run():
         check('고양이: 예후 카드 토글 보임', cp.locator('#prognosisRow').is_visible())
         cp.fill('#pName', '고양이 환자')
         cp.fill('#pOwner', '고양이 보호자')
-        cp.fill('#pWeight', '4.20')
         cp.fill('#pBreed', '코리안숏헤어')
         cp.select_option('#pSex', 'FS')
         cp.fill('#pBirth', '2020-02-01')
@@ -561,6 +802,7 @@ def run():
         cs1 = cp.locator('[data-testid=visit-summary]').nth(0).inner_text()
         check('고양이 회차1: LA/Ao 1.30', 'LA/Ao 1.30' in cs1, cs1)
         check('고양이 회차1: 심벽 최대 6.1 mm 비대 의심', '심벽 최대 6.1 mm' in cs1 and '비대 의심' in cs1, cs1)
+        check('고양이 회차1: 정상 범위 비율에 해당하는 B1 안내', '심근 변화는 있으나 좌심방은 정상' in cp.locator('[data-testid=guide-title]').inner_text())
         check('고양이 회차1: HCM B1 자동', '병기 B1 (자동)' in cs1 and 'HCM B1' in cp.locator('[data-testid=visit-card]').nth(0).inner_text(), cs1)
         check('고양이 회차1: LVIDDn·MINE 없음', 'LVIDDn' not in cs1 and 'MINE' not in cs1, cs1)
         check('고양이 회차1: 배지 HCM B1', 'HCM B1' in cp.inner_text('#pvBadges') and 'MINE' not in cp.inner_text('#pvBadges'), cp.inner_text('#pvBadges'))
@@ -626,7 +868,7 @@ def run():
         # 고양이 단계 전환 B1 → C → D → A → B2
         cexp = {
             'A': ('6~12개월', '위험군(소인)', '위험군(소인)', '비대성 심근증 HCM, A'),
-            'B1': ('3~6개월', 'HCM B1', '심근 변화는 있으나 좌심방은 정상', '비대성 심근증 HCM, B1'),
+            'B1': ('3~6개월', 'HCM B1', '비대성 심근증(HCM) B1', '비대성 심근증 HCM, B1'),
             'B2': ('3개월', 'HCM B2', '좌심방 확장', '비대성 심근증 HCM, B2'),
             'C': ('1~2개월', 'HCM C', '울혈성 심부전을 경험한 단계', '비대성 심근증 HCM, C'),
             'D': ('수일~수주', 'HCM D', '난치성(말기) 심부전', '비대성 심근증 HCM, D'),
@@ -637,6 +879,8 @@ def run():
             cfr = frame_of(cp)
             info = cp.inner_text('[data-testid=guide-stage-info]')
             gtitle = cp.locator('[data-testid=guide-title]').inner_text()
+            if st == 'B1':
+                check('고양이 회차2: 수동 B1 선택 시 LA/Ao 1.75를 정상으로 표기하지 않음', '좌심방은 정상' not in gtitle)
             check(f'고양이 {st}: 재검 {cexp[st][0]}', cexp[st][0] in info, info)
             check(f'고양이 {st}: 편집기 제목', cexp[st][1] in gtitle and cexp[st][2] in gtitle, gtitle)
             check(f'고양이 {st}: 미리보기 제목', cexp[st][3] in cfr.locator('h1').inner_text(), cfr.locator('h1').inner_text())
@@ -721,7 +965,7 @@ def run():
         check('체중 소수점 인식', dp.input_value('#capture-weight') == '4.2')
         dp.fill('#capture-weight', '4.57')
         dp.click('#captureApply')
-        check('캡처에서 직접 수정한 값 적용', dp.input_value('#pWeight') == '4.57' and dp.input_value('#pName') == '나비')
+        check('캡처에서 직접 수정한 값 적용', dp.input_value('[data-field=weight]') == '4.57' and dp.input_value('#pName') == '나비')
         check('캡처 원본 제거', dp.locator('.capture-original img[src]').count() == 0 and dp.evaluate('window.__hrApp.getState().images.length') == 0)
         dp.fill('[data-field=wall1]', '6.9')
         dp.select_option('#guideStage', 'B1')
@@ -739,10 +983,10 @@ def run():
         dp.click('#captureParse')
         dp.once('dialog', lambda d: d.dismiss())
         dp.click('#captureApply')
-        check('동명이환 전환 취소', dp.input_value('#pChart') == '012345')
+        check('동명이환 전환 취소', dp.input_value('#pChart') == '012345' and dp.input_value('[data-field=weight]') == '4.57')
         dp.once('dialog', lambda d: d.accept())
         dp.click('#captureApply')
-        check('다른 차트번호로 전환 시 이전 검사 분리', dp.input_value('#pChart') == '3388' and dp.evaluate('!window.__hrApp.getState().visits[0].wall1'))
+        check('다른 차트번호로 전환 시 이전 검사 분리', dp.input_value('#pChart') == '3388' and dp.input_value('[data-field=weight]') == '5.16' and dp.evaluate('!window.__hrApp.getState().visits[0].wall1'))
         dp.click('#btnTempSave')
         dp.wait_for_function("document.querySelector('#tempCount').textContent === '2'")
         dp.click('#btnTempList')
@@ -757,6 +1001,9 @@ def run():
         dw.clean('플러스벳 및 임시저장')
         dc.close()
 
+        check_followup(browser)
+        check_visit_weight(browser)
+        check_clipboard(browser, synth, synth_wall)
         browser.close()
     srv.shutdown()
 

@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#10335E">
 <meta name="description" content="위케어동물의료센터 원내 전용 심장 보고서 작성기">
 <link rel="stylesheet" href="fonts/checkup/ui.css?v=20261226-3">
-<link rel="stylesheet" href="./assets/heart-report/editor.css?v=20261226-3">
+<link rel="stylesheet" href="./assets/heart-report/editor.css?v=20261226-6">
 </head>
 <body data-tab="form">
 <svg class="icons" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -38,7 +38,7 @@
       <div class="tools">
         <button type="button" class="tool" id="btnNew" data-testid="btn-new"><svg><use href="#plus"/></svg>새 환자</button>
         <button type="button" class="tool" id="btnTempList" aria-haspopup="dialog" aria-controls="draftDialog" aria-label="임시저장 목록"><svg><use href="#folder"/></svg><span>저장 목록</span><b id="tempCount">0</b></button>
-        <button type="button" class="tool solid" id="btnTempSave" title="이 브라우저에 환자별로 임시저장 (Ctrl+S)"><svg><use href="#save"/></svg>임시저장</button>
+        <button type="button" class="tool solid" id="btnTempSave" title="병원 연동 시 기기 간 공유 · 미연동 시 이 기기에 보관 (Ctrl+S)"><svg><use href="#save"/></svg>임시저장</button>
         <details id="extra">
           <summary aria-label="기타 기능" title="파일 저장 · 불러오기 · 예시"><svg viewBox="0 0 24 24"><path d="M4 12h.1m7.9 0h.1m7.9 0h.1" stroke-width="3.3"/></svg></summary>
           <div class="menu">
@@ -63,6 +63,7 @@
       <button type="button" role="tab" id="tabPreview" aria-selected="false" aria-controls="panePreview">미리보기 <span id="tabStageDot"></span></button>
     </div>
     <span id="saveState" data-testid="save-state" role="status" aria-live="polite"></span>
+    <button type="button" id="cloudBadge" aria-haspopup="dialog" aria-controls="cloudDialog">병원 연동</button>
     <a href="staff.html" class="staff-link"><svg><use href="#back"/></svg>스태프</a>
   </div>
 </header>
@@ -71,6 +72,7 @@
     <section class="panel" id="patientPanel">
       <h2 class="panel-title"><span class="num">01</span>환자 정보 <span class="eng">PATIENT</span><i></i><button type="button" id="openExample">예시 보기</button></h2>
       <div id="patientCapture"></div>
+      <button type="button" id="chartHistory" class="history-link" hidden></button>
       <div class="grid g4 patient-fields">
         <div class="field"><label for="pName">환자명</label><input id="pName" data-p="name" type="text" placeholder="이름" autocomplete="off"></div>
         <div class="field"><label for="pChart">차트번호 <small>원내 전용</small></label><input id="pChart" data-p="chartNo" type="text" placeholder="등록번호" autocomplete="off"></div>
@@ -79,24 +81,24 @@
         <div class="field"><label for="pSex">성별</label><select id="pSex" data-p="sex"><option value="">선택</option><option value="M">수컷</option><option value="MN">중성화 수컷</option><option value="F">암컷</option><option value="FS">중성화 암컷</option></select></div>
         <div class="field"><label for="pBirth">생년월일</label><input id="pBirth" data-p="birth" type="date"></div>
         <div class="field"><label for="pAgeText">나이 <small id="ageCalc"></small></label><input id="pAgeText" data-p="ageText" type="text" placeholder="생년월일 없을 때" autocomplete="off"></div>
-        <div class="field"><label for="pWeight">체중 <small>kg</small></label><input id="pWeight" data-p="weight" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00"></div>
         <div class="field"><label for="pOwner">보호자명</label><input id="pOwner" data-p="ownerName" type="text" placeholder="호칭 또는 이름" autocomplete="off"></div>
-        <div class="field"><label for="pDoctor">담당 수의사</label><input id="pDoctor" data-p="doctor" type="text" autocomplete="off"></div>
+        <div class="field span2"><label for="pDoctor">담당 수의사</label><input id="pDoctor" data-p="doctor" type="text" autocomplete="off"></div>
         <div class="field span2"><label for="pClinic">병원명</label><input id="pClinic" data-p="clinicName" type="text" autocomplete="off"></div>
         <div class="field span-all" id="rowDisease" hidden><label for="pHdisease">심근병증 유형</label><select id="pHdisease" data-p="heartDisease" data-testid="p-disease"><option value="HCM">HCM · 비대성 심근병증</option><option value="DCM">DCM · 확장형 심근병증</option><option value="RCM">RCM · 제한형 심근병증</option></select></div>
       </div>
     </section>
     <section class="panel" id="imagePanel">
       <h2 class="panel-title"><span class="num">02</span>심초음파 사진 <span class="eng">IMAGES</span><i></i><small id="imgCount">0 / 2장</small></h2>
-      <div class="img-tools">
+      <div class="img-tools" id="echoPaste" tabindex="0" role="group" aria-label="심초음파 사진 붙여넣기" aria-keyshortcuts="Control+V Meta+V">
         <label class="abtn file-btn"><svg><use href="#photo"/></svg>사진 선택<input type="file" id="imgInput" accept="image/*" multiple data-testid="img-input"></label>
-        <p>LA · Ao와 고양이 심벽 두께를 읽어 최근 회차에 입력합니다.<br><span>첨부한 사진은 보호자용 보고서에 표시됩니다.</span></p>
+        <p>사진을 복사하고 <kbd>Ctrl+V</kbd>로 바로 붙여넣으세요.<br><span>LA · Ao와 고양이 심벽 두께를 읽어 최근 회차에 입력합니다.<br>첨부한 사진은 보호자용 보고서에 표시됩니다.</span></p>
       </div>
       <div class="ocr-status" id="ocrStatus" data-testid="ocr-status" role="status" aria-live="polite"></div>
       <div class="img-list" id="imgList" data-testid="img-list"></div>
     </section>
     <section class="panel" id="visitPanel">
       <h2 class="panel-title"><span class="num">03</span>심초음파 기록 <span class="eng">ECHOCARDIOGRAPHY</span><i></i><small id="visitCount"></small></h2>
+      <button type="button" id="historyToggle" class="history-link" aria-controls="visits" aria-expanded="false" hidden></button>
       <div id="visits" data-testid="visits"></div>
       <div class="visit-actions">
         <button type="button" class="abtn sm" id="btnAddVisit" data-testid="btn-add-visit"><svg><use href="#plus"/></svg>회차 추가</button>
@@ -120,7 +122,7 @@
         <textarea id="phiText" data-testid="phi-text" rows="5"></textarea></div>
       <p class="hint">직접 수정한 문구는 수치가 바뀌어도 유지됩니다. ‘기본 문구 복원’을 누르면 현재 병기와 검사값을 다시 반영합니다.</p>
     </section>
-    <p class="privacy" data-testid="ocr-privacy"><svg><use href="#lock"/></svg>사진 인식과 임시저장은 이 기기 브라우저 안에서만 처리됩니다. 공용 PC에서는 작업을 마친 후 ‘새 환자’를 누르고, 필요 없는 임시저장본도 목록에서 삭제해 주세요.</p>
+    <p class="privacy" data-testid="ocr-privacy"><svg><use href="#lock"/></svg>사진 인식과 작성 중 자동저장은 이 기기 브라우저 안에서만 처리됩니다. 병원 연동 시 임시저장과 재진 기록은 첨부 사진을 포함해 직원 계정 간 공유됩니다. 공용 PC에서는 작업 후 새 환자를 누르고 연동을 꺼 주세요.</p>
   </section>
   <section class="col-preview" id="panePreview" aria-label="보고서 미리보기">
     <div class="preview-card">
@@ -132,15 +134,28 @@
           <button type="button" class="abtn sm primary" id="btnPrint" data-testid="btn-print"><svg><use href="#print"/></svg>인쇄 / PDF</button>
         </div>
       </div>
+      <label class="chk archive-choice"><input type="checkbox" id="keepHistory" checked> HTML 저장 시 재진 기록도 저장 목록에 보관</label>
       <div class="pv-badges" id="pvBadges" data-testid="pv-badges"></div>
       <iframe id="preview" title="심장 보고서 미리보기" data-testid="heart-preview"></iframe>
     </div>
   </section>
 </main>
+<dialog id="cloudDialog" aria-labelledby="cloudTitle">
+  <div class="draft-head"><h2 id="cloudTitle">병원 연동</h2><button type="button" class="abtn sm" data-close>닫기</button></div>
+  <p role="status"></p>
+  <small>임시저장과 재진 기록은 심초음파 사진까지 병원 직원끼리 공유합니다. 작성 중 자동저장은 이 기기에만 남습니다.</small>
+  <form method="dialog">
+    <label>직원 이메일<input type="email" required autocomplete="username"></label>
+    <label>비밀번호<input type="password" required autocomplete="current-password"></label>
+    <button type="submit" class="abtn primary">로그인하고 연동</button>
+  </form>
+  <button class="abtn sm" type="button" data-reuse hidden>건강검진 로그인 사용</button>
+  <button class="abtn sm" type="button" data-stop hidden>이 기기에서 심장보고서 연동 끄기</button>
+</dialog>
 <dialog id="draftDialog" aria-label="심장 보고서 임시저장 목록"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="jsonInput" accept=".json,application/json" hidden>
-<script type="module" src="./assets/heart-report/app.js?v=20261226-3"></script>
+<script type="module" src="./assets/heart-report/app.js?v=20261226-6"></script>
 <noscript><p>이 페이지는 JavaScript가 필요합니다.</p></noscript>
 </body>
 </html>

@@ -8,9 +8,9 @@ import {
   parseEchoOverlayText, parseEchoDate, describeOcrResult, ocrVisitPatch,
   echoAssessment, mineScore2, trpgFromVmax, fmtDate, todayISO, escapeHtml, ageFromBirth,
   ECHO_LIMITS, PH_GRADES,
-} from './core.js?v=20261226-3';
-import { initPatientCapture } from './patient-capture.js?v=20261226-3';
-import { initDrafts } from './drafts.js?v=20261226-3';
+} from './core.js?v=20261226-4';
+import { initPatientCapture } from './patient-capture.js?v=20261226-5';
+import { initDrafts } from './drafts.js?v=20261226-6';
 
 const STORAGE_KEY = 'wc_heart_report_v1';
 const MAX_IMAGES = 2;
@@ -60,8 +60,8 @@ function catDisease() { return ['HCM', 'DCM', 'RCM'].includes(state.patient.hear
 function blankState() {
   return {
     v: 1, sample: false,
-    patient: { name: '', chartNo: '', species: 'dog', breed: '', sex: '', birth: '', ageText: '', weight: '', ownerName: '', doctor: '박성수', clinicName: '위케어동물의료센터', heartDisease: 'HCM' },
-    visits: [blankVisit(todayISO())],
+    patient: { name: '', chartNo: '', species: 'dog', breed: '', sex: '', birth: '', ageText: '', ownerName: '', doctor: '박성수', clinicName: '위케어동물의료센터', heartDisease: 'HCM' },
+    visits: [blankVisit(todayISO())], historyCount: 0,
     guide: { on: true, prognosis: true, common: { text: '', edited: false }, stages: {} },
     images: [],
   };
@@ -70,7 +70,7 @@ function blankState() {
 function exampleState() {
   const s = blankState();
   s.sample = true;
-  Object.assign(s.patient, { name: '예시 환자', species: 'dog', breed: '말티즈', sex: 'MN', birth: '2019-05-01', weight: '7.55', ownerName: '예시 보호자' });
+  Object.assign(s.patient, { name: '예시 환자', species: 'dog', breed: '말티즈', sex: 'MN', birth: '2019-05-01', ownerName: '예시 보호자' });
   s.visits = [
     Object.assign(blankVisit('2026-09-19'), { weight: '7.30', la: '24.9', ao: '15.0', lvidd: '29.6', lvids: '13.3', e: '0.75', a: '0.60', murmurGrade: '4', mrGrade: '경도' }),
     Object.assign(blankVisit('2026-12-12'), { weight: '7.55', la: '30.0', ao: '15.0', lvidd: '31.5', lvids: '10.1', e: '0.98', a: '0.60', murmurGrade: '4', mrGrade: '중등도', trPresent: true, trVmax: '3.4', phGrade: '낮음', vhs: '11.2' }),
@@ -83,6 +83,12 @@ function normalizeState(raw) {
   s.patient = { ...base.patient, ...((raw && raw.patient) || {}) };
   const visits = Array.isArray(raw && raw.visits) ? raw.visits.filter(Boolean).map((v) => ({ ...blankVisit(v.date || ''), ...v })) : [];
   s.visits = visits.length ? visits : [blankVisit(todayISO())];
+  if (!Number.isInteger(s.historyCount) || s.historyCount < 0 || s.historyCount >= s.visits.length) s.historyCount = 0;
+  // 구버전의 환자 체중은 가장 최근 편집 회차가 비어 있을 때만 옮긴다.
+  const legacyWeight = numOrEmpty(s.patient.weight);
+  const latest = latestVisit(s);
+  if (legacyWeight && !numOrEmpty(latest.weight)) latest.weight = String(legacyWeight);
+  delete s.patient.weight;
   const g = (raw && raw.guide) || {};
   s.guide = {
     on: g.on !== false,
@@ -132,7 +138,7 @@ function saveState(now = false) {
     dirty = false;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      showSaveStatus(state.sample ? '예시 보고서' : `자동저장 · ${stampHHMM()}`);
+      showSaveStatus(state.sample ? '예시 보고서' : `기기 자동저장 · ${stampHHMM()}`);
     } catch {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, images: [] }));
@@ -146,30 +152,40 @@ function saveState(now = false) {
 }
 
 // ── 모델 · 미리보기 ─────────────────────────────────────────
-function sortVisits() {
-  state.visits = state.visits.map((v, i) => ({ v, i }))
-    .sort((a, b) => {
-      const ka = a.v.date || '9999-99-99';
-      const kb = b.v.date || '9999-99-99';
-      return ka.localeCompare(kb) || a.i - b.i;
-    })
-    .map((x) => x.v);
+function byExamDate(a, b) {
+  return (a.date || '9999-99-99').localeCompare(b.date || '9999-99-99');
 }
-function latestVisit() {
-  if (!state.visits.length) return null;
-  let best = state.visits[0];
-  for (const v of state.visits) {
-    if ((v.date || '9999-99-99') >= (best.date || '9999-99-99')) best = v;
-  }
-  return best;
+function sortVisits() {
+  const n = state.historyCount;
+  state.visits = [...state.visits.slice(0, n), ...state.visits.slice(n).sort(byExamDate)];
+}
+function latestVisit(s = state) {
+  return s.visits.slice(s.historyCount).reduce((best, v) =>
+    !best || byExamDate(v, best) >= 0 ? v : best, null);
 }
 // 새 환자의 기본 검사일과 체중만으로 소견을 만들지 않는다.
 function hasFindings(v) {
-  return Object.entries(v).some(([key, value]) =>
-    !['id','date','weight','meds','note'].includes(key) && Boolean(value) &&
-    !(key === 'mrGrade' && value === '없음'));
+  if (v.stageOverride || v.clinicalSigns || v.trPresent || v.phGrade || (v.mrGrade && v.mrGrade !== '없음')) return true;
+  return ['la','ao','lvidd','lvids','e','a','ePrime','murmurGrade','trVmax','trpg',
+    'ntProBnp','vhs','wall1','wall2','wall3','wall4'].some(key => numOrEmpty(v[key]) !== '');
+}
+function reportIssue() {
+  const latest = latestVisit();
+  const n = state.historyCount;
+  if (n && state.visits.slice(n).some(v => !v.date || v.date <= state.visits[n - 1].date)) {
+    return `재진 검사일을 직전 검사일(${fmtDate(state.visits[n - 1].date)}) 이후로 지정해 주세요.`;
+  }
+  if (n && new Set(state.visits.slice(n).map(v => v.date)).size !== state.visits.length - n) {
+    return '재진 검사일이 겹칩니다. 날짜를 구분하거나 같은 날의 검사는 한 회차에 입력해 주세요.';
+  }
+  if (!latest?.date || !hasFindings(latest)) {
+    return n ? '재진 회차에 오늘 검사값이나 병기를 입력해 주세요.' : '검사일과 심초음파 수치 또는 병기를 입력해 주세요.';
+  }
+  return '';
 }
 function buildPacs() {
+  // 새 검사를 작성하는 중에는 지난 회차를 현재 결과로 출력하지 않는다.
+  if (reportIssue()) return [];
   const cat = isCat();
   return state.visits.filter((v) => v && v.date && hasFindings(v)).map((v) => {
     const calc = visitCalc(v);
@@ -197,7 +213,7 @@ function buildModel() {
     id: 'hr-patient', name: String(p.name || '').trim(), species: p.species || 'dog',
     breed: String(p.breed || '').trim(), sex: p.sex || '', birth: p.birth || '',
     ageText: String(p.ageText || '').trim(), ownerName: String(p.ownerName || '').trim(),
-    weight: numOrEmpty(p.weight) || null,
+    weight: numOrEmpty(latestVisit()?.weight) || null,
     heartDisease: isCat() ? catDisease() : '',
   };
   return buildHeartReport({ patient, pacs: buildPacs() }, { today: todayISO() });
@@ -279,6 +295,13 @@ function fillPatientInputs() {
     const key = el.dataset.p;
     el.value = state.patient[key] === undefined || state.patient[key] === null ? '' : String(state.patient[key]);
   });
+  // 재진 중에는 기존 차트의 환자명·등록번호·종이 다른 환자로 바뀌지 않게 한다.
+  for (const id of ['#pName', '#pChart']) {
+    const el = $(id);
+    el.readOnly = Boolean(state.historyCount && el.value);
+    el.title = el.readOnly ? '이전 검사와 연결된 환자입니다. 다른 환자는 새 환자로 시작하세요.' : '';
+  }
+  $('#pSpecies').disabled = Boolean(state.historyCount);
   const disease = $('#pHdisease');
   if (disease) disease.value = catDisease();
   syncSpeciesUi();
@@ -351,7 +374,7 @@ function visitCardHtml(v, idx) {
     <div class="visit-summary" data-visit-summary data-testid="visit-summary">—</div>
     <div class="grid g4" style="margin-top:8px">
       <div class="field"><label>검사일</label><input type="date" data-field="date" value="${val(v.date)}" data-testid="visit-date"></div>
-      <div class="field"><label>체중 (kg)</label><input type="number" inputmode="decimal" step="0.01" min="0" data-field="weight" value="${val(v.weight)}" placeholder="예: 7.5"></div>
+      <div class="field"><label>체중 (kg)</label><input type="number" inputmode="decimal" step="0.001" min="0.001" data-field="weight" value="${val(v.weight)}" placeholder="예: 7.5"></div>
       <div class="field"><label>심잡음 등급</label><select data-field="murmurGrade" data-testid="visit-murmur">${murmurOptions(v.murmurGrade)}</select></div>
       <div class="field"><label>승모판 역류 (MR)</label><select data-field="mrGrade" data-testid="visit-mr">${mrOptions(v.mrGrade)}</select></div>
       <div class="field"><label>LA (mm)</label><input type="number" inputmode="decimal" step="0.1" min="0" data-field="la" value="${val(v.la)}" placeholder="좌심방" data-testid="visit-la"></div>
@@ -386,6 +409,21 @@ function renderVisits() {
   sortVisits();
   const box = $('#visits');
   box.innerHTML = state.visits.map((v, i) => visitCardHtml(v, i)).join('');
+  const n = state.historyCount;
+  const toggle = $('#historyToggle');
+  toggle.hidden = !n;
+  if (n) {
+    const previous = state.visits[n - 1];
+    const { stage } = visitCalc(previous);
+    toggle.textContent = [state.patient.name, `이전 검사 ${n}회`, `직전 ${fmtDate(previous.date)}`,
+      stage !== '-' && stage, previous.weight && `${previous.weight} kg`].filter(Boolean).join(' · ');
+    $$('.visit', box).slice(0, n).forEach(card => {
+      card.classList.add('history');
+      card.hidden = toggle.getAttribute('aria-expanded') !== 'true';
+      $$('input,select,button', card).forEach(input => { input.disabled = true; });
+    });
+    if (state.visits.length === n + 1) $('[data-visit-del]', box.lastElementChild).hidden = true;
+  }
   $$('.field [data-field]', box).forEach((el, i) => {
     el.id = 'measure-' + i;
     el.previousElementSibling.htmlFor = el.id;
@@ -397,7 +435,7 @@ function renderVisits() {
 function updateVisitNoLabels() {
   $$('#visits .visit').forEach((card, i) => {
     const no = $('.visit-no', card);
-    if (no) no.textContent = `회차 ${i + 1}`;
+    if (no) no.textContent = state.historyCount && i >= state.historyCount ? `재진 · 회차 ${i + 1}` : `회차 ${i + 1}`;
   });
   $('#visitCount').textContent = `${state.visits.length}회`;
   $$('#visits .visit').forEach((card) => {
@@ -408,7 +446,7 @@ function updateVisitNoLabels() {
 }
 
 function visitCalc(v) {
-  const patient = { species: state.patient.species || 'dog', weight: numOrEmpty(state.patient.weight) };
+  const patient = { species: state.patient.species || 'dog' };
   const meas = {
     weight: numOrEmpty(v.weight) || '', la: numOrEmpty(v.la), ao: numOrEmpty(v.ao),
     lvidd: numOrEmpty(v.lvidd), lvids: numOrEmpty(v.lvids),
@@ -610,12 +648,13 @@ function paintPreview(model) {
 }
 function updateBadges(model) {
   const box = $('#pvBadges');
-  box.hidden = model.empty;
+  box.hidden = model.empty && !state.historyCount;
   $('#openExample').hidden = hasWork();
   const tone = model.conclusion.tone === 'none' ? 'blue' : model.conclusion.tone;
   const cls = tone === 'blue' || tone === 'none' ? '' : tone;
   const chips = [];
-  chips.push(`<span class="badge ${cls}" data-testid="pv-stage">${escapeHtml(model.highRiskB2 ? 'B2 · MINE 고위험' : (model.isCM ? (model.stage === 'HCM' ? 'HCM' : (model.stage === '-' ? (model.empty ? '기록 없음' : '병기 확인 필요') : `${model.disease} ${model.stage}`)) : (model.stage === '-' ? (model.empty ? '기록 없음' : '기준 미해당') : `ACVIM ${model.stage}`)))}</span>`);
+  if (model.empty && state.historyCount) chips.push(`<span class="badge amber">${escapeHtml(reportIssue())}</span>`);
+  if (!model.empty) chips.push(`<span class="badge ${cls}" data-testid="pv-stage">${escapeHtml(model.highRiskB2 ? 'B2 · MINE 고위험' : model.stage === '-' ? '병기 확인 필요' : model.isCM ? (model.stage === 'HCM' ? 'HCM' : `${model.disease} ${model.stage}`) : `ACVIM ${model.stage}`)}</span>`);
   if (model.hasMmvd && model.mine && model.mine.total !== null) chips.push(`<span class="badge" data-testid="pv-mine">MINE ${model.mine.total}점 · ${escapeHtml(model.mine.label)}</span>`);
   if (model.hasTrPh) chips.push(`<span class="badge amber" data-testid="pv-trph">TR/PH 기록 있음</span>`);
   if (!model.empty) chips.push(`<span class="badge">심초음파 ${model.meta.count}회 · ${escapeHtml(fmtDate(model.meta.range.from))} ~ ${escapeHtml(fmtDate(model.meta.range.to))}</span>`);
@@ -638,6 +677,7 @@ function updateAgeCalc(model) {
 }
 
 function renderNow() {
+  drafts?.suggestHistory();
   ensurePhilosophy();
   const model = buildModel();
   syncGuideEditor(model, false);
@@ -849,13 +889,13 @@ function applyOcrResult(parsed) {
   sortVisits();
   let visit = state.visits[state.visits.length - 1];
   if (!visit) { visit = blankVisit(todayISO()); state.visits.push(visit); }
-  const { patch, notes } = ocrVisitPatch(parsed, visit, { weight: visit.weight || state.patient.weight });
+  const { patch, notes } = ocrVisitPatch(parsed, visit, { weight: visit.weight });
   const ocrDate = patch.date || '';
   delete patch.date;
   Object.assign(visit, patch);
   const msgs = [];
   if (ocrDate) {
-    if (!visit.date || visit.date === todayISO()) { visit.date = ocrDate; msgs.push(`검사일 ${fmtDate(ocrDate)} 도 사진에서 읽어 넣었습니다`); }
+    if (!state.historyCount && (!visit.date || visit.date === todayISO())) { visit.date = ocrDate; msgs.push(`검사일 ${fmtDate(ocrDate)} 도 사진에서 읽어 넣었습니다`); }
     else if (visit.date !== ocrDate) msgs.push(`사진 날짜 ${fmtDate(ocrDate)} — 회차 검사일은 그대로 두었습니다`);
   }
   state.sample = false;
@@ -952,19 +992,20 @@ function fallbackCopy(text) {
 function saveHtmlFile() {
   const model = renderNow();
   if (!model || model.empty) {
-    toast('검사일과 심초음파 수치 또는 병기를 입력해 주세요.');
+    toast(reportIssue() || '검사일과 심초음파 수치 또는 병기를 입력해 주세요.');
     return;
   }
   try {
     downloadText(lastFilename, lastHtml, 'text/html;charset=utf-8');
     toast(`저장했습니다 — ${lastFilename}`);
+    drafts.archiveExport();
   } catch (err) {
     toast('저장하지 못했습니다: ' + (err && err.message ? err.message : '다시 시도해 주세요'));
   }
 }
 function printReport() {
   const previous = lastHtml;
-  if (renderNow().empty) { toast('검사일과 심초음파 수치 또는 병기를 입력해 주세요.'); return; }
+  if (renderNow().empty) { toast(reportIssue() || '검사일과 심초음파 수치 또는 병기를 입력해 주세요.'); return; }
   const frame = $('#preview');
   const print = () => {
     try {
@@ -979,14 +1020,14 @@ function printReport() {
 }
 async function copyPlainText() {
   const model = renderNow();
-  if (!model || model.empty) { toast('검사일과 심초음파 수치 또는 병기를 입력해 주세요.'); return; }
+  if (!model || model.empty) { toast(reportIssue() || '검사일과 심초음파 수치 또는 병기를 입력해 주세요.'); return; }
   const clinic = String(state.patient.clinicName || '').trim() || '위케어동물의료센터';
   const plain = heartReportPlainText(model, { clinic, today: todayISO() });
   const ok = await copyText(plain);
   toast(ok ? '보고서 요약을 복사했습니다 — 카톡·문자에 붙여 넣으세요' : '복사하지 못했습니다 — 미리보기를 직접 선택해 주세요');
 }
 function hasWork() {
-  return state.sample || ['name','chartNo','breed','birth','ageText','ownerName','sex','weight'].some(key => state.patient[key])
+  return state.sample || ['name','chartNo','breed','birth','ageText','ownerName','sex'].some(key => state.patient[key])
     || state.images.length || state.visits.length > 1 || state.visits.some(v => hasFindings(v) || v.note || v.meds || v.weight)
     || state.guide.common.edited || Object.values(state.guide.stages).some(s => s.edited);
 }
@@ -1011,7 +1052,52 @@ function openExample() {
   afterStateReplaced();
   toast('예시입니다. 실제 환자 작성은 새 환자로 시작하세요.');
 }
-function applyPatient(patch) {
+function startFollowUp(saved, title, message) {
+  const prior = normalizeState(saved);
+  const visits = prior.visits.sort(byExamDate);
+  const last = visits.at(-1);
+  const date = todayISO();
+  if (prior.sample) return message('예시 보고서에서는 재진을 시작할 수 없습니다.');
+  if (!last.date || !hasFindings(last)) return message('최근 회차가 미완성입니다. ‘불러오기’로 이어서 작성해 주세요.');
+  if (last.date >= date) return message(last.date === date
+    ? '오늘 검사 기록이 있습니다. ‘불러오기’로 오늘 회차를 수정해 주세요.'
+    : '검사일이 오늘보다 늦습니다. ‘불러오기’로 날짜를 먼저 확인해 주세요.');
+
+  const p = prior.patient;
+  const current = state.patient;
+  const chart = String(current.chartNo || '').trim();
+  const chartMatch = chart && chart === String(p.chartNo || '').trim();
+  const hasExam = state.images.length || state.visits.length > 1 ||
+    state.visits.some(v => hasFindings(v) || v.note || v.meds || v.date !== date) ||
+    state.guide.common.edited || Object.values(state.guide.stages).some(s => s.edited);
+  // 플러스벳에서 방금 확인한 정보는 번호와 환자 정보가 모두 일치할 때만 사용한다.
+  const verified = chartMatch && !hasExam && !state.sample && current.name && String(current.name).trim() === String(p.name).trim() &&
+    ['species', 'birth', 'sex', 'ownerName', 'breed'].every(key =>
+      !p[key] || !current[key] || String(p[key]).trim() === String(current[key]).trim());
+  if (hasWork() && !state.sample && !verified &&
+    !confirm(`${title}\n\n이 기록에서 재진을 시작할까요? 현재 화면에서 따로 저장하지 않은 변경 사항은 사라집니다.`)) return false;
+  if (verified && !confirm(`${title}\n\n같은 환자라면 현재 입력한 환자 정보와 체중을 반영해 재진을 시작합니다. 계속할까요?`)) return false;
+
+  const today = blankVisit(date);
+  p.ageText = '';
+  if (verified) {
+    // 오늘 확인한 체중만 새 회차에 반영하고, 이전 검사 체중은 복사하지 않는다.
+    today.weight = latestVisit().weight;
+    for (const key of ['birth', 'ageText', 'sex', 'breed', 'ownerName']) {
+      if (current[key]) p[key] = current[key];
+    }
+  }
+  const next = blankState();
+  next.patient = p;
+  next.historyCount = visits.length;
+  next.visits = [...visits, today];
+  next.guide.on = prior.guide.on;
+  next.guide.prognosis = prior.guide.prognosis;
+  state = next;
+  afterStateReplaced();
+  return true;
+}
+function applyPatient({ weight, ...patch }) {
   const patient = state.patient;
   const differs = ['chartNo','name','ownerName','birth','sex'].some(k =>
     patient[k] && patch[k] && String(patient[k]).trim() !== patch[k]);
@@ -1021,14 +1107,23 @@ function applyPatient(patch) {
   if (state.sample || newRecord) {
     if (!state.sample && !confirm('현재 환자와 정보가 다릅니다. 기존 검사와 사진을 제외하고 새 환자로 시작할까요?\n따로 임시저장하지 않은 변경 사항은 사라집니다.')) return false;
     freshReport();
-  } else if (hasExam && !(patch.chartNo && patch.chartNo === patient.chartNo) &&
-    !confirm('지금 작성 중인 검사와 같은 환자인지 확인해 주세요. 기존 수치와 사진을 유지하고 정보를 적용할까요?')) {
-    return false;
+  } else {
+    const target = latestVisit();
+    const checks = [];
+    if (hasExam && !(patch.chartNo && patch.chartNo === patient.chartNo)) {
+      checks.push('지금 작성 중인 검사와 같은 환자인지 확인해 주세요.');
+    }
+    if (weight && Number(target.weight) !== Number(weight) && (target.weight || target.date !== todayISO())) {
+      const date = target.date ? fmtDate(target.date) : '날짜 미입력';
+      checks.push(`${date} 회차의 체중을 ${target.weight ? target.weight + ' kg에서 ' : ''}${weight} kg으로 변경합니다.`);
+    }
+    if (checks.length && !confirm([...checks, '환자 정보를 적용할까요?'].join('\n'))) return false;
   }
   Object.assign(state.patient, patch);
+  if (weight) latestVisit().weight = weight;
   state.sample = false;
   afterStateReplaced();
-  toast('환자 정보를 적용했습니다.');
+  toast(weight ? `환자 정보 적용 · 최근 회차에 체중 ${weight} kg을 입력했습니다.` : '환자 정보를 적용했습니다.');
   return true;
 }
 function afterStateReplaced() {
@@ -1039,6 +1134,7 @@ function afterStateReplaced() {
   window.scrollTo(0, 0);
   fillPatientInputs();
   ensurePhilosophy();
+  $('#historyToggle').setAttribute('aria-expanded', 'false');
   renderVisits();
   renderImages();
   $('#phiText').value = state.guide.common.text || '';
@@ -1129,7 +1225,7 @@ function onVisitsClick(e) {
   const visit = state.visits.find((v) => v.id === card.dataset.visit);
   if (!visit) return;
   if (del) {
-    if (state.visits.length <= 1) {
+    if (state.visits.length <= state.historyCount + 1) {
       toast('회차는 최소 1개는 있어야 합니다');
       return;
     }
@@ -1160,7 +1256,6 @@ function addVisit(copyLatest = false) {
     v = { ...lv, id: uid('v'), date: todayISO() };
   } else {
     v = blankVisit(todayISO());
-    if (state.patient.weight) v.weight = state.patient.weight;
   }
   state.visits.push(v);
   state.sample = false;
@@ -1285,14 +1380,27 @@ async function jsonLoad(file) {
 function bind() {
   drafts = initDrafts({
     getState: () => state,
+    onFollowUp: startFollowUp,
     onLoad(saved) {
       state = normalizeState(saved);
       afterStateReplaced();
     },
     toast,
   });
+  $('#historyToggle').addEventListener('click', e => {
+    const btn = e.currentTarget;
+    const show = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', String(show));
+    $$('#visits .history').forEach(card => { card.hidden = !show; });
+  });
   clearPatientCapture = initPatientCapture({
     getPatient: () => state.patient,
+    getTarget: () => latestVisit(),
+    onEchoPaste(file) {
+      onTab('form');
+      $('#imagePanel').scrollIntoView({ block: 'start' });
+      return handleImageFiles([file]);
+    },
     onApply: applyPatient, toast, loadTesseract,
     onShow() {
       onTab('form');
@@ -1309,7 +1417,7 @@ function bind() {
   function shortcut(e) {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !e.altKey && !e.shiftKey) {
       e.preventDefault();
-      if (!$('#draftDialog').open && !e.repeat) $('#btnTempSave').click();
+      if (!document.querySelector('dialog[open]') && !e.repeat) $('#btnTempSave').click();
     }
   }
   document.addEventListener('keydown', shortcut);

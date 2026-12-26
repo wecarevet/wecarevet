@@ -1,3 +1,5 @@
+import { hospitalCloud } from './cloud.js?v=20261226-6';
+
 // 임시저장 목록은 현재 편집본의 자동저장과 독립적이다.
 // 목록을 열 때 초음파 사진까지 모두 읽지 않도록 색인과 본문을 같은 트랜잭션에 저장한다.
 const DB = 'wecare-heart-drafts';
@@ -66,12 +68,14 @@ function matches(row, active, next) {
       .every(key => !row[key] || row[key] === next[key]);
 }
 
-function putDraft(snapshot, active) {
-  const next = { ...summary(snapshot), id: uuid(), revision: uuid(), at: Date.now() };
+function putDraft(snapshot, active, next) {
   return transact('readwrite', (index, reports, done, abort) => {
     function write(old) {
       try {
-        if (matches(old, active, next)) next.id = old.id;
+        if (matches(old, active, next)) {
+          next.id = old.id;
+          next.target = old.target;
+        }
         index.put(next);
         reports.put(snapshot, next.id);
         done(next);
@@ -101,7 +105,7 @@ function accessDraft(row, remove = false) {
 }
 
 function hasContent(s) {
-  return ['name', 'chartNo', 'ownerName', 'birth', 'ageText', 'sex', 'breed', 'weight'].some(key => clean(s.patient[key]))
+  return ['name', 'chartNo', 'ownerName', 'birth', 'ageText', 'sex', 'breed'].some(key => clean(s.patient[key]))
     || s.patient.species === 'cat' || s.images.length || s.visits.length > 1 || s.guide.common?.edited
     || Object.values(s.guide.stages).some(stage => stage?.edited)
     || s.visits.some(v => Object.entries(v).some(([k, value]) =>
@@ -125,15 +129,23 @@ function download(row, payload) {
   setTimeout(() => URL.revokeObjectURL(link.href), 30000);
 }
 
-export function initDrafts({ getState, onLoad, toast }) {
+export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
   const saveBtn = document.querySelector('#btnTempSave');
   const listBtn = document.querySelector('#btnTempList');
   const count = document.querySelector('#tempCount');
   const dialog = document.querySelector('#draftDialog');
-  const help = '사진과 작성 내용은 이 브라우저에만 저장됩니다. 다른 기기로 옮기려면 JSON 파일을 받으세요.';
+  const chartHistory = document.querySelector('#chartHistory');
+  const keepHistory = document.querySelector('#keepHistory');
+  const preference = 'wecare-heart-keep-history';
+  try { keepHistory.checked = localStorage.getItem(preference) !== 'off'; } catch {}
+  keepHistory.addEventListener('change', () => {
+    try { localStorage.setItem(preference, keepHistory.checked ? 'on' : 'off'); } catch {}
+  });
+  const help = '이어서 작성할 때는 불러오기, 새 검사일을 추가할 때는 재진 시작을 누르세요.';
   dialog.setAttribute('aria-labelledby', 'draftTitle');
   dialog.innerHTML = `
-    <div class="draft-head"><h2 id="draftTitle">임시저장 목록</h2>
+    <div class="draft-head"><h2 id="draftTitle">저장 목록 · 재진</h2>
+      <button type="button" class="draft-link" data-act="connect">병원 연동</button>
       <button class="abtn sm" type="button" data-act="close">닫기</button></div>
     <p class="draft-note" role="status"></p>
     <input type="search" class="draft-search" autocomplete="off" aria-label="임시저장 검색" placeholder="환자명, 차트번호, 보호자명으로 검색">
@@ -142,7 +154,21 @@ export function initDrafts({ getState, onLoad, toast }) {
   const list = dialog.querySelector('.draft-list');
   const note = dialog.querySelector('.draft-note');
   const search = dialog.querySelector('.draft-search');
-  let rows = [], active = null, busy = false, unavailable = false;
+  let rows = [], active = null, activeRow = null, busy = false, unavailable = false;
+  let generation = 0, lastSync = 0, retry = false, requested = null;
+  const cloud = hospitalCloud(async signedIn => {
+    rows = [];
+    generation++;
+    suggestHistory();
+    if (dialog.open) list.replaceChildren();
+    const row = requested;
+    requested = null;
+    await reconnect();
+    if (signedIn && row && cloud.user() && dialog.open && rows.some(r => !r.remote && r.revision === row.revision)) {
+      guard(() => handle(row, 'sync'));
+    }
+  });
+  document.querySelector('#cloudDialog').addEventListener('close', () => { requested = null; });
 
   // 새로고침 후에도 같은 편집을 이어 간다. 환자 정보는 탭 포인터에 넣지 않는다.
   try {
@@ -151,7 +177,8 @@ export function initDrafts({ getState, onLoad, toast }) {
   } catch { /* 탭 저장소가 차단된 경우 현재 화면에서만 연결한다. */ }
 
   function select(row) {
-    active = row ? { id: row.id, revision: row.revision } : null;
+    activeRow = row;
+    active = row ? { id: row.id, revision: row.revision, remote: !!row.remote } : null;
     try {
       if (active) sessionStorage.setItem(POINTER, JSON.stringify(active));
       else sessionStorage.removeItem(POINTER);
@@ -163,29 +190,51 @@ export function initDrafts({ getState, onLoad, toast }) {
     else toast(text);
   }
 
+  // 이름으로 환자를 연결하지 않는다. 차트번호는 앞자리 0을 포함해 일치해야 한다.
+  function suggestHistory() {
+    const s = getState();
+    const chart = clean(s.patient.chartNo);
+    const found = chart && !s.sample && !s.historyCount && s.visits.length === 1 &&
+      rows.filter(row => row.chartNo === chart && !row.visitIds.includes(s.visits[0].id));
+    chartHistory.hidden = !found?.length;
+    chartHistory.textContent = found?.length ? `차트 #${chart} · 저장 기록 ${found.length}건 · 재진 시작` : '';
+  }
+
   function render() {
     list.replaceChildren();
     const query = search.value.trim().toLowerCase();
     const current = summary(getState());
-    for (const row of rows) {
+    const exact = query ? rows.filter(row => clean(row.chartNo).toLowerCase() === query) : [];
+    const filtered = exact.length ? exact.sort((a, b) => b.date.localeCompare(a.date)) : rows;
+    for (const row of filtered) {
       const title = label(row);
       if (query && ![title, row.date, row.sex].join(' ').toLowerCase().includes(query)) continue;
       const node = document.createElement('div');
       node.className = 'draft-row';
       node.dataset.draft = row.id;
+      node.dataset.source = row.remote ? 'cloud' : 'local';
       node.innerHTML = `
         <div class="draft-info"><strong></strong><small></small><small></small></div>
         <div class="draft-actions">
-          <button type="button" class="abtn sm primary" data-act="load">불러오기</button>
+          <button type="button" class="abtn sm primary" data-act="followup">재진 시작</button>
+          <button type="button" class="abtn sm" data-act="load">불러오기</button>
           <button type="button" class="abtn sm" data-act="export" title="JSON 파일 내려받기">JSON</button>
           <button type="button" class="abtn sm danger" data-act="delete">삭제</button>
         </div>`;
+      if (!row.remote && !row.sample) {
+        const push = document.createElement('button');
+        push.type = 'button';
+        push.className = 'abtn sm';
+        push.dataset.act = 'sync';
+        push.textContent = row.pending ? '연동 재시도' : '병원에 연동';
+        node.querySelector('.draft-actions').prepend(push);
+      }
       node.querySelector('strong').textContent = title;
       const [info, time] = node.querySelectorAll('small');
       info.textContent = `검사일 ${row.date || '미정'} · ${row.visitIds.length}회차 · 사진 ${row.photos}장`;
       const selected = matches(row, active, current);
       node.classList.toggle('is-active', !!selected);
-      time.textContent = (selected ? '편집 중 · ' : '') + new Date(row.at).toLocaleString('ko-KR') + ' 저장';
+      time.textContent = (row.remote ? '병원 공유 · ' : row.pending ? '연동 대기 · ' : '이 기기 · ') + (selected ? '편집 중 · ' : '') + new Date(row.at).toLocaleString('ko-KR') + ' 저장';
       list.append(node);
     }
     if (!list.childElementCount) {
@@ -197,21 +246,36 @@ export function initDrafts({ getState, onLoad, toast }) {
     }
   }
 
+  async function localList() {
+    return transact('readonly', (index, _, done) => {
+      const req = index.getAll();
+      req.onsuccess = () => done(req.result);
+    });
+  }
   async function refresh() {
-    try {
-      rows = await transact('readonly', (index, _, done) => {
-        const req = index.getAll();
-        req.onsuccess = () => done(req.result);
-      });
-      rows.sort((a, b) => b.at - a.at);
-      count.textContent = String(rows.length);
-      unavailable = false;
-    } catch {
-      unavailable = true;
-      rows = [];
-      count.textContent = '–';
+    const seq = ++generation;
+    const account = cloud.user();
+    const connect = dialog.querySelector('[data-act=connect]');
+    const [local, remote] = await Promise.allSettled([localList(), account ? cloud.list() : []]);
+    if (seq !== generation || account !== cloud.user()) return;
+    lastSync = Date.now();
+    const synced = remote.value || [];
+    rows = [...synced, ...(local.value || []).filter(r => !synced.some(s => s.revision === r.revision))];
+    rows.sort((a, b) => b.at - a.at);
+    unavailable = local.status === 'rejected' && (!account || remote.status === 'rejected');
+    count.textContent = unavailable ? '–' : String(rows.length);
+    if (active?.remote && !activeRow) {
+      activeRow = synced.find(r => r.id === active.id && r.revision === active.revision);
     }
-    if (dialog.open) render();
+    const warning = remote.status === 'rejected' ? cloud.error(remote.reason) : '';
+    const waiting = account && rows.filter(r => r.pending === account).length;
+    if (!warning) cloud.paint(waiting ? '연동 대기 ' + waiting + '건' : account ? '병원 연동됨' : '');
+    connect.textContent = account ? '목록 새로고침' : '병원 연동';
+    suggestHistory();
+    if (dialog.open) {
+      note.textContent = warning || (account ? help : '지금은 이 기기의 기록만 보입니다. 병원 연동 후 다른 기기에서 불러올 수 있습니다.');
+      render();
+    }
   }
 
   async function guard(action) {
@@ -226,26 +290,86 @@ export function initDrafts({ getState, onLoad, toast }) {
     } finally {
       busy = false;
       saveBtn.disabled = false;
+      if (retry) { retry = false; queueMicrotask(reconnect); }
     }
   }
 
-  async function save(copy) {
+  // 서버에 반영된 버전만 갱신한다. 같은 시각에 다른 기기가 먼저 수정했으면 별도 사본을 만든다.
+  async function upload(row, snapshot, account) {
+    if (!account || account !== cloud.user()) throw Error('account');
+    const previous = row.target;
+    let id, conflict = false;
+    try { id = await cloud.write(row, snapshot, previous, account); }
+    catch (err) { if (err.code !== 409) throw err; }
+    if (!id) {
+      // 응답만 유실된 경우 이미 저장된 같은 버전인지 먼저 확인한다.
+      const existing = (await cloud.list(account)).find(r => r.revision === row.revision);
+      if (existing) id = existing.id;
+      else {
+        conflict = true;
+        id = await cloud.write({ ...row, id: uuid() }, snapshot, null, account);
+      }
+    }
+    if (!id) throw Error('sync');
+    // 네트워크 요청 중에 다른 탭에서 바꾼 로컬 자료는 지우지 않는다.
+    await accessDraft(row, true).catch(() => {});
+    return { ...row, id, remote: true, target: null, pending: '', conflict };
+  }
+
+  async function save(copy, archive = false) {
     const state = getState();
     if (!hasContent(state)) return message('환자 정보나 검사 내용을 먼저 입력해 주세요.');
+    const snapshot = structuredClone(state);
     const previous = copy ? null : active;
-    const row = await putDraft(structuredClone(state), previous);
-    if (getState() === state) select(row);
-    const verb = previous?.id === row.id ? '임시저장본을 갱신했습니다.' :
-      copy || previous ? '새 사본을 저장했습니다.' : '임시저장했습니다.';
+    const account = snapshot.sample ? '' : cloud.user();
+    const row = { ...summary(snapshot), id: uuid(), revision: uuid(), at: Date.now(),
+      sample: !!snapshot.sample, pending: account };
+    if (previous?.remote && matches(activeRow, previous, row)) {
+      row.target = { id: previous.id, revision: previous.revision };
+    }
+    // 로그인 중에도 전송에 앞서 기기에 보관해 두어 네트워크 장애나 탭 종료에 대비한다.
+    let saved = null, failed = '';
+    try { saved = await putDraft(snapshot, previous?.remote ? null : previous, row); }
+    catch (err) { if (!account) throw err; }
+    if (account && account === cloud.user()) {
+      try { saved = await upload(row, snapshot, account); }
+      catch (err) {
+        if (!saved) throw err;
+        failed = cloud.error(err);
+      }
+    }
+    if (!saved) throw Error('unsaved');
+    if (getState() === state) select(saved);
     if (dialog.open) search.value = '';
     await refresh();
-    message(`${row.name || '이름 미입력'} · ${verb}`);
+    if (getState() !== state) return;
+    const what = archive ? 'HTML 저장 · 재진 기록' : '임시저장';
+    if (failed) return message(what + '은 이 기기에만 보관했습니다. ' + failed);
+    if (saved.remote) {
+      const changed = saved.conflict || (previous?.remote && previous.id !== saved.id);
+      return message(what + (changed ? ' · 원본을 유지하고 병원에 새 사본을 저장했습니다.' : ' · 병원 연동 완료'));
+    }
+    message(what + (snapshot.sample ? ' · 예시는 이 기기에만 보관됩니다.' :
+      ' · 이 기기에만 보관했습니다. 다른 기기에서 보려면 병원 연동을 눌러 주세요.'));
+  }
+
+  async function archiveExport() {
+    if (getState().sample || !keepHistory.checked) return;
+    if (busy) return message('HTML 저장과 별도로 재진 기록은 임시저장 버튼을 눌러 보관해 주세요.');
+    await guard(async () => {
+      try { await save(false, true); }
+      catch { message('HTML을 내려받았지만 재진 기록은 보관하지 못했습니다. 편집 파일(JSON)을 저장해 주세요.'); }
+    });
   }
 
   async function handle(row, action) {
     const title = `${label(row)}\n검사일 ${row.date || '미정'} · ${new Date(row.at).toLocaleString('ko-KR')} 저장`;
-    if (action === 'delete' && !confirm(`${title}\n\n이 임시저장본을 삭제할까요? 삭제 후에는 복구할 수 없습니다.`)) return;
-    const payload = await accessDraft(row, action === 'delete');
+    const account = cloud.user();
+    const scope = row.remote ? '병원 전체 기기의 공유 기록' : '이 기기의 임시저장본';
+    if (action === 'delete' && !confirm(`${title}\n\n${scope}을 삭제할까요? 삭제 후에는 복구할 수 없습니다.`)) return;
+    let payload;
+    try { payload = await (row.remote ? cloud.access : accessDraft)(row, action === 'delete'); }
+    catch (err) { if (row.remote) return message(cloud.error(err)); throw err; }
     if (!payload) {
       await refresh();
       return message('다른 창에서 변경되었거나 삭제된 항목입니다. 새 목록을 확인하세요.');
@@ -254,9 +378,29 @@ export function initDrafts({ getState, onLoad, toast }) {
       if (active?.id === row.id) select(null);
       await refresh();
       message('임시저장본을 삭제했습니다. 현재 편집 화면은 유지됩니다.');
+    } else if (action === 'sync' && !row.remote) {
+      if (payload.sample) return message('예시는 병원에 공유하지 않습니다.');
+      if (!account) { requested = row; return cloud.open(); }
+      if (!confirm(title + '\n\n사진을 포함한 이 기기 기록을 병원 저장 목록으로 옮길까요?')) return;
+      let linked;
+      try { linked = await upload(row, payload, account); }
+      catch (err) { return message(cloud.error(err)); }
+      if (active?.id === row.id && active.revision === row.revision) select(linked);
+      await refresh();
+      message(linked.conflict ? '원본을 유지하고 병원 목록에 사본을 저장했습니다.' : '병원 연동 완료');
     } else if (action === 'export') {
       download(row, payload);
       message('다른 기기에서 JSON 불러오기로 열 수 있습니다.');
+    } else if (action === 'followup' && dialog.open) {
+      // 같은 원본에서 이어 쓴 회차가 있으면 이전 기록으로 잘못 돌아가지 않게 알린다.
+      const newer = rows.find(item => item.date > row.date && item.chartNo === row.chartNo &&
+        item.species === row.species && item.name === row.name && item.visitIds.includes(row.visitIds.at(-1)));
+      if (newer && !confirm(`이후 검사 기록(${newer.date})이 있습니다.\n이후 검사를 제외하고 ${row.date} 기록에서 새로 시작할까요?`)) return;
+      if (!onFollowUp(payload, title, message)) return;
+      select(null);
+      dialog.close();
+      document.querySelector('#visitPanel').scrollIntoView({ block: 'start' });
+      toast('재진 회차를 열었습니다. 오늘 체중과 검사 결과를 입력해 주세요.');
     } else if (action === 'load' && dialog.open) {
       if (hasContent(getState()) && !confirm(`${title}\n\n이 보고서를 불러올까요? 현재 화면에서 따로 임시저장하지 않은 변경 사항은 사라집니다.`)) return;
       if (onLoad(payload) === false) return;
@@ -268,24 +412,53 @@ export function initDrafts({ getState, onLoad, toast }) {
   }
 
   saveBtn.addEventListener('click', () => guard(() => save(false)));
-  listBtn.addEventListener('click', () => {
+  function openList(query = '') {
     note.textContent = help;
-    search.value = '';
+    search.value = query;
     list.replaceChildren();
     dialog.showModal();
-    refresh();
-  });
+    if (busy) refresh(); else reconnect();
+    search.focus();
+  }
+  listBtn.addEventListener('click', () => openList());
+  chartHistory.addEventListener('click', () => openList(clean(getState().patient.chartNo)));
   search.addEventListener('input', render);
   dialog.addEventListener('click', event => {
     const btn = event.target.closest('button[data-act]');
     if (!btn) return;
     const action = btn.dataset.act;
     if (action === 'close') return dialog.close();
+    if (action === 'connect') return cloud.user() ? reconnect() : cloud.open();
     if (action === 'copy') return guard(() => save(true));
-    const row = rows.find(item => item.id === btn.closest('.draft-row')?.dataset.draft);
+    const node = btn.closest('.draft-row');
+    const row = rows.find(item => item.id === node?.dataset.draft && !!item.remote === (node.dataset.source === 'cloud'));
     if (row) guard(() => handle(row, action));
   });
-  window.addEventListener('focus', refresh);
-  refresh();
-  return { reset: () => select(null) };
+  // 1회 저장 시 시작한 전송만 동일 계정에서 재시도한다. 기존의 기기 전용 기록은 직접 선택해 연동한다.
+  async function reconnect() {
+    const account = cloud.user();
+    if (busy) { retry = true; return; }
+    if (!account) return refresh();
+    const pending = (await localList().catch(() => [])).filter(r => r.pending === account);
+    if (busy) { retry = true; return; }
+    if (!pending.length) return refresh();
+    await guard(async () => {
+      for (const row of pending) {
+        if (account !== cloud.user()) break;
+        const payload = await accessDraft(row);
+        if (!payload || payload.sample || account !== cloud.user()) continue;
+        try {
+          const linked = await upload(row, payload, account);
+          if (active?.id === row.id && active.revision === row.revision) select(linked);
+        } catch { break; }
+      }
+      await refresh();
+    });
+  }
+  window.addEventListener('online', reconnect);
+  window.addEventListener('focus', () => {
+    if (!busy && (dialog.open || !cloud.user() || Date.now() - lastSync > 60000)) reconnect();
+  });
+  reconnect();
+  return { reset: () => select(null), archiveExport, suggestHistory };
 }
