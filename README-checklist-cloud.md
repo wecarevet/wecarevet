@@ -22,4 +22,4 @@
 
 ## Tests
 
-이 폴더에서 `node --test tests/checklist_cloud.test.js`를 실행합니다. 테스트는 Supabase를 모의하며 운영 환경에는 연결하지 않습니다. HTML 인라인 스크립트 구문도 별도로 확인했습니다. DB 마이그레이션 동작은 승인 후 비운영 Supabase에서 검증해야 합니다.
+이 폴더에서 `node --test tests/checklist_cloud.test.js`를 실행합니다. 테스트는 Supabase를 모의하며 운영 데이터에는 쓰지 않습니다. HTML 인라인 스크립트 구문을 확인했고 운영 DB에서 테이블·RPC·직원 RLS 정책·Realtime 등록을 확인했습니다. 실제 직원 세션으로 두 기기 간 E2E는 아직 실행하지 않았습니다.
