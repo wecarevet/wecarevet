@@ -7,6 +7,7 @@ import os
 import re
 import sys
 import hashlib
+import summary_guard as guard
 import html as html_lib
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
@@ -154,10 +155,13 @@ def trim_abstracts(papers):
     return papers
 
 
+SUMMARY_MODEL = "claude-haiku-4-5-20251001"
+
+
 def build_prompt(title, abstract):
     tags = "[" + ", ".join('"%s"' % t for t in SPECIALTY_TAGS) + "]"
     return (
-        "다음 수의학 논문을 전문 수의사가 임상 공부에 바로 활용할 수 있도록 한국어 스터디 노트로 정리해줘.\n"
+        "제공된 논문 또는 소개문을 한국어로 요약해줘.\n"
         "설명이나 인사말 없이, 아래 형식의 JSON 객체 하나만 출력해.\n\n"
         '{"specialty": ["태그"], "summary_ko": "[핵심 결론] ...\\n[방법·수치] ...\\n[임상 적용·한계] ..."}\n\n'
         "규칙:\n"
@@ -165,10 +169,11 @@ def build_prompt(title, abstract):
         "- summary_ko: 정확히 세 줄. 각 줄은 반드시 아래 라벨로 시작하고, 라벨당 1~2문장(전체 600자 이내).\n"
         "  [핵심 결론] 이 연구가 밝혀낸 결론\n"
         "  [방법·수치] 연구 설계, 대상(종/수/집단), 주요 수치(민감도·특이도·P값·위험비·용량 등)\n"
-        "  [임상 적용·한계] 실제 진료에서 어떻게 쓸지와 한계(후향적·소규모·단일기관 등)\n"
+        "  [임상 적용·한계] 초록에 명시한 적용 범위와 근거의 한계만 간결히 쓴다.\n"
         "- 초록에 있는 내용만 쓴다. 수치가 없으면 '수치 제시 없음'이라고 쓴다.\n"
         "- 마크다운(#, **, -, *) 기호를 쓰지 않는다.\n\n"
-        f"제목: {title}\n\n초록: {abstract}"
+        + guard.INSTRUCTIONS + "\n"
+        + f"제목: {title}\n\n초록: {abstract}"
     )
 
 
@@ -400,7 +405,7 @@ def summarize_ko(title, abstract):
         return "", fallback_tags
     try:
         payload = json.dumps({
-            "model": "claude-haiku-4-5-20251001",
+            "model": SUMMARY_MODEL,
             # 700이면 긴 논문에서 응답이 중간에 잘려 JSON이 깨졌다(2026-11-23 확인).
             "max_tokens": 1200,
             "messages": [{"role": "user", "content": build_prompt(title, abstract)}]
@@ -412,15 +417,18 @@ def summarize_ko(title, abstract):
         ).strip()
         if not text:
             return "", fallback_tags
-        if data.get("stop_reason") == "max_tokens":
-            print("  요약 응답이 max_tokens에서 잘렸습니다. 남은 부분까지 복구해 사용합니다.")
-
         summary, tags = parse_summary_response(text)
-        if summary:
+        if data.get("stop_reason") != "end_turn":
+            print("  요약 응답 미완료. 미게시")
+            return "", (tags or fallback_tags)
+        # The offline repair parser can salvage a fragment. Never publish one.
+        parsed = json.loads(_strip_fences(text), object_pairs_hook=guard.unique_keys)
+        if (summary and isinstance(parsed, dict) and isinstance(parsed.get("summary_ko"), str)
+                and summary == clean_summary(parsed["summary_ko"])):
             return summary, (tags or fallback_tags)
         return "", fallback_tags
     except Exception as e:
-        print(f"  요약 오류: {e}")
+        print(f"  요약 오류: {type(e).__name__}")
         return "", fallback_tags
 
 def fetch_efetch_xml(ids, timeout=30):
@@ -460,6 +468,8 @@ def parse_efetch(xml):
         if not pmid_m:
             continue
         abs_m = re.findall(r'<AbstractText[^>]*>(.*?)</AbstractText>', block, re.DOTALL)
+        # Preserve exponents. Flattening <sup>-3</sup> previously turned 10⁻³ into 10-3.
+        abs_m = [re.sub(r"<sup>([^<>]+)</sup>", r"^\1", a, flags=re.I) for a in abs_m]
         abstract = ' '.join(re.sub(r'<[^>]+>', '', a) for a in abs_m)
         abstract = html_lib.unescape(re.sub(r'\s+', ' ', abstract)).replace('\u00a0', ' ').strip()
         doi = _block_id(block, "doi")
@@ -551,7 +561,7 @@ def get_papers(journal):
     return papers
 
 
-def repair_paper_summaries(items, verbose=True):
+def repair_paper_summaries(items, verbose=True, *, publish=False):
     """이미 저장된 항목의 깨진 summary_ko(LLM 원문 JSON 문자열)를 제자리에서 복구한다.
 
     merge_papers·merge_cb_articles는 기존 summary_ko를 그대로 살리므로, 한 번 깨져
@@ -564,7 +574,11 @@ def repair_paper_summaries(items, verbose=True):
         if not looks_like_raw_json(raw):
             continue
         summary, tags = parse_summary_response(raw)
-        p["summary_ko"] = summary
+        # Recovered fragments lack a trustworthy stop reason. Queue a clean retry
+        # for all publishing paths. The parser remains usable for offline inspection.
+        p["summary_ko"] = "" if publish else summary
+        if publish:
+            stamp(p, "held", ["malformed-response"], -1)
         if tags:
             p["specialty"] = tags
         elif not normalize_specialty(p.get("specialty")):
@@ -575,10 +589,133 @@ def repair_paper_summaries(items, verbose=True):
     return fixed
 
 
+def _digest(*values):
+    # Preserve signs, exponents and case. Ignore only whitespace differences.
+    canonical = [re.sub(r"\s+", " ", (v or "").strip()) for v in values]
+    return hashlib.sha256(json.dumps(canonical, ensure_ascii=False).encode()).hexdigest()
+
+
+def source_key(p, *, full=False):
+    abstract = p.get("abstract") or ""
+    if not full and p.get("type") != "cb":
+        abstract = truncate_abstract(abstract)
+    return _digest(p.get("title"), abstract)
+
+
+def stamp(p, state, reasons=(), previous_attempts=0):
+    """Bind the note to the title, saved excerpt and (when available) full source."""
+    short = source_key(p)
+    full = source_key(p, full=True)
+    meta = {"state": state, "source": short, "note": _digest(p.get("summary_ko"))}
+    if full != short:
+        meta["full"] = full
+    if reasons:
+        meta["flags"] = list(reasons)
+        meta["attempts"] = previous_attempts + 1
+    p["_qa"] = meta
+
+
+def current_note(p):
+    qa = p.get("_qa")
+    if "_qa" not in p:
+        return True   # Existing records predate the new validation procedure.
+    if not isinstance(qa,dict) or qa.get("state") not in ("held","edited","checked","legacy"):
+        return False
+    short, full = source_key(p), source_key(p, full=True)
+    return (qa.get("source") == short
+            and (short == full or qa.get("full") == full)
+            and qa.get("note") == _digest(p.get("summary_ko"))
+            and (qa.get("state") == "held") == (not bool((p.get("summary_ko") or "").strip())))
+
+
+def reconcile_note(p, old, *, fresh=False):
+    """Run after merge, before generation. Never carry a note onto changed text."""
+    qa = old.get("_qa") if isinstance(old.get("_qa"), dict) else {}
+    changed = (source_key(p) != source_key(old) or not current_note(old)
+               or (fresh and qa.get("full") and qa["full"] != source_key(p, full=True)))
+    if changed:
+        p["summary_ko"] = ""
+        stamp(p, "held", ["source-changed"], -1)
+        if not fresh and qa.get("full") and source_key(p) == source_key(p, full=True):
+            # An edited stored excerpt cannot stand in for the original full text.
+            p["_qa"]["full"] = qa["full"]
+        print(f"  원문 또는 요약 변경, 재검수 {paper_key(p)}")
+    elif fresh and source_key(p, full=True) != source_key(p) and not qa.get("full"):
+        # Early records kept only the first 2,000 characters. Capture the rest once.
+        if qa:
+            p["_qa"] = dict(qa, full=source_key(p, full=True))
+        elif p.get("summary_ko"):
+            stamp(p, "legacy")
+
+
+def validate_bindings(data):
+    bad = []
+    for p in data.get("papers", []) + data.get("clinicians_brief", []):
+        if not current_note(p) or looks_like_raw_json(p.get("summary_ko")):
+            bad.append(paper_key(p))
+    if bad:
+        raise ValueError("원문과 검수 기록 불일치 " + ", ".join(bad[:10]))
+
+
+def held_report(data):
+    items = data["papers"] + data["clinicians_brief"]
+    pending = [p for p in items if not p.get("summary_ko")]
+    lines = [f"### 한국어 요약 게시 보류 {len(pending)}건 / 전체 {len(items)}건"]
+    for p in pending[:100]:
+        key = re.sub("[^0-9a-zA-Z_]", "", paper_key(p))
+        reasons = p.get("_qa", {}).get("flags") or ["not-reviewed"]
+        reason = re.sub(r"[^a-zA-Z0-9_가-힣:, -]", "", ", ".join(reasons))
+        lines.append(f"- {key} · {reason}")
+    report = "\n".join(lines)
+    print(report)
+    summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary_path:
+        with open(summary_path, "a", encoding="utf-8") as out:
+            out.write(report+"\n")
+
+
+def checked_summary(p):
+    """Validate each new note before it is eligible for the site or copy actions."""
+    title = p.get("title") or ""
+    abstract = p.get("abstract") or ""
+    fallback = p.get("specialty") or guess_specialties(title+" "+abstract)
+    if not abstract.strip() or abstract.rstrip().endswith(("…", "...")):
+        return "", fallback, ["source-incomplete"]
+    if p.get("type") == "cb" and len(abstract.strip()) < 300:
+        return "", fallback, ["intro-only"]
+    note, tags = summarize_ko(title, abstract)
+    if not note:
+        return "", tags or fallback, ["generation-incomplete"]
+    flags = guard.issues(title, abstract, note)
+    # Do not let a missing or incorrect specialty bypass clinical review.
+    if not flags:
+        # Separate request, original source only. An unavailable or ambiguous
+        # verdict never results in publishing the unchecked first pass.
+        try:
+            payload = guard.review_payload(SUMMARY_MODEL, title, abstract, note)
+            flags = guard.review_issues(call_claude(payload))
+        except Exception:
+            flags = ["review-unavailable"]
+    return ("" if flags else note), tags or fallback, flags
+
+
 def summarize_papers(papers, label=""):
-    """아직 한글 요약이 없는 논문들을 병렬로 요약해 채운다(목록 순서는 그대로 유지).
-    이미 summary_ko가 있는(기존에 요약해 둔) 논문은 건너뛰므로 누적 병합 후에도 다시 요약하지 않는다."""
-    todo = [p for p in papers if not p.get("summary_ko")]
+    """원문과 일치하는 기존 요약은 유지하고, 신규·변경·재시도 대상만 생성·검증한다."""
+    todo = []
+    for p in papers:
+        if not current_note(p):
+            reconcile_note(p, dict(p))
+        if p.get("summary_ko"):
+            continue
+        qa = p.get("_qa") or {}
+        # A truncated excerpt cannot replace the full abstract for retries.
+        if qa.get("full") and qa["full"] != source_key(p, full=True):
+            continue
+        if qa.get("flags") in (["source-incomplete"], ["intro-only"]):
+            continue
+        if qa.get("attempts", 0) >= 3 and "--retry-held" not in sys.argv:
+            continue
+        todo.append(p)
     if not todo:
         return papers
     if not ANTHROPIC_API_KEY:
@@ -589,15 +726,23 @@ def summarize_papers(papers, label=""):
     print(f"  {label}요약 {len(todo)}편 (동시 {SUMMARY_WORKERS})")
     done = 0
     with ThreadPoolExecutor(max_workers=max(1, SUMMARY_WORKERS)) as ex:
-        futures = {ex.submit(summarize_ko, p.get("title", ""), p.get("abstract", "")): p for p in todo}
+        futures = {ex.submit(checked_summary, p): p for p in todo}
         for fut in as_completed(futures):
             p = futures[fut]
             try:
-                summary_ko, specialty = fut.result()
+                summary_ko, specialty, flags = fut.result()
             except Exception as e:
-                print(f"  요약 실패: {p.get('title', '')[:40]} ({e})")
+                flags = ["guard-error"]
                 summary_ko, specialty = "", guess_specialties(f"{p.get('title', '')} {p.get('abstract', '')}")
+            if flags:
+                print(f"  요약 보류 {paper_key(p)} {','.join(flags)}")
             p["summary_ko"] = summary_ko
+            tries = p.get("_qa", {}).get("attempts", 0)
+            # Provider failures do not count as a clinical rejection.
+            if any(flag in {"generation-incomplete", "review-unavailable", "review-incomplete",
+                            "review-format", "guard-error"} for flag in flags):
+                tries -= 1
+            stamp(p, "held" if flags else "checked", flags, tries)
             p["specialty"] = specialty or guess_specialties(f"{p.get('title', '')} {p.get('abstract', '')}")
             done += 1
             if done % 20 == 0 or done == len(todo):
@@ -728,9 +873,18 @@ def dedupe_papers(papers):
             winner, loser = p, old
         else:
             winner, loser = old, p
-        for field in ("pmc_id", "doi", "abstract", "summary_ko"):
+        for field in ("pmc_id", "doi"):
             if not (winner.get(field) or "").strip() and (loser.get(field) or "").strip():
                 winner[field] = loser[field]
+        if not winner.get("abstract") and loser.get("abstract"):
+            before = dict(winner)
+            winner["abstract"] = loser["abstract"]
+            reconcile_note(winner, before, fresh=True)
+        if (not winner.get("summary_ko") and not winner.get("_qa") and loser.get("summary_ko")
+                and current_note(loser) and source_key(winner, full=True) == source_key(loser, full=True)):
+            winner["summary_ko"] = loser["summary_ko"]
+            if loser.get("_qa"):
+                winner["_qa"] = dict(loser["_qa"])
         if not normalize_specialty(winner.get("specialty")) and loser.get("specialty"):
             winner["specialty"] = loser["specialty"]
         old_added, new_added = (old.get("added_at") or ""), (p.get("added_at") or "")
@@ -743,7 +897,7 @@ def dedupe_papers(papers):
 def merge_papers(fresh, previous):
     """새로 받아온 논문을 기존 papers.json 목록에 누적 병합한다.
 
-    - 고유 키(pmid/id/url)가 같은 논문은 이미 만들어 둔 summary_ko·specialty를 그대로 살린다.
+    - 같은 논문의 원문이 그대로면 이전 요약을 유지하고, 달라지면 다시 검수한다.
       (summarize_papers가 summary_ko 있는 논문을 건너뛰므로 API 비용도 다시 들지 않는다)
     - pmid가 달라 id 기준으로는 잡히지 않지만 제목+저자가 같은 논문도 같은 논문으로
       본다(P-1). 새로 들어온 쪽이 기존 쪽의 DOI·PMC ID를 채워 주고, added는 세지 않는다.
@@ -784,7 +938,7 @@ def merge_papers(fresh, previous):
             merged.append(p)
             added += 1
             continue
-        # 이미 있던 논문: 수집값(제목·날짜·초록 등)은 새 값으로 갱신하되 요약·태그는 보존
+        # 이미 있던 논문: 제목·초록을 갱신한 뒤 요약을 그대로 사용할 수 있는지 확인
         item = dict(old)
         for field, value in p.items():
             if field in ("summary_ko", "specialty", "added_at"):
@@ -800,6 +954,7 @@ def merge_papers(fresh, previous):
             item["summary_ko"] = p["summary_ko"]
         if not item.get("specialty") and p.get("specialty"):
             item["specialty"] = p["specialty"]
+        reconcile_note(item, old, fresh=bool(p.get("abstract")))
         merged.append(item)
 
     # 이번에 다시 받아오지 않은 과거 논문도 순서 그대로 뒤에 붙인다
@@ -848,7 +1003,7 @@ def apply_backfill(papers, fetched):
 
     - abstract: 받아온 초록이 지금보다 길 때만 교체(2,000자·문장 경계). 절대 짧아지지 않는다.
     - pmc_id·doi: 비어 있을 때만 채운다(기존 값을 덮어쓰지 않는다).
-    - summary_ko·specialty·title·date·journal 등 나머지 필드는 건드리지 않는다.
+    - 원문이 바뀌면 기존 요약을 보류하고 진료과목·제목·날짜는 유지한다.
     반환: {"abstract": 늘린 편수, "pmc": 추가한 편수, "doi": 추가한 편수, "missing": 미수집 편수}
     """
     stats = {"abstract": 0, "pmc": 0, "doi": 0, "missing": 0}
@@ -860,6 +1015,9 @@ def apply_backfill(papers, fetched):
         new_abs = truncate_abstract(info.get("abstract"))
         old_abs = (p.get("abstract") or "").strip()
         if new_abs and len(new_abs) > len(old_abs):
+            before = dict(p)
+            p["abstract"] = info["abstract"]
+            reconcile_note(p, before, fresh=True)
             p["abstract"] = new_abs
             stats["abstract"] += 1
         pmc = (info.get("pmc_id") or "").strip()
@@ -875,7 +1033,7 @@ def apply_backfill(papers, fetched):
 
 def backfill_existing(path="papers.json", batch=EFETCH_BATCH):
     """papers.json의 PubMed 논문 초록을 2,000자까지 다시 받아 채우고 pmc_id·doi를 채운다.
-    요약· 진료과목·날짜는 그대로 두고 초록과 식별자만 보강한다.
+    바뀐 원문은 재검수하고 진료과목·날짜는 유지한다.
     실행: python fetch_papers.py --backfill"""
     try:
         data = _load_papers_json()
@@ -900,6 +1058,13 @@ def backfill_existing(path="papers.json", batch=EFETCH_BATCH):
 
     stats = apply_backfill(targets, fetched)
     if stats["abstract"] or stats["pmc"] or stats["doi"]:
+        changed = [p for p in targets if "source-changed" in p.get("_qa", {}).get("flags", [])
+                   and paper_key(p) in fetched and not p.get("summary_ko")]
+        for p in changed:
+            p["abstract"] = fetched[paper_key(p)]["abstract"]
+        summarize_papers(changed, "보강 ")
+        trim_abstracts(changed)
+        validate_bindings(data)
         tmp = path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
@@ -924,8 +1089,8 @@ def repair_existing():
     except (OSError, ValueError) as e:
         print(f"papers.json을 읽지 못했습니다: {e}")
         return 1
-    fixed = repair_paper_summaries(data.get("papers", []))
-    fixed += repair_paper_summaries(data.get("clinicians_brief", []))
+    fixed = repair_paper_summaries(data.get("papers", []), publish=True)
+    fixed += repair_paper_summaries(data.get("clinicians_brief", []), publish=True)
     if fixed:
         with open("papers.json", "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=2)
@@ -946,6 +1111,7 @@ def check_existing():
     except (OSError, ValueError) as e:
         print(f"papers.json을 읽지 못했습니다: {e}")
         return 1
+    validate_bindings(data)
     broken = []
     bad_added = []
     dup_content = []
@@ -1151,6 +1317,7 @@ def merge_cb_articles(fresh, previous):
             item["summary_ko"] = a["summary_ko"]
         if not normalize_specialty(item.get("specialty")) and a.get("specialty"):
             item["specialty"] = a["specialty"]
+        reconcile_note(item, old, fresh=bool(a.get("abstract")))
         merged.append(item)
 
     for a in previous:
@@ -1197,12 +1364,10 @@ def fetch_clinicians_brief():
             # 이미 본 아티클은 처음 확인한 날짜를 유지 (매일 NEW로 보이지 않도록)
             date = normalize_date(prev.get("date")) or today
             summary_ko = prev.get("summary_ko") or ""
-            abstract = prev.get("abstract") or ""
+            # Refresh active articles so changed English introductions invalidate stale notes.
+            abstract = cb_article_excerpt(url) or prev.get("abstract") or ""
+            time.sleep(0.2)
             specialty = normalize_specialty(prev.get("specialty"))
-
-            if not abstract:
-                abstract = cb_article_excerpt(url)
-                time.sleep(0.2)
 
             cards_out.append({
                 "id": cb_article_id(url),
@@ -1219,8 +1384,6 @@ def fetch_clinicians_brief():
                 "specialty": specialty,
             })
 
-    # 새로 추가된 아티클의 요약은 병렬로 채운다
-    summarize_papers(cards_out, "CB ")
     for a in cards_out:
         a["specialty"] = normalize_specialty(a.get("specialty")) or \
             guess_specialties(f"{a['title']} {a['abstract']}")
@@ -1230,9 +1393,24 @@ def fetch_clinicians_brief():
 
     # 기존에 저장돼 있던 CB 글을 모두 유지하고 새 글만 위에 병합한다
     merged, added = merge_cb_articles(cards_out, list(previous.values()))
+    repair_paper_summaries(merged, publish=True)
+    summarize_papers(merged, "CB ")
     merged.sort(key=paper_sort_key, reverse=True)
     print(f"  → Clinician's Brief {len(merged)}편 (기존 {len(merged) - added}편 + 신규 {added}편)")
     return merged
+
+def check_web_split():
+    """Verify the exact split used by research.html without staging or overwriting it."""
+    data = _load_papers_json()
+    expected_index, expected_abstracts = web_split(data)
+    for path, expected in (("papers-index.json",expected_index),
+                           ("papers-abstracts.json",expected_abstracts)):
+        with open(path, encoding="utf-8") as file:
+            if json.load(file) != expected:
+                print(f"원본과 불일치 {path}")
+                return 1
+    return 0
+
 
 def main():
     fresh_papers = []
@@ -1252,13 +1430,20 @@ def main():
     # 새로 받아온 논문을 기존 papers.json과 누적 병합한다.
     # (이미 요약한 논문은 summary_ko·specialty를 그대로 살리고,
     #  이번 수집 범위 밖으로 밀려난 과거 논문도 하나도 버리지 않는다)
+    # A corrupt checkout must never be treated as an empty archive.
+    if os.path.exists("papers.json"):
+        archive = _load_papers_json()
+        if not isinstance(archive.get("papers"), list) or not archive["papers"]:
+            raise ValueError("이전 논문 목록을 읽을 수 없습니다.")
+        if not isinstance(archive.get("clinicians_brief", []), list):
+            raise ValueError("이전 해설 목록을 읽을 수 없습니다.")
     previous_papers = load_previous_papers()
     all_papers, added = merge_papers(fresh_papers, previous_papers)
     if previous_papers:
         print(f"  → 기존 {len(previous_papers)}편 보존 + 신규 {added}편 = {len(all_papers)}편")
 
-    # 예전에 깨져 저장된 요약(원문 JSON 문자열)은 여기서 복구하고 나서 빈 요약만 다시 만든다
-    repaired = repair_paper_summaries(all_papers)
+    # 손상된 응답은 파싱한 문구를 게시하지 않고 빈칸으로 되돌려 다시 검증한다.
+    repaired = repair_paper_summaries(all_papers, publish=True)
     if repaired:
         print(f"  → 깨진 요약 {repaired}건 복구")
 
@@ -1273,7 +1458,7 @@ def main():
         cb_articles = previous_cb_items()
         if cb_articles:
             print(f"  → CB 수집 실패: 기존 CB {len(cb_articles)}편을 유지합니다.")
-    repair_paper_summaries(cb_articles)
+    repair_paper_summaries(cb_articles, publish=True)
 
     output = {
         "updated": datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC"),
@@ -1282,20 +1467,26 @@ def main():
         "clinicians_brief": cb_articles,
     }
 
-    with open("papers.json", "w", encoding="utf-8") as f:
+    validate_bindings(output)
+    held_report(output)
+    with open("papers.json.tmp", "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
+    os.replace("papers.json.tmp", "papers.json")
     write_web_split(output)
+    if check_existing() or check_web_split():
+        raise RuntimeError("논문 갱신 후 검증 실패")
 
     print(f"\n완료! 논문 {len(all_papers)}편 + CB {len(cb_articles)}편 저장됨 → papers.json")
 
 
-def write_web_split(output, index_path="papers-index.json", abstracts_path="papers-abstracts.json"):
+def web_split(output):
     """research.html 첫 화면용 경량 인덱스(초록 제외)와 초록 지연 로드 파일을 papers.json에서 파생한다.
     (V36 — 1.9MB papers.json을 한 번에 받지 않도록 분리. papers.json 자체는 그대로 둔다.)"""
+    validate_bindings(output)
     def strip(items):
         out = []
         for p in items:
-            q = {k: v for k, v in p.items() if k != "abstract"}
+            q = {k: v for k, v in p.items() if k not in ("abstract", "_qa")}
             if (p.get("abstract") or "").strip():
                 q["has_abs"] = True
             out.append(q)
@@ -1314,23 +1505,23 @@ def write_web_split(output, index_path="papers-index.json", abstracts_path="pape
         a = p.get("abstract")
         if a and str(a).strip() and p.get("id") is not None:
             abstracts[str(p["id"])] = a
+    return idx, abstracts
+
+
+def write_web_split(output, index_path="papers-index.json", abstracts_path="papers-abstracts.json"):
+    idx, abstracts = web_split(output)
+    papers, cb = idx["papers"], idx["clinicians_brief"]
     with open(index_path, "w", encoding="utf-8") as f:
         json.dump(idx, f, ensure_ascii=False, separators=(",", ":"))
     with open(abstracts_path, "w", encoding="utf-8") as f:
         json.dump(abstracts, f, ensure_ascii=False, separators=(",", ":"))
-    # GitHub Actions 에서는 같은 커밋에 들어가도록 미리 스테이징한다.
-    # (update-papers.yml 은 `git add papers.json` 뒤 `git commit` 만 하므로, 워크플 파일 수정 없이 파생 파일도 함께 커밋된다)
-    if os.environ.get("GITHUB_ACTIONS") == "true":
-        try:
-            import subprocess
-            subprocess.run(["git", "add", index_path, abstracts_path], check=False, timeout=30)
-        except Exception as e:
-            print(f"git add 실패(무시): {e}")
     print(f"웹 경량 인덱스 → {index_path} ({len(idx['papers'])}편 + CB {len(idx['clinicians_brief'])}편) · "
           f"초록 → {abstracts_path} ({len(abstracts)}편)")
 
 
 if __name__ == "__main__":
+    if "--check-web" in sys.argv:
+        sys.exit(check_web_split())
     if "--web" in sys.argv:
         _d = _load_papers_json()
         write_web_split(_d)

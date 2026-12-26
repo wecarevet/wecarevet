@@ -866,7 +866,7 @@
 
 <div class="search-bar">
   <input class="search-input" id="search-input" type="search"
-         placeholder="🔍 제목 · 저자 · 초록 · 한글 요약 · 저널 · 진료과목 검색"
+         placeholder="🔍 PMID · 제목 · 저자 · 초록 · 한글 요약 · 저널 · 진료과목 검색"
          oninput="onSearch(this.value)">
   <button class="filter-btn toggle bookmark-toggle" id="toggle-bookmark" onclick="toggleOnly('bookmark')">⭐ 북마크만</button>
   <button class="filter-btn toggle" id="toggle-unread" onclick="toggleOnly('unread')">📖 안 읽은 논문만</button>
@@ -1119,7 +1119,7 @@ function loadAbstracts() {
       });
     } catch (e) {}
   };
-  absLoading = fetch('papers-abstracts.json').then(function (r) {
+  absLoading = fetch('papers-abstracts.json', { cache: 'no-cache' }).then(function (r) {
     if (!r.ok) throw new Error('papers-abstracts.json 없음');
     return r.json();
   }).then(function (m) {
@@ -1173,8 +1173,8 @@ let noteMap = (function () {
   return out;
 })();
 
-// 초록 번역 캐시 { id: 번역문 }
-let absKoCache = storeGet('abstractKo', {}) || {};
+// 원문과 대조할 수 없는 이전 번역 캐시는 사용하지 않는다.
+const absKoCache = new Map();
 
 // 관심 키워드 (없으면 기본값). 화면에서 고친 값만 저장소에 남긴다.
 let interestKeywords = (function () {
@@ -1454,9 +1454,14 @@ function emptyCBHTML(p) {
     + `<a href="${esc(p.url)}" target="_blank" rel="noopener">Clinician's Brief 원문 보기 →</a></div>`;
 }
 
+function publishedSummary(p) {
+  return String((p && p.summary_ko) || '').trim();
+}
+
 function summaryHTML(p) {
-  const text = (p.summary_ko || '').trim();
-  if (!text) return '';
+  const text = publishedSummary(p);
+  if (!text) return hasAbstract(p)
+    ? '<div class="plain-summary">한국어 요약 검토 대기 중입니다. 영문 자료를 확인해 주세요.</div>' : '';
   const re = /\[(핵심 결론|방법·수치|임상 적용·한계)\]\s*([\s\S]*?)(?=\s*\[(?:핵심 결론|방법·수치|임상 적용·한계)\]|$)/g;
   const parts = [];
   let m;
@@ -1481,15 +1486,14 @@ function abstractHTML(p, i) {
   if (!hasAbstract(p)) return '';
   const abs = abstractOf(p) || '초록을 불러오는 중…';
   const open = openAbstracts.has(p.id);
-  const ko = absKoCache[p.id] || '';
   return `
       <div class="abstract-box" id="abs-${i}" ${open ? '' : 'hidden'}>
         <div class="abs-title">ABSTRACT · 원문 초록</div>
         <div class="abs-text" id="abs-text-${i}" data-abs-id="${esc(p.id)}">${esc(abs)}</div>
-        <div class="abs-ko" id="abs-ko-${i}" ${ko ? '' : 'hidden'}>${esc(ko)}</div>
+        <div class="abs-ko" id="abs-ko-${i}" hidden></div>
         <div class="abs-actions">
-          <button class="translate-btn" id="abs-tr-${i}" onclick="translateAbstract(${i}, this)">${ko ? '🇰🇷 번역 접기' : '🇰🇷 초록 번역'}</button>
-          <a href="${esc(p.url)}" target="_blank" rel="noopener">PubMed 전체 초록 →</a>
+          <button class="translate-btn" id="abs-tr-${i}" onclick="translateAbstract(${i}, this)">초록 기계번역</button>
+          <a href="${esc(p.url)}" target="_blank" rel="noopener">${p.type === 'cb' ? '원문 보기' : 'PubMed 전체 초록'} →</a>
         </div>
       </div>`;
 }
@@ -1515,6 +1519,7 @@ function cardHTML(p, i) {
   const journal = journalLabel(p);
   const hasAbs = hasAbstract(p);
   const hasNote = !!noteText(p.id);
+  const copyDisabled = publishedSummary(p) ? '' : 'disabled title="검토 대기 중인 요약은 복사할 수 없습니다."';
   const badges = specs.map(s =>
     `<span class="spec-badge ${s === '심장' ? 'heart' : ''}">${esc(s)}</span>`
   ).join('');
@@ -1556,11 +1561,11 @@ function cardHTML(p, i) {
                   onclick="toggleRead(${i})">${isRead ? '✓ 읽음' : '읽음 표시'}</button>
           ${hasAbs ? `<button class="translate-btn" id="abs-toggle-${i}" onclick="toggleAbstract(${i})">${openAbstracts.has(p.id) ? '📄 초록 접기' : '📄 초록 보기'}</button>` : ''}
           <button class="translate-btn" id="note-btn-${i}" onclick="openNote(${i})">${hasNote ? '✏️ 메모 수정' : '✏️ 메모'}</button>
-          <button class="translate-btn" id="copy-btn-${i}" onclick="copySummary(${i}, this)">📋 요약+출처 복사</button>
-          <button class="translate-btn" id="owner-btn-${i}" onclick="copyOwnerFriendly(${i}, this)">🗣️ 보호자용 복사</button>
+          <button class="translate-btn" id="copy-btn-${i}" ${copyDisabled} onclick="copySummary(${i}, this)">📋 요약+출처 복사</button>
+          <button class="translate-btn" id="owner-btn-${i}" ${copyDisabled} onclick="copyOwnerFriendly(${i}, this)">🗣️ 보호자용 복사</button>
           <button class="translate-btn ${isPicked ? 'picked' : ''}" id="pick-btn-${i}" onclick="toggleBlogPick(${i})">${isPicked ? '✍️ 찜됨' : '✍️ 글감 찜'}</button>
           ${freeLink}
-          <button class="translate-btn" onclick="translateTitle(${i}, this)">🇰🇷 한글 번역</button>
+          <button class="translate-btn" onclick="translateTitle(${i}, this)">제목 기계번역</button>
         </div>
         <a class="pubmed-link" href="${esc(p.url)}" target="_blank" rel="noopener">${p.type === 'cb' ? "Clinician's Brief에서 보기 →" : 'PubMed에서 보기 →'}</a>
       </div>
@@ -1693,6 +1698,7 @@ function toggleAbstract(i) {
     if (btn) btn.textContent = '📄 초록 접기';
     /* V36 — 초록이 아직 안 왔으면 지금 불러온다 */
     if (!abstractOf(p)) loadAbstracts().then(function () {
+      if (!box.isConnected || viewPapers[i] !== p) return;
       const el = document.getElementById('abs-text-' + i);
       if (el && absMap && absMap[p.id] != null) el.textContent = absMap[p.id];
     });
@@ -1705,23 +1711,19 @@ function toggleAbstract(i) {
 
 function splitForTranslate(text, max) {
   max = max || 450;
-  const sentences = String(text).match(/[^.!?]+[.!?]+["')\]]?\s*|[^.!?]+$/g) || [String(text)];
+  // 소수점이나 단위 중간에서 자르지 않고 공백에서 나눈다.
   const chunks = [];
-  let cur = '';
-  sentences.forEach(function (rawSentence) {
-    const s = rawSentence;
-    if (s.length > max) {
-      if (cur.trim()) { chunks.push(cur.trim()); cur = ''; }
-      for (let k = 0; k < s.length; k += max) chunks.push(s.slice(k, k + max).trim());
-    } else if ((cur + s).length > max) {
-      if (cur.trim()) chunks.push(cur.trim());
-      cur = s;
-    } else {
-      cur += s;
-    }
-  });
-  if (cur.trim()) chunks.push(cur.trim());
-  return chunks.filter(Boolean);
+  let rest = String(text).trim();
+  while (rest.length > max) {
+    const head = rest.slice(0, max + 1);
+    let cut = head.lastIndexOf('. ') + 1;
+    if (cut < max / 2) cut = head.lastIndexOf(' ');
+    if (cut <= 0) throw new Error('원문이 너무 깁니다. 원문 링크를 확인해 주세요.');
+    chunks.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) chunks.push(rest);
+  return chunks;
 }
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
@@ -1738,53 +1740,96 @@ async function mmTranslate(text) {
   return t;
 }
 
-async function translateAbstract(i, btn) {
-  const p = viewPapers[i];
-  if (!p) return;
-  if (!abstractOf(p)) {
-    await loadAbstracts();
-    const tEl = document.getElementById('abs-text-' + i);
-    if (tEl && absMap && absMap[p.id] != null) tEl.textContent = absMap[p.id];
+// 제목·초록 즉석 번역은 요약과 별도로 검사한다. 수치·단위가 바뀌면 표시하지 않는다.
+function doseTokens(text) {
+  const normalized = text.normalize('NFKC').toLowerCase().replace(/−/g, '-')
+    .replace(/(?<=\d),(?=\d{3}(?!\d))/g, '')
+    .replace(/μg|mcg|micrograms?|마이크로그램/g, 'ug')
+    .replace(/milligrams?|밀리그램/g, 'mg')
+    .replace(/\bminutes?\b/g, 'min').replace(/\b(?:hours?|hrs?)\b/g, 'h')
+    .replace(/[ ·⋅]+(kg|min|h|s)\s*\^?-1/g, '/$1')
+    .replace(/\s*(?:\/|\bper\b)\s*/g, '/')
+    .replace(/\/분/g, '/min').replace(/\/시간/g, '/h').replace(/\/일/g, '/day')
+    .replace(/\/초/g, '/s').replace(/\/m\^2/g, '/m2');
+  const dose = /(\d*\.?\d+(?:\s*(?:[–~-]|to|and|및|와|과)\s*\d*\.?\d+)*)\s*-?\s*(ng|ug|mg|ml|iu|u|g|meq|mmol)(\/(?:kg|m2|ml|dl|l))?(\/(?:s|min|h|day))?(?![a-z/])/g;
+  const tokens = [];
+  for (const match of normalized.matchAll(dose)) {
+    const unit = match[2] + (match[3] || '') + (match[4] || '');
+    for (const value of match[1].match(/\d*\.?\d+/g)) tokens.push(Number(value) + unit);
   }
-  const abs = abstractOf(p);
-  const koBox = document.getElementById('abs-ko-' + i);
-  if (!koBox || !abs) return;
-
-  if (!koBox.hidden) {          // 번역문 접기
-    koBox.hidden = true;
-    btn.textContent = '🇰🇷 초록 번역';
-    return;
-  }
-  if (koBox.textContent.trim()) {   // 캐시/이미 번역된 내용 펼치기
-    koBox.hidden = false;
-    btn.textContent = '🇰🇷 번역 접기';
-    return;
-  }
-
-  btn.disabled = true;
-  btn.textContent = '번역 중...';
-  btn.classList.add('loading');
-  koBox.hidden = false;
-  koBox.textContent = '초록을 번역하고 있습니다...';
-  try {
-    const chunks = splitForTranslate(abs, 450);
-    const out = [];
-    for (let k = 0; k < chunks.length; k++) {
-      out.push(await mmTranslate(chunks[k]));
-      if (k < chunks.length - 1) await sleep(250);
-    }
-    const translated = out.join(' ').replace(/\s+/g, ' ').trim();
-    absKoCache[p.id] = translated;
-    storeSet('abstractKo', absKoCache);
-    koBox.textContent = '🇰🇷 ' + translated;
-    btn.textContent = '🇰🇷 번역 접기';
-  } catch (e) {
-    koBox.textContent = '⚠️ ' + (e && e.message ? e.message : '번역 중 오류가 발생했습니다.');
-    btn.textContent = '🇰🇷 다시 시도';
-  }
-  btn.disabled = false;
-  btn.classList.remove('loading');
+  return tokens.sort().join('|');
 }
+
+function checkMachineTranslation(source, translation) {
+  const ko = translation.replace(/\s+/g, '');
+  if (!ko || (/\b(?:neuter(?:ing|ed)?|castration|orchiectomy|spaying)\b/i.test(source)
+      && !/neurosurg/i.test(source) && /신경(?:외과)?수술/.test(ko)) ||
+      (/\bneutering\b/i.test(source) && !/중성화|거세/.test(ko)) ||
+      (/\bintranasal\b/i.test(source) && /비강(?:내)?(?:투여|주사)?\(?IM\b/i.test(ko)) ||
+      (/\bintramuscular\b/i.test(source) && /근육(?:내)?(?:투여|주사)?\(?IN\b/i.test(ko)) ||
+      (/atrial flutter/i.test(source) && !/atrial fibrillation|\bAF\b/i.test(source) && /심방세동/.test(ko)) ||
+      (/atrial fibrillation/i.test(source) && !/atrial flutter|\bAFL\b/i.test(source) && /심방조동/.test(ko)) ||
+      (/stroke volume/i.test(source) && /뇌졸중(?:용적|부피|량)/.test(ko)) ||
+      (!/high[- ]risk/i.test(source) && /고위험/.test(ko)) ||
+      doseTokens(source) !== doseTokens(translation)) {
+    throw new Error('용어·수치 또는 대상이 원문과 다를 수 있어 기계번역을 보류했습니다. 영문을 확인해 주세요.');
+  }
+}
+
+async function showMachineTranslation(i, btn, isAbstract) {
+  const p = viewPapers[i];
+  const box = document.getElementById((isAbstract ? 'abs-ko-' : 'trans-') + i);
+  if (!p || !box || btn.disabled) return;
+  if (box.dataset.ready && !box.hidden) {
+    box.style.display = 'none';
+    box.hidden = true;
+    btn.textContent = isAbstract ? '초록 기계번역' : '제목 기계번역';
+    return;
+  }
+  const current = () => viewPapers[i] === p && btn.isConnected && box.isConnected;
+  const sourceText = () => isAbstract ? abstractOf(p) : p.title;
+  btn.disabled = true;
+  btn.textContent = '번역 중…';
+  delete box.dataset.ready;
+  box.textContent = '';
+  box.hidden = true;
+  try {
+    if (isAbstract && !abstractOf(p)) await loadAbstracts();
+    if (!current()) return;
+    const source = sourceText();
+    if (!source) throw new Error('영문을 불러오지 못했습니다. 원문 링크를 확인해 주세요.');
+    const key = (isAbstract ? 'abstract-' : 'title-') + p.id;
+    const saved = absKoCache.get(key);
+    let translated = saved && saved.source === source && saved.text;
+    if (!translated) {
+      const out = [];
+      for (const chunk of splitForTranslate(source, 450)) {
+        if (out.length) await sleep(250);
+        if (!current() || source !== sourceText()) return;
+        out.push(await mmTranslate(chunk));
+      }
+      translated = out.join(' ').replace(/\s+/g, ' ').trim();
+    }
+    if (!current() || source !== sourceText()) return;
+    checkMachineTranslation(source, translated);
+    absKoCache.set(key, {source, text: translated});
+    box.textContent = '기계번역 · 원문 대조 필요 — ' + translated;
+    box.dataset.ready = '1';
+    btn.textContent = '번역 접기';
+  } catch (e) {
+    if (!current()) return;
+    box.textContent = e.message || '번역을 불러오지 못했습니다.';
+    btn.textContent = '다시 시도';
+  } finally {
+    btn.disabled = false;
+    if (btn.textContent === '번역 중…') btn.textContent = '다시 시도';
+  }
+  box.hidden = false;
+  box.style.display = 'block';
+}
+
+function translateAbstract(i, btn) { return showMachineTranslation(i, btn, true); }
+function translateTitle(i, btn) { return showMachineTranslation(i, btn, false); }
 
 /* ── 복사 ── */
 function copyText(text) {
@@ -1812,6 +1857,7 @@ function copyText(text) {
 }
 
 function summaryCopyText(p) {
+  if (!publishedSummary(p)) return '';
   const journal = journalLabel(p);
   const lines = [];
   lines.push(p.title || '');
@@ -1832,6 +1878,7 @@ function copySummary(i, btn) {
   const p = viewPapers[i];
   if (!p) return;
   const text = summaryCopyText(p);
+  if (!text) return;
   copyText(text).then(function () {
     if (btn) {
       const original = '📋 요약+출처 복사';
@@ -1860,6 +1907,7 @@ function summaryParts(p) {
 
 // 보호자 설명이나 위케어 블로그 초단으로 바로 옮길 수 있는 형식
 function ownerCopyText(p) {
+  if (!publishedSummary(p)) return '';
   const parts = summaryParts(p);
   const summary = String((p && p.summary_ko) || '').trim();
   const lines = [];
@@ -1867,10 +1915,10 @@ function ownerCopyText(p) {
   lines.push(String((p && p.title) || '').trim() || '(제목 없음)');
   lines.push('');
   lines.push('■ 한눈에 보는 핵심');
-  lines.push(parts['핵심 결론'] || summary || '요약 준비 중입니다. (원문 초록 참고)');
-  lines.push('');
-  lines.push('■ 보호자 설명 포인트');
-  lines.push(parts['임상 적용·한계'] || '진료 현장 적용 포인트는 원장님 코멘트로 보강해 주세요.');
+  lines.push(parts['핵심 결론'] || summary);
+  if (parts['임상 적용·한계']) {
+    lines.push('', '■ 보호자 설명 포인트', parts['임상 적용·한계']);
+  }
   if (parts['방법·수치']) {
     lines.push('');
     lines.push('■ 근거 (참고)');
@@ -1890,7 +1938,9 @@ function ownerCopyText(p) {
 function copyOwnerFriendly(i, btn) {
   const p = viewPapers[i];
   if (!p) return;
-  copyText(ownerCopyText(p)).then(function () {
+  const text = ownerCopyText(p);
+  if (!text) return;
+  copyText(text).then(function () {
     if (btn) {
       const original = '🗣️ 보호자용 복사';
       btn.textContent = '✓ 복사됨';
@@ -1949,11 +1999,11 @@ function getFilteredPapers() {
       papers = papers.filter(p => specialtyOf(p).includes(currentSpecialty));
     }
   }
-  const q = searchQuery.trim().toLowerCase();
+  const q = searchQuery.trim().toLowerCase().replace(/^pmid\s*:?\s*(?=\d+$)/, '');
   if (q) {
     // P-3: 진료과목 태그도 검색 대상에 포함한다. 태그만 붙고 본문에 '심장' 같은
     // 단어가 없는 논문(심장 태그 113편 중 75편)이 검색에서 빠졌었다.
-    papers = papers.filter(p => [p.title, p.authors, p.abstract, p.summary_ko, p.journal, p.category, ...specialtyOf(p)]
+    papers = papers.filter(p => [p.id, p.title, p.authors, p.abstract, p.summary_ko, p.journal, p.category, ...specialtyOf(p)]
       .filter(Boolean).join(' ').toLowerCase().includes(q));
   }
   if (onlyGuideline) papers = papers.filter(isGuideline);
@@ -2144,41 +2194,6 @@ function toggleBlogPickOnly() {
 function toggleExpert() {
   focusExpert = !focusExpert;
   renderPapers();
-}
-
-/* ── 제목 번역 (기존 기능) ── */
-// 주의: 함수 이름을 translate 로 두면 크로미움의 HTMLElement.translate 속성과
-// 인라인 핸들러 스코프에서 충돌해 "translate is not a function" 오류가 난다.
-async function translateTitle(i, btn) {
-  const p = viewPapers[i];
-  if (!p) return;
-  const box = document.getElementById('trans-' + i);
-  if (!box) return;
-  const visible = box.classList.contains('visible') || box.style.display === 'block';
-  if (visible) {
-    box.classList.remove('visible');
-    box.style.display = 'none';
-    btn.textContent = '🇰🇷 한글 번역';
-    return;
-  }
-  if (box.textContent) {
-    box.classList.add('visible');
-    box.style.display = 'block';
-    btn.textContent = '번역 닫기';
-    return;
-  }
-  btn.textContent = '번역 중...';
-  btn.classList.add('loading');
-  try {
-    const translated = await mmTranslate(p.title);
-    box.textContent = '🇰🇷 ' + translated;
-  } catch (e) {
-    box.textContent = '⚠️ ' + (e && e.message ? e.message : '번역 중 오류가 발생했습니다.');
-  }
-  box.classList.add('visible');
-  box.style.display = 'block';
-  btn.textContent = '번역 닫기';
-  btn.classList.remove('loading');
 }
 
 /* ── 기기 간 동기화 (JSON 파일 · 동기화 링크) ── */
@@ -2382,12 +2397,12 @@ async function init() {
   try {
     let data = null;
     try {
-      const r1 = await fetch('papers-index.json');
+      const r1 = await fetch('papers-index.json', { cache: 'no-cache' });
       if (r1.ok) data = await r1.json();
     } catch (e0) { data = null; }
     if (!data || !Array.isArray(data.papers)) {
       /* 폴백 — 예전 단일 papers.json (초록 포함) */
-      const res = await fetch('papers.json');
+      const res = await fetch('papers.json', { cache: 'no-cache' });
       if (!res.ok) throw new Error('papers.json 없음');
       data = await res.json();
       absReady = true;

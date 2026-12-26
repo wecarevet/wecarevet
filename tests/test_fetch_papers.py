@@ -143,12 +143,11 @@ class SummarizeKoTest(unittest.TestCase):
         self.assertEqual(summary, GOOD)
         self.assertEqual(tags, ["신장/비뇨"])
 
-    def test_truncated_json_is_salvaged_not_stored_raw(self):
+    def test_truncated_json_is_not_published(self):
         text = ('```json\n{\n  "specialty": ["심장"],\n  "summary_ko": "[핵심 결론] 결론.\\n'
                 '[방법·수치] 방법.\\n[임상 적용·한계] 잘린 부')
         summary, tags = self._run(text, stop_reason="max_tokens")
-        self.assertFalse(fp.looks_like_raw_json(summary))
-        self.assertIn("[핵심 결론]", summary)
+        self.assertEqual(summary, "")
         self.assertEqual(tags, ["심장"])
 
     def test_empty_and_broken_returns_empty_summary(self):
@@ -278,7 +277,7 @@ class EfetchParseTest(unittest.TestCase):
 
 
 class BackfillTest(unittest.TestCase):
-    """기존 papers.json 소급 채우기 — 초록만 늘리고 나머지는 건드리지 않는다."""
+    """기존 papers.json 소급 채우기 — 초록이 바뀌면 요약을 재검수하고 다른 필드는 보존한다."""
 
     def _paper(self, **kw):
         base = {"id": "43000001", "title": "T", "journal": "AJVR", "type": "vet",
@@ -287,7 +286,7 @@ class BackfillTest(unittest.TestCase):
         base.update(kw)
         return base
 
-    def test_extends_abstract_and_keeps_summary(self):
+    def test_extended_abstract_requires_new_review(self):
         paper = self._paper()
         long_abs = ("The study enrolled 82 dogs with lymphoma. " * 90).strip()
         stats = fp.apply_backfill([paper], {"43000001": {"abstract": long_abs, "pmc_id": "PMC42", "doi": "10.1/z"}})
@@ -295,7 +294,8 @@ class BackfillTest(unittest.TestCase):
         self.assertLessEqual(len(paper["abstract"]), 2000)
         self.assertTrue(paper["abstract"].endswith("."))
         self.assertTrue(paper["abstract"].startswith("The study enrolled 82 dogs"))
-        self.assertEqual(paper["summary_ko"], "[핵심 결론] 요약.")
+        self.assertEqual(paper["summary_ko"], "")
+        self.assertEqual(paper["_qa"]["flags"], ["source-changed"])
         self.assertEqual(paper["specialty"], ["심장"])
         self.assertEqual(paper["date"], "2026 Nov 20")
         self.assertEqual(paper["pmc_id"], "PMC42")
@@ -326,7 +326,8 @@ class BackfillTest(unittest.TestCase):
         self.assertEqual(merged[0]["pmc_id"], "PMC1")
         self.assertEqual(merged[0]["doi"], "10.1/a")
         self.assertEqual(merged[0]["title"], "T2")
-        self.assertEqual(merged[0]["summary_ko"], "[핵심 결론] 요약.")
+        self.assertEqual(merged[0]["summary_ko"], "")
+        self.assertEqual(merged[0]["_qa"]["flags"], ["source-changed"])
 
 
 class DedupTest(unittest.TestCase):
@@ -531,7 +532,8 @@ class AddedAtTest(unittest.TestCase):
         self.assertEqual(added, 0)
         self.assertEqual(merged[0]["added_at"], "2026-11-20")
         self.assertEqual(merged[0]["title"], "new")
-        self.assertEqual(merged[0]["summary_ko"], "[핵심 결론] 요약.")
+        self.assertEqual(merged[0]["summary_ko"], "")
+        self.assertEqual(merged[0]["_qa"]["flags"], ["source-changed"])
 
     def test_merge_does_not_invent_added_at_for_legacy_entry(self):
         prev = [{"id": "43000002", "title": "legacy"}]
