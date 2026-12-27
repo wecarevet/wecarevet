@@ -17,6 +17,11 @@ ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 # 소수 병렬로 돌려 5~6분 안에 끝내고(자동 업데이트 실행 시간 단축), 429는 재시도한다.
 SUMMARY_WORKERS = int(os.environ.get("SUMMARY_WORKERS", "6") or 6)
 SUMMARY_ATTEMPTS = 4
+# 한 번의 수집에서 논문별로 시도하는 횟수. 네트워크 재전송과 구분한다.
+NOTE_ATTEMPTS = 3
+REVIEW_ATTEMPTS = 3
+SERVICE_ERRORS = {"generation-incomplete", "review-unavailable", "review-incomplete",
+                  "review-format", "guard-error"}
 # 초록 저장 상한. 예전에는 500자로 잘라 문장이 중간에서 끊겼다(2,000자로 상향).
 ABSTRACT_MAX_CHARS = 2000
 
@@ -158,8 +163,17 @@ def trim_abstracts(papers):
 SUMMARY_MODEL = "claude-haiku-4-5-20251001"
 
 
-def build_prompt(title, abstract):
+def build_prompt(title, abstract, corrections=()):
     tags = "[" + ", ".join('"%s"' % t for t in SPECIALTY_TAGS) + "]"
+    feedback = ""
+    if corrections:
+        feedback = (
+            "앞선 응답에서 다음 항목이 검증되지 않았다. " + ", ".join(corrections) + "\n"
+            "제공된 원문에서 해당 부분을 확인해 처음부터 새로 작성한다. "
+            "표본수와 분모, 군별 결과, 단위와 투여 속도, 부작용과 한계를 확인한다. "
+            "백분율은 원문에 명시된 값만 옮긴다. 임의 계산한 값은 넣지 않는다. "
+            "각 항목은 짧은 한 문단으로, JSON 문자열 안의 줄바꿈은 \\n으로 쓴다.\n"
+        )
     return (
         "제공된 논문 또는 소개문을 한국어로 요약해줘.\n"
         "설명이나 인사말 없이, 아래 형식의 JSON 객체 하나만 출력해.\n\n"
@@ -172,7 +186,7 @@ def build_prompt(title, abstract):
         "  [임상 적용·한계] 초록에 명시한 적용 범위와 근거의 한계만 간결히 쓴다.\n"
         "- 초록에 있는 내용만 쓴다. 수치가 없으면 '수치 제시 없음'이라고 쓴다.\n"
         "- 마크다운(#, **, -, *) 기호를 쓰지 않는다.\n\n"
-        + guard.INSTRUCTIONS + "\n"
+        + guard.INSTRUCTIONS + "\n" + feedback
         + f"제목: {title}\n\n초록: {abstract}"
     )
 
@@ -398,7 +412,7 @@ def call_claude(payload, attempts=SUMMARY_ATTEMPTS):
     raise last if last else RuntimeError("요약 호출 실패")
 
 
-def summarize_ko(title, abstract):
+def summarize_ko(title, abstract, *, corrections=()):
     """(한국어 스터디 노트, 진료과목 태그 목록)을 돌려준다."""
     fallback_tags = guess_specialties(f"{title} {abstract}")
     if not ANTHROPIC_API_KEY or not abstract:
@@ -407,8 +421,8 @@ def summarize_ko(title, abstract):
         payload = json.dumps({
             "model": SUMMARY_MODEL,
             # 700이면 긴 논문에서 응답이 중간에 잘려 JSON이 깨졌다(2026-11-23 확인).
-            "max_tokens": 1200,
-            "messages": [{"role": "user", "content": build_prompt(title, abstract)}]
+            "max_tokens": 1800 if corrections else 1200,
+            "messages": [{"role": "user", "content": build_prompt(title, abstract, corrections)}]
         }).encode()
         data = call_claude(payload)
         text = "".join(
@@ -427,6 +441,9 @@ def summarize_ko(title, abstract):
                 and summary == clean_summary(parsed["summary_ko"])):
             return summary, (tags or fallback_tags)
         return "", fallback_tags
+    except urllib.error.HTTPError:
+        # HTTP 재전송은 call_claude에서 이미 처리했다.
+        raise
     except Exception as e:
         print(f"  요약 오류: {type(e).__name__}")
         return "", fallback_tags
@@ -659,19 +676,46 @@ def validate_bindings(data):
 
 def held_report(data):
     items = data["papers"] + data["clinicians_brief"]
-    pending = [p for p in items if not p.get("summary_ko")]
-    lines = [f"### 한국어 요약 게시 보류 {len(pending)}건 / 전체 {len(items)}건"]
-    for p in pending[:100]:
+    pending = [p for p in items if not (p.get("summary_ko") or "").strip()]
+    lines = [f"### 한국어 요약 누락 {len(pending)}건 / 전체 {len(items)}건"]
+    if pending and os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::warning title=한국어 요약 누락::{len(pending)}건이 비어 있습니다. 논문 ID와 사유는 실행 요약에서 확인하세요.")
+    labels = {"source": "원문 부족", "service": "생성·검수 응답 미완료",
+              "numbers": "수치·단위 대조 필요", "verification": "내용·형식 대조 필요"}
+    for p in pending:
         key = re.sub("[^0-9a-zA-Z_]", "", paper_key(p))
         reasons = p.get("_qa", {}).get("flags") or ["not-reviewed"]
         reason = re.sub(r"[^a-zA-Z0-9_가-힣:, -]", "", ", ".join(reasons))
-        lines.append(f"- {key} · {reason}")
+        link = f"[{key}](https://pubmed.ncbi.nlm.nih.gov/{key}/)" if key.isdigit() else key
+        lines.append(f"- {link} · {labels[summary_issue(p)]} ({reason})")
     report = "\n".join(lines)
     print(report)
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if summary_path:
         with open(summary_path, "a", encoding="utf-8") as out:
             out.write(report+"\n")
+
+
+def review_note(p, note):
+    """응답이 끊겼을 때만 동일한 초안을 다시 검수한다. 내용 지적은 재작성으로 보낸다."""
+    for attempt in range(REVIEW_ATTEMPTS):
+        payload = guard.review_payload(SUMMARY_MODEL, p.get("title") or "", p["abstract"], note, attempt=attempt)
+        try:
+            response = call_claude(payload)
+            flags = guard.review_issues(response)
+            if flags == ["review-incomplete"]:
+                reason = response.get("stop_reason")
+                reason = reason if reason in {"max_tokens", "refusal", "stop_sequence", "pause_turn", "tool_use"} else "other"
+                print(f"  검수 미완료 {paper_key(p)} 종료 사유 {reason}")
+        except urllib.error.HTTPError:
+            return ["review-unavailable"]
+        except (OSError, ValueError):
+            flags = ["review-unavailable"]
+        if not flags or flags[0] not in SERVICE_ERRORS:
+            return flags
+        if attempt + 1 < REVIEW_ATTEMPTS:
+            print(f"  검수 재시도 {paper_key(p)} {attempt+2}/{REVIEW_ATTEMPTS} {flags[0]}")
+    return flags
 
 
 def checked_summary(p):
@@ -683,20 +727,36 @@ def checked_summary(p):
         return "", fallback, ["source-incomplete"]
     if p.get("type") == "cb" and len(abstract.strip()) < 300:
         return "", fallback, ["intro-only"]
-    note, tags = summarize_ko(title, abstract)
-    if not note:
-        return "", tags or fallback, ["generation-incomplete"]
-    flags = guard.issues(title, abstract, note)
-    # Do not let a missing or incorrect specialty bypass clinical review.
-    if not flags:
-        # Separate request, original source only. An unavailable or ambiguous
-        # verdict never results in publishing the unchecked first pass.
+    # 이전 실행의 오류 중 사전에 정의된 코드만 사용한다. 원문이나 응답 조각은 넣지 않는다.
+    allowed = set(guard.CHECKS) | {"percentage", "dose-unit-rate", "sample-size", "format",
+                                  "unparsed-dose", "interval", "population"}
+    flags = [f for f in p.get("_qa", {}).get("flags", []) if f in allowed]
+    rejected = {}
+    tags = fallback
+    for attempt in range(NOTE_ATTEMPTS):
+        if attempt:
+            print(f"  요약 재작성 {paper_key(p)} {attempt+1}/{NOTE_ATTEMPTS} {','.join(flags)}")
         try:
-            payload = guard.review_payload(SUMMARY_MODEL, title, abstract, note)
-            flags = guard.review_issues(call_claude(payload))
-        except Exception:
-            flags = ["review-unavailable"]
-    return ("" if flags else note), tags or fallback, flags
+            note, tags = summarize_ko(title, abstract, corrections=flags)
+        except urllib.error.HTTPError:
+            return "", fallback, ["generation-incomplete"]
+        if not note:
+            flags = ["generation-incomplete"]
+            continue
+        # 이미 내용 오류 판정을 받은 동일 문장을 다시 투표에 부치지 않는다.
+        key = _digest(note)
+        if key in rejected:
+            flags = rejected[key]
+            continue
+        flags = guard.issues(title, abstract, note)
+        if not flags:
+            flags = review_note(p, note)
+            if not flags:
+                return note, tags or fallback, []
+            if flags[0] in SERVICE_ERRORS:
+                break
+        rejected[key] = flags
+    return "", tags or fallback, flags
 
 
 def summarize_papers(papers, label=""):
@@ -705,7 +765,7 @@ def summarize_papers(papers, label=""):
     for p in papers:
         if not current_note(p):
             reconcile_note(p, dict(p))
-        if p.get("summary_ko"):
+        if (p.get("summary_ko") or "").strip():
             continue
         qa = p.get("_qa") or {}
         # A truncated excerpt cannot replace the full abstract for retries.
@@ -713,8 +773,7 @@ def summarize_papers(papers, label=""):
             continue
         if qa.get("flags") in (["source-incomplete"], ["intro-only"]):
             continue
-        if qa.get("attempts", 0) >= 3 and "--retry-held" not in sys.argv:
-            continue
+        # 이전에 세 번 반려된 건도 새 실행에서 재시도하되, 한 실행의 요청 수는 제한한다.
         todo.append(p)
     if not todo:
         return papers
@@ -739,8 +798,7 @@ def summarize_papers(papers, label=""):
             p["summary_ko"] = summary_ko
             tries = p.get("_qa", {}).get("attempts", 0)
             # Provider failures do not count as a clinical rejection.
-            if any(flag in {"generation-incomplete", "review-unavailable", "review-incomplete",
-                            "review-format", "guard-error"} for flag in flags):
+            if any(flag in SERVICE_ERRORS for flag in flags):
                 tries -= 1
             stamp(p, "held" if flags else "checked", flags, tries)
             p["specialty"] = specialty or guess_specialties(f"{p.get('title', '')} {p.get('abstract', '')}")
@@ -748,6 +806,42 @@ def summarize_papers(papers, label=""):
             if done % 20 == 0 or done == len(todo):
                 print(f"    ...{done}/{len(todo)}")
     return papers
+
+
+def restore_held_abstracts(papers):
+    """최근 검색 범위 밖의 미완료 논문도 이전과 일치하는 전체 초록을 다시 받아 검수한다."""
+    missing = {}
+    for p in papers:
+        qa = p.get("_qa") or {}
+        key = paper_key(p)
+        if (not p.get("summary_ko") and key.isdigit() and qa.get("full")
+                and source_key(p, full=True) != qa["full"] and current_note(p)):
+            missing[key] = p
+    if not missing:
+        return
+    recovered = fetch_abstracts_by_pmids(list(missing))
+    for key, p in missing.items():
+        abstract = recovered.get(key, {}).get("abstract")
+        if not abstract:
+            continue
+        complete = dict(p, abstract=abstract)
+        if source_key(complete, full=True) == p["_qa"]["full"] and current_note(complete):
+            p["abstract"] = abstract
+        else:
+            print(f"  재검수용 전체 초록 불일치 {key}")
+
+
+def summary_issue(p):
+    """공개 화면에는 검수 원인만 전달하고 모델 응답이나 내부 기록은 노출하지 않는다."""
+    qa = p.get("_qa") or {}
+    flags = set(qa.get("flags", []))
+    if flags.intersection({"source-incomplete", "intro-only"}):
+        return "source"
+    if flags.intersection(SERVICE_ERRORS) or not flags:
+        return "service"
+    if flags.intersection({"sample-size", "dose-unit-rate", "unparsed-dose", "percentage", "interval", "numbers_groups", "drug_dose_route"}):
+        return "numbers"
+    return "verification"
 
 # ── Clinician's Brief ──
 
@@ -1447,6 +1541,8 @@ def main():
     if repaired:
         print(f"  → 깨진 요약 {repaired}건 복구")
 
+    if ANTHROPIC_API_KEY:
+        restore_held_abstracts(all_papers)
     summarize_papers(all_papers, "PubMed ")
     trim_abstracts(all_papers)
 
@@ -1489,6 +1585,8 @@ def web_split(output):
             q = {k: v for k, v in p.items() if k not in ("abstract", "_qa")}
             if (p.get("abstract") or "").strip():
                 q["has_abs"] = True
+                if not (p.get("summary_ko") or "").strip():
+                    q["summary_issue"] = summary_issue(p)
             out.append(q)
         return out
 

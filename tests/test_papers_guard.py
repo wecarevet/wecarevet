@@ -97,13 +97,18 @@ class GuardTests(unittest.TestCase):
     def test_accept_only_two_pass(self):
         self.assertEqual(self.run_batch(candidate(self.good),verify()),(self.good,2))
 
-    def test_reject_before_second_call(self):
-        self.assertEqual(self.run_batch(candidate(self.good.replace("중성화","신경"))),("",1))
+    def test_reject_before_independent_review(self):
+        bad = candidate(self.good.replace("중성화", "신경"))
+        self.assertEqual(self.run_batch(bad, bad, bad), ("", 3))
+        self.assertEqual(self.run_batch(bad, candidate(self.good), verify()), (self.good, 3))
 
     def test_no_publish_on_disagreement_or_service_error(self):
-        for verdict in (verify(numbers_groups=False),verify(adverse_events="true"),response("{}"),
+        for verdict in (verify(adverse_events="true"),response("{}"),
                         response("not-json"),response("{}","max_tokens"),TimeoutError()):
-            self.assertEqual(self.run_batch(candidate(self.good),verdict),("",2))
+            self.assertEqual(self.run_batch(candidate(self.good),verdict,verdict,verdict),("",4))
+        # A real negative vote must not be retried on the same note.
+        same = candidate(self.good)
+        self.assertEqual(self.run_batch(same,verify(numbers_groups=False),same,same),("",4))
 
     def test_keep_verified_summary_on_merge_without_api_calls(self):
         fresh={**self.cat,"summary_ko":"","specialty":[]}
@@ -152,9 +157,10 @@ class GuardTests(unittest.TestCase):
         note="[핵심 결론] 자료를 분석했다.\n[방법·수치] 관찰 연구였다.\n[임상 적용·한계] 확증이 필요하다."
         row={"id":"99","title":"Observations","abstract":"An observational study.","specialty":[]}
         with patch.object(fp,"ANTHROPIC_API_KEY","mock"),patch.object(fp,"call_claude",
-                side_effect=[response(json.dumps({"summary_ko":note})),verify(scope_limitations=False)]) as call:
+                side_effect=[response(json.dumps({"summary_ko":note})),verify(scope_limitations=False),
+                             candidate(note),candidate(note)]) as call:
             fp.summarize_papers([row])
-            self.assertEqual(call.call_count,2)
+            self.assertEqual(call.call_count,4)
             self.assertEqual(row["summary_ko"],"")
             self.assertIn("scope_limitations",row["_qa"]["flags"])
 
@@ -211,38 +217,106 @@ class GuardTests(unittest.TestCase):
 
     def test_malformed_candidate_or_duplicate_votes(self):
         raw=json.dumps({"summary_ko":self.good})
-        self.assertEqual(self.run_batch(response(raw[:-1])),("",1))
-        self.assertEqual(self.run_batch(response('{"summary_ko":"x",'+raw[1:])),("",1))
+        for broken in (response(raw[:-1]),response('{"summary_ko":"x",'+raw[1:])):
+            self.assertEqual(self.run_batch(broken,broken,broken),("",3))
+            self.assertEqual(self.run_batch(broken,candidate(self.good),verify()),(self.good,3))
         bad=verify()
         vote=bad["content"][0]
         vote["text"]='{"adverse_events":false,'+vote["text"][1:]
-        self.assertEqual(self.run_batch(candidate(self.good),bad),("",2))
+        self.assertEqual(self.run_batch(candidate(self.good),bad,bad,bad),("",4))
 
-    def test_retry_rejections_and_override(self):
+    def test_daily_recovery_even_after_three_failed_runs(self):
         row=dict(self.cat,summary_ko="")
         with patch.object(fp,"ANTHROPIC_API_KEY","mock"),patch.object(fp,"call_claude",
                 return_value=candidate(self.good.replace("중성화","신경"))) as call:
-            for i in range(5):
+            for i in range(3):
                 fp.summarize_papers([row])
-            self.assertEqual(call.call_count,3)
+            self.assertEqual(call.call_count,9)
             self.assertEqual(row["_qa"]["attempts"],3)
-            with patch.object(sys,"argv",["fetch_papers.py","--retry-held"]):
-                call.side_effect=[candidate(self.good),verify()]
-                fp.summarize_papers([row])
+            call.side_effect=[candidate(self.good),verify()]
+            fp.summarize_papers([row])
             self.assertEqual(row["_qa"]["state"],"checked")
             self.assertEqual(row["summary_ko"],self.good)
             fp.summarize_papers([row])
-            self.assertEqual(call.call_count,5)
+            self.assertEqual(call.call_count,11)
 
     def test_service_failure_does_not_spend_clinical_retries(self):
         row=dict(self.cat,summary_ko="")
         with patch.object(fp,"ANTHROPIC_API_KEY","mock"),patch.object(fp,"call_claude",
-                side_effect=[candidate(self.good),TimeoutError(),candidate(self.good),verify()]):
+                side_effect=[candidate(self.good),TimeoutError(),TimeoutError(),TimeoutError(),
+                             candidate(self.good),verify()]):
             fp.summarize_papers([row])
             self.assertEqual(row["_qa"]["attempts"],0)
             self.assertFalse(row["summary_ko"])
             fp.summarize_papers([row])
             self.assertEqual(row["_qa"]["state"],"checked")
+
+    def test_retry_only_interrupted_review_with_larger_limit(self):
+        row = dict(self.cat, summary_ko="")
+        with patch.object(fp, "ANTHROPIC_API_KEY", "mock"), patch.object(fp, "call_claude",
+                side_effect=[candidate(self.good),response("{}", "max_tokens"),verify()]) as call:
+            fp.summarize_papers([row])
+        self.assertEqual(row["summary_ko"],self.good)
+        self.assertEqual(row["_qa"]["state"],"checked")
+        self.assertEqual(call.call_count,3)
+        a,b=[json.loads(x.args[0]) for x in call.call_args_list[1:]]
+        self.assertGreater(b["max_tokens"], a["max_tokens"])
+        self.assertEqual(a["messages"],b["messages"])
+        for glitch in (TimeoutError(),response("not-json"),verify(numbers_groups=1)):
+            self.assertEqual(self.run_batch(candidate(self.good),glitch,verify()),(self.good,3))
+
+    def test_percentage_regenerated_from_source_and_checked(self):
+        row = dict(self.cat, summary_ko="")
+        with patch.object(fp, "ANTHROPIC_API_KEY", "mock"), patch.object(fp, "call_claude",
+                side_effect=[candidate(self.good+" 77%"),candidate(self.good),verify()]) as call:
+            fp.summarize_papers([row])
+        self.assertEqual(row["summary_ko"],self.good)
+        followup=json.loads(call.call_args_list[1].args[0])["messages"][0]["content"]
+        self.assertIn("percentage",followup)
+        self.assertIn(row["abstract"],followup)
+        self.assertNotIn("77%",followup)
+
+    def test_failed_content_review_gets_rewrite_and_new_verdict(self):
+        first = self.good.replace("IN군","피하군")
+        self.assertEqual(self.run_batch(candidate(first),verify(numbers_groups=False),
+                                        candidate(self.good),verify()),(self.good,4))
+
+    def test_restore_only_matching_complete_abstract(self):
+        full = self.cat["abstract"] * 15
+        row = dict(self.cat, summary_ko="", abstract=full)
+        fp.stamp(row,"held",["review-incomplete"])
+        fp.trim_abstracts([row])
+        short = row["abstract"]
+        self.assertNotEqual(full,short)
+        with patch.object(fp,"fetch_abstracts_by_pmids",
+                side_effect=[{},{"111":{"abstract":full+" new tail"}},{"111":{"abstract":full}}]) as fetch:
+            for expected in (short,short,full,full):
+                fp.restore_held_abstracts([row])
+                self.assertEqual(row["abstract"],expected)
+            self.assertEqual(fetch.call_count,3)
+
+    def test_issue_labels_do_not_expose_review_metadata(self):
+        for reason, expected in (("percentage","numbers"),("review-incomplete","service"),
+                                  ("source-incomplete","source"),("scope_limitations","verification")):
+            row=dict(self.cat,summary_ko="")
+            fp.stamp(row,"held",[reason])
+            public=fp.web_split({"papers":[row]})[0]["papers"][0]
+            self.assertEqual(public["summary_issue"],expected)
+            self.assertNotIn("_qa",public)
+
+    def test_missing_summary_warns_but_available_notes_do_not(self):
+        row = dict(self.cat, summary_ko="  ")
+        fp.stamp(row, "held", ["percentage"])
+        with patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "GITHUB_STEP_SUMMARY": ""}), patch("builtins.print") as log:
+            fp.held_report({"papers":[row,self.cat], "clinicians_brief":[]})
+            output = "\n".join(c.args[0] for c in log.call_args_list)
+            self.assertIn("::warning", output)
+            self.assertIn("누락 1건 / 전체 2건", output)
+            self.assertIn("pubmed.ncbi.nlm.nih.gov/111/", output)
+            self.assertIn("수치·단위", output)
+            log.reset_mock()
+            fp.held_report({"papers":[self.cat], "clinicians_brief":[]})
+            self.assertNotIn("::warning", str(log.call_args_list))
 
     def test_web_matches_source(self):
         data=json.loads((ROOT/"papers.json").read_text(encoding="utf8"))

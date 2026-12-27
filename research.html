@@ -1460,8 +1460,18 @@ function publishedSummary(p) {
 
 function summaryHTML(p) {
   const text = publishedSummary(p);
-  if (!text) return hasAbstract(p)
-    ? '<div class="plain-summary">한국어 요약 검토 대기 중입니다. 영문 자료를 확인해 주세요.</div>' : '';
+  if (!text) {
+    if (!hasAbstract(p)) return '';
+    const reasons = {
+      source: '제공된 영문 자료가 짧거나 중간에 끊겼습니다. 원문에서 전체 내용을 확인해 주세요.',
+      service: '한국어 요약 생성이나 검수가 완료되지 않았습니다.',
+      numbers: '요약의 수치나 단위를 원문과 대조하지 못했습니다.',
+      verification: '한국어 요약이 원문 대조 또는 형식 검사를 통과하지 못했습니다.'
+    };
+    const reason = Object.hasOwn(reasons, p.summary_issue) ? reasons[p.summary_issue] : reasons.service;
+    const retry = p.summary_issue === 'source' ? '' : ' 다음 수집 때 다시 시도합니다. 지금은 ‘초록 보기’에서 영문과 기계번역을 볼 수 있습니다.';
+    return '<div class="plain-summary">' + reason + retry + '</div>';
+  }
   const re = /\[(핵심 결론|방법·수치|임상 적용·한계)\]\s*([\s\S]*?)(?=\s*\[(?:핵심 결론|방법·수치|임상 적용·한계)\]|$)/g;
   const parts = [];
   let m;
@@ -1519,7 +1529,7 @@ function cardHTML(p, i) {
   const journal = journalLabel(p);
   const hasAbs = hasAbstract(p);
   const hasNote = !!noteText(p.id);
-  const copyDisabled = publishedSummary(p) ? '' : 'disabled title="검토 대기 중인 요약은 복사할 수 없습니다."';
+  const copyDisabled = publishedSummary(p) ? '' : 'disabled title="복사할 한국어 요약이 없습니다."';
   const badges = specs.map(s =>
     `<span class="spec-badge ${s === '심장' ? 'heart' : ''}">${esc(s)}</span>`
   ).join('');
