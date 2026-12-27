@@ -1,4 +1,4 @@
-import { ageFromBirth } from './core.js?v=20261227-vis2';
+import { ageFromBirth } from './core.js?v=20261227-guide1';
 import { hospitalCloud } from './cloud.js?v=20261227-sync4';
 
 // 임시저장 목록은 현재 편집본의 자동저장과 독립적이다.

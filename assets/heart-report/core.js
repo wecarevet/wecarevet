@@ -1827,13 +1827,24 @@ function monitorCard(model) {
 
 /** 단계별 안내 · Q&A · 초음파 영상 · 철학 카드에만 쓰는 추가 스타일 */
 const HR_GUIDE_CSS = `
-.guide { border-left: 4px solid #3d74ad; background: linear-gradient(180deg, #f5faff, #fff 60%); }
-.guide-head { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-bottom: 11px; }
-.guide-head b { font-size: 16.5px; line-height: 1.45; letter-spacing: -.025em; color: var(--navy); }
-.guide-head .stage-chip { margin-bottom: 0; }
-.guide-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 9px; }
-.guide-list li { position: relative; padding-left: 20px; font-size: 14.5px; color: var(--ink-2); line-height: 1.62; }
-.guide-list li::before { content: ""; position: absolute; left: 4px; top: .62em; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.card.guide { --inset: clamp(13px, 3vw, 20px); padding: 0; margin-top: 26px; border: 1.5px solid #285782; }
+.guide .sec-title { margin: -1px; padding: 12px var(--inset); border-radius: 13px 13px 0 0; color: #fff; background: linear-gradient(110deg, var(--navy), #215887); font-size: clamp(18px, 3.5vw, 21px); }
+.guide .sec-title::before { color: var(--navy); background: #fff; }
+.guide .sec-title::after { display: none; }
+.guide-head { display: flex; align-items: baseline; gap: 9px; margin: 16px var(--inset) 10px; }
+.guide-head b { min-width: 0; font-size: 16.5px; line-height: 1.45; letter-spacing: -.025em; color: var(--navy); }
+.guide-head .stage-chip { flex: none; margin: 0; }
+.guide-list { margin: 0; padding: 0 var(--inset) 17px; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); gap: 11px; }
+.guide-list li { position: relative; padding-left: 18px; font-size: 15px; color: var(--ink-2); line-height: 1.65; }
+.guide-list li::before { content: ""; position: absolute; left: 3px; top: .62em; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+.guide-list .guide-emphasis { padding: 12px 15px 12px 33px; border: 1px solid #ebcc83; border-left: 4px solid #cb8d21; border-radius: 9px; background: #fff7df; font-size: 16.5px; line-height: 1.65; color: #162e48; }
+.guide-emphasis strong { font-weight: 700; }
+.guide-list .guide-emphasis::before { left: 12px; top: calc(12px + .42em); width: 10px; height: 14px; border-radius: 1px; background: #a66b09; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%); }
+@media screen and (max-width: 470px) {
+  .guide-head { flex-wrap: wrap; gap: 6px; }
+  .guide-list .guide-emphasis { font-size: 16px; padding-inline: 28px 11px; }
+  .guide-list .guide-emphasis::before { left: 9px; }
+}
 .philosophy { background: linear-gradient(130deg, #eef5fc, #e3effb); border: 0; border-left: 4px solid #10335e; }
 .philosophy .phi-kicker { font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--accent); margin-bottom: 7px; }
 .philosophy blockquote { margin: 0 0 10px; font-size: 16.5px; font-weight: 800; line-height: 1.55; color: var(--navy); letter-spacing: -.025em; }
@@ -1881,7 +1892,14 @@ const HR_GUIDE_CSS = `
   .figures { gap: 8px; }
   .figures .legend { margin: 0; font-size: 11px; }
   .heart-figure figcaption { font-size: 11.5px; }
-  .guide-list, .qa ul { gap: 5px; }
+  .card.guide { --inset: 13px; margin-top: 13px; }
+  .guide .sec-title { background: #eaf3fc; color: var(--navy); padding-block: 6px; font-size: 17px; border-bottom: 1px solid #829fba; }
+  .guide .sec-title::before { width: 23px; height: 23px; border: 1px solid currentColor; }
+  .guide-head { margin-block: 9px 6px; }
+  .guide-list { display: block; padding-bottom: 10px; }
+  .guide-list .guide-emphasis { font-size: 14px; line-height: 1.55; padding: 7px 11px 7px 25px; border-color: #b28a3f; break-inside: avoid; }
+  .guide-list .guide-emphasis::before { left: 9px; top: calc(7px + .35em); width: 8px; height: 11px; }
+  .qa ul { gap: 5px; }
   .qa-list .qa { padding: 10px 12px 10px 13px; }
   .qa li, .guide-list li { font-size: 12.5px; line-height: 1.55; }
   .guide-head b { font-size: 14px; }
@@ -2629,10 +2647,13 @@ function hrResolveGuide(guide, model) {
 function hrGuideSectionHtml(guide) {
   const bullets = (guide.bullets || []).filter((b) => String(b || '').trim());
   if (!bullets.length) return '';
-  return `<h2 class="sec-title">앞으로 어떻게 관리하나요?</h2>
-  <section class="card guide" data-testid="heart-guide" data-stage="${escapeHtml(guide.stage || '')}">
+  const items = bullets.map((b, i) => guide.emphasis?.[i] === true
+    ? `<li class="guide-emphasis"><strong>${escapeHtml(b)}</strong></li>`
+    : `<li>${escapeHtml(b)}</li>`);
+  return `<section class="card guide" data-testid="heart-guide" data-stage="${escapeHtml(guide.stage || '')}">
+    <h2 class="sec-title">앞으로 어떻게 관리하나요?</h2>
     <div class="guide-head"><span class="stage-chip chip-blue">${escapeHtml((guide.label || guide.stage || '').replace(/^ACVIM ([ABCD][12]?)$/, '$1단계'))}</span><b>${escapeHtml(guide.title || '')}</b></div>
-    <ul class="guide-list">${bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}</ul>
+    <ul class="guide-list">${items.join('')}</ul>
   </section>`;
 }
 

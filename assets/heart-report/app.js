@@ -8,11 +8,11 @@ import {
   parseEchoOverlayText, parseEchoDate, describeOcrResult, ocrVisitPatch,
   echoAssessment, mineScore2, trpgFromVmax, fmtDate, todayISO, escapeHtml, ageFromBirth,
   ECHO_LIMITS, PH_GRADES, validNextDue,
-} from './core.js?v=20261227-vis2';
-import { renderComparison, reportTrends } from './comparison.js?v=20261227-vis2';
-import { wecareGuide, WECARE_PURPOSE, WECARE_CAT_PURPOSE } from './wecare-guide.js?v=20261227-vis2';
-import { initPatientCapture } from './patient-capture.js?v=20261227-vis2';
-import { initDrafts } from './drafts.js?v=20261227-vis2';
+} from './core.js?v=20261227-guide1';
+import { renderComparison, reportTrends } from './comparison.js?v=20261227-guide1';
+import { wecareGuide, WECARE_PURPOSE, WECARE_CAT_PURPOSE } from './wecare-guide.js?v=20261227-guide1';
+import { initPatientCapture } from './patient-capture.js?v=20261227-guide1';
+import { initDrafts } from './drafts.js?v=20261227-guide1';
 
 const STORAGE_KEY = 'wc_heart_report_v1';
 const MAX_IMAGES = 2;
@@ -239,6 +239,15 @@ function clinicOf() {
 }
 
 // ── 단계별 안내 상태 ───────────────────────────────────────
+function guideLines(text) {
+  return String(text || '').split('\n').map(s => s.trim()).filter(Boolean);
+}
+// Q&A도 edited를 공유한다. 문구 순서·공백만 바뀐 줄은 강조하지 않는다.
+function guideEmphasis(lines, defaults) {
+  const key = s => s.replace(/\s+/g, ' ').trim();
+  const normal = new Set(defaults.map(key));
+  return lines.map(line => !normal.has(key(line)));
+}
 function ensureStageGuide(stage, model) {
   const def = guideFor(stage, model);
   if (!def) return null;
@@ -256,6 +265,8 @@ function ensureStageGuide(stage, model) {
     st.text = text; st.qa = qa;
     return { st, changed };
   }
+  // 이전 임시저장은 처음 불러올 때만 비교한다. 이후 검사값이 바뀌어도 강조를 유지한다.
+  if (!Array.isArray(st.emphasis)) st.emphasis = guideEmphasis(guideLines(st.text), def.bullets);
   return { st, changed: false };
 }
 function philosophyFromState() {
@@ -287,7 +298,8 @@ function currentGuide(model) {
   const def = guideFor(stage, model);
   return {
     stage, label: info.label, title: def ? def.title : '',
-    bullets: String(st.text || '').split('\n').map((s) => s.trim()).filter(Boolean),
+    bullets: guideLines(st.text),
+    emphasis: st.edited ? st.emphasis : null,
     qa: (st.qa || []).map((x) => ({
       q: String(x.q || '').trim(),
       a: String(x.a || '').split('\n').map((s) => s.trim()).filter(Boolean),
@@ -575,8 +587,9 @@ function renderGuideEditor(model, { focusQa = -1 } = {}) {
   const qa = st.qa || [];
   editor.innerHTML = `
     <div class="guide-title-line" data-testid="guide-title">${escapeHtml(tpl.label)} — ${escapeHtml(def ? def.title : '')}</div>
-    <div class="field"><label for="guideText">단계별 안내 멘트 (한 줄에 한 항목)</label>
-      <textarea id="guideText" data-testid="guide-text" rows="6">${escapeHtml(st.text || '')}</textarea></div>
+    <div class="field"><label for="guideText">앞으로 어떻게 관리하나요? <small>한 줄에 한 항목</small></label>
+      <textarea id="guideText" data-testid="guide-text" aria-describedby="guideHint" rows="6">${escapeHtml(st.text || '')}</textarea>
+      <p class="hint" id="guideHint">추가하거나 수정한 줄은 보호자 보고서에서 자동으로 강조됩니다.</p></div>
     <div class="subhead">보호자 Q&amp;A 카드 ${qa.length}개</div>
     <div id="qaList" data-testid="qa-list">${qa.map((x, i) => qaEditHtml(x, i)).join('')}</div>
     <button type="button" class="abtn sm" id="btnQaAdd" data-testid="btn-qa-add">＋ 질문 카드 추가</button>`;
@@ -1323,7 +1336,12 @@ function onGuideEditorInput(e) {
   if (!tpl) return;
   const g = ensureStageGuide(stage, model);
   if (!g) return;
-  g.st.text = $('#guideText') ? $('#guideText').value : g.st.text;
+  if (e.target.id === 'guideText') {
+    const st = g.st;
+    const original = guideLines(st.text).filter((_, i) => !st.emphasis?.[i]);
+    st.text = e.target.value;
+    st.emphasis = guideEmphasis(guideLines(st.text), [...guideFor(stage, model).bullets, ...original]);
+  }
   g.st.qa = guideQaFromDom();
   g.st.edited = true;
   guideRenderKey = stage + '|e|' + (isCat() ? 'cat' + catDisease() : 'dog');
