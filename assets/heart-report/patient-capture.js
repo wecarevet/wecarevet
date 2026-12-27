@@ -1,5 +1,5 @@
 // 플러스벳 환자 정보 캡처. 원본이나 OCR 전문은 보고서·임시저장·웹 요청에 넣지 않는다.
-import { ageFromBirth } from './core.js?v=20261227-1';
+import { ageFromBirth } from './core.js?v=20261227-trend1';
 const VENDOR = new URL('../../vendor/checkup/', import.meta.url).href;
 const FIELDS = [
   ['name', '환자명'], ['chartNo', '차트번호'], ['ownerName', '보호자'],
@@ -21,7 +21,7 @@ const LABELS = {
   neuter: '중성화여부|중성화',
   birth: '생년월일|생일|출생일|birth date|date of birth|birth|dob',
   ageText: '나이|연령|age',
-  weight: '몸무게|체중|체증|body weight|weight|bw',
+  weight: '체중/체표면적|체중(kg)|몸무게|체중|체증|body weight|weight|bw',
 };
 const lookup = new Map(Object.entries(LABELS).flatMap(([field, names]) =>
   names.split('|').map(n => [n.replaceAll(' ', '').toLowerCase(), field])));
@@ -32,11 +32,11 @@ const LABEL = new RegExp([...lookup.keys()].sort((a, b) => b.length - a.length)
     if (n === '중성화') return '중\\s*성\\s*화(?=\\s*[:=]|\\s+(?:예|완료|유|O|Y|Yes|1|true|아니오|미완료|무|X|N|No|0|false)(?:\\s|$))';
     if (n === 'dateofbirth') return '\\bdate\\s*of\\s*birth\\b';
     if (/^[a-z]/.test(n)) return '(?<![a-z])' + n.replace(/(name|number|no|id|date|weight|ofbirth)$/, '\\s*$1') + '(?![a-z])';
-    return [...n].join('\\s*');
+    return [...n].map(c => '()'.includes(c) ? '\\' + c : c).join('\\s*');
   }).join('|'), 'gi');
 const SPECIES = /^(강아지|개|견|고양이|묘|canine|dog|feline|cat)(?=$|[\s,/(·-])/i;
 const AGE = /(?:^|[^\d])(\d{1,2})\s*(?:세|살|년|y(?:ears?|rs?)?)(?:\s*(\d{1,2})\s*(?:개월|달|m(?:onths?|os?)?))?/i;
-const KG = /(?:^|[^\d.,])(\d{1,3}(?:[.,]\d{1,3})?)\s*k\s*g\b/i;
+const KG = /(?<![\d.,+−-])(\d{1,3}(?:[.,]\d{1,3})?)\s*k\s*g(?![a-z0-9])/i;
 const clean = s => s.replace(/^[\s:;=\-–—_/|·,.#”"']+|[\s:;=\-–—_/|·,.、”"']+$/g, '').replace(/\s+/g, ' ');
 const joinHangul = s => s.replace(/([가-힣])\s+(?=[가-힣])/g, '$1');
 
@@ -52,6 +52,31 @@ function sexCode(s) {
 function weightKg(value) {
   const n = Number(value.replace(',', '.'));
   return n > 0 && n <= 150 ? String(n) : '';
+}
+
+// 한국어 OCR이 kg를 '18' 등으로 오독하면 숫자를 추정하지 않고 해당 영역을 다시 읽는다.
+// 단위가 없는 체중/체표면적 쌍에서는 체표면적 앞의 숫자만 후보로 삼는다.
+function weightText(raw) {
+  return String(raw || '').normalize('NFKC')
+    .replace(/(\d)\s*([.,])\s*(?=\d)/g, '$1$2')
+    .replace(/체\s*[중증층]\s*[/|]?\s*[체세]\s*표\s*면\s*적/g, '체중/체표면적');
+}
+function readWeight(raw) {
+  const text = weightText(raw);
+  const units = [...text.matchAll(new RegExp(KG, 'gi'))];
+  if (units.length) return units.length === 1 ? weightKg(units[0][1]) : '';
+  const pair = text.match(/체중\/체표면적[\s:=_]*(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:\(|\/|\[)\s*\d[.,]\d/i);
+  return pair ? weightKg(pair[1]) : '';
+}
+function multipleWeights(raw) {
+  return weightText(raw).match(new RegExp(KG, 'gi'))?.length > 1;
+}
+function reconcileWeight(a, b) {
+  if (!a || !b || a === b) return a || b;
+  // 소수점만 누락된 판독이 있으면 소수점이 선명한 결과를 쓴다.
+  if (a.includes('.') && a.replace('.', '') === b) return a;
+  if (b.includes('.') && b.replace('.', '') === a) return b;
+  return '';
 }
 function birthDate(value) {
   const m = value.match(/^((?:19|20)\d{2})\s*[-./년]?\s*(\d\d?)\s*[-./월]?\s*(\d\d?)(?!\d)/);
@@ -89,9 +114,9 @@ function barDetails(source) {
   if (code && sexCode(code[1])) values.sex = sexCode(code[1]);
   const age = s.match(/(\d{1,2}(?:세|살|년)(?:\d{1,2}개월)?|\d{1,2}개월)/);
   if (age && readAge(age[1])) values.ageText = readAge(age[1]);
-  // kg 바로 앞만 사용한다. kg 뒤의 괄호는 체표면적이다.
-  const kilos = [...s.matchAll(/(?<![0-9.,])(\d{1,3}(?:[.,]\d{1,3})?)kg(?=\(|\s|$|[^a-z0-9])/gi)];
-  if (kilos.length === 1 && weightKg(kilos[0][1])) values.weight = weightKg(kilos[0][1]);
+  // 수치 뒤의 괄호는 체표면적이다.
+  const kilos = readWeight(source);
+  if (kilos) values.weight = kilos;
   return values;
 }
 
@@ -122,13 +147,14 @@ export function parsePatientText(text) {
   if (bar) return bar;
   const clinicNo = /동\s*물\s*명/.test(header) && /축\s*종\s*\/\s*품\s*종/.test(header)
     ? header.match(/동\s*물\s*등\s*록\s*번\s*호\s*[:#]?\s*(\d{1,8})(?=\s|$)/)?.[1] : '';
-  let ambiguous = false, neutered = false;
+  let ambiguous = false, conflictingWeight = false, neutered = false;
   function put(key, v) {
     if (!v) return;
     if (result[key] && result[key] !== v && ['chartNo', 'name', 'ownerName', 'species'].includes(key)) ambiguous = true;
+    if (key === 'weight' && result.weight && result.weight !== v) conflictingWeight = true;
     if (!result[key]) result[key] = v;
   }
-  function read(field, raw) {
+  function read(field, raw, paired = false) {
     const s = clean(raw).split(/[|;\t]/)[0].trim();
     if (!s || field === 'skip') return;
     if (field === 'chartNo') {
@@ -149,17 +175,19 @@ export function parsePatientText(text) {
     else if (field === 'ageText') put(field, readAge(s));
     else if (field === 'birth') put(field, birthDate(s));
     else if (field === 'weight') {
-      const num = s.match(/^(?:\(kg\)\s*:?\s*)?(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:kg)?$/i);
-      if (num) put(field, weightKg(num[1]));
+      const text = weightText(raw).replace(/^[\s:=_]+/, '').trim();
+      const num = !paired && text.match(/^(?:\(kg\)\s*:?\s*)?(\d{1,3}(?:[.,]\d{1,3})?)\s*(?:k\s*g)?$/i);
+      put(field, num ? weightKg(num[1]) : readWeight((paired ? '체중/체표면적 ' : '') + text));
     }
   }
   // 표를 복사한 경우에는 첫 행의 열 이름으로 단일 환자의 행을 매핑한다.
-  const columns = (lines[0] || '').split('\t').map(labelKey);
+  const headers = (lines[0] || '').split('\t');
+  const columns = headers.map(labelKey);
   if (columns.includes('name') && columns.filter(Boolean).length >= 2 && columns.every(Boolean)) {
     if (lines.length !== 2) return {};
     const row = lines[1].split('\t');
     if (row.length !== columns.length) return {};
-    columns.forEach((key, i) => read(key, row[i]));
+    columns.forEach((key, i) => read(key, row[i], headers[i].includes('/')));
     lines.length = 0;
   }
   for (const [index, line] of lines.entries()) {
@@ -167,9 +195,10 @@ export function parsePatientText(text) {
     const next = lines[index + 1] || '';
     marks.forEach((mark, i) => {
       const key = labelKey(mark[0]);
-      const value = clean(line.slice(mark.index + mark[0].length, marks[i + 1]?.index));
-      if (value) read(key, value);
-      else if (marks.length === 1 && next.length < 60 && !next.match(LABEL)) read(key, next);
+      const raw = line.slice(mark.index + mark[0].length, marks[i + 1]?.index);
+      const paired = mark[0].includes('/');
+      if (clean(raw)) read(key, raw, paired);
+      else if (marks.length === 1 && next.length < 60 && !next.match(LABEL)) read(key, next, paired);
     });
     // 무라벨 한 줄 형식은 종과 성별 등 환자 머리말임이 분명할 때만 사용한다.
     if (!marks.length || (marks.length === 1 && labelKey(marks[0][0]) === 'name')) {
@@ -189,8 +218,10 @@ export function parsePatientText(text) {
     // 일부 작은 표에서는 종 또는 체중 값만 읽힌다.
     const species = line.match(/(?:^|[\s|,])(고양이|강아지|feline|canine|dog|cat)(?=$|[\s|,/])/i);
     if (species && (marks.length || result.name || line === species[1])) read('species', species[1]);
-    const kg = line.match(KG);
-    if (kg && (marks.length || result.name)) put('weight', weightKg(kg[1]));
+    if (marks.length || result.name) {
+      if (multipleWeights(line)) conflictingWeight = true;
+      else put('weight', readWeight(line));
+    }
     // '나이' 라벨이 깨진 경우에도 단위가 명확한 나이는 읽는다.
     if (result.name && !result.ageText) {
       const age = line.match(/(?:^|\s)\d{1,2}\s*(?:세|살|Y)\s*\d{1,2}\s*(?:개월|M)(?![a-z])/i);
@@ -198,6 +229,7 @@ export function parsePatientText(text) {
     }
   }
   if (ambiguous) return {};
+  if (conflictingWeight) delete result.weight;
   if (clinicNo && !result.chartNo) result.chartNo = clinicNo;
   if (neutered && ['M', 'F'].includes(result.sex)) result.sex = result.sex === 'M' ? 'MN' : 'FS';
   if (!result.species && result.breed) {
@@ -248,15 +280,18 @@ async function checkWeight(job, blocks, values) {
   for (const block of blocks || []) for (const para of block.paragraphs) for (const line of para.lines) {
     const words = line.words;
     words.forEach((word, i) => {
-      const prev = words.slice(Math.max(0, i - 3), i).map(w => w.text).join('');
-      if (/^\D{0,2}\d{1,4}([.,]\d+)?kg$/i.test(word.text) ||
-          (/(체[중증]|몸무게|weight|bw)[:=]?$/i.test(prev) && /\d/.test(word.text))) candidates.push(word);
+      const prev = weightText(words.slice(Math.max(0, i - 12), i).map(w => w.text).join(''));
+      if (KG.test(word.text) ||
+          (/(체[중증](?:\/체표면적)?|몸무게|weight|bw)[:=_]*$/i.test(prev) && /^[_:=]*\d/.test(word.text))) {
+        const unit = words[i + 1];
+        const end = unit && /^kg/i.test(unit.text) ? unit : word;
+        candidates.push({ ...word.bbox, x1: end.bbox.x1, y0: Math.min(word.bbox.y0, end.bbox.y0), y1: Math.max(word.bbox.y1, end.bbox.y1) });
+      }
     });
   }
   if (candidates.length > 1) { delete values.weight; return; }
   if (!candidates.length || values.weight?.includes('.')) return;
-  const word = candidates[0];
-  const { x0, x1, y0, y1 } = word.bbox;
+  const { x0, x1, y0, y1 } = candidates[0];
   const w = x1 - x0 + 6, h = y1 - y0 + 6;
   const crop = document.createElement('canvas');
   crop.width = w + 42;
@@ -268,14 +303,12 @@ async function checkWeight(job, blocks, values) {
   try {
     await job.worker.reinitialize('eng', 1);
     if (!job.worker) return;
-    await job.worker.setParameters({ tessedit_pageseg_mode: '7', tessedit_char_whitelist: '0123456789.,kgKG' });
+    await job.worker.setParameters({ tessedit_pageseg_mode: '7' });
     if (!job.worker) return;
     const text = (await job.worker.recognize(crop)).data.text.trim();
-    const match = text.match(/^(\d{1,3}[.,]\d{1,3})\s*kg$/i);
-    if (!match || !word.text.replace(/\D/g, '').startsWith(match[1].replace(/\D/g, ''))) return;
-    const kg = weightKg(match[1]);
-    if (kg && !values.weight) values.weight = kg;
-    else if (kg && values.weight !== kg) delete values.weight;
+    const kg = reconcileWeight(values.weight, readWeight(text));
+    if (kg) values.weight = kg;
+    else delete values.weight;
   } finally {
     crop.width = crop.height = 0;
   }
@@ -380,32 +413,41 @@ async function readBar(job, image, valid) {
       finally { crop.width = crop.height = 0; }
     };
     const whole = { start:info[0].start, end:info.at(-1).end };
-    const detail = barDetails(await read(whole));
+    const header = await read(whole);
+    const detail = barDetails(header);
     const petInfo = readChip(joinHangul(await read(pet)));
     const ownerInfo = readChip(joinHangul(await read(owner)));
     if (!petInfo && Object.keys(detail).length < 2) return null;
     if (info.length === 4) {
-      for (const [i,key] of ['species','sex','ageText','weight'].entries()) {
-        if (detail[key] && (key !== 'species' || detail.breed) && key !== 'weight') continue;
+      for (const [i,key] of ['species','sex','ageText'].entries()) {
+        if (detail[key] && (key !== 'species' || detail.breed)) continue;
         const rawField = await read(info[i], 60);
         const single = barDetails(rawField);
         if (key === 'sex' && !single.sex) {
           const token = rawField.trim().match(/(?:^|[^a-z])(CM|MN|FS|SF|NM|MC|NF|FN|M|F)$/i);
           single.sex = token ? sexCode(token[1]) : sexCode(await read(focus[i]));
         }
-        if (key === 'weight' && !single.weight && focus[i]) {
-          single.weight = barDetails(await read(focus[i])).weight;
-        }
         const value = single[key];
-        if (key === 'weight' && value && detail.weight && detail.weight !== value) {
-          if (Number(value) === Number(detail.weight) || value.includes('.') && !detail.weight.includes('.') &&
-              value.replace('.','') === detail.weight) detail.weight = value;
-          else if (!(detail.weight.includes('.') && !value.includes('.') && detail.weight.replace('.','') === value)) delete detail.weight;
-        } else if (value) {
+        if (value) {
           detail[key] = value;
           if (key === 'species' && single.breed) detail.breed = single.breed;
         }
       }
+    }
+    // 플러스벳 배율에 따라 라벨과 값이 별도 영역으로 갈린다. 네 칸으로
+    // 분리되지 않아도 마지막 칸을 재검사하되 무단위 숫자만으로는 채우지 않는다.
+    if (!multipleWeights(header) && valid()) {
+      const last = info.at(-1);
+      let kilos = readWeight(await read(last, 60));
+      if (!kilos && !detail.weight?.includes('.') && valid()) {
+        await job.worker.reinitialize('eng', 1);
+        if (!valid()) return null;
+        await job.worker.setParameters({ tessedit_pageseg_mode:'7' });
+        kilos = readWeight(await read(last, 52));
+      }
+      const weight = reconcileWeight(detail.weight, kilos);
+      if (weight) detail.weight = weight;
+      else delete detail.weight;
     }
     if (petInfo) Object.assign(detail, petInfo);
     if (ownerInfo) detail.ownerName = ownerInfo.name;
@@ -511,6 +553,12 @@ export function initPatientCapture({ onApply, getPatient, getTarget, onEchoPaste
   const textBox = $('.capture-text'), text = $('#captureText'), review = $('.capture-review');
   const inputs = [...root.querySelectorAll('[data-capture]')];
   const original = $('.capture-original img');
+  const weightField = $('#capture-weight');
+  function showWeight() {
+    const kg = weightField.validity.valid && weightField.value;
+    $('#captureApply').textContent = kg ? '환자 정보 · ' + kg + ' kg 적용' : '환자 정보 적용';
+  }
+  weightField.addEventListener('input', showWeight);
   let active;
   function say(message = '', tone = '') {
     status.hidden = !message;
@@ -576,6 +624,7 @@ export function initPatientCapture({ onApply, getPatient, getTarget, onEchoPaste
     text.value = '';
     $('#captureTextBtn').setAttribute('aria-expanded', 'false');
     inputs.forEach(el => { el.value = values[el.dataset.capture] || ''; });
+    showWeight();
     if (image) {
       original.src = URL.createObjectURL(image);
       original.parentNode.hidden = false;
@@ -583,6 +632,7 @@ export function initPatientCapture({ onApply, getPatient, getTarget, onEchoPaste
     review.hidden = false;
     const differs = ['name', 'chartNo', 'ownerName'].some(key => values[key] && job.patient[key] && job.patient[key] !== values[key]);
     if (differs) say('작성 중인 환자와 정보가 다릅니다. 차트번호와 환자명을 확인해 주세요.', 'warn');
+    else if (image && !values.weight) say('체중을 확인하지 못했습니다. 캡처와 대조해 체중(kg)을 입력해 주세요.', 'warn');
     else say(count + '개 항목을 읽었습니다. 내용을 확인하고 적용해 주세요.', 'ok');
   }
   async function readImage(image) {
@@ -621,24 +671,31 @@ export function initPatientCapture({ onApply, getPatient, getTarget, onEchoPaste
       const result = await job.worker.recognize(canvas, {}, { blocks: true });
       if (!current(job)) return;
       const values = parsePatientText(result.data.text);
+      let conflictingWeight = multipleWeights(result.data.text);
       // 확대율에 따라 작은 한글 획이 사라질 수 있다. 표의 빈칸만 한 번 더 확인한다.
-      if (!values.name || !values.sex || !values.species ||
+      if (!values.name || !values.sex || !values.species || !values.weight ||
           (!values.breed && /품종|축종|breed/i.test(result.data.text))) {
         const retry = await prepare(image, 3);
         if (!current(job)) return;
         if (retry.width === canvas.width) await job.worker.setParameters({ tessedit_pageseg_mode: '11' });
         if (!current(job)) return;
-        const other = parsePatientText((await job.worker.recognize(retry)).data.text);
+        const secondText = (await job.worker.recognize(retry)).data.text;
+        const other = parsePatientText(secondText);
+        conflictingWeight ||= multipleWeights(secondText);
         retry.width = retry.height = 0;
         const consistent = ['name', 'chartNo', 'ownerName', 'species'].every(k => !values[k] || !other[k] || other[k] === values[k]);
-        if (consistent) {
-          for (const k of ['name', 'species', 'breed', 'sex', 'ageText', 'birth', 'chartNo', 'ownerName', 'weight']) {
+        if (consistent && Object.keys(values).length) {
+          const weight = reconcileWeight(values.weight, other.weight);
+          if (weight) values.weight = weight;
+          else if (values.weight || other.weight) conflictingWeight = true;
+          for (const k of ['name', 'species', 'breed', 'sex', 'ageText', 'birth', 'chartNo', 'ownerName']) {
             if (!values[k] && other[k]) values[k] = other[k];
           }
         }
       }
       if (!current(job)) return;
-      await checkWeight(job, result.data.blocks, values);
+      if (conflictingWeight) delete values.weight;
+      else await checkWeight(job, result.data.blocks, values);
       showResult(job, values, image);
     } catch { failed(); }
   }

@@ -11,7 +11,8 @@
 <meta name="theme-color" content="#10335E">
 <meta name="description" content="위케어동물의료센터 원내 전용 심장 보고서 작성기">
 <link rel="stylesheet" href="fonts/checkup/ui.css?v=20261226-3">
-<link rel="stylesheet" href="./assets/heart-report/editor.css?v=20261227-sync2">
+<link rel="stylesheet" href="./assets/heart-report/editor.css?v=20261227-trend1">
+<link rel="stylesheet" href="./assets/heart-report/comparison.css?v=20261227-trend1">
 </head>
 <body data-tab="form">
 <svg class="icons" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -90,7 +91,7 @@
       <h2 class="panel-title"><span class="num">02</span>심초음파 사진 <span class="eng">IMAGES</span><i></i><small id="imgCount">0 / 2장</small></h2>
       <div class="img-tools" id="echoPaste" tabindex="0" role="group" aria-label="심초음파 사진 붙여넣기" aria-keyshortcuts="Control+V Meta+V">
         <label class="abtn file-btn"><svg><use href="#photo"/></svg>사진 선택<input type="file" id="imgInput" accept="image/*" multiple data-testid="img-input"></label>
-        <p>사진을 복사하고 <kbd>Ctrl+V</kbd>로 바로 붙여넣으세요.<br><span>LA · Ao와 고양이 심벽 두께를 읽어 최근 회차에 입력합니다.<br>첨부한 사진은 보호자용 보고서에 표시됩니다.</span></p>
+        <p>사진을 복사하고 <kbd>Ctrl+V</kbd>로 바로 붙여넣으세요.<br><span>사진에서 읽은 검사일과 수치는 최근 회차에 자동으로 입력됩니다.<br>첨부한 사진은 보호자용 보고서에 표시됩니다.</span></p>
       </div>
       <div class="ocr-status" id="ocrStatus" data-testid="ocr-status" role="status" aria-live="polite"></div>
       <div class="img-list" id="imgList" data-testid="img-list"></div>
@@ -104,6 +105,12 @@
         <button type="button" class="abtn sm" id="btnCopyVisit" data-testid="btn-copy-visit"><svg><use href="#copy"/></svg>최근 회차 복사</button>
         <span class="hint">가장 최근 검사일이 보고서 기준일입니다.</span>
       </div>
+      <div id="measurementComparison" data-testid="measurement-comparison"></div>
+      <details id="reportCharts" hidden>
+        <summary>보호자 보고서에 넣을 그래프 <span id="reportChartCount"></span></summary>
+        <p class="hint">최근 12회 중 이번 검사와 이전 검사에 모두 값이 있는 항목을 선택할 수 있습니다.</p>
+        <div id="reportChartChoices"></div>
+      </details>
     </section>
     <section class="panel" id="guidePanel">
       <h2 class="panel-title"><span class="num">04</span>보호자 안내 <span class="eng">GUIDANCE</span><i></i></h2>
@@ -112,14 +119,20 @@
         <label class="chk" id="prognosisRow" hidden><input type="checkbox" id="prognosisOn" data-testid="prognosis-on" checked> HCM 예후 안내 포함</label>
       </div>
       <div class="guide-top">
+        <div class="field guide-style"><label for="guideStyle">안내 문구</label><select id="guideStyle" data-testid="guide-style"><option value="simple">쉬운 설명</option><option value="wecare">위케어 기존 멘트</option></select></div>
         <div class="field"><label for="guideStage">최근 회차 병기</label><select id="guideStage" data-testid="guide-stage"></select></div>
+        <div class="field due-field">
+          <label for="manualNextDue">다음 재진일 <small>선택 사항</small></label>
+          <div><input type="date" id="manualNextDue" data-testid="manual-next-due" aria-describedby="dueHint"><button type="button" id="clearDue" aria-label="재진일 지우기" hidden>지우기</button></div>
+        </div>
         <button type="button" class="abtn" id="btnGuideReset" data-testid="btn-guide-reset">기본 문구 복원</button>
       </div>
+      <p class="hint" id="dueHint" aria-live="polite"></p>
       <div class="guide-stage-info" id="guideStageInfo" data-testid="guide-stage-info"></div>
       <div id="guideEditor" data-testid="guide-editor"></div>
       <div class="field phi-edit"><label for="phiText">심장병 치료의 목적 <small>빈 줄로 문단 구분</small></label>
         <textarea id="phiText" data-testid="phi-text" rows="5"></textarea></div>
-      <p class="hint">직접 수정한 문구는 수치가 바뀌어도 유지됩니다. ‘기본 문구 복원’을 누르면 현재 병기와 검사값을 다시 반영합니다.</p>
+      <p class="hint">문구별로 수정한 내용은 따로 유지됩니다. 수치를 고친 뒤에는 직접 작성한 내용도 확인해 주세요. ‘기본 문구 복원’을 누르면 현재 병기와 검사값을 다시 반영합니다.</p>
     </section>
     <p class="privacy" data-testid="ocr-privacy"><svg><use href="#lock"/></svg>사진 인식과 작성 중 자동저장은 이 기기 브라우저 안에서만 처리됩니다. ☁️ 클라우드 연결 시 임시저장과 재진 기록은 첨부 사진을 포함해 병원에서 승인한 기기와 직원 계정에 공유됩니다. 공용 PC에서는 작업 후 새 환자를 누르고 클라우드 연결을 꺼 주세요.</p>
   </section>
@@ -168,7 +181,7 @@
 <dialog id="draftDialog" aria-label="심장 보고서 임시저장 목록"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="jsonInput" accept=".json,application/json" hidden>
-<script type="module" src="./assets/heart-report/app.js?v=20261227-ageonly1"></script>
+<script type="module" src="./assets/heart-report/app.js?v=20261227-trend1"></script>
 <noscript><p>이 페이지는 JavaScript가 필요합니다.</p></noscript>
 </body>
 </html>

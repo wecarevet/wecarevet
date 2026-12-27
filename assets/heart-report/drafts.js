@@ -1,4 +1,4 @@
-import { ageFromBirth } from './core.js?v=20261227-1';
+import { ageFromBirth } from './core.js?v=20261227-trend1';
 import { hospitalCloud } from './cloud.js?v=20261227-sync4';
 
 // 임시저장 목록은 현재 편집본의 자동저장과 독립적이다.
@@ -54,19 +54,21 @@ function summary(s) {
     birth: clean(p.birth), age: clean(p.ageText), sex: clean(p.sex),
     species: p.species, breed: clean(p.breed),
     date: s.visits.map(v => v.date).filter(Boolean).sort().pop() || '',
-    visitIds: s.visits.map(v => v.id), photos: s.images.length,
+    visitIds: s.visits.map(v => v.id), historyCount: s.historyCount || 0, photos: s.images.length,
   };
 }
 
-// 동명이거나 같은 날의 검사라는 이유로 다른 초안을 합치지 않는다.
-// 이 탭에서 저장하거나 연 초안만 갱신하며, 다른 탭에서 이미 수정했다면 사본으로 보존한다.
+// 검사일·나이·품종 등은 편집 대상이다. 이 탭에서 직접 저장하거나 연 초안의
+// 버전과 편집 회차로 연결하고, 공통된 과거 회차만으로는 재진 기록을 합치지 않는다.
 function matches(row, active, next) {
-  return row && row.id === active?.id && row.revision === active.revision
-    && row.date === next.date && row.visitIds.some(id => id && next.visitIds.includes(id))
-    // 용량 부족 등으로 사진이 누락된 자동저장본으로 원본을 덮지 않는다.
-    && !(active.reloaded && row.photos > next.photos)
-    && ['name', 'chartNo', 'owner', 'birth', 'sex', 'species', 'breed']
-      .every(key => !row[key] || row[key] === next[key]);
+  if (!row || !active || row.id !== active.id || row.revision !== active.revision
+      || !!row.remote !== !!active.remote) return false;
+  // 용량 부족 등으로 사진이 누락된 자동저장본으로 원본을 덮지 않는다.
+  if (active.reloaded && row.photos > next.photos) return false;
+  if (row.species && row.species !== next.species) return false;
+  if (row.chartNo ? row.chartNo !== next.chartNo : row.name && row.name !== next.name) return false;
+  const editable = next.visitIds.slice(next.historyCount || 0);
+  return row.visitIds.slice(row.historyCount || 0).some(id => id && editable.includes(id));
 }
 
 function putDraft(snapshot, active, next) {
@@ -157,8 +159,6 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
   const search = dialog.querySelector('.draft-search');
   let rows = [], active = null, activeRow = null, busy = false, unavailable = false;
   let generation = 0, lastSync = 0, retry = false, requested = null;
-  // 지금 올리는 중인 초안 revision — 로그인 직후·목록 열기·저장이 겹쳐도 같은 초안을 두 번 올리지 않는다.
-  const uploading = new Set();
   const cloud = hospitalCloud(async signedIn => {
     rows = [];
     generation++;
@@ -264,16 +264,29 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     if (seq !== generation || account !== cloud.user()) return;
     lastSync = Date.now();
     const synced = remote.value || [];
-    const next = [...synced, ...(local.value || []).filter(r => !synced.some(s => s.revision === r.revision))];
+    const byRevision = new Map(synced.map(r => [r.revision, r]));
+    const next = [...synced, ...(local.value || []).filter(r => !byRevision.has(r.revision))];
     next.sort((a, b) => b.at - a.at);
     const changed = rows.length !== next.length || next.some((r, i) =>
       r.id !== rows[i].id || r.revision !== rows[i].revision || !!r.remote !== !!rows[i].remote);
     rows = next;
     unavailable = local.status === 'rejected' && (!account || remote.status === 'rejected');
     count.textContent = unavailable ? '–' : String(rows.length);
-    if (active?.remote && !activeRow) {
+    // 저장 응답만 유실되었거나 다른 탭이 같은 초안을 먼저 전송한 경우에도
+    // 서버에서 확인된 같은 버전을 계속 편집한다.
+    if (active && !active.remote && byRevision.has(active.revision)) {
+      const linked = byRevision.get(active.revision);
+      const reloaded = active.reloaded;
+      select(linked);
+      active.reloaded = reloaded;
+    } else if (active?.remote && !activeRow) {
       activeRow = synced.find(r => r.id === active.id && r.revision === active.revision);
     }
+    // 이 계정에 저장을 요청한 사본만 서버에서 같은 버전이 확인되면 정리한다.
+    for (const row of local.value || []) {
+      if (account && row.pending === account && byRevision.has(row.revision)) await accessDraft(row, true).catch(() => {});
+    }
+    if (seq !== generation || account !== cloud.user()) return;
     const warning = remote.status === 'rejected' ? cloud.error(remote.reason) : '';
     const waiting = rows.filter(r => !r.remote && r.pending).length;
     const localOnly = rows.filter(r => !r.remote && !r.pending && !r.sample).length;
@@ -287,7 +300,7 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
       const hint = localOnly ? '이 기기의 기록은 ‘클라우드에 저장’을 눌러 올리세요.'
         : waiting ? '‘저장 재시도’를 눌러 주세요.' : help;
       const info = warning || (account ? counts + '  —  ' + hint
-        : '지금은 이 기기의 기록만 보입니다. 클라우드 연결 후 다른 기기에서 불러올 수 있습니다.');
+        : '지금은 이 기기의 기록만 보입니다. 연결 후 공유할 기록에서 ‘클라우드에 저장’을 누르세요.');
       if (!background || changed || note.dataset.info !== info) note.textContent = info;
       note.dataset.info = info;
       if (!background || changed || !list.childElementCount) render();
@@ -337,11 +350,17 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     if (!hasContent(state)) return message('환자 정보나 검사 내용을 먼저 입력해 주세요.');
     const snapshot = structuredClone(state);
     const previous = copy ? null : active;
+    let source = activeRow;
     if (!snapshot.sample) await cloud.ensureConnection();
+    // 새로고침 직후 첫 목록을 읽는 도중에도 새 초안으로 잘못 저장하지 않는다.
+    if (previous?.remote && !source && cloud.user()) {
+      await refresh();
+      source = rows.find(r => r.remote && r.id === previous.id && r.revision === previous.revision);
+    }
     const account = snapshot.sample ? '' : cloud.user();
     const row = { ...summary(snapshot), id: uuid(), revision: uuid(), at: Date.now(),
       sample: !!snapshot.sample, pending: account };
-    if (previous?.remote && matches(activeRow, previous, row)) {
+    if (previous?.remote && matches(source, previous, row)) {
       row.target = { id: previous.id, revision: previous.revision };
     }
     // 로그인 중에도 전송에 앞서 기기에 보관해 두어 네트워크 장애나 탭 종료에 대비한다.
@@ -361,21 +380,22 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     await refresh();
     if (getState() !== state) return;
     const what = archive ? 'HTML 저장 · 재진 기록' : '임시저장';
+    if (failed && activeRow?.remote && activeRow.revision === row.revision) {
+      saved = activeRow;
+      failed = '';
+    }
     if (failed) return message(what + '은 이 기기에만 보관했습니다. ' + failed);
     if (saved.remote) {
       const changed = saved.conflict || (previous?.remote && previous.id !== saved.id);
       message(what + (changed ? ' · 원본을 유지하고 클라우드에 새 사본을 저장했습니다.' : ' · ☁️ 클라우드에 저장했습니다'));
     } else {
       message(what + (snapshot.sample ? ' · 예시는 이 기기에만 보관됩니다.' :
-        ' · 이 기기에만 보관했습니다. 다른 기기에서 보려면 클라우드 연결을 눌러 주세요.'));
+        ' · 이 기기에만 보관했습니다. 연결 후 임시저장을 다시 누르면 병원에 공유됩니다.'));
       // 임시저장(버튼·Ctrl+S)을 미연결 상태에서 눌렀으면, 기기에 먼저 저장한 뒤 바로 로그인/연동 창을 띄운다.
-      // 직원 계정으로 로그인하면(또는 한 번 승인하면) 방금 저장한 초안이 자동으로 클라우드에 올라간다.
       if (!copy && !archive && !snapshot.sample) {
-        cloud.open('이 기기에 저장했어요 · 한 번만 로그인하면 PC·폰 저장 목록에 바로 올라가요');
+        cloud.open('이 기기에 저장했어요. 연결 후 임시저장을 다시 누르면 이 보고서와 사진이 병원에 공유됩니다.');
       }
     }
-    // 저장한 뒤에는 기기에만 남아 있는 다른 초안도 함께 점검한다(busy 중이면 guard 의 retry 로 이어진다).
-    if (!copy && !archive && !snapshot.sample) reconnect();
   }
 
   async function archiveExport() {
@@ -459,68 +479,13 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     const row = rows.find(item => item.id === node?.dataset.draft && !!item.remote === (node.dataset.source === 'cloud'));
     if (row) guard(() => handle(row, action));
   });
-  // 직원 계정으로 로그인해 있으면 병원에 아직 없는 기기 전용 초안을 자동으로 올린다.
-  // 예시(sample)는 절대 올리지 않고, 이미 올라간 revision·지금 올리는 중인 초안은 건너뛴다.
-  // upload()가 서버 저장을 확인하기 전에는 기기 사본을 지우지 않는다(충돌 시 새 사본 보존).
-  async function pushLocalOnly(account) {
-    const pending = rows.filter(r => !r.remote && !r.sample && !uploading.has(r.revision));
-    let done = 0;
-    for (const row of pending) {
-      if (account !== cloud.user()) break;
-      uploading.add(row.revision);
-      try {
-        const payload = await accessDraft(row);
-        if (!payload || payload.sample || account !== cloud.user()) continue;
-        const linked = await upload(row, payload, account);
-        done++;
-        if (active?.id === row.id && active.revision === row.revision) select(linked);
-      } catch { break; }
-      finally { uploading.delete(row.revision); }
-    }
-    return done;
-  }
-  // 로그인 중이면 목록을 맞추고, 기기에만 있던 초안(예시 제외)을 자동으로 올린 뒤 다시 맞춘다.
-  // 로그인 직후·목록 열기·저장·온라인·창 복귀 때 부른다.
-  // 단 기기 승인 계정(heart-device-...)은 머지된 기기 승인 동작을 지킨다 — 승인 전에 이 기기에만
-  // 저장해 둔 초안은 자동으로 올리지 않고 목록의 '클라우드에 저장'을 눌러야 올라간다.
+  // 연결과 목록 조회만으로 이 기기의 초안이나 사진을 전송하지 않는다.
+  // 작성자가 저장을 누른 보고서 또는 목록에서 확인한 한 건만 병원에 공유한다.
   async function reconnect(initial = false) {
     if (busy) { retry = true; return; }
     if (!initial) await cloud.ensureConnection();
     if (busy) { retry = true; return; }
-    const account = cloud.user();
-    if (!account) return refresh();
-    if (account.startsWith('heart-device-')) {
-      // 기기 승인 계정: 저장 중 실패해 pending 이 남은 같은 계정의 전송만 재시도한다.
-      const pending = (await localList().catch(() => [])).filter(r => r.pending === account);
-      if (busy) { retry = true; return; }
-      if (!pending.length) return refresh();
-      await guard(async () => {
-        for (const row of pending) {
-          if (account !== cloud.user()) break;
-          const payload = await accessDraft(row);
-          if (!payload || payload.sample || account !== cloud.user()) continue;
-          try {
-            const linked = await upload(row, payload, account);
-            if (active?.id === row.id && active.revision === row.revision) select(linked);
-          } catch { break; }
-        }
-        await refresh();
-      });
-      return;
-    }
-    await guard(async () => {
-      // 1) 원격 + 기기 목록을 맞춘다. rows 에는 아직 병원에 없는 기기 전용 초안(!remote)이 함께 들어 있다.
-      await refresh();
-      if (account !== cloud.user()) return;
-      // 2) 기기에만 있던 초안(예시 제외)을 자동으로 올린다.
-      const done = await pushLocalOnly(account);
-      if (done) {
-        await refresh();
-        const text = `기기 보관 ${done}건을 클라우드에 올렸습니다`;
-        toast('☁️ ' + text);
-        if (dialog.open) { note.textContent = text + ' · ' + help; note.dataset.info = note.textContent; }
-      }
-    });
+    await refresh();
   }
   window.addEventListener('online', () => reconnect());
   const resume = () => {

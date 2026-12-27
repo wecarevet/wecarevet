@@ -824,6 +824,28 @@ function trendGeometry(series, { limit = null, width = 300, height = 96, padX = 
   };
 }
 
+function measurementTrend(m, shown) {
+  const series = shown.map((v) => ({ date: v.date, dateLabel: v.dateLabel, value: v[m.key] }));
+  const filled = series.filter((s) => num(s.value) !== null);
+  const geo = trendGeometry(series, { limit: m.limit });
+  const idx = xLabelIndices(shown.length, { width: geo.plot ? geo.plot.plotW : 284 });
+  const labelX = (i) => (shown.length <= 1
+    ? (geo.plot ? geo.plot.padX + geo.plot.plotW / 2 : 150)
+    : (geo.plot ? geo.plot.padX + (geo.plot.plotW * i) / (shown.length - 1) : 0));
+  const labels = idx.map((i) => ({ i, x: labelX(i), text: shown[i].dateLabel }));
+  return {
+    ...m,
+    series,
+    filled: filled.length,
+    geo,
+    labels,
+    first: filled[0] || null,
+    last: filled[filled.length - 1] || null,
+    delta: m.up ? deltaOf(m, shown) : null,
+    hasData: filled.length > 0,
+  };
+}
+
 const HEART_TRENDS = [
   {
     key: 'laAo', title: '좌심방 크기', label: 'LA/Ao', limit: ECHO_LIMITS.laAo, digits: 2, unit: '',
@@ -834,7 +856,7 @@ const HEART_TRENDS = [
     up: '커짐', down: '작아짐', worseUp: true, limitText: '기준 1.7',
   },
   {
-    key: 'fs', title: '좌심실이 줄어드는 정도', label: 'FS', limit: null, digits: 0, unit: '%',
+    key: 'fs', title: '좌심실이 줄어드는 정도', label: 'FS', limit: null, digits: 1, unit: '%',
     up: '증가', down: '감소', worseUp: false, limitText: '참고 25% 이상',
   },
   {
@@ -842,7 +864,7 @@ const HEART_TRENDS = [
     up: '증가', down: '감소', worseUp: true, limitText: '기준 1.2',
   },
   {
-    key: 'trpg', title: '오른쪽 심장 안의 압력 차이', label: 'TRPG', limit: null, digits: 0, unit: 'mmHg',
+    key: 'trpg', title: '오른쪽 심장 안의 압력 차이', label: 'TRPG', limit: null, digits: 1, unit: 'mmHg',
     up: '상승', down: '하강', worseUp: true, limitText: '', onlyTr: true,
   },
 ];
@@ -877,7 +899,9 @@ function heartVisitsOf(pacs = [], patient = {}) {
     const stageOverride = String(meas.stageOverride || '').trim();
     const stage = stageOverride ? String(stageOverride).replace(/^MMVD\s*/i, '') : assess.stage;
     // 고양이 심근 두께(D1·D2·D3·IVSd/LVPWd, mm) — 측정한 값만 최대 두께 계산에 쓴다
-    const walls = [meas.wall1, meas.wall2, meas.wall3, meas.wall4].map((x) => num(x)).filter((x) => x !== null && x > 0);
+    // 중간에 빠진 측정 위치가 뒤의 값을 당겨 오지 않도록 D1~D4 자리를 보존한다.
+    const wallValues = [meas.wall1, meas.wall2, meas.wall3, meas.wall4].map(num).map(x => x > 0 ? x : null);
+    const walls = wallValues.filter(x => x !== null);
     const visit = {
       id: st.id,
       date,
@@ -891,8 +915,8 @@ function heartVisitsOf(pacs = [], patient = {}) {
       vhs: num(st.imagingVhs),
       laAo: v.laAo || null,
       lviddn: v.lviddn || null,
-      fs: v.fs || null,
-      ef: v.ef || null,
+      fs: v.lvidd && v.lvids && v.lvidd >= v.lvids ? v.fs : null,
+      ef: v.lvidd && v.lvids && v.lvidd >= v.lvids ? v.ef : null,
       e: v.e || null,
       a: v.a || null,
       ea: v.ea || null,
@@ -914,6 +938,7 @@ function heartVisitsOf(pacs = [], patient = {}) {
       ntProBnp: num(meas.ntProBnp),
       note: String(meas.note || st.note || '').trim(),
       findings: String(st.echoFindings || '').trim(),
+      wall1: wallValues[0], wall2: wallValues[1], wall3: wallValues[2], wall4: wallValues[3],
       walls,
       wallMax: walls.length ? Math.max(...walls) : null,
     };
@@ -963,22 +988,18 @@ function nextIntervalMonths(stage, { advanced = false, worsening = false, signs 
   return 6;
 }
 
-function addMonths(iso, months) {
-  const m = String(localDate(iso)).match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (!m) return '';
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  const day = d.getDate();
-  const t = new Date(d.getFullYear(), d.getMonth() + Number(months || 0), 1);
-  const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
-  t.setDate(Math.min(day, last));
-  return todayISO(t);
+// 날짜는 수의사가 직접 지정한 경우에만 사용한다. 병기별 간격은 안내 초안 전용이다.
+function validNextDue(value, examDate) {
+  if (!examDate || typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value <= examDate) return '';
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : '';
 }
 
 /**
  * 보고서 모델 — 화면·HTML·문구가 모두 이 한 묶음을 쓴다.
  * @param {{patient:object, pacs?:Array, today?:string}} src
  */
-function buildHeartReport({ patient = {}, pacs = [], soaps = [] } = {}, { today = todayISO(), trendPoints = 12 } = {}) {
+function buildHeartReport({ patient = {}, pacs = [], soaps = [], manualNextDue = '' } = {}, { today = todayISO(), trendPoints = 12 } = {}) {
   const visits = heartVisitsOf(pacs, patient);
   const latest = visits[visits.length - 1] || null;
   // 심초음파에서 병기가 안 나와도 진단·기저질환에 HCM/MMVD 가 있으면 그 병기로 보여 준다(추적 보드와 같은 문구)
@@ -1009,6 +1030,9 @@ function buildHeartReport({ patient = {}, pacs = [], soaps = [] } = {}, { today 
   if (isCM) {
     for (const visit of visits) visit.mine = null;
   }
+  for (const visit of visits) {
+    visit.mineTotal = visit.mine?.complete && ['B1','B2'].includes(visit.stage) ? visit.mine.total : null;
+  }
   const previous = visits.length > 1 ? visits[visits.length - 2] : null;
   const shown = visits.slice(-Math.max(1, trendPoints));
   const omitted = Math.max(0, visits.length - shown.length);
@@ -1031,28 +1055,11 @@ function buildHeartReport({ patient = {}, pacs = [], soaps = [] } = {}, { today 
     firstDate: trVisits[0].date,
   } : null;
 
-  const trends = HEART_TRENDS.map((m) => {
-    if (isCM) m = { ...m, limit: null, limitText: '' };
-    const series = shown.map((v) => ({ date: v.date, dateLabel: v.dateLabel, value: v[m.key] }));
-    const filled = series.filter((s) => num(s.value) !== null);
-    const geo = trendGeometry(series, { limit: m.limit });
-    const idx = xLabelIndices(shown.length, { width: geo.plot ? geo.plot.plotW : 284 });
-    const labelX = (i) => (shown.length <= 1
-      ? (geo.plot ? geo.plot.padX + geo.plot.plotW / 2 : 150)
-      : (geo.plot ? geo.plot.padX + (geo.plot.plotW * i) / (shown.length - 1) : 0));
-    const labels = idx.map((i) => ({ i, x: labelX(i), text: shown[i].dateLabel }));
-    return {
-      ...m,
-      series,
-      filled: filled.length,
-      geo,
-      labels,
-      first: filled[0] || null,
-      last: filled[filled.length - 1] || null,
-      delta: deltaOf(m, visits),
-      hasData: filled.length > 0,
-    };
-  }).filter((t) => t.hasData && t.last.date === latest.date && !(isCM && t.key === 'lviddn') && (!t.onlyTr || hasTrPh));
+  const metrics = isCM ? [...HEART_TRENDS.filter(m => m.key !== 'lviddn'),
+    { key: 'wallMax', title: '심장 근육 최대 두께', label: '최대 두께', digits: 2, unit: 'mm' },
+  ] : HEART_TRENDS;
+  const trends = metrics.map(m => measurementTrend(isCM ? { ...m, limit: null, limitText: '' } : m, shown))
+    .filter(t => t.hasData && t.last.date === latest.date && (!t.onlyTr || hasTrPh));
 
   const worsening = (() => {
     const la = trends.find((t) => t.key === 'laAo');
@@ -1061,7 +1068,7 @@ function buildHeartReport({ patient = {}, pacs = [], soaps = [] } = {}, { today 
     return Boolean((la && la.delta && la.delta.worse) || (lv && lv.delta && lv.delta.worse) || (fs && fs.delta && fs.delta.worse));
   })();
   const months = nextIntervalMonths(stage, { advanced: highRiskB2, worsening, signs: Boolean(latest && (latest.clinicalSigns || stage === 'C' || stage === 'D')), cat: Boolean(isCM && isCatSpecies) });
-  const nextDue = latest ? addMonths(latest.date, months) : '';
+  const nextDue = validNextDue(manualNextDue, latest?.date);
 
   const criteria = [
     { label: '심잡음', limit: '3/6 이상', value: latest && latest.murmurGrade ? `${latest.murmurGrade}/6` : '', met: Boolean(latest && latest.murmurGrade >= 3), raw: latest ? latest.murmurGrade : null },
@@ -1214,11 +1221,11 @@ function heartReportPlainText(model, { clinic = DEFAULT_CLINIC.name, today = tod
     fmtDate(model.latest.date) + (['A','B1','B2','C','D'].includes(model.stage) ? ' · ' + model.stage + '단계' : ''),
     c.headline, ...c.paragraphs,
     '', ...c.points.map(p => '• ' + p),
-    model.meta.nextDue && '다음 심장초음파 권장일은 ' + fmtDate(model.meta.nextDue) + '입니다.',
+    ...(model.meta.nextDue ? ['다음 재진일은 ' + fmtDate(model.meta.nextDue) + '입니다.'] : []),
   ];
   return lines.filter(v => typeof v === 'string').join('\n');
 }
-  return { shortDate, xLabelIndices, trendGeometry, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, conclusionOf, heartReportFilename, heartReportPlainText, HEART_TRENDS };
+  return { shortDate, xLabelIndices, trendGeometry, measurementTrend, validNextDue, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, conclusionOf, heartReportFilename, heartReportPlainText, HEART_TRENDS };
 })();
 
 const HRHtml = (() => {
@@ -1462,7 +1469,7 @@ function trendCard(t) {
   const height = 96;
   const dots = geo.points.map((p) => {
     const isLast = p.i === (geo.points.length ? geo.points[geo.points.length - 1].i : -1);
-    return `<circle cx="${p.x}" cy="${p.y}" r="${isLast ? 4.4 : 3}" fill="${isLast ? '#126b77' : '#386fa4'}" ${isLast ? 'stroke="#fff" stroke-width="1.6"' : ''} />`;
+    return `<circle cx="${p.x}" cy="${p.y}" r="${isLast ? 4.4 : 3}" fill="${isLast ? '#126b77' : '#386fa4'}" ${isLast ? 'stroke="#fff" stroke-width="1.6"' : ''}><title>${h(fmtDate(p.date))} · ${fx(p.value, t.digits)} ${h(t.unit)}</title></circle>`;
   }).join('');
   const limitLine = geo.limitY !== null
     ? `<line x1="0" y1="${geo.limitY}" x2="${w}" y2="${geo.limitY}" stroke="#8098ab" stroke-width="1.4" stroke-dasharray="5 4" />`
@@ -1475,7 +1482,8 @@ function trendCard(t) {
     const isLast = i === lastTwo.length - 1;
     const nearLimit = geo.limitY !== null && Math.abs(p.y - geo.limitY) < 12;
     const y = Math.max(12, p.y - (nearLimit ? 14 : 9));
-    const x = Math.min(Math.max(p.x, 18), w - 18);
+    const pad = Math.max(18, fx(p.value, t.digits).length * 4 + 4);
+    const x = Math.min(Math.max(p.x, pad), w - pad);
     return `<text x="${x}" y="${y}" font-size="${isLast ? 12 : 10}" font-weight="${isLast ? 800 : 600}" fill="${isLast ? '#126b77' : '#586f89'}" text-anchor="middle">${fx(p.value, t.digits)}${t.unit === '%' ? '%' : ''}</text>`;
   }).join('');
   const empty = !geo.points.length
@@ -1874,7 +1882,7 @@ function heartReportHtml(model, opts = {}) {
   const imagesHtml = hrEchoImagesHtml(images, v.laAo);
   const comparison = comparisonTable(model);
   const criteria = hcm ? hcmCard(model) : (model.hasMmvd ? criteriaCard(model) + mineCard(model) : '');
-  const trends = model.visits.length > 1 ? model.trends : [];
+  const trends = (opts.trends ?? model.trends).filter(t => t.filled >= 2 && t.last.date === v.date);
   const directorLine = [c.director ? `대표원장 ${c.director}` : '', (c.doctor && c.doctor !== c.director) ? `담당의 ${c.doctor}` : ''].filter(Boolean).join(' · ');
   const weightTxt = m.weightFrom && m.weightTo && Number(m.weightFrom) !== Number(m.weightTo)
     ? `체중 ${fx(m.weightFrom, 2)}kg → ${fx(m.weightTo, 2)}kg`
@@ -1913,7 +1921,7 @@ function heartReportHtml(model, opts = {}) {
     <p class="lead">${h(model.conclusion.headline)}</p>
     ${paragraphs}
     <ul class="points">${points}</ul>
-    <div class="next"><span>다음 심장초음파 권장일</span><b>${h(fmtDate(m.nextDue))}</b><span>${h(mineTxt)}</span></div>
+    ${m.nextDue || mineTxt ? `<div class="next">${m.nextDue ? `<span>다음 재진일</span><b data-testid="heart-next-due">${h(fmtDate(m.nextDue))}</b>` : ''}${mineTxt ? `<span>${h(mineTxt)}</span>` : ''}</div>` : ''}
   </section>
 
   ${epigraphHtml}
@@ -1929,7 +1937,7 @@ function heartReportHtml(model, opts = {}) {
   ${trphCard(model)}
 
   ${trends.length ? `<h2 class="sec-title">수치 변화 한눈에 보기</h2>
-  ${trends.some(t => t.geo.limitY !== null) ? '<p class="sec-sub">점선은 각 항목을 비교할 때 참고하는 기준입니다.</p>' : ''}
+  <p class="sec-sub">${model.omitted ? `최근 ${model.visits.length}회 ` : ''}검사 순서대로 표시합니다. 측정하지 않은 날은 선이 끊깁니다.${trends.some(t => t.geo.limitY !== null) ? ' 점선은 비교를 위한 참고 기준입니다.' : ''}</p>
   <div class="trends">${trends.map(trendCard).join('')}</div>` : ''}
 
   ${comparison ? `<h2 class="sec-title">${model.visits.length > 1 ? '지난 검사와 비교하기' : '이번 검사 결과표'}</h2>
@@ -2063,7 +2071,7 @@ const STAGE_GUIDE = {
     label: 'ACVIM A', title: '지금은 심장병이 보이지 않습니다', recheck: '6~12개월',
     bullets: [
       '{name}의 심장 소리를 들어 보니 잡음이 없고, 심장 모양과 크기도 정상 범위입니다.',
-      '앞으로 판막에 변화가 생길 수 있어 6~12개월마다 심장 소리를 확인하는 것이 좋습니다.',
+      '앞으로 판막에 변화가 생길 수 있어 {everyCheck} 심장 소리를 확인하는 것이 좋습니다.',
       '적정 체중을 유지하고 양치질, 예방접종, 심장사상충 예방을 꾸준히 해 주세요.',
     ],
     questions: [
@@ -2074,8 +2082,8 @@ const STAGE_GUIDE = {
         '잘 때 숨을 얼마나 자주 쉬는지 평소에 세어 두세요. 기침이 잦아지거나 산책 중 쉽게 지치면 병원에 알려 주세요.',
         '숨쉬기 힘들어하거나 갑자기 쓰러지면 바로 응급 진료를 받으세요.',
       ] },
-      { q: '언제 다시 검사하나요?', a: [
-        '6~12개월마다 정기 검진을 권합니다. 새로운 잡음이 들리거나 호흡이 달라지면 심장초음파 검사를 앞당길 수 있습니다.',
+      { q: '어떤 경우에 검사를 앞당기나요?', a: [
+        '새로운 잡음이 들리거나 호흡이 달라지면 심장초음파 검사를 앞당길 수 있습니다.',
       ] },
     ],
   },
@@ -2084,7 +2092,7 @@ const STAGE_GUIDE = {
     bullets: [
       '{name}의 심장 왼쪽에는 피가 거꾸로 흐르지 않도록 막는 문이 있습니다. 이 문을 승모판이라고 합니다.',
       '승모판이 꼭 닫히지 않아 피가 일부 거꾸로 흐릅니다. 이때 들리는 소리가 심잡음입니다.',
-      '심장이 많이 커지지 않았고 심부전 증상도 없습니다. 3~6개월마다 심장초음파와 가슴 엑스레이로 변화를 확인합니다.',
+      '심장이 많이 커지지 않았고 심부전 증상도 없습니다. {everyCheck} 심장초음파와 가슴 엑스레이로 변화를 확인합니다.',
     ],
     questions: [
       { q: '피가 새는데 약을 먹이지 않아도 되나요?', a: [
@@ -2095,7 +2103,7 @@ const STAGE_GUIDE = {
         '숨쉬기 힘들어하거나 갑자기 쓰러지면 바로 응급 진료를 받으세요.',
       ] },
       { q: '다음 검사에서는 무엇을 확인하나요?', a: [
-        '3~6개월 뒤에 심장 크기와 피가 새는 정도를 비교합니다. 오랫동안 같은 상태를 유지하는 경우도 있습니다. 변화가 크면 검사 일정을 앞당길 수 있습니다.',
+        '심장 크기와 피가 새는 정도를 비교합니다. 오랫동안 같은 상태를 유지하는 경우도 있습니다. 변화가 크면 검사 일정을 앞당길 수 있습니다.',
       ] },
     ],
   },
@@ -2104,7 +2112,7 @@ const STAGE_GUIDE = {
     bullets: [
       '{name}의 심장 왼쪽 판막(승모판)이 꼭 닫히지 않아 피가 일부 거꾸로 흐릅니다. 그만큼 심장이 더 많은 피를 처리하면서 커졌습니다.',
       '처방받은 약은 매일 정해진 시간에 먹여 주세요. 잘 먹고 잘 놀아도 임의로 끊지 마세요.',
-      '다음 심장초음파 검사는 {recheck} 뒤에 받으세요.',
+      '{echoPlan}',
     ],
     questions: [
       { q: '지금 잘 지내는데 왜 약이 필요한가요?', a: [
@@ -2116,7 +2124,7 @@ const STAGE_GUIDE = {
         '숨쉬기 힘들어하거나 갑자기 쓰러지면 바로 응급 진료를 받으세요.',
       ] },
       { q: '다음 검사에서는 무엇을 확인하나요?', a: [
-        '{recheck} 뒤에 심장 크기{scoreFollowUp}, 약을 먹은 뒤 어떻게 지냈는지 확인합니다.',
+        '심장 크기{scoreFollowUp}, 약을 먹은 뒤 어떻게 지냈는지 확인합니다.',
         '검사 결과나 증상에 따라 더 일찍 확인할 수 있습니다.',
       ] },
     ],
@@ -2127,7 +2135,7 @@ const STAGE_GUIDE = {
       '심장이 제 역할을 하기 어려워지면 폐에 물이 차서 숨이 가빠질 수 있습니다. 치료 후 편안해져도 C단계에 해당합니다.',
       '처방받은 약은 정해진 시간에 먹여 주세요. 특히 몸에 쌓인 물을 빼는 약(이뇨제)은 임의로 줄이거나 끊지 마세요.',
       '매일 {name}의 수면 중 호흡수를 기록해 주세요.',
-      '심장초음파 검사와 별도로 보통 1~2개월마다 진료를 받습니다. 약을 바꾸거나 증상이 달라지면 더 일찍 확인합니다.',
+      '심장초음파 검사와 별도로 {usualCheck} 진료를 받습니다. 약을 바꾸거나 증상이 달라지면 더 일찍 확인합니다.',
     ],
     questions: [
       { q: '숨이 편해졌는데 약을 다 먹여야 하나요?', a: [
@@ -2167,7 +2175,7 @@ const STAGE_GUIDE = {
     bullets: [
       '{name}의 심장 근육이 얼마나 두꺼워졌는지, 심장이 잘 늘어나고 수축하는지 살펴봅니다.',
       '심장 왼쪽 윗방인 좌심방이 커졌는지 확인합니다. 피가 나가는 길이 좁아졌는지, 폐에 물이 찼는지도 살펴봅니다.',
-      '보통 6개월마다 심장초음파 검사를 권합니다. 상태가 달라지면 더 일찍 확인합니다.',
+      '{usualCheck} 심장초음파 검사를 권합니다. 상태가 달라지면 더 일찍 확인합니다.',
     ],
     questions: [
       { q: '심장약은 언제 필요한가요?', a: [
@@ -2177,7 +2185,7 @@ const STAGE_GUIDE = {
         '평소 잘 때 숨 쉬는 횟수를 기록하세요. 숨이 갑자기 빨라지거나 힘들어 보이면 바로 진료를 받으세요. 기운이 뚝 떨어지거나 갑자기 다리를 쓰지 못할 때도 바로 병원에 오세요.',
       ] },
       { q: '다음 검사에서는 무엇을 확인하나요?', a: [
-        '6개월 뒤에 심장초음파로 심장 근육의 두께와 좌심방 크기가 달라졌는지 비교합니다.',
+        '심장초음파로 심장 근육의 두께와 좌심방 크기가 달라졌는지 비교합니다.',
       ] },
     ],
   },
@@ -2189,7 +2197,7 @@ const CAT_STAGE_GUIDE = {
     bullets: [
       '{name}의 심장 검사 결과는 A단계입니다. 앞으로 {diseaseLabel}이 생기는지 정기적으로 확인합니다.',
       '{diseaseIntro}',
-      '보통은 심장약을 시작하지 않습니다. 6~12개월마다 심장 소리를 듣고 필요한 검사를 합니다.',
+      '보통은 심장약을 시작하지 않습니다. {everyCheck} 심장 소리를 듣고 필요한 검사를 합니다.',
       '집에서는 잘 때 숨 쉬는 횟수와 평소 얼마나 잘 먹고 움직이는지 살펴봐 주세요.',
     ],
     questions: [
@@ -2200,8 +2208,8 @@ const CAT_STAGE_GUIDE = {
         '깊이 잠들었을 때 1분 동안 숨을 몇 번 쉬는지 세어 보세요. 30회를 넘는 일이 반복되거나 평소보다 계속 빨라지면 병원에 연락해 주세요.',
         '입을 벌리고 숨 쉬거나 숨쉬기 힘들어하면 즉시 병원으로 오세요. 갑자기 뒷다리를 못 쓰거나 심하게 아파할 때도 응급입니다.',
       ] },
-      { q: '다음 검사는 언제 받나요?', a: [
-        '보통 6~12개월 뒤에 받습니다. 심장병이 흔한 품종이거나 부모나 형제에게 심장병이 있으면 더 일찍 검사할 수 있습니다.',
+      { q: '어떤 경우에 검사를 앞당기나요?', a: [
+        '심장병이 흔한 품종이거나 부모나 형제에게 심장병이 있으면 더 일찍 검사할 수 있습니다.',
       ] },
     ],
   },
@@ -2211,7 +2219,7 @@ const CAT_STAGE_GUIDE = {
       '{name}의 심장 검사 결과는 {diseaseLabel} B1단계입니다.',
       '{diseaseIntro}',
       '보통은 바로 약을 시작하지 않습니다. 심장 모양과 기능이 달라지는지 정기적으로 확인합니다.',
-      '3~6개월마다 심장초음파와 가슴 엑스레이 검사를 권합니다.',
+      '{everyCheck} 심장초음파와 가슴 엑스레이 검사를 권합니다.',
     ],
     questions: [
       { q: '미리 약을 먹이면 병이 더 천천히 진행되나요?', a: [
@@ -2223,7 +2231,7 @@ const CAT_STAGE_GUIDE = {
         '입을 벌리고 숨 쉬거나 가만히 있어도 숨이 차면 바로 병원으로 오세요. 갑자기 뒷다리를 못 쓰거나 발이 차가워지고 심하게 아파할 때도 응급입니다.',
       ] },
       { q: '다음 검사에서는 무엇을 확인하나요?', a: [
-        '3~6개월 뒤에 심장 근육의 두께, 심장의 왼쪽 윗방(좌심방) 크기, 심장이 혈액을 내보내는 힘을 이번 결과와 비교합니다.',
+        '심장 근육의 두께, 심장의 왼쪽 윗방(좌심방) 크기, 심장이 혈액을 내보내는 힘을 이번 결과와 비교합니다.',
         '수년간 변화가 거의 없는 고양이도 있고 더 빨리 진행하는 고양이도 있어 정기적으로 확인합니다.',
       ] },
     ],
@@ -2234,7 +2242,7 @@ const CAT_STAGE_GUIDE = {
       '{name}의 심장 검사 결과는 {diseaseLabel} B2단계입니다. 심장의 왼쪽 윗방인 좌심방이 커진 상태입니다.',
       '{diseaseIntro}',
       '폐에 물이 차거나 심장 안에 피떡(혈전)이 생길 위험이 커집니다. 검사 결과에 따라 혈전을 예방하는 약이 필요할 수 있습니다.',
-      '잠잘 때 숨 쉬는 횟수와 활동량을 매일 기록해 주세요. 심장초음파는 {recheck}마다 권합니다.',
+      '잠잘 때 숨 쉬는 횟수와 활동량을 매일 기록해 주세요. {echoPlan}',
     ],
     questions: [
       { q: '잘 먹고 잘 노는데 왜 약을 쓰나요?', a: [
@@ -2245,8 +2253,8 @@ const CAT_STAGE_GUIDE = {
         '입을 벌리고 숨 쉬거나 가만히 있어도 숨이 차면 즉시 병원으로 오세요. 갑자기 뒷다리를 못 쓰거나 발이 차가워지고 심하게 아파할 때도 응급입니다.',
         '편하게 잠들었을 때는 1분 동안 숨을 몇 번 쉬는지 세어 보세요. 30회를 넘는 일이 반복되거나 평소보다 계속 빨라지면 병원에 연락해 주세요.',
       ] },
-      { q: '다음 검사는 언제 받나요?', a: [
-        '{recheck}마다 초음파로 좌심방 크기와 심장 근육 두께를 비교하고, 피가 잘 흐르는지와 혈전이 있는지 확인합니다.',
+      { q: '다음 검사에서는 무엇을 확인하나요?', a: [
+        '초음파로 좌심방 크기와 심장 근육 두께를 비교하고, 피가 잘 흐르는지와 혈전이 있는지 확인합니다.',
         '상태가 빨리 변하거나 약을 조절할 때는 더 일찍 검사할 수 있습니다.',
       ] },
     ],
@@ -2257,7 +2265,7 @@ const CAT_STAGE_GUIDE = {
       '{name}의 심장 검사 결과는 {diseaseLabel} C단계입니다. 심장이 혈액을 제대로 보내기 어려워지면 폐 안이나 폐 주변에 물이 차서 숨이 찰 수 있습니다.',
       '{diseaseIntro}',
       '처방받은 약은 정해진 시간에 먹여 주세요. 숨쉬기가 편해져도 몸에 고인 물을 빼는 약(이뇨제)을 임의로 줄이거나 끊지 마세요.',
-      '잠잘 때 숨 쉬는 횟수를 매일 기록해 주세요. 상태가 안정적이면 1~2개월마다 진료를 권합니다.',
+      '잠잘 때 숨 쉬는 횟수를 매일 기록해 주세요. 상태가 안정적이면 {everyCheck} 진료를 권합니다.',
     ],
     questions: [
       { q: '숨쉬기가 편해졌는데 약을 계속 먹여야 하나요?', a: [
@@ -2269,7 +2277,7 @@ const CAT_STAGE_GUIDE = {
         '편하게 잘 때 숨 쉬는 횟수가 1분에 30회를 반복해서 넘거나 평소보다 계속 빨라지면 바로 병원에 연락해 주세요.',
       ] },
       { q: '다음 검사에서는 무엇을 확인하나요?', a: [
-        '보통 1~2개월마다 폐 안이나 주변에 다시 물이 차는지, 심장과 신장이 잘 작동하는지 확인합니다. 혈액검사로 나트륨과 칼륨 수치도 살펴봅니다.',
+        '폐 안이나 주변에 다시 물이 차는지, 심장과 신장이 잘 작동하는지 확인합니다. 혈액검사로 나트륨과 칼륨 수치도 살펴봅니다.',
         '약을 바꾸거나 상태가 달라지면 더 일찍 확인합니다.',
       ] },
     ],
@@ -2382,7 +2390,7 @@ function guidanceContext(model) {
     wallGrade: wg && wg.text ? wg.text : '',
     srr: String(sleepLimit(model)),
     weight: latest && latest.weight ? f2(latest.weight) : (p.weight ? f2(p.weight) : ''),
-    // B2 재검 문구는 종합 소견의 기존 날짜 계산과 같은 간격을 사용한다.
+    // 재검 간격은 수정할 수 있는 단계별 멘트 한 곳에만 제안한다.
     recheck: stage === 'B2' && model?.meta?.months ? `${model.meta.months}개월` : (def ? def.recheck : ''),
     nextDue: model && model.meta && model.meta.nextDue ? fmtDate(model.meta.nextDue) : '',
     date: latest && latest.date ? fmtDate(latest.date) : '',
@@ -2408,10 +2416,15 @@ function defaultGuide(stage, modelOrCtx) {
   const tpl = (useCat ? CAT_STAGE_GUIDE : STAGE_GUIDE)[stage];
   if (!tpl) return null;
   // 실제 수치는 아래 검사표에 모아 보여 준다. 안내에서는 의미만 설명한다.
+  const recheck = stage === ctx.stage && ctx.recheck || tpl.recheck;
+  const scheduled = stage === ctx.stage && ctx.nextDue;
   const tokens = {
     ...ctx,
     name: ctx.name || '아이',
-    recheck: stage === ctx.stage && ctx.recheck || tpl.recheck,
+    recheck,
+    everyCheck: scheduled ? '정기적으로' : `${recheck}마다`,
+    usualCheck: scheduled ? '정기적으로' : `보통 ${recheck}마다`,
+    echoPlan: scheduled ? '' : `다음 심장초음파 검사는 ${recheck} 뒤에 권합니다.`,
     laB1: ctx.laAo && Number(ctx.laAo) <= 1.5 ? ' · 좌심방 크기는 정상 범위입니다' : '',
     laB2: ctx.laAo && Number(ctx.laAo) >= 1.6 ? ' · 좌심방이 커졌습니다' : '',
     scoreFollowUp: ctx.laAo && ctx.lviddn && ctx.e ? '와 초음파 점수의 변화' : ' 변화',
@@ -2566,18 +2579,22 @@ function ocrFirstInt(re, text) {
 
 /** 초음파 화면 날짜 — 2026-11-08 / 26/11/08 / 26.11.08 → YYYY-MM-DD */
 function parseEchoDate(raw) {
-  const text = ocrCleanText(raw);
-  let m = text.match(/(?:^|[^0-9])(20\d{2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})(?![0-9])/);
-  if (m) {
-    const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
-    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const dates = new Set(), tagged = new Set();
+  // 장비의 검사일과 환자 생년월일이 함께 찍힌 화면을 구분한다.
+  for (const line of ocrCleanText(raw).split('\n')) {
+    for (const m of line.matchAll(/(?<!\d)(20\d{2}|\d{2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})(?!\d)/g)) {
+      const prefix = line.slice(0, m.index);
+      if (/(?:D\.?O\.?B\.?|BIRTH(?:DATE)?|생년월일|생일)\s*[:=.-]?\s*$/i.test(prefix)) continue;
+      if (m[1].length === 2 && (+m[1] < 15 || +m[1] > 40)) continue;
+      const date = [m[1].length === 2 ? '20' + m[1] : m[1], m[2].padStart(2, '0'), m[3].padStart(2, '0')].join('-');
+      const parsed = new Date(date);
+      if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) continue;
+      dates.add(date);
+      if (/(?:SCAN|STUDY|EXAM|ACQUISITION|검사|촬영)\s*(?:DATE|일자?)?\s*[:=.-]?\s*$/i.test(prefix)) tagged.add(date);
+    }
   }
-  m = text.match(/(?:^|[^0-9])(\d{2})\s*[-/.]\s*(\d{1,2})\s*[-/.]\s*(\d{1,2})(?![0-9])/);
-  if (m) {
-    const yy = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
-    if (yy >= 15 && yy <= 40 && mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return `20${yy}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-  }
-  return null;
+  const found = tagged.size ? tagged : dates;
+  return found.size === 1 ? found.values().next().value : null;
 }
 
 /**
@@ -2676,10 +2693,14 @@ function parseEchoOverlayText(rawText) {
   let wm;
   while ((wm = reWall.exec(work)) !== null) {
     const mm = ocrLengthMm(wm[2], (wm[3] || '').replace(/\s+/g, ''), 2);
-    if (mm !== null && walls.length < 4) walls.push(mm);
+    if (mm === null) continue;
+    const index = wm[1] ? Number(wm[1]) - 1 : walls.length;
+    if (index >= 4 || walls[index] != null) continue;
+    while (walls.length < index) walls.push(null);
+    walls[index] = mm;
   }
   out.walls = walls;
-  out.wallMax = walls.length ? Math.max(...walls) : null;
+  out.wallMax = walls.length ? Math.max(...walls.filter(Number.isFinite)) : null;
 
   // 8) LA/Ao 계산 · 대조
   if (out.la && out.ao) out.laAoComputed = Math.round((out.la / out.ao) * 100) / 100;
@@ -2707,7 +2728,7 @@ function describeOcrResult(parsed) {
   if (p.ea !== null && p.ea !== undefined) parts.push(`E/A ${Number(p.ea).toFixed(2)}`);
   if (p.trVmax !== null && p.trVmax !== undefined) parts.push(`TR Vmax ${Number(p.trVmax).toFixed(2)}m/s`);
   if (p.trpg !== null && p.trpg !== undefined) parts.push(`TRPG ${Number(p.trpg).toFixed(0)}mmHg`);
-  if (Array.isArray(p.walls) && p.walls.length) parts.push(`심벽 ${p.walls.map((w) => Number(w).toFixed(1)).join('·')}mm`);
+  if (Array.isArray(p.walls) && p.walls.length) parts.push(`심벽 ${p.walls.map((w) => w == null ? '—' : Number(w).toFixed(1)).join('·')}mm`);
   return parts.join(' · ');
 }
 
@@ -2768,6 +2789,6 @@ export const { laAoPoint, lviddnPoint, eVelPoint, fsPoint, gradeOf, mineScore2, 
 export const { isEchoStudy, stagesFromText } = HRTrack;
 export const { assessVhs, vhsLimit, VHS_LIMIT } = HRImaging;
 export const { heartFigureSvg, HEART_FIGURE_CSS } = HRFigure;
-export const { shortDate, xLabelIndices, trendGeometry, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, conclusionOf, heartReportFilename, heartReportPlainText, HEART_TRENDS } = HRReport;
+export const { shortDate, xLabelIndices, trendGeometry, measurementTrend, validNextDue, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, conclusionOf, heartReportFilename, heartReportPlainText, HEART_TRENDS } = HRReport;
 export const { heartReportHtml, HEART_REPORT_CSS } = HRHtml;
 export { DEFAULT_CLINIC, PHILOSOPHY, CAT_PHILOSOPHY, CM_DISEASES, CAT_EPIGRAPH, HCM_PROGNOSIS, STAGE_LIST, STAGE_GUIDE, CAT_STAGE_GUIDE, guidanceContext, applyGuideTokens, defaultGuide, guideTemplateInfo, wallGradeOf, catStageOf, hrResolveGuide, ocrNum, ocrLengthMm, parseEchoOverlayText, parseEchoDate, describeOcrResult, ocrVisitPatch };

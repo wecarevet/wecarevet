@@ -3,14 +3,16 @@
 // 이 파일은 폼·미리보기·저장·사진 OCR(브라우저 안에서만)을 다룬다.
 import {
   buildHeartReport, heartReportHtml, heartReportFilename, heartReportPlainText,
-  PHILOSOPHY, CAT_PHILOSOPHY, STAGE_GUIDE, CAT_STAGE_GUIDE, CM_DISEASES, defaultGuide, guidanceContext, guideTemplateInfo,
+  PHILOSOPHY, CAT_PHILOSOPHY, defaultGuide, guideTemplateInfo,
   catStageOf, wallGradeOf,
   parseEchoOverlayText, parseEchoDate, describeOcrResult, ocrVisitPatch,
   echoAssessment, mineScore2, trpgFromVmax, fmtDate, todayISO, escapeHtml, ageFromBirth,
-  ECHO_LIMITS, PH_GRADES,
-} from './core.js?v=20261227-1';
-import { initPatientCapture } from './patient-capture.js?v=20261227-ageonly1';
-import { initDrafts } from './drafts.js?v=20261227-ageonly1';
+  ECHO_LIMITS, PH_GRADES, validNextDue,
+} from './core.js?v=20261227-trend1';
+import { renderComparison, reportTrends } from './comparison.js?v=20261227-trend1';
+import { wecareGuide, WECARE_PURPOSE, WECARE_CAT_PURPOSE } from './wecare-guide.js?v=20261227-trend1';
+import { initPatientCapture } from './patient-capture.js?v=20261227-trend1';
+import { initDrafts } from './drafts.js?v=20261227-trend1';
 
 const STORAGE_KEY = 'wc_heart_report_v1';
 const MAX_IMAGES = 2;
@@ -41,18 +43,22 @@ function toast(msg) {
 // ── 상태 ────────────────────────────────────────────────────
 function blankVisit(date = '') {
   return {
-    id: uid('v'), date, weight: '', la: '', ao: '', lvidd: '', lvids: '',
+    id: uid('v'), date, manualNextDue: '', weight: '', la: '', ao: '', lvidd: '', lvids: '',
     e: '', a: '', ePrime: '', murmurGrade: '', mrGrade: '없음',
     trPresent: false, trVmax: '', trpg: '', phGrade: '',
     clinicalSigns: false, refractory: false, stageOverride: '',
     ntProBnp: '', vhs: '', wall1: '', wall2: '', wall3: '', wall4: '', meds: '', note: '',
   };
 }
-function phiTextDefault() {
-  return [PHILOSOPHY.quote, ...PHILOSOPHY.notes].join('\n\n');
+function guideFor(stage, model) {
+  return state.guide.style === 'wecare' ? wecareGuide(stage, model) : defaultGuide(stage, model);
+}
+function purposeFor(species) {
+  if (state.guide.style === 'wecare') return species === 'cat' ? WECARE_CAT_PURPOSE : WECARE_PURPOSE;
+  return species === 'cat' ? CAT_PHILOSOPHY : PHILOSOPHY;
 }
 function phiTextDefaultFor(species) {
-  const phi = species === 'cat' ? CAT_PHILOSOPHY : PHILOSOPHY;
+  const phi = purposeFor(species);
   return [phi.quote, ...phi.notes].join('\n\n');
 }
 function isCat() { return state.patient.species === 'cat'; }
@@ -61,8 +67,8 @@ function blankState() {
   return {
     v: 1, sample: false,
     patient: { name: '', chartNo: '', species: 'dog', breed: '', sex: '', birth: '', ageText: '', ownerName: '', doctor: '박성수', clinicName: '위케어동물의료센터', heartDisease: 'HCM' },
-    visits: [blankVisit(todayISO())], historyCount: 0,
-    guide: { on: true, prognosis: true, common: { text: '', edited: false }, stages: {} },
+    visits: [blankVisit(todayISO())], historyCount: 0, reportGraphs: {},
+    guide: { on: true, prognosis: true, style: 'simple', common: { text: '', edited: false }, stages: {} },
     images: [],
   };
 }
@@ -89,9 +95,13 @@ function normalizeState(raw) {
   const latest = latestVisit(s);
   if (legacyWeight && !numOrEmpty(latest.weight)) latest.weight = String(legacyWeight);
   delete s.patient.weight;
+  if (!s.reportGraphs || typeof s.reportGraphs !== 'object' || Array.isArray(s.reportGraphs)) s.reportGraphs = {};
   const g = (raw && raw.guide) || {};
   s.guide = {
     on: g.on !== false,
+    style: g.style === 'wecare' ? 'wecare' : 'simple',
+    alternate: g.alternate && typeof g.alternate.stages === 'object' && g.alternate.stages && g.alternate.common
+      ? { stages: g.alternate.stages, common: g.alternate.common } : null,
     prognosis: g.prognosis !== false,
     common: { text: (g.common && g.common.text) || '', edited: Boolean(g.common && g.common.edited) },
     stages: (g.stages && typeof g.stages === 'object') ? g.stages : {},
@@ -175,19 +185,20 @@ function reportIssue() {
   if (n && state.visits.slice(n).some(v => !v.date || v.date <= state.visits[n - 1].date)) {
     return `재진 검사일을 직전 검사일(${fmtDate(state.visits[n - 1].date)}) 이후로 지정해 주세요.`;
   }
-  if (n && new Set(state.visits.slice(n).map(v => v.date)).size !== state.visits.length - n) {
-    return '재진 검사일이 겹칩니다. 날짜를 구분하거나 같은 날의 검사는 한 회차에 입력해 주세요.';
+  const days = state.visits.map(v => v.date).filter(Boolean);
+  if (new Set(days).size !== days.length) {
+    return '검사일이 겹칩니다. 날짜를 구분하거나 같은 날의 검사는 한 회차에 입력해 주세요.';
   }
   if (!latest?.date || !hasFindings(latest)) {
     return n ? '재진 회차에 오늘 검사값이나 병기를 입력해 주세요.' : '검사일과 심초음파 수치 또는 병기를 입력해 주세요.';
   }
   return '';
 }
-function buildPacs() {
+function buildPacs(forComparison = false) {
   // 새 검사를 작성하는 중에는 지난 회차를 현재 결과로 출력하지 않는다.
-  if (reportIssue()) return [];
+  if (!forComparison && reportIssue()) return [];
   const cat = isCat();
-  return state.visits.filter((v) => v && v.date && hasFindings(v)).map((v) => {
+  return state.visits.filter((v) => v && v.date && (forComparison || hasFindings(v))).map((v) => {
     const calc = visitCalc(v);
     const m = {
       weight: numOrEmpty(v.weight), la: numOrEmpty(v.la), ao: numOrEmpty(v.ao),
@@ -207,7 +218,7 @@ function buildPacs() {
     return row;
   });
 }
-function buildModel() {
+function buildModel(forComparison = false) {
   const p = state.patient;
   const patient = {
     id: 'hr-patient', name: String(p.name || '').trim(), species: p.species || 'dog',
@@ -216,7 +227,7 @@ function buildModel() {
     weight: numOrEmpty(latestVisit()?.weight) || null,
     heartDisease: isCat() ? catDisease() : '',
   };
-  return buildHeartReport({ patient, pacs: buildPacs() }, { today: todayISO() });
+  return buildHeartReport({ patient, pacs: buildPacs(forComparison), manualNextDue: latestVisit()?.manualNextDue }, { today: todayISO() });
 }
 function clinicOf() {
   const c = {};
@@ -229,7 +240,7 @@ function clinicOf() {
 
 // ── 단계별 안내 상태 ───────────────────────────────────────
 function ensureStageGuide(stage, model) {
-  const def = defaultGuide(stage, model);
+  const def = guideFor(stage, model);
   if (!def) return null;
   let st = state.guide.stages[stage];
   if (!st) {
@@ -248,7 +259,7 @@ function ensureStageGuide(stage, model) {
   return { st, changed: false };
 }
 function philosophyFromState() {
-  const base = isCat() ? CAT_PHILOSOPHY : PHILOSOPHY;
+  const base = purposeFor(state.patient.species);
   const text = String(state.guide.common.text || '').trim();
   if (!text) return { quote: base.quote, notes: base.notes.slice() };
   const parts = text.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
@@ -273,7 +284,7 @@ function currentGuide(model) {
   const g = ensureStageGuide(stage, model);
   if (!g) return null;
   const st = g.st;
-  const def = defaultGuide(stage, model);
+  const def = guideFor(stage, model);
   return {
     stage, label: info.label, title: def ? def.title : '',
     bullets: String(st.text || '').split('\n').map((s) => s.trim()).filter(Boolean),
@@ -532,11 +543,10 @@ function guideInfoText(model) {
   const lv = latestVisit();
   if (!tpl) {
     if (model.empty) return '회차를 넣으면 병기에 맞는 안내 멘트가 자동으로 채워집니다.';
-    return `지금 병기: <b>${stage === '-' ? '자동 판정 불가' : escapeHtml(stage)}</b> — 회차의 ‘병기’를 고르거나 수치를 넣어 주세요.`;
+    return `현재 병기 <b>${stage === '-' ? '자동 판정 불가' : escapeHtml(stage)}</b> — 회차의 ‘병기’를 고르거나 수치를 넣어 주세요.`;
   }
-  const st = state.guide.stages[stage];
-  const edited = st && st.edited;
-  return `지금 병기: <b>${escapeHtml(tpl.label)}</b>${lv && lv.stageOverride ? ' (수동 선택)' : ' (수치로 자동 판정)'} · 재검 권장 <b>${escapeHtml(tpl.recheck)}</b> · ${edited ? '직접 고친 문구 사용 중' : '기본 멘트 자동 채움'}`;
+  const edited = state.guide.stages[stage]?.edited;
+  return `현재 병기 <b>${escapeHtml(tpl.label)}</b>${lv && lv.stageOverride ? ' (수동 선택)' : ' (수치로 자동 판정)'} · ${edited ? '직접 고친 문구 사용 중' : '기본 멘트 자동 채움'}`;
 }
 function renderGuideEditor(model, { focusQa = -1 } = {}) {
   const editor = $('#guideEditor');
@@ -560,7 +570,7 @@ function renderGuideEditor(model, { focusQa = -1 } = {}) {
   }
   const g = ensureStageGuide(stage, model);
   const st = g.st;
-  const def = defaultGuide(stage, model);
+  const def = guideFor(stage, model);
   info.innerHTML = guideInfoText(model);
   const qa = st.qa || [];
   editor.innerHTML = `
@@ -632,10 +642,27 @@ function updateGuideMeta(model) {
 }
 
 // ── 미리보기 · 배지 ─────────────────────────────────────────
+function syncDueField(model) {
+  const latest = latestVisit();
+  const input = $('#manualNextDue');
+  const due = latest?.manualNextDue || '';
+  if (input.value !== due) input.value = due;
+  input.min = latest?.date || '';
+  $('#clearDue').hidden = !due;
+  const invalid = Boolean(due && !validNextDue(due, latest?.date));
+  input.setAttribute('aria-invalid', String(invalid));
+  const hint = $('#dueHint');
+  hint.classList.toggle('warn', invalid);
+  const edited = state.guide.on && state.guide.stages[model.stage]?.edited;
+  hint.textContent = invalid ? '검사일 이후의 날짜를 선택해 주세요. 이 날짜는 보고서에 표시되지 않습니다.'
+    : due && edited ? '직접 수정한 안내 멘트의 검사 간격이 재진일과 맞는지 확인해 주세요.'
+    : '다음 재진일은 직접 입력할 때만 보고서와 요약에 표시됩니다.';
+}
 function paintPreview(model) {
   const guide = currentGuide(model);
   const images = state.images.map((im) => ({ dataUrl: im.dataUrl, caption: String(im.caption || '').trim() }));
-  const html = heartReportHtml(model, { clinic: clinicOf(), today: todayISO(), guide, images, emptyDate: latestVisit()?.date });
+  const trends = reportTrends($('#reportCharts'), model, state.reportGraphs);
+  const html = heartReportHtml(model, { clinic: clinicOf(), today: todayISO(), guide, images, trends, emptyDate: latestVisit()?.date });
   lastHtml = html;
   lastModel = model;
   lastFilename = heartReportFilename(model);
@@ -677,10 +704,21 @@ function updateAgeCalc(model) {
 }
 
 function renderNow() {
+  $('#guideStyle').value = state.guide.style;
   drafts?.suggestHistory();
   ensurePhilosophy();
   const model = buildModel();
   syncGuideEditor(model, false);
+  syncDueField(model);
+  // 재진 입력 중에는 이전 수치를 비교 패널에서만 열어 보고, 미완성 회차는 발행하지 않는다.
+  const comparison = $('#measurementComparison');
+  const dates = state.visits.map(v => v.date).filter(Boolean);
+  const duplicate = new Set(dates).size !== dates.length;
+  if (duplicate) {
+    comparison.innerHTML = '<p class="hint wc-compare-hint">검사일이 겹칩니다. 회차별로 다른 날짜를 지정하면 그래프가 표시됩니다.</p>';
+  } else {
+    renderComparison(comparison, model.empty && dates.length > 1 ? buildModel(true) : model);
+  }
   paintPreview(model);
   updateVisitSummaries();
   updateAgeCalc(model);
@@ -868,50 +906,38 @@ async function runOcrForImage(im) {
       setOcrStatus('초음파 수치 읽는 중… 3/3 — 화면 전체', 'busy');
       await tryPass({ x: 0, y: 0, w: 1, h: 1 }, { threshold: 185, yellow: true, scaleMax: 1900 });
     }
-    if (!parsed.date) {
+    // 좌측에 환자 정보가 있더라도 검사일이 주로 표시되는 우측 상단을 따로 확인한다.
+    {
       const url = cropThresholdCanvas(img, { x: 0.5, y: 0, w: 0.5, h: 0.3 }, { threshold: 150, yellow: true });
       const r = await worker.recognize(url);
-      texts.push((r && r.data && r.data.text) || '');
-      const d = parseEchoDate(texts.join('\n'));
-      if (d) parsed.date = d;
+      const headerDate = parseEchoDate(r?.data?.text || '');
+      if (headerDate) parsed.date = headerDate;
     }
   });
   return parsed;
 }
 
-function applyOcrResult(parsed) {
-  const keys = ['ao', 'la', 'laAo', 'lvidd', 'lvids', 'lviddn', 'fs', 'ef', 'e', 'a', 'ea', 'ePrime', 'trVmax', 'trpg', 'mrVmax'];
-  const found = parsed && (keys.some((k) => parsed[k] !== null && parsed[k] !== undefined) || (Array.isArray(parsed.walls) && parsed.walls.length));
-  if (!found) {
-    setOcrStatus('수치를 찾지 못했어요 — 직접 입력해 주세요. (사진이 흐리거나 글자가 작으면 회차 칸에 직접 넣는 게 빠릅니다)', 'warn');
+function applyOcrResult(parsed, visit) {
+  const { patch, notes } = ocrVisitPatch(parsed, visit, { weight: visit.weight });
+  if (!Object.keys(patch).length) {
+    setOcrStatus('검사일과 수치를 찾지 못했어요. 사진을 확인하고 직접 입력해 주세요.', 'warn');
     return;
   }
-  sortVisits();
-  let visit = state.visits[state.visits.length - 1];
-  if (!visit) { visit = blankVisit(todayISO()); state.visits.push(visit); }
-  const { patch, notes } = ocrVisitPatch(parsed, visit, { weight: visit.weight });
-  const ocrDate = patch.date || '';
-  delete patch.date;
   Object.assign(visit, patch);
-  const msgs = [];
-  if (ocrDate) {
-    if (!state.historyCount && (!visit.date || visit.date === todayISO())) { visit.date = ocrDate; msgs.push(`검사일 ${fmtDate(ocrDate)} 도 사진에서 읽어 넣었습니다`); }
-    else if (visit.date !== ocrDate) msgs.push(`사진 날짜 ${fmtDate(ocrDate)} — 회차 검사일은 그대로 두었습니다`);
-  }
   state.sample = false;
-  sortVisits();
   renderVisits();
   scheduleRender(true);
   saveState();
-  const summary = describeOcrResult(parsed);
-  const head = `인식됨 · ${summary} → 최근 회차(${fmtDate(visit.date)})에 자동 입력했습니다. 값을 확인하고 필요하면 직접 고쳐 주세요.`;
-  const extra = [...msgs, ...notes];
-  setOcrStatus(head + (extra.length ? '\n' + extra.join(' · ') : ''), parsed.laAoMismatch ? 'warn' : 'ok');
+  const summary = [patch.date && `검사일 ${fmtDate(patch.date)}`, describeOcrResult(parsed)].filter(Boolean).join(' · ');
+  if (!patch.date) notes.push('사진에서 검사일을 확인하지 못해 기존 날짜를 유지했습니다.');
+  const head = `인식됨 · ${summary} → 최근 회차에 자동 입력했습니다. 날짜와 수치를 확인해 주세요.`;
+  setOcrStatus([head, ...notes].join('\n'), parsed.laAoMismatch ? 'warn' : 'ok');
 }
 
 async function handleImageFiles(fileList) {
   const target = state;
   const visit = latestVisit();
+  const initialDate = visit.date;
   const files = Array.from(fileList || []).filter((f) => /^image\//i.test(f.type || '') || /\.(png|jpe?g|webp|bmp)$/i.test(f.name || ''));
   if (!files.length) { setOcrStatus('이미지 파일(JPG·PNG)을 올려 주세요.', 'warn'); return; }
   if (ocrBusy) { toast('앞의 사진을 아직 읽는 중입니다 — 잠시만요'); return; }
@@ -938,12 +964,30 @@ async function handleImageFiles(fileList) {
       if (added.length > 1) setOcrStatus(`초음파 수치 읽는 중… ${i + 1}/${added.length}번째 사진`, 'busy');
       parsedList.push(await runOcrForImage(added[i]));
       if (target !== state) return;
-      if (visit !== latestVisit() || added.some(im => !state.images.includes(im))) {
+      if (visit !== latestVisit() || visit.date !== initialDate || added.some(im => !state.images.includes(im))) {
         setOcrStatus('검사 회차나 첨부 사진이 변경되어 자동 입력하지 않았습니다.', 'warn');
         return;
       }
     }
-    applyOcrResult(mergeOcrParsed(parsedList));
+    // 같은 회차에 서로 다른 검사일의 수치가 합쳐지거나 과거 검사 기록이 바뀌지 않게 한다.
+    const parsed = mergeOcrParsed(parsedList);
+    const dates = new Set([...state.images.map(im => im.scanDate), ...parsedList.map(p => p.date)].filter(Boolean));
+    let conflict = '';
+    if (dates.size > 1) conflict = '사진의 검사일이 서로 다릅니다. 같은 날짜의 사진만 한 회차에 넣어 주세요.';
+    else if (parsed.date > todayISO()) conflict = `사진 날짜(${fmtDate(parsed.date)})가 오늘보다 늦습니다. 검사일을 확인해 주세요.`;
+    else if (parsed.date && state.visits.some(v => v !== visit && v.date && v.date >= parsed.date)) {
+      conflict = `사진 날짜(${fmtDate(parsed.date)})가 이전 회차와 같거나 더 이릅니다. 해당 검사 기록을 열어 주세요.`;
+    }
+    if (conflict) {
+      state.images = state.images.filter(im => !added.includes(im));
+      renderImages();
+      scheduleRender(true);
+      saveState();
+      setOcrStatus('사진과 수치를 반영하지 않았습니다. ' + conflict, 'warn');
+      return;
+    }
+    added.forEach((im, i) => { if (parsedList[i].date) im.scanDate = parsedList[i].date; });
+    applyOcrResult(parsed, visit);
   } catch (err) {
     if (target !== state) return;
     console.error(err);
@@ -1026,10 +1070,14 @@ async function copyPlainText() {
   const ok = await copyText(plain);
   toast(ok ? '보고서 요약을 복사했습니다 — 카톡·문자에 붙여 넣으세요' : '복사하지 못했습니다 — 미리보기를 직접 선택해 주세요');
 }
+function hasGuideEdits() {
+  return [state.guide, state.guide.alternate].some(g =>
+    g && (g.common.edited || Object.values(g.stages).some(s => s?.edited)));
+}
 function hasWork() {
   return state.sample || ['name','chartNo','breed','birth','ageText','ownerName','sex'].some(key => state.patient[key])
-    || state.images.length || state.visits.length > 1 || state.visits.some(v => hasFindings(v) || v.note || v.meds || v.weight)
-    || state.guide.common.edited || Object.values(state.guide.stages).some(s => s.edited);
+    || state.images.length || state.visits.length > 1 || state.visits.some(v => hasFindings(v) || v.note || v.meds || v.manualNextDue || v.weight)
+    || hasGuideEdits();
 }
 function freshReport() {
   const doctor = state.patient.doctor || '박성수';
@@ -1068,8 +1116,8 @@ function startFollowUp(saved, title, message) {
   const chart = String(current.chartNo || '').trim();
   const chartMatch = chart && chart === String(p.chartNo || '').trim();
   const hasExam = state.images.length || state.visits.length > 1 ||
-    state.visits.some(v => hasFindings(v) || v.note || v.meds || v.date !== date) ||
-    state.guide.common.edited || Object.values(state.guide.stages).some(s => s.edited);
+    state.visits.some(v => hasFindings(v) || v.note || v.meds || v.manualNextDue || v.date !== date) ||
+    hasGuideEdits();
   // 플러스벳에서 방금 확인한 정보는 번호와 환자 정보가 모두 일치할 때만 사용한다.
   const verified = chartMatch && !hasExam && !state.sample && current.name && String(current.name).trim() === String(p.name).trim() &&
     ['species', 'birth', 'sex', 'ownerName', 'breed'].every(key =>
@@ -1091,6 +1139,8 @@ function startFollowUp(saved, title, message) {
   next.patient = p;
   next.historyCount = visits.length;
   next.visits = [...visits, today];
+  next.reportGraphs = { ...prior.reportGraphs };
+  next.guide.style = prior.guide.style;
   next.guide.on = prior.guide.on;
   next.guide.prognosis = prior.guide.prognosis;
   state = next;
@@ -1101,7 +1151,7 @@ function applyPatient({ weight, ...patch }) {
   const patient = state.patient;
   const differs = ['chartNo','name','ownerName','birth','sex'].some(k =>
     patient[k] && patch[k] && String(patient[k]).trim() !== patch[k]);
-  const hasExam = state.images.length || state.visits.some(v => hasFindings(v) || v.note || v.meds);
+  const hasExam = state.images.length || state.visits.some(v => hasFindings(v) || v.note || v.meds || v.manualNextDue);
   const speciesChange = patch.species && patch.species !== patient.species;
   const newRecord = differs || (speciesChange && (hasExam || patient.name || patient.chartNo));
   if (state.sample || newRecord) {
@@ -1113,7 +1163,7 @@ function applyPatient({ weight, ...patch }) {
     if (hasExam && !(patch.chartNo && patch.chartNo === patient.chartNo)) {
       checks.push('지금 작성 중인 검사와 같은 환자인지 확인해 주세요.');
     }
-    if (weight && Number(target.weight) !== Number(weight) && (target.weight || target.date !== todayISO())) {
+    if (weight && Number(target.weight) !== Number(weight) && target.weight) {
       const date = target.date ? fmtDate(target.date) : '날짜 미입력';
       checks.push(`${date} 회차의 체중을 ${target.weight ? target.weight + ' kg에서 ' : ''}${weight} kg으로 변경합니다.`);
     }
@@ -1155,7 +1205,8 @@ function onPatientEdit(e) {
     if (isCat()) {
       for (const v of state.visits) if (v.stageOverride === 'HCM') v.stageOverride = '';
     }
-    state.guide.common.edited = false; // 종이 바뀌면 치료 목적 문구 기본값(개 35회 / 고양이 30회)를 다시 채운다
+    state.guide.common.edited = false;
+    if (state.guide.alternate) state.guide.alternate.common.edited = false;
     fillPatientInputs();
     renderVisits();
     ensurePhilosophy();
@@ -1229,7 +1280,7 @@ function onVisitsClick(e) {
       toast('회차는 최소 1개는 있어야 합니다');
       return;
     }
-    const hasData = ['la', 'ao', 'lvidd', 'lvids', 'e', 'a', 'weight', 'trVmax', 'wall1', 'wall2', 'wall3', 'wall4'].some((k) => String(visit[k] || '') !== '');
+    const hasData = hasFindings(visit) || visit.weight || visit.note || visit.meds || visit.manualNextDue;
     if (hasData && !window.confirm('이 회차의 수치를 지울까요?')) return;
     state.visits = state.visits.filter((v) => v.id !== visit.id);
     state.sample = false;
@@ -1240,7 +1291,7 @@ function onVisitsClick(e) {
     return;
   }
   if (copy) {
-    const cloned = { ...visit, id: uid('v'), date: todayISO() };
+    const cloned = { ...visit, id: uid('v'), date: todayISO(), manualNextDue: '' };
     state.visits.push(cloned);
     state.sample = false;
     renderVisits();
@@ -1253,7 +1304,7 @@ function addVisit(copyLatest = false) {
   let v;
   if (copyLatest && state.visits.length) {
     const lv = latestVisit();
-    v = { ...lv, id: uid('v'), date: todayISO() };
+    v = { ...lv, id: uid('v'), date: todayISO(), manualNextDue: '' };
   } else {
     v = blankVisit(todayISO());
   }
@@ -1309,6 +1360,19 @@ function onGuideEditorClick(e) {
     scheduleRender(true);
     saveState();
   }
+}
+// 두 종류의 안내 멘트를 오가더라도 각 문구의 수정본을 따로 유지한다.
+function changeGuideStyle(style) {
+  const g = state.guide;
+  if (style === g.style || !['simple', 'wecare'].includes(style)) return;
+  const previous = { common: g.common, stages: g.stages };
+  g.common = g.alternate?.common || { text: '', edited: false };
+  g.stages = g.alternate?.stages || {};
+  g.alternate = previous;
+  g.style = style;
+  guideRenderKey = '';
+  scheduleRender(true);
+  saveState();
 }
 function onGuideReset() {
   const model = buildModel();
@@ -1435,6 +1499,26 @@ function bind() {
   }
   window.addEventListener('scroll', highlightSection, { passive: true });
   const form = $('#paneForm');
+  const dueInput = $('#manualNextDue');
+  function changeDue() {
+    latestVisit().manualNextDue = dueInput.value;
+    state.sample = false;
+    scheduleRender(true);
+    saveState();
+  }
+  dueInput.addEventListener('input', changeDue);
+  $('#clearDue').addEventListener('click', () => {
+    dueInput.value = '';
+    changeDue();
+    dueInput.focus();
+  });
+  $('#reportChartChoices').addEventListener('change', e => {
+    const key = e.target.dataset.reportMetric;
+    if (!key) return;
+    state.reportGraphs[key] = e.target.checked;
+    scheduleRender(true);
+    saveState();
+  });
   form.addEventListener('input', (e) => {
     if (e.target.closest('#guideEditor')) { onGuideEditorInput(e); return; }
     if (e.target.closest('#phiText')) {
@@ -1457,6 +1541,7 @@ function bind() {
     if (t.closest('[data-p]')) onPatientEdit(e);
     else if (t.closest('#visits [data-field]')) onVisitEdit(e);
     else if (t.id === 'imgInput') handleImageFiles(t.files);
+    else if (t.id === 'guideStyle') changeGuideStyle(t.value);
     else if (t.id === 'guideOn') {
       state.guide.on = t.checked;
       state.sample = false;

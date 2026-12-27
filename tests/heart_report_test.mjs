@@ -159,7 +159,7 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
   eq('체중 변화 from', m.meta.weightFrom, 7.30);
   eq('체중 변화 to', m.meta.weightTo, 7.55);
   eq('B2 악화 → 3개월', m.meta.months, 3);
-  eq('다음 검사일', m.meta.nextDue, '2027-03-12');
+  eq('병기만으로 다음 검사일을 잡지 않음', m.meta.nextDue, '');
   eq('TR 없음', m.hasTrPh, false);
   eq('TR 없으면 TRPG 추이 없음', m.trends.length, 4);
   ok('LA/Ao 상승 delta', m.trends.some((t) => t.key === 'laAo' && t.delta && t.delta.dir === 'up'));
@@ -293,7 +293,21 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
   match('문자 요약 좌심방 변화', text, /좌심방은 지난번보다 커졌/);
   match('문자 요약 현재 단계', text, /B2단계/);
   noMatch('문자에 약어 나열 없음', text, /LA\/Ao|LVIDDn|MINE score|TRPG/);
-  match('문자 요약 다음 검사', text, /2027\.03\.12/);
+  noMatch('문자 요약에서 자동 재진일 제외', text, /권장일|재진일|2027\.03\.12/);
+  noMatch('HTML에서 자동 재진일 제외', plainHtml, /권장일|재진일|2027\.03\.12/);
+  const scheduled = C.buildHeartReport({ patient, pacs: SEVEN, manualNextDue: '2027-01-28' });
+  match('직접 지정한 재진일만 HTML에 표시', C.heartReportHtml(scheduled), /다음 재진일.*2027\.01\.28/);
+  match('직접 지정한 재진일만 문자에 표시', C.heartReportPlainText(scheduled), /다음 재진일은 2027\.01\.28/);
+  noMatch('재진일 지정 시 기본 B2 멘트에서 기간 생략', JSON.stringify(C.defaultGuide('B2', scheduled).bullets), /개월/);
+  for (const manualNextDue of ['2026-12-12','2026-12-11','2027-02-29','2027-03-32','<b>']) {
+    eq('잘못된 재진일 제외 ' + manualNextDue, C.buildHeartReport({ patient, pacs: SEVEN, manualNextDue }).meta.nextDue, '');
+  }
+  const optional = C.measurementTrend({ key: 'weight', label: '체중', title: '체중 변화', unit: 'kg', digits: 3 }, m.visits);
+  const selectedHtml = C.heartReportHtml(m, { trends: [optional] });
+  match('선택한 체중 그래프 포함', selectedHtml, /data-metric="weight"/);
+  noMatch('선택하지 않은 LA\/Ao 그래프 제외', selectedHtml, /data-metric="laAo"/);
+  noMatch('한 번만 기록된 TRPG는 그래프에서 제외', htmlTr, /data-metric="trpg"/);
+  eq('결측값 앞뒤를 잇지 않음', geo.path.match(/M/g).length, 2);
 
   const empty = C.buildHeartReport({ patient, pacs: [] });
   eq('기록 없음 empty', empty.empty, true);
@@ -367,11 +381,11 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
   eq('B2 측정값이 있는 기준만', mB2.criteria.map(c => c.limit), ['3/6 이상', '1.6 이상', '1.7 이상']);
   match('B2 피모벤단 안내', b2.qa[0].a.join(' '), /피모벤단.*심부전.*늦추/);
   match('B2 Q&A 약 이유', b2.qa[0].q, /왜 약/);
-  match('B2 Q&A 재검 3개월', b2.qa[2].a.join(' '), /3개월 뒤/);
+  noMatch('B2 Q&A 간격 중복 없음', b2.qa[2].a.join(' '), /개월/);
   const b1 = C.defaultGuide('B1', mB2);
   match('B1 예방적 심장약 미투여 안내', b1.qa[0].a.join(' '), /미리 약.*근거가 부족.*정기 검사/);
   match('B1 3~6개월 재검 안내', b1.bullets.join(' '), /3~6개월/);
-  match('B1 Q&A 재검 3~6개월', b1.qa[2].a.join(' '), /3~6개월/);
+  noMatch('B1 Q&A 간격 중복 없음', b1.qa[2].a.join(' '), /개월/);
   const cc = C.defaultGuide('C', mB2);
   match('C 이뇨제 임의 변경 금지', cc.bullets.join(' '), /이뇨제.*임의로 줄이거나 끊지/);
   match('C 초음파와 1~2개월 재진 구분', cc.bullets.join(' '), /초음파 검사와 별도로.*1~2개월마다 진료/);
@@ -531,6 +545,10 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
   eq('날짜 YY.MM.DD', C.parseEchoDate('26.11.8'), '2026-11-08');
   eq('날짜 잘못된 월은 null', C.parseEchoDate('26/13/40'), null);
   eq('날짜 없음', C.parseEchoDate('LA/AO=1.40'), null);
+  eq('윤년 검증', C.parseEchoDate('2026-02-29'), null);
+  eq('환자 생년월일 제외', C.parseEchoDate('DOB: 2018-09-09'), null);
+  eq('검사일 우선', C.parseEchoDate('DOB:2018-09-09\nStudyDate:26/11/08'), '2026-11-08');
+  eq('다른 날짜 혼재 시 적용 보류', C.parseEchoDate('26/11/08\n26/12/03'), null);
   const pDate = C.parseEchoOverlayText('1 AO=11.20 mm\n2 LA=15.68 mm\nLA/AO=1.40\n26/11/08');
   eq('텍스트 속 날짜', pDate.date, '2026-11-08');
 
@@ -634,8 +652,11 @@ const CAT_ROWS = [
   eq('고양이: hasMmvd false', mCat.hasMmvd, false);
   eq('고양이: MINE 없음', mCat.mine, null);
   eq('고양이: 최대 심벽 두께', mCat.latest.wallMax, 8.4);
+  eq('고양이 최대 두께 추이', mCat.trends.find(t => t.key === 'wallMax')?.filled, 2);
+  const gap = C.buildHeartReport({ patient: catPatient(), pacs: catVisits([{...CAT_ROWS[0], wall2: '', wall3: 6.12}]) });
+  eq('고양이 측정 위치 보존', [gap.latest.wall2, gap.latest.wall3], [null,6.12]);
   eq('고양이: 측정 두께 목록', mCat.latest.walls, [7.4, 5.8, 8.4]);
-  eq('고양이: B2 다음 검사 3개월', mCat.meta.nextDue, '2027-02-20');
+  eq('고양이 B2 재진일 기본값 없음', mCat.meta.nextDue, '');
   eq('고양이: 제목', mCat.title, '고양이 환자의 심장 검사 결과 · 비대성 심근증(HCM)');
   match('고양이: 결론에서 B2 위험과 증상 구분', mCat.conclusion.headline, /합병증.*위험.*아직 심부전 증상은 없습니다/);
   const catSummary = mCat.conclusion.paragraphs.join(' ');
@@ -767,15 +788,15 @@ const CAT_ROWS = [
   const mCatA = C.buildHeartReport({ patient: catPatient(), pacs: catVisits([{ date: '2026-11-20', la: 14.4, ao: 12.0, lvidd: 15.0, lvids: 9.0, wall1: 5.1, stage: 'A' }]) }, { today: '2026-12-26' });
   eq('고양이 A 병기', mCatA.stage, 'A');
   match('고양이 A headline', mCatA.conclusion.headline, /심장병의 뚜렷한 징후는 없습니다.*정기적으로 확인/);
-  eq('고양이 A 다음 검사 6개월', mCatA.meta.nextDue, '2027-05-20');
+  eq('고양이 A 재진일 기본값 없음', mCatA.meta.nextDue, '');
   eq('고양이 A 안내 라벨', C.defaultGuide('A', mCatA).label, 'HCM A');
   const mCatC = C.buildHeartReport({ patient: catPatient(), pacs: catVisits([{ date: '2026-11-20', la: 21.0, ao: 12.0, wall1: 7.4, signs: true }]) }, { today: '2026-12-26' });
   eq('고양이 C 병기', mCatC.stage, 'C');
-  eq('고양이 C 다음 검사 2개월', mCatC.meta.nextDue, '2027-01-20');
+  eq('고양이 C 재진일 기본값 없음', mCatC.meta.nextDue, '');
   match('고양이 C headline', mCatC.conclusion.headline, /숨이 차거나.*혈관을 막는.*지금 있거나 전에 있었습니다/);
   const mCatD = C.buildHeartReport({ patient: catPatient(), pacs: catVisits([{ date: '2026-11-20', la: 21.0, ao: 12.0, wall1: 7.4, signs: true, refractory: true }]) }, { today: '2026-12-26' });
   eq('고양이 D 병기', mCatD.stage, 'D');
-  eq('고양이 D 다음 검사 1개월', mCatD.meta.nextDue, '2026-12-20');
+  eq('고양이 D 재진일 기본값 없음', mCatD.meta.nextDue, '');
   // 수동 병기(HCM)는 고양이에서도 예전처럼 HCM 카드 경로를 탄다
   const mCatHcm = C.buildHeartReport({ patient: catPatient(), pacs: catVisits([{ date: '2026-11-20', la: 21.0, ao: 12.0, wall1: 7.4, stage: 'HCM' }]) }, { today: '2026-12-26' });
   eq('고양이 수동 HCM 병기', mCatHcm.stage, 'HCM');
@@ -795,6 +816,9 @@ const CAT_ROWS = [
 // ═══════════════════════════════════════════════════════════════
 {
   const w = C.parseEchoOverlayText('1 D=7.42 mm\n2 D=5.81 mm\n3 D=8.36 mm');
+  const gap = C.parseEchoOverlayText('1 D=7.42 mm\n3 D=8.36 mm');
+  eq('OCR에서 빠진 심벽 위치를 보존', gap.walls, [7.42, null, 8.36]);
+  eq('D3만 확인된 값을 D2에 넣지 않음', C.ocrVisitPatch(gap).patch, { wall1: '7.42', wall3: '8.36' });
   eq('심벽 D1', w.walls[0], 7.42);
   eq('심벽 D2', w.walls[1], 5.81);
   eq('심벽 D3', w.walls[2], 8.36);
