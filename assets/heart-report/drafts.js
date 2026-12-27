@@ -1,4 +1,4 @@
-import { hospitalCloud } from './cloud.js?v=20261226-6';
+import { hospitalCloud } from './cloud.js?v=20261227-device1';
 
 // 임시저장 목록은 현재 편집본의 자동저장과 독립적이다.
 // 목록을 열 때 초음파 사진까지 모두 읽지 않도록 색인과 본문을 같은 트랜잭션에 저장한다.
@@ -321,6 +321,7 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     if (!hasContent(state)) return message('환자 정보나 검사 내용을 먼저 입력해 주세요.');
     const snapshot = structuredClone(state);
     const previous = copy ? null : active;
+    if (!snapshot.sample) await cloud.ready;
     const account = snapshot.sample ? '' : cloud.user();
     const row = { ...summary(snapshot), id: uuid(), revision: uuid(), at: Date.now(),
       sample: !!snapshot.sample, pending: account };
@@ -459,6 +460,9 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
   window.addEventListener('focus', () => {
     if (!busy && (dialog.open || !cloud.user() || Date.now() - lastSync > 60000)) reconnect();
   });
-  reconnect();
+  cloud.ready.then(async () => {
+    await reconnect();
+    if (new URLSearchParams(location.search).get('connect') === '1' && !cloud.user() && !dialog.open) cloud.open();
+  });
   return { reset: () => select(null), archiveExport, suggestHistory };
 }

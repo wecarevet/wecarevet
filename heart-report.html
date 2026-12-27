@@ -11,7 +11,7 @@
 <meta name="theme-color" content="#10335E">
 <meta name="description" content="위케어동물의료센터 원내 전용 심장 보고서 작성기">
 <link rel="stylesheet" href="fonts/checkup/ui.css?v=20261226-3">
-<link rel="stylesheet" href="./assets/heart-report/editor.css?v=20261226-6">
+<link rel="stylesheet" href="./assets/heart-report/editor.css?v=20261227-device1">
 </head>
 <body data-tab="form">
 <svg class="icons" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -122,7 +122,7 @@
         <textarea id="phiText" data-testid="phi-text" rows="5"></textarea></div>
       <p class="hint">직접 수정한 문구는 수치가 바뀌어도 유지됩니다. ‘기본 문구 복원’을 누르면 현재 병기와 검사값을 다시 반영합니다.</p>
     </section>
-    <p class="privacy" data-testid="ocr-privacy"><svg><use href="#lock"/></svg>사진 인식과 작성 중 자동저장은 이 기기 브라우저 안에서만 처리됩니다. 병원 연동 시 임시저장과 재진 기록은 첨부 사진을 포함해 직원 계정 간 공유됩니다. 공용 PC에서는 작업 후 새 환자를 누르고 연동을 꺼 주세요.</p>
+    <p class="privacy" data-testid="ocr-privacy"><svg><use href="#lock"/></svg>사진 인식과 작성 중 자동저장은 이 기기 브라우저 안에서만 처리됩니다. 병원 연동 시 임시저장과 재진 기록은 첨부 사진을 포함해 병원에서 승인한 기기와 직원 계정에 공유됩니다. 공용 PC에서는 작업 후 새 환자를 누르고 연동을 꺼 주세요.</p>
   </section>
   <section class="col-preview" id="panePreview" aria-label="보고서 미리보기">
     <div class="preview-card">
@@ -142,20 +142,34 @@
 </main>
 <dialog id="cloudDialog" aria-labelledby="cloudTitle">
   <div class="draft-head"><h2 id="cloudTitle">병원 연동</h2><button type="button" class="abtn sm" data-close>닫기</button></div>
-  <p role="status"></p>
-  <small>임시저장과 재진 기록은 심초음파 사진까지 병원 직원끼리 공유합니다. 작성 중 자동저장은 이 기기에만 남습니다.</small>
-  <form method="dialog">
-    <label>직원 이메일<input type="email" required autocomplete="username"></label>
-    <label>비밀번호<input type="password" required autocomplete="current-password"></label>
-    <button type="submit" class="abtn primary">로그인하고 연동</button>
-  </form>
+  <p role="status" aria-live="polite"></p>
+  <section class="device-panel" data-device>
+    <b>이 브라우저를 병원 기기로 등록</b>
+    <small>한 번 승인하면 180일간 자동 연결됩니다. 병원에서 관리하는 기기만 등록하세요.</small>
+    <button type="button" class="abtn primary" data-approve disabled>원장 화면에서 승인</button>
+    <div class="device-code">
+      <span>기기 코드</span><button type="button" class="draft-link" data-copy disabled>코드 복사</button>
+      <code data-code></code>
+    </div>
+    <small>직원 PC에서는 코드를 복사한 뒤 원장님 기기의 ‘심장보고서 기기 관리’에서 승인하세요.</small>
+    <button type="button" class="abtn sm" data-check>승인 상태 확인</button>
+  </section>
+  <small>임시저장과 재진 기록은 사진까지 공유됩니다. 작성 중 자동저장은 이 브라우저에만 남습니다.</small>
   <button class="abtn sm" type="button" data-reuse hidden>건강검진 로그인 사용</button>
   <button class="abtn sm" type="button" data-stop hidden>이 기기에서 심장보고서 연동 끄기</button>
+  <details data-staff hidden>
+    <summary>기존 직원 계정으로 직접 연결</summary>
+    <form method="dialog">
+      <label>직원 이메일<input type="email" required autocomplete="username"></label>
+      <label>비밀번호<input type="password" required autocomplete="current-password"></label>
+      <button type="submit" class="abtn primary">로그인하고 연동</button>
+    </form>
+  </details>
 </dialog>
 <dialog id="draftDialog" aria-label="심장 보고서 임시저장 목록"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="jsonInput" accept=".json,application/json" hidden>
-<script type="module" src="./assets/heart-report/app.js?v=20261227-1"></script>
+<script type="module" src="./assets/heart-report/app.js?v=20261227-device1"></script>
 <noscript><p>이 페이지는 JavaScript가 필요합니다.</p></noscript>
 </body>
 </html>
