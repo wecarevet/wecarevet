@@ -8,11 +8,11 @@ import {
   parseEchoOverlayText, parseEchoDate, describeOcrResult, ocrVisitPatch,
   echoAssessment, mineScore2, trpgFromVmax, fmtDate, todayISO, escapeHtml, ageFromBirth,
   ECHO_LIMITS, PH_GRADES, validNextDue,
-} from './core.js?v=20261227-guide1';
-import { renderComparison, reportTrends } from './comparison.js?v=20261227-guide1';
-import { wecareGuide, WECARE_PURPOSE, WECARE_CAT_PURPOSE } from './wecare-guide.js?v=20261227-guide1';
-import { initPatientCapture } from './patient-capture.js?v=20261227-guide1';
-import { initDrafts } from './drafts.js?v=20261227-guide1';
+} from './core.js?v=20261227-2';
+import { renderComparison, reportTrends } from './comparison.js?v=20261227-2';
+import { wecareGuide, WECARE_PURPOSE, WECARE_CAT_PURPOSE } from './wecare-guide.js?v=20261227-2';
+import { initPatientCapture } from './patient-capture.js?v=20261227-2';
+import { initDrafts } from './drafts.js?v=20261227-2';
 
 const STORAGE_KEY = 'wc_heart_report_v1';
 const MAX_IMAGES = 2;
@@ -1429,11 +1429,35 @@ function onStageSelect(e) {
   saveState();
 }
 function onTab(tab) {
+  const changed = document.body.dataset.tab !== tab;
   document.body.dataset.tab = tab;
   const tf = $('#tabForm'), tp = $('#tabPreview');
   if (tf) tf.setAttribute('aria-selected', String(tab === 'form'));
   if (tp) tp.setAttribute('aria-selected', String(tab === 'preview'));
   if (tab === 'preview') renderNow();
+  // 작성 ↔ 미리보기 전환 때는 이전 화면의 스크롤 위치를 이어받지 않고 맨 위에서 시작한다.
+  if (changed) {
+    window.scrollTo(0, 0);
+    if (tab === 'preview') {
+      const resetFrame = () => {
+        const frame = $('#preview');
+        try { frame && frame.contentWindow && frame.contentWindow.scrollTo(0, 0); } catch { /* 미리보기 문서는 이어서 다시 그려진다 */ }
+      };
+      /* 막 보이기 시작한 iframe 은 아직 display:none 레이아웃일 수 있어, 화면에 붙은 다음 프레임에 다시 올린다 */
+      resetFrame();
+      if (window.requestAnimationFrame) requestAnimationFrame(resetFrame);
+      setTimeout(resetFrame, 60);
+    }
+  }
+}
+
+// 터치 기기·휴대폰에서는 키보드(Ctrl+V) 대신 터치에 맞는 안내를 보여 준다.
+// (포인터가 마우스로 보고되는 겸용 기기까지 잡도록 maxTouchPoints 도 본다)
+function markTouchUI() {
+  const root = document.documentElement;
+  const hoverNone = window.matchMedia && window.matchMedia('(hover: none), (pointer: coarse)').matches;
+  const narrowTouch = (navigator.maxTouchPoints || 0) > 0 && window.matchMedia && window.matchMedia('(max-width: 1100px)').matches;
+  root.classList.toggle('touch-ui', !!(hoverNone || narrowTouch));
 }
 
 // ── JSON 저장 · 불러오기 ───────────────────────────────────
@@ -1463,6 +1487,11 @@ async function jsonLoad(file) {
 }
 
 function bind() {
+  markTouchUI();
+  if (window.matchMedia) {
+    const mq = window.matchMedia('(hover: none), (pointer: coarse)');
+    if (mq.addEventListener) mq.addEventListener('change', markTouchUI);
+  }
   drafts = initDrafts({
     getState: () => state,
     onFollowUp: startFollowUp,

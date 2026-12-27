@@ -70,6 +70,21 @@ const metaF2 = M.cloudParseMeta({ id: M.cloudDraftIdSync(F2), row_name: '건강�
 check('metaOnly 표시', [metaF1.metaOnly, metaF1.payload, metaF1.name, metaF1.dateKey, metaF1.chartNo, metaF1.photosSkipped],
   [true, null, '보리', '2026-12-14', '000731842', false]);
 check('metaOnly — 사진 생략 표시', metaF2.photosSkipped, true);
+check('metaOnly — photo_count 가 없으면 null (옛 서버 응답)', metaF1.photoCount, null);
+// --- photo_count — RPC 가 내려주는 경량 사진 장수(사진 배열 길이) ---
+const metaP3 = M.cloudParseMeta({ id: 'ckdraft_20261214_' + 'f'.repeat(32), draft_name: '보리', age: '2살',
+  date_key: '2026-12-14', chart_no: '000731842', at_ms: 1000, photos_skipped: false,
+  photo_count: 3, updated_at: '2026-12-27T01:00:00Z', taken_at: null });
+check('meta photo_count 3', metaP3.photoCount, 3);
+const metaP0 = M.cloudParseMeta({ id: 'ckdraft_20261214_' + '1'.repeat(32), draft_name: '보리',
+  photo_count: 0, updated_at: '2026-12-27T01:00:00Z' });
+check('meta photo_count 0', metaP0.photoCount, 0);
+const metaPnull = M.cloudParseMeta({ id: 'ckdraft_20261214_' + '2'.repeat(32), draft_name: '보리',
+  photo_count: null, updated_at: '2026-12-27T01:00:00Z' });
+check('meta photo_count null → null', metaPnull.photoCount, null);
+const metaPbad = M.cloudParseMeta({ id: 'ckdraft_20261214_' + '3'.repeat(32), draft_name: '보리',
+  photo_count: 'x', updated_at: '2026-12-27T01:00:00Z' });
+check('meta photo_count 이상값 → 0', metaPbad.photoCount, 0);
 check('metaOnly — 차트번호 표시(ckNumber)', M.ckNumber(metaF1), '000731842');
 check('metaOnly — 번호 없음', M.ckNumber(metaF3), '');
 check('identity meta(F1) == identity full(F1)', M.identityOf(metaF1), M.identityOf(F1));

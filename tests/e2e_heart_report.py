@@ -387,6 +387,75 @@ def check_clipboard(browser, synth, synth_wall):
     page.close()
 
 
+def check_ui_polish(browser):
+    print('14) 미리보기 ↔ 작성 전환 스크롤 맨 위 · 터치·모바일 사진 안내')
+    # ── 작성 ↔ 미리보기 전환 시 스크롤 맨 위 ──
+    mctx = browser.new_context(viewport={'width': 673, 'height': 700})
+    mp = mctx.new_page()
+    mw = Watch(mp)
+    mp.goto(BASE + '/heart-report.html', wait_until='networkidle')
+    mp.click('#openExample')
+    wait_settle(mp, 450)
+    mp.locator('#guidePanel').scroll_into_view_if_needed()
+    wait_settle(mp, 250)
+    y_form = mp.evaluate('window.scrollY')
+    check('작성 탭 — 아래로 스크롤해 둠', y_form > 100, y_form)
+    mp.click('#tabPreview')
+    wait_settle(mp, 450)
+    check('작성 → 미리보기 전환 시 스크롤 맨 위', mp.evaluate('window.scrollY') == 0, mp.evaluate('window.scrollY'))
+    fr = frame_of(mp)
+    fr.locator('html').evaluate('() => window.scrollTo(0, 300)')
+    inner = fr.locator('html').evaluate('() => window.scrollY')
+    check('미리보기 보고서 — 안쪽 스크롤 내림', inner > 0, inner)
+    mp.click('#tabForm')
+    wait_settle(mp, 350)
+    check('미리보기 → 작성 전환 시 스크롤 맨 위', mp.evaluate('window.scrollY') == 0, mp.evaluate('window.scrollY'))
+    mp.locator('#guidePanel').scroll_into_view_if_needed()
+    wait_settle(mp, 250)
+    check('작성 탭 — 다시 아래로 스크롤함', mp.evaluate('window.scrollY') > 100, mp.evaluate('window.scrollY'))
+    mp.click('#tabPreview')
+    wait_settle(mp, 450)
+    check('다시 미리보기 — 창 스크롤 맨 위', mp.evaluate('window.scrollY') == 0, mp.evaluate('window.scrollY'))
+    check('다시 미리보기 — 보고서 안쪽 스크롤도 맨 위',
+          fr.locator('html').evaluate('() => window.scrollY') == 0, fr.locator('html').evaluate('() => window.scrollY'))
+    # ── 좁은 화면(673) — PC용 Ctrl+V 안내 대신 터치 안내 ──
+    mp.click('#tabForm')
+    wait_settle(mp, 300)
+    check('673px — PC용 Ctrl+V 안내 숨김',
+          (not mp.locator('#echoPaste .desk-hint').is_visible()) and 'Ctrl+V' not in mp.inner_text('#echoPaste'))
+    check('673px — 터치용 사진 안내 보임',
+          mp.locator('#echoPaste .touch-hint').is_visible() and '사진 선택' in mp.inner_text('#echoPaste'))
+    check('673px — 플러스벳 캡처도 터치 안내',
+          mp.locator('.capture-desc .touch-hint').is_visible() and not mp.locator('.capture-desc .desk-hint').is_visible())
+    mw.clean('전환·터치 안내 673')
+    mp.close()
+    mctx.close()
+    # ── 터치 기기 360 — html.touch-ui · 터치 안내 ──
+    tctx = browser.new_context(viewport={'width': 360, 'height': 760}, has_touch=True, is_mobile=True)
+    tp = tctx.new_page()
+    tp.goto(BASE + '/heart-report.html', wait_until='networkidle')
+    wait_settle(tp, 350)
+    check('터치 기기 360 — html.touch-ui', tp.evaluate("document.documentElement.classList.contains('touch-ui')"))
+    check('터치 기기 360 — PC용 Ctrl+V 안내 숨김',
+          tp.locator('#echoPaste .desk-hint').is_hidden() and tp.locator('.capture-desc .desk-hint').is_hidden()
+          and 'Ctrl+V' not in tp.locator('#echoPaste').inner_text())
+    check('터치 기기 360 — 터치 안내 보임',
+          tp.locator('#echoPaste .touch-hint').is_visible() and tp.locator('.capture-desc .touch-hint').is_visible())
+    check('터치 기기 360 — 사진 선택 버튼 보임', tp.locator('#imgInput').locator('xpath=..').is_visible())
+    tp.close()
+    tctx.close()
+    # ── 데스크톱(1440) — Ctrl+V 안내 유지 ──
+    dctx = browser.new_context(viewport={'width': 1440, 'height': 900})
+    dp = dctx.new_page()
+    dp.goto(BASE + '/heart-report.html', wait_until='networkidle')
+    wait_settle(dp, 250)
+    check('데스크톱 1440 — Ctrl+V 안내 보임 · 터치 안내 숨김',
+          dp.locator('#echoPaste .desk-hint').is_visible() and dp.locator('#echoPaste .touch-hint').is_hidden()
+          and not dp.evaluate("document.documentElement.classList.contains('touch-ui')"))
+    dp.close()
+    dctx.close()
+
+
 def run():
     SHOT_DIR.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix='wc-heart-report-'))
@@ -1123,6 +1192,7 @@ def run():
         check_followup(browser)
         check_visit_weight(browser)
         check_clipboard(browser, synth, synth_wall)
+        check_ui_polish(browser)
         browser.close()
     srv.shutdown()
 

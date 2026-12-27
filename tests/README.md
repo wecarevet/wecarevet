@@ -14,6 +14,7 @@
     python3 tests/e2e_checkup_lab_notes.py   # 🩸 전체 혈액검사 47종·보호자 설명·이상 안내문·ChatGPT 복사·다음 검진일·RETIC(%) (51항목)
     python3 tests/e2e_checkup_legacy_cp.py    # 🧹 05 옛 자동 5줄 자동 정리 · 플러스벳 검사지 날짜 반영 (33항목)
     python3 tests/e2e_checkup_toolbar.py      # 상단 툴바 한 줄·▾ 도구 메뉴·☁️ 배지회 (1440/1280/673/360px · 43항목)
+    python3 tests/e2e_checkup_docfit.py       # 📱 모바일·폴드 A4 결과서 화면 폭 맞춤(zoom)·100% 원본 토글·인쇄 100%·#tmpPanel/#arcPanel 글자 잘림 (69항목)
     python3 tests/e2e_checkup_appendix.py     # 📎 보호자 안내서 부록(강아지 5장·고양이 4장) 자동 감지·견종 강조·BCS 선택/소견 파싱/카드·체크표·체중관리 강조·인쇄 PDF·내용/오타·저장 (110항목)
     node tests/checkup_logic_test.mjs        # 체중 파서 · 소견 자동작성 회귀
     node tests/checkup_lab_test.mjs          # 혈액검사 사전(설명·높음/낮음)·망상적혈구/감별 % 읽기·안내문·프롬프트·다음 검진일 규칙 (60항목)
@@ -33,6 +34,26 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 4. `downloads/위케어_건강검진결과서_편집기.html` 사본도 같이 복사한다.
 
 버전을 올리지 않으면 브라우저·CDN 캐시(최대 10분)에 남은 옛 화면을 원장님이 계속 보게 된다.
+
+## 📱 A4 결과서 화면 폭 맞춤 · 경량 목록 photo_count · 패널 글자 잘림 (2026-12-27 · v20261227-4)
+
+- **화면 폭 맞춤**: 900px 미만 화면(360/390/673 등)에서는 `body.doc-fit` + `#doc{zoom:var(--doc-zoom)}` 로
+  210mm(≈794px) A4 시트를 좌우 여백 8/14px 을 남기고 화면 폭에 맞춰 축소한다(1440 등 넓은 화면은 늘 100%).
+  - 오른쪽 아래 떠 있는 **`#docFitBtn`** — 좁은 화면일 때만 보이고, `100% 원본 보기` ↔ `화면에 맞추기` 를 오간다.
+    100% 원본이면 `#doc` 이 `overflow-x:auto` 로 가로 스크롤된다(예전 모바일 덮어쓰기는 `body:not(.doc-fit)` 일 때만 적용).
+  - **인쇄/PDF(@media print)** 는 언제나 실제 A4 100% — `zoom:1!important`, `width:210mm!important`, 버튼 숨김.
+    (`emulate_media(print)` 를 좁은 뷰포트에서 켠 채 `page.pdf()` 를 부르면 Playwright 레이아웃이 꼬이므로,
+     PDF 검사는 화면 상태에서 `page.pdf()` 를 바로 부른다 — `e2e_checkup_docfit.py`)
+  - `zoom` 은 `getBoundingClientRect` 에만 영향을 준다(clientHeight/scrollHeight·offsetWidth 는 원래 px).
+    화면에서 잰 좌표를 A4 원래 px 로 되돌릴 때만 `docFitScaleNow` 로 나눈다 — `labPageGeom` 의 `firstPx`.
+    `layoutAll()` 이 `docFitApply()` 를 먼저 불러 resize 뒤에도 맞춤 배율이 최신이다.
+- **경량 목록 사진 장수**: RPC `checkup_draft_list` 에 `photo_count`(memo→payload→photos 배열 길이, 배열이 아니면 0) 추가.
+  `cloudParseMeta()` 가 `photoCount` 로 담고 `tempRowNode()` 가 경량 클라우드 줄에도 `사진 N장` 을 보여 준다
+  (`photos_skipped` 면 `사진 미포함`, `photo_count` 없는 옛 서버 응답은 `사진은 불러오면 표시` 폴백).
+  SQL: `migrations/checkup_draft_list_photo_count_20261227.sql`(DROP/CREATE — SECURITY INVOKER · PUBLIC/anon revoke · authenticated grant).
+- **#tmpPanel · #arcPanel 글자 잘림**: `.toolbar{white-space:nowrap}` 상속으로 `#arcPanel` 의 `.arc-empty`·`.arc-cur .n`·`.arc-row .n/.s` 가
+  한 줄로 넘쳐 잘리던 문제를 `white-space:normal; overflow-wrap:anywhere` 로 고치고, 모바일에서 행 버튼을 줄바꿈한다
+  (360/390/673/1440px 글자 잘림 0건 — `e2e_checkup_docfit.py` 6번 절).
 
 ## ☁️ 검진·심장 보고서 로그인 공유와 자동 동기화 (2026-12-27 · v20261227-1)
 

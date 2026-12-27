@@ -339,11 +339,16 @@ dialog::backdrop{background:#09244170;backdrop-filter:blur(3px)}
 .guide-stage-info b{color:var(--navy);font-weight:800}
 .hint{line-height:1.6}
 .touch-hint{display:none}
-@media (hover:none) and (pointer:coarse){
+/* 터치 기기·좁은 화면에서는 PC용 Ctrl+V 안내 대신 터치에 맞는 안내를 보여 준다 */
+@media (hover:none), (pointer:coarse), (max-width:760px){
   .desk-hint{display:none}
   .touch-hint{display:inline}
   #echoPaste kbd{display:none}
 }
+/* 기본 포인터가 마우스로 보고되는 겸용·폴드 기기도 JS(app.js)가 html.touch-ui 로 표시한다 */
+html.touch-ui .desk-hint{display:none}
+html.touch-ui .touch-hint{display:inline}
+html.touch-ui #echoPaste kbd{display:none}
 #echoPaste p{line-height:1.6}
 #guideEditor .field{margin-bottom:14px}
 #guideEditor .subhead{margin-top:16px}

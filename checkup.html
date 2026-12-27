@@ -16,7 +16,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261227-3';
+window.CHECKUP_BUILD_VERSION = '20261227-4';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -193,39 +193,40 @@ html,body{margin:0;padding:0;background:#e9edf3;color:var(--ink);
   .pcard input{scroll-margin-top:100px}
 }
 @media print{.page1>.pcard{box-shadow:none}.pcard input{border-color:transparent}}
+/* 좁은 화면에서 A4(210mm)를 화면 폭에 맞춰 축소(body.doc-fit)하지 않고 100% 원본으로 볼 때만 아래 모바일 덮어쓰기가 동작한다 */
 @media screen and (max-width:793px){
-  .page1{overflow:clip;border-radius:0}
-  .page1>.band{position:sticky;left:0;width:100vw;padding-inline:4vw}
-  .page1>.pcard{position:sticky;left:3vw;width:94vw;margin-inline:3vw;padding-inline:2.4vw}
-  .page1 .pf{padding-inline:1.65vw}
-  .page1 .pf:first-child{padding-left:0}
-  .page1 .pf:last-child{padding-right:0}
-  .cover-pulse{display:none}
-  .page1 .brand{gap:9px}
-  .page1 .brand .logo{height:38px;width:38px}
-  .page1 .band-kr{font-size:20px}
-  .page1 .brand-kr{font-size:16px}
-  .page1 .brand-en{letter-spacing:.14em}
-  .page1 .pcard input::placeholder{font-size:12px}
+  body:not(.doc-fit) .page1{overflow:clip;border-radius:0}
+  body:not(.doc-fit) .page1>.band{position:sticky;left:0;width:100vw;padding-inline:4vw}
+  body:not(.doc-fit) .page1>.pcard{position:sticky;left:3vw;width:94vw;margin-inline:3vw;padding-inline:2.4vw}
+  body:not(.doc-fit) .page1 .pf{padding-inline:1.65vw}
+  body:not(.doc-fit) .page1 .pf:first-child{padding-left:0}
+  body:not(.doc-fit) .page1 .pf:last-child{padding-right:0}
+  body:not(.doc-fit) .cover-pulse{display:none}
+  body:not(.doc-fit) .page1 .brand{gap:9px}
+  body:not(.doc-fit) .page1 .brand .logo{height:38px;width:38px}
+  body:not(.doc-fit) .page1 .band-kr{font-size:20px}
+  body:not(.doc-fit) .page1 .brand-kr{font-size:16px}
+  body:not(.doc-fit) .page1 .brand-en{letter-spacing:.14em}
+  body:not(.doc-fit) .page1 .pcard input::placeholder{font-size:12px}
 }
 @media screen and (max-width:594px){
-  .page1{height:calc(297mm + 60px)}
-  .page1>.pcard{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 0;padding:14px 4px}
-  .page1>.pcard .pf{grid-column:span 2;padding:0 9px}
-  .page1>.pcard .pf:nth-child(-n+2){grid-column:span 3}
-  .page1>.pcard .pf:nth-child(3){border:0}
-  .page1 .brand-kr{font-size:14px}
-  .page1 .brand-en{font-size:6px;letter-spacing:.08em}
-  .page1 .band-kr{font-size:16px}
-  .page1 .band-en{font-size:7px;letter-spacing:.17em}
-  .page1 .brand .logo{height:29px;width:29px}
-  .page1 .brand{gap:6px}
-  .page1 .pcard input::placeholder{font-size:11.5px}
-  .page1 .pf-l{margin-bottom:4px}
+  body:not(.doc-fit) .page1{height:calc(297mm + 60px)}
+  body:not(.doc-fit) .page1>.pcard{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px 0;padding:14px 4px}
+  body:not(.doc-fit) .page1>.pcard .pf{grid-column:span 2;padding:0 9px}
+  body:not(.doc-fit) .page1>.pcard .pf:nth-child(-n+2){grid-column:span 3}
+  body:not(.doc-fit) .page1>.pcard .pf:nth-child(3){border:0}
+  body:not(.doc-fit) .page1 .brand-kr{font-size:14px}
+  body:not(.doc-fit) .page1 .brand-en{font-size:6px;letter-spacing:.08em}
+  body:not(.doc-fit) .page1 .band-kr{font-size:16px}
+  body:not(.doc-fit) .page1 .band-en{font-size:7px;letter-spacing:.17em}
+  body:not(.doc-fit) .page1 .brand .logo{height:29px;width:29px}
+  body:not(.doc-fit) .page1 .brand{gap:6px}
+  body:not(.doc-fit) .page1 .pcard input::placeholder{font-size:11.5px}
+  body:not(.doc-fit) .page1 .pf-l{margin-bottom:4px}
 }
 @media screen and (max-width:368px){
-  .page1 .brand .logo{display:none}
-  .page1 .pcard input::placeholder{font-size:10.5px}
+  body:not(.doc-fit) .page1 .brand .logo{display:none}
+  body:not(.doc-fit) .page1 .pcard input::placeholder{font-size:10.5px}
 }
 
 /* ---------- section header ---------- */
@@ -949,9 +950,29 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 </style>
 <style>
 @media screen and (max-width:830px) {
- #doc{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
- #doc .page{margin-left:0}
+ body:not(.doc-fit) #doc{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+ body:not(.doc-fit) #doc .page{margin-left:0}
  #doc input{scroll-margin-inline:20px}
+}
+/* ── A4 결과서 화면 폭 맞춤 (2026-12-27) — 좁은 화면(휴대폰·폴드)에서 210mm 시트를
+      화면 폭에 맞춰 축소한다. body.doc-fit 이면 #doc 에 zoom 을 건다.
+      인쇄/PDF(@media print)에서는 언제나 실제 A4 100% 크기(zoom 1)로 돌아간다. ── */
+#docFitBtn{position:fixed;right:10px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:70;
+  display:none;align-items:center;gap:6px;height:38px;padding:0 13px;border-radius:999px;
+  border:1px solid #b9d1e8;background:#fffffff2;color:#123a60;font:inherit;font-size:12.5px;font-weight:700;
+  letter-spacing:-.02em;box-shadow:0 6px 18px rgba(11,41,76,.26);cursor:pointer;white-space:nowrap}
+#docFitBtn:hover{background:#f2f8ff}
+#docFitBtn:focus-visible{outline:3px solid #70bcff;outline-offset:2px}
+#docFitBtn .df-ico{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+body.doc-fit-avail #docFitBtn{display:inline-flex}
+@media screen{
+  body.doc-fit #doc{width:210mm;max-width:none;overflow:visible;zoom:var(--doc-zoom,1);
+    margin-left:auto;margin-right:auto}
+  body.doc-fit #doc .page{margin-left:0;margin-right:0}
+}
+@media print{
+  #docFitBtn{display:none!important}
+  body.doc-fit #doc{zoom:1!important;width:210mm!important;max-width:none!important;overflow:visible!important}
 }
 @media print{#confirmVitals{display:none!important}}
 </style>
@@ -1623,7 +1644,21 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 @media screen and (max-width:520px){#tmpPanel .arc-row .m{min-width:100%}#tmpPanel .arc-row button{flex:auto;min-height:31px}}
 @media screen and (max-width:366px){#ckCaptureBtn kbd{display:none}}
 #tmpPanel .tmp-note,#tmpPanel .arc-cur .n{min-width:0;white-space:normal;overflow-wrap:anywhere}
-#tmpPanel .tmp-io button{min-height:28px}
+#tmpPanel .tmp-io button{min-height:28px;white-space:normal;text-align:center;line-height:1.3}
+/* 툴바의 white-space:nowrap 이 패널로 상속돼 오른쪽 글자가 잘리던 문제 — 두 패널 모두 글자를 줄바꿈한다 */
+#arcPanel{width:min(540px,calc(100vw - 18px));max-height:min(590px,calc(100dvh - 142px))}
+#arcPanel .arc-head b,#tmpPanel .arc-head b{white-space:normal;overflow-wrap:anywhere;line-height:1.35}
+#arcPanel .arc-cur .l,#arcPanel .arc-cur .n{white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+#arcPanel .arc-cur button{white-space:normal;line-height:1.35}
+#arcPanel .arc-empty{white-space:normal;overflow-wrap:anywhere;line-height:1.55;font-size:11.5px}
+#arcPanel .arc-row{gap:5px;flex-wrap:wrap}
+#arcPanel .arc-row .m{min-width:190px}
+#arcPanel .arc-row .s,#arcPanel .arc-row .n{white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+#arcPanel .arc-row .s{font-size:11px}
+@media screen and (max-width:520px){
+  #arcPanel .arc-row .m{min-width:100%}
+  #arcPanel .arc-row button{flex:auto;min-height:31px}
+}
 /* 플러스벳 환자 정보 확인창 */
 #ckCapture{--ck-edge:#d3dfed;--ck-deep:#113763;--ck-soft:#557087;box-sizing:border-box;position:fixed;inset:0;padding:0;margin:auto;width:min(742px,95vw);max-width:none;max-height:92vh;max-height:92dvh;overflow:auto;overscroll-behavior:contain;border:0;border-radius:19px;background:white;color:#183655;font-family:inherit;font-size:14px;text-align:left;line-height:1.5;letter-spacing:-.02em;box-shadow:0 24px 100px #061e4166}
 #ckCapture::backdrop{background:#071d39a3;backdrop-filter:blur(3px)}
@@ -1804,7 +1839,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   <span class="appx-how" id="appendixHow">자동 · 품종·검사지 연동</span>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText" role="status">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19a5 5 0 0 1-1-9.9A7 7 0 0 1 19.5 11a4 4 0 0 1-1 8H7Z"/><path class="cloud-check" d="m9.5 13 2 2 4-4"/></svg><span id="cloudBarText">클라우드 미연결</span></button>
-    <button type="button" class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261227-3</button></div>
+    <button type="button" class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261227-4</button></div>
   <details class="tb-help" id="checkupHelp">
     <summary title="작성 방법"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 1 1 4.2 2.6c-1.2.7-1.5 1.2-1.5 2M12 17h.01"/></svg><span>사용법</span></summary>
     <div class="tb-tips">
@@ -2478,6 +2513,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 <input type="file" id="fileInput2" accept="image/*,.pdf,application/pdf" multiple hidden>
 <input type="file" id="jsonInput" accept=".json,application/json" hidden>
 <div id="toast"></div>
+<button type="button" id="docFitBtn" class="no-print" hidden title="A4 원본 크기(100%)로 보고 좌우로 넘겨 봅니다"><svg class="df-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><path d="M9 12h6M12 9v6"/></svg><span class="df-lbl">100% 원본 보기</span></button>
 
 <!-- ================= 보호자 안내서 부록 templates ================= -->
 <template id="tplAppendixDog">
@@ -4065,7 +4101,57 @@ function layoutPhotos(){
   syncPid(); numberPages(); restoreFocus(f);
 }
 
-function layoutAll(){ renderLabDoc(); layoutFlow(); layoutPhotos(); renderAppendix(); ckRefresh(); }
+function layoutAll(){ docFitApply(); renderLabDoc(); layoutFlow(); layoutPhotos(); renderAppendix(); ckRefresh(); }
+
+/* ---------------- A4 결과서 화면 폭 맞춤 (2026-12-27) ----------------
+   좁은 화면(휴대폰·폴드)에서는 210mm(≈794px) 시트가 화면보다 넓어 좌우로 잘리거나 가로로 넘겨야 했다.
+   body.doc-fit 이면 #doc 에 zoom 을 걸어 화면 폭에 맞춰 축소하고, 버튼으로 100% 원본↔화면 맞춤을 바꾼다.
+   zoom 은 getBoundingClientRect 에만 영향을 준다(clientHeight/scrollHeight·offsetWidth 는 원래 px) —
+   화면에서 잰 좌표를 원래 px 로 되돌릴 때는 docFitScaleNow 로 나눈다(labPageGeom).
+   인쇄/PDF(@media print)에서는 zoom 1 로 항상 실제 A4 100% 크기다. */
+var docFitUser = null;      /* null = 좁은 화면이면 자동 맞춤, true = 화면 맞춤, false = 100% 원본 */
+var docFitScaleNow = 1;     /* 지금 걸린 zoom 값 */
+function docFitAvail(){
+  var vw = doc.documentElement.clientWidth || window.innerWidth || 0;
+  return vw > 0 && vw < 900;           /* A4(210mm≈794px)가 여유 있게 들어가지 않는 화면 */
+}
+function docFitScale(){
+  var pg = $('#doc .page');
+  var pw = (pg && pg.offsetWidth) || 794;
+  var vw = doc.documentElement.clientWidth || window.innerWidth || pw;
+  var pad = vw <= 420 ? 8 : 14;
+  return Math.max(0.25, Math.min(1, (vw - pad * 2) / pw));
+}
+function docFitOn(){ return docFitAvail() && docFitUser !== false; }
+function docFitApply(){
+  var body = doc.body, host = $('#doc'), btn = $('#docFitBtn');
+  if(!host) return;
+  var avail = docFitAvail(), on = docFitOn();
+  var s = on ? docFitScale() : 1;
+  body.classList.toggle('doc-fit-avail', avail);
+  body.classList.toggle('doc-fit', on);
+  if(on) host.style.setProperty('--doc-zoom', String(Math.round(s * 10000) / 10000));
+  else host.style.removeProperty('--doc-zoom');
+  docFitScaleNow = s;
+  if(btn){
+    btn.hidden = !avail;
+    var lbl = btn.querySelector('.df-lbl');
+    if(lbl) lbl.textContent = on ? '100% 원본 보기' : '화면에 맞추기';
+    btn.title = on ? 'A4 원본 크기(100%)로 보고 좌우로 넘겨 봅니다' : 'A4 결과서를 화면 폭에 맞춰 한눈에 봅니다';
+  }
+}
+function docFitToggle(){
+  if(!docFitAvail()) return;
+  docFitUser = docFitOn() ? false : true;
+  docFitApply();
+  layoutAll();
+  try{ window.scrollTo(0, 0); }catch(e){}
+  toast(docFitOn() ? 'A4 결과서를 화면 폭에 맞췄습니다' : 'A4 원본 크기(100%)로 봅니다 — 좌우로 넘겨 보세요');
+}
+(function(){
+  var b = $('#docFitBtn');
+  if(b) b.addEventListener('click', docFitToggle);
+})();
 
 /* 사진 칸 높이만 바뀌었을 때: 카드를 다시 만들지 않고 줄만 다시 나눈다(입력 포커스 유지) */
 function reflowPhotos(){
@@ -6900,7 +6986,7 @@ function labPageGeom(){
       var pr = prev ? prev.getBoundingClientRect() : null;
       /* 종합 소견 칸이 비어 @media print 에서 숨겨질 때는 .ruled 의 rect 가 0 — 그때는 표 상자 위에서부터 잰다 */
       var contentBottom = (pr && (pr.bottom || pr.height)) ? pr.bottom : box.getBoundingClientRect().top;
-      firstPx = Math.max(0, bb.bottom - contentBottom);
+      firstPx = Math.max(0, (bb.bottom - contentBottom) / (docFitScaleNow || 1));
     }
   }
   return { bodyPx:bodyPx, firstPx:firstPx };
@@ -7771,7 +7857,9 @@ function tempRowNode(it){
   var dayTxt = metaOnly ? (ckCompareDate(rec.dateKey) || rec.dateKey || '미입력')
                         : (ckCompareDate(((rec.payload || {}).fields || {}).pt_date) || '미입력');
   var skip = metaOnly ? !!rec.photosSkipped : !!(rec.payload && rec.payload.photosSkipped);
-  var photoTxt = metaOnly ? (skip ? '사진 미포함' : '사진은 불러오면 표시')
+  /* 서버 photo_count(경량 클라우드 행)가 있으면 바로 '사진 N장' — 없을 때만 불러오면 표시 폴백 */
+  var pc = (metaOnly && rec.photoCount != null) ? rec.photoCount : null;
+  var photoTxt = metaOnly ? (skip ? '사진 미포함' : (pc != null ? '사진 ' + pc + '장' : '사진은 불러오면 표시'))
                           : ('사진 ' + ph + '장' + (skip ? ' (사진 미포함)' : ''));
   ss.textContent = '검진일 ' + dayTxt + ' · ' + photoTxt +
     (it.cloud ? (it.newer ? ' · ☁️ 다른 기기에서 최근 저장' : ' · ☁️ 클라우드') : '');
@@ -8164,7 +8252,7 @@ function cloudParseRow(row){
            dateKey:String(d.dateKey || p.dateKey || ''), at:at, payload:p,
            photosSkipped: !!(d.photosSkipped || p.photosSkipped), updatedAt:String(row.updated_at || '') };
 }
-/* 경량 목록(checkup_draft_list RPC) 한 줄 → 목록 레코드. memo 본문·사진은 없고 이름·나이·검진일·차트번호만 담는다.
+/* 경량 목록(checkup_draft_list RPC) 한 줄 → 목록 레코드. memo 본문·사진은 없고 이름·나이·검진일·차트번호·사진 장수만 담는다.
    차트번호·이름·검진일을 fields 에 그대로 넣어, identityOf() 가 전체 payload 행과 같은 값을 내게 한다. */
 function cloudParseMeta(row){
   if(!row || !row.id) return null;
@@ -8173,8 +8261,12 @@ function cloudParseMeta(row){
   var chart = String(row.chart_no != null ? row.chart_no : (row.chartNo || '')).trim();
   var at = Number(row.at_ms || 0);
   if(!at && row.updated_at) at = Date.parse(row.updated_at) || 0;
+  /* 서버가 사진 장수(photo_count)를 내려주면 그대로 쓴다 — 없는 옛 서버 응답이면 null 로 둔다 */
+  var pcRaw = row.photo_count;
+  var photoCount = (pcRaw === null || pcRaw === undefined || pcRaw === '') ? null : Math.max(0, Math.floor(Number(pcRaw)) || 0);
   return { id:String(row.id), name:name, age:String(row.age || ''), dateKey:day, chartNo:chart, at:at,
-           photosSkipped:!!row.photos_skipped, updatedAt:String(row.updated_at || ''), takenAt:String(row.taken_at || ''),
+           photosSkipped:!!row.photos_skipped, photoCount:photoCount,
+           updatedAt:String(row.updated_at || ''), takenAt:String(row.taken_at || ''),
            payload:null, metaOnly:true,
            fields:{ pt_name:name, pt_chart:chart, pt_date:ckCompareDate(day) || '' } };
 }
@@ -8608,7 +8700,7 @@ function cloudRemoveRow(rec){
 function cloudRowRec(cr, id){
   return { id:id || ('c:' + cr.id), name:cr.name, age:cr.age, dateKey:cr.dateKey, at:cr.at,
            payload:cr.payload || null, cloudId:cr.id, photosSkipped:cr.photosSkipped,
-           metaOnly:!cr.payload, chartNo:cr.chartNo || '', fields:cr.fields || null };
+           metaOnly:!cr.payload, chartNo:cr.chartNo || '', photoCount:cr.photoCount, fields:cr.fields || null };
 }
 /* 임시저장 목록 — 로컬(IndexedDB) + 클라우드 병합(같은 환자면 최신 쪽 내용) */
 function tempMerged(list){

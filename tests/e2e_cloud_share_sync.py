@@ -207,11 +207,13 @@ def checkup_draft_meta(store, body_txt):
         skip = d.get("photosSkipped")
         if skip is None:
             skip = p.get("photosSkipped")
+        photos = p.get("photos")
         out.append({
             "id": r.get("id"), "row_name": r.get("name"),
             "draft_name": d.get("name") or "", "age": d.get("age") or "",
             "date_key": d.get("dateKey") or "", "chart_no": str(chart or ""),
             "at_ms": at_ms, "photos_skipped": bool(skip) if skip is not None else False,
+            "photo_count": len(photos) if isinstance(photos, list) else 0,
             "updated_at": r.get("updated_at"), "taken_at": r.get("taken_at"),
         })
     out.sort(key=lambda x: x.get("updated_at") or "", reverse=True)

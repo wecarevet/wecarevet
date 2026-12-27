@@ -196,9 +196,9 @@ def main():
             ctx.close()
 
             # ---------- 모바일 360 (좁은 폰) ----------
-            # 이 작성기는 A4 210mm 고정 폭이라 360px 화면에서는 문서가 화면보다 넓다(원래부터 그렇다).
-            #  좌표 탭은 Chromium 모바일 에뮬레이션에서 문서 폭 기준으로 팬(pan)되므로, 여기서는
-            #  버튼이 실제로 그려지는지 + 클릭 핸들러가 도는지를 본다. 실제 손가락 탭은 아래 폴드 폭에서 본다.
+            # 20261227-4 부터 360px 에서는 A4(210mm) 결과서가 화면 폭에 맞춰 축소(body.doc-fit)된다.
+            #  그래서 버튼의 화면 표시 크기는 zoom 만큼 작아지지만, A4 원본 레이아웃 높이(offsetHeight)는
+            #  그대로 30px 이고 화면 안에 들어온다. 좌표 탭은 접혀서 확인이 어려우므로 JS 클릭으로 핸들러를 본다.
             mctx = browser.new_context(viewport={"width": 360, "height": 800}, is_mobile=True,
                                        has_touch=True, device_scale_factor=2)
             mpage = mctx.new_page()
@@ -209,11 +209,16 @@ def main():
             mpage.wait_for_timeout(600)
             check_true("360 — 실측 확인 버튼 존재·보임", mpage.is_visible("#confirmVitals"))
             check_true("360 — 03 버튼 존재·보임", mpage.is_visible("#ckLabLoad"))
+            check_true("360 — A4 결과서가 화면 폭에 맞춰 축소(가로 넘침 없음)",
+                       mpage.evaluate("""() => document.body.classList.contains('doc-fit') &&
+                           document.documentElement.scrollWidth <= innerWidth + 1"""))
             sizing = mpage.evaluate("""() => ['#confirmVitals', '#ckLabLoad'].map(s => {
-                const r = document.querySelector(s).getBoundingClientRect();
-                return [Math.round(r.width), Math.round(r.height)];
+                const el = document.querySelector(s), r = el.getBoundingClientRect();
+                return [Math.round(el.offsetWidth), Math.round(el.offsetHeight), Math.round(r.left), Math.round(r.right)];
             })""")
-            check_true("360 — 두 버튼 터치 크기(높이 16px 이상)", all(h >= 16 for _, h in sizing), str(sizing))
+            check_true("360 — 두 버튼 A4 레이아웃 높이 16px 이상(축소 전 원본 기준)",
+                       all(h >= 16 for _, h, _, _ in sizing), str(sizing))
+            check_true("360 — 두 버튼이 화면 안에 있음", all(0 <= l and r <= 360 + 1 for _, _, l, r in sizing), str(sizing))
             mpage.screenshot(path=os.path.join(SHOTS, "inline_m_360_card.png"), full_page=False)
             mpage.evaluate("() => document.querySelector('#confirmVitals').click()")
             mpage.wait_for_timeout(400)

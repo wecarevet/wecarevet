@@ -7,7 +7,7 @@ Playwright Chromium + 로컬 http 서버, Supabase 는 가짜 서버(e2e_checkup
 확인 항목
  1) 목록은 POST /rest/v1/rpc/checkup_draft_list {p_limit:200} 만으로 받는다 —
     GET /attachments?mime=eq… (본문 46MB 통째) 요청이 0건, cloudRows 는 metaOnly(본문 없음) 3건
- 2) 경량 행 표시 — 이름·나이·검진일·차트번호, 사진은 불러오면 표시
+ 2) 경량 행 표시 — 이름·나이·검진일·차트번호, 사진은 서버 photo_count 로 '사진 N장' 표시
  3) 불러오기 — 누른 1건만 GET /attachments?id=eq.<id>&limit=1 로 내려받아 복원
  4) 재검진 — 경량 행에서 눌러도 1건만 내려받아 이전 검진 연결
  5) 파일(JSON) 저장 — 경량 행에서 눌러도 1건 내려받아 내보내기
@@ -54,11 +54,13 @@ def draft_id(day, identity):
     return "ckdraft_" + day.replace("-", "") + "_" + hashlib.sha256(js.encode("utf-8")).hexdigest()[:32]
 
 
-def make_remote(rid, name, age, day, chart, weight, at, updated, draft_key=None):
+def make_remote(rid, name, age, day, chart, weight, at, updated, draft_key=None, photos=0):
     fields = {"pt_name": name, "pt_date": day, "wt": weight}
     if chart:
         fields["pt_chart"] = chart
     payload = {"v": 2, "name": name, "dateKey": day, "fields": fields}
+    if photos:
+        payload["photos"] = [{"id": "ph%d" % i, "src": "data:image/png;base64,AA"} for i in range(photos)]
     if draft_key:
         payload["draftKey"] = draft_key
     memo = {"kind": "checkup-draft", "v": 1, "app": "wecare-checkup-editor", "name": name, "age": age,
@@ -177,7 +179,7 @@ def main():
             R4 = "ckdraft_20261217_" + "d" * 32
             T = 1798300000000
             cloud.STORE[R1] = make_remote(R1, "합성차트", "3살", "2026-12-18", "50001", "6.5", T - 1000,
-                                          "2026-12-27T01:00:00.000Z")
+                                          "2026-12-27T01:00:00.000Z", photos=3)
             cloud.STORE[R2] = make_remote(R2, "합성초안", "4살", "2026-12-19", "", "5.5", T - 2000,
                                           "2026-12-27T01:01:00.000Z", draft_key=DK)
             cloud.STORE[R3] = make_remote(R3, "합성예전", "5살", "2026-12-20", "", "7.5", T - 3000,
@@ -208,7 +210,10 @@ def main():
             row_txt = page.locator(ROWS, has_text="합성차트").first.inner_text()
             check_true("2-1 목록 — 이름·나이·차트번호·검진일", all(s in row_txt for s in
                        ["합성차트", "3살", "#50001", "검진일 2026-12-18"]), row_txt.replace("\n", " "))
-            check_true("2-2 목록 — 사진은 불러오면 표시", "사진은 불러오면 표시" in row_txt, row_txt.replace("\n", " "))
+            check_true("2-2 목록 — 경량 클라우드 줄도 서버 photo_count 로 사진 3장 표시", "사진 3장" in row_txt, row_txt.replace("\n", " "))
+            check_true("2-2b 목록 — 사진 0장인 클라우드 줄(사진 0장)",
+                       "사진 0장" in page.locator(ROWS, has_text="합성예전").first.inner_text(),
+                       page.locator(ROWS, has_text="합성예전").first.inner_text().replace("\n", " "))
             check_true("2-3 목록 — 재검진 버튼(차트번호 있는 행)", page.locator(ROWS, has_text="합성차트").first.locator('button[data-act="followup"]').count() == 1, "")
             check_true("2-4 목록 — 번호 없는 행은 재검진 버튼 없음", page.locator(ROWS, has_text="합성예전").first.locator('button[data-act="followup"]').count() == 0, "")
 

@@ -1,5 +1,5 @@
 // 플러스벳 환자 정보 캡처. 원본이나 OCR 전문은 보고서·임시저장·웹 요청에 넣지 않는다.
-import { ageFromBirth } from './core.js?v=20261227-guide1';
+import { ageFromBirth } from './core.js?v=20261227-2';
 const VENDOR = new URL('../../vendor/checkup/', import.meta.url).href;
 const FIELDS = [
   ['name', '환자명'], ['chartNo', '차트번호'], ['ownerName', '보호자'],
@@ -677,7 +677,9 @@ export function initPatientCapture({ onApply, getPatient, getTarget, onEchoPaste
           (!values.breed && /품종|축종|breed/i.test(result.data.text))) {
         const retry = await prepare(image, 3);
         if (!current(job)) return;
-        if (retry.width === canvas.width) await job.worker.setParameters({ tessedit_pageseg_mode: '11' });
+        // 두 번째 확인은 줄을 하나의 덩어리로 보는 기본 모드(6) 대신, 흩어진 글자를 따로 읽는
+        // 희소 텍스트 모드(11)로 다시 본다 — 라벨을 잘못 읽거나 빠졌을 때 다른 판독이 나온다.
+        await job.worker.setParameters({ tessedit_pageseg_mode: '11' });
         if (!current(job)) return;
         const secondText = (await job.worker.recognize(retry)).data.text;
         const other = parsePatientText(secondText);

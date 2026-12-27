@@ -1,5 +1,5 @@
-import { ageFromBirth } from './core.js?v=20261227-guide1';
-import { hospitalCloud } from './cloud.js?v=20261227-sync4';
+import { ageFromBirth } from './core.js?v=20261227-2';
+import { hospitalCloud } from './cloud.js?v=20261227-2';
 
 // 임시저장 목록은 현재 편집본의 자동저장과 독립적이다.
 // 목록을 열 때 초음파 사진까지 모두 읽지 않도록 색인과 본문을 같은 트랜잭션에 저장한다.

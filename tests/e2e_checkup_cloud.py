@@ -152,11 +152,13 @@ def draft_meta_rows(store, body_txt):
         skip = d.get("photosSkipped")
         if skip is None:
             skip = p.get("photosSkipped")
+        photos = p.get("photos")
         out.append({
             "id": r.get("id"), "row_name": r.get("name"),
             "draft_name": d.get("name") or "", "age": d.get("age") or "",
             "date_key": d.get("dateKey") or "", "chart_no": str(chart or ""),
             "at_ms": at_ms, "photos_skipped": bool(skip) if skip is not None else False,
+            "photo_count": len(photos) if isinstance(photos, list) else 0,
             "updated_at": r.get("updated_at"), "taken_at": r.get("taken_at"),
         })
     out.sort(key=lambda x: x.get("updated_at") or "", reverse=True)
@@ -662,9 +664,9 @@ def main():
             page4.wait_for_selector("#tmpPanel .arc-row", timeout=10000)
             page4.wait_for_timeout(400)
             row_txt = page4.locator("#tmpPanel .arc-row", has_text="다사진").first.inner_text()
-            # 경량 목록(metaOnly)은 사진 수를 모른다 — 사진 수는 같은 기기(로컬 본)에 있을 때만, 클라우드 전용 줄은 '사진은 불러오면 표시'
-            check_true("사진 복원 기기 — 목록 대사진 줄(사진은 불러오면 표시·미포함 아님)",
-                       "사진은 불러오면 표시" in row_txt and "사진 미포함" not in row_txt,
+            # 경량 목록(metaOnly)도 RPC 가 내려준 photo_count 로 사진 장수를 바로 보여 준다(예전: 사진은 불러오면 표시)
+            check_true("사진 복원 기기 — 목록 대사진 줄(사진 12장 표시·미포함 아님)",
+                       "사진 12장" in row_txt and "사진 미포함" not in row_txt,
                        row_txt.replace("\n", " "))
             page4.locator("#tmpPanel .arc-row", has_text="다사진").first.locator('button[data-act="load"]').click()
             check_true("사진 복원 기기 — 불러오면 사진 12장", wait_for(page4, lambda: page4.evaluate(
@@ -679,8 +681,8 @@ def main():
             page4.wait_for_selector("#tmpPanel .arc-row", timeout=10000)
             page4.wait_for_timeout(400)
             row40 = page4.locator("#tmpPanel .arc-row", has_text="최대사진").first.inner_text()
-            check_true("사진 복원 기기 — 목록 최대사진 줄(사진은 불러오면 표시·미포함 아님)",
-                       "사진은 불러오면 표시" in row40 and "사진 미포함" not in row40,
+            check_true("사진 복원 기기 — 목록 최대사진 줄(사진 40장 표시·미포함 아님)",
+                       "사진 40장" in row40 and "사진 미포함" not in row40,
                        row40.replace("\n", " "))
             page4.locator("#tmpPanel .arc-row", has_text="최대사진").first.locator('button[data-act="load"]').click()
             check_true("사진 복원 기기 — 불러오면 사진 40장", wait_for(page4, lambda: page4.evaluate(
