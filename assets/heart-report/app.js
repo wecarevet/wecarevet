@@ -9,8 +9,8 @@ import {
   echoAssessment, mineScore2, trpgFromVmax, fmtDate, todayISO, escapeHtml, ageFromBirth,
   ECHO_LIMITS, PH_GRADES,
 } from './core.js?v=20261227-1';
-import { initPatientCapture } from './patient-capture.js?v=20261226-5';
-import { initDrafts } from './drafts.js?v=20261227-sync4';
+import { initPatientCapture } from './patient-capture.js?v=20261227-ageonly1';
+import { initDrafts } from './drafts.js?v=20261227-ageonly1';
 
 const STORAGE_KEY = 'wc_heart_report_v1';
 const MAX_IMAGES = 2;
@@ -211,7 +211,7 @@ function buildModel() {
   const p = state.patient;
   const patient = {
     id: 'hr-patient', name: String(p.name || '').trim(), species: p.species || 'dog',
-    breed: String(p.breed || '').trim(), sex: p.sex || '', birth: p.birth || '',
+    breed: String(p.breed || '').trim(), sex: p.sex || '', birth: String(p.ageText || '').trim() ? '' : (p.birth || ''),
     ageText: String(p.ageText || '').trim(), ownerName: String(p.ownerName || '').trim(),
     weight: numOrEmpty(latestVisit()?.weight) || null,
     heartDisease: isCat() ? catDisease() : '',
@@ -667,7 +667,7 @@ function updateAgeCalc(model) {
   const el = $('#ageCalc');
   if (!el) return;
   const b = state.patient.birth;
-  if (b) {
+  if (b && !String(state.patient.ageText || '').trim()) {
     const ref = model && model.latest ? new Date(model.latest.date) : new Date();
     const age = ageFromBirth(b, ref);
     el.textContent = age;
