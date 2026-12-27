@@ -82,6 +82,10 @@ def save(page, weight):
             page.click("#btnTempSave")
     else:
         page.click("#btnTempSave")
+        # 미연결 상태 임시저장 → 기기에 먼저 저장되고 로그인 안내 창이 뜬다
+        page.wait_for_selector("#cloudWrap:not([hidden])", timeout=5000)
+        page.click("#cloudClose")
+        page.wait_for_timeout(150)
     assert cloud.wait_for(page, lambda: any(w == weight for _, w in values(local_drafts(page))))
 
 

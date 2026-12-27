@@ -79,6 +79,19 @@ def make_synth_wall(path: Path):
     img.save(path)
 
 
+DEVICE_API = 'https://wecare-intelligence.vercel.app/api/auth/heart-device'
+
+
+def mock_device(route):
+    """심장보고서 전용 기기 승인 API — 시험에서는 승인되지 않은 기기로 가짜 응답한다(외부로 나가지 않게)."""
+    if route.request.method == 'OPTIONS':
+        return route.fulfill(status=204, headers={'access-control-allow-origin': '*',
+                                                  'access-control-allow-headers': 'authorization,content-type',
+                                                  'access-control-allow-methods': 'POST,OPTIONS'}, body='')
+    return route.fulfill(status=200, content_type='application/json',
+                         headers={'access-control-allow-origin': '*'}, body='[{"ok":false}]')
+
+
 class Watch:
     """콘솔 오류 · 실패 요청 · 외부(비-로컬) 요청 감시"""
     def __init__(self, page):
@@ -88,7 +101,9 @@ class Watch:
         page.on('console', lambda m: self.errors.append(m.text) if m.type == 'error' else None)
         page.on('pageerror', lambda e: self.errors.append('pageerror: ' + str(e)))
         page.on('requestfailed', lambda r: self.failed.append(r.url + ' ' + str(r.failure)))
-        page.on('request', lambda r: self.external.append(r.url) if not r.url.startswith(BASE) and not r.url.startswith('data:') and not r.url.startswith('blob:') else None)
+        # 임시저장 때 로그인/연동 창을 띄우면 기기 승인 코드를 만들고 상태를 묻는다 — 가짜 응답으로 막는다.
+        page.route('https://wecare-intelligence.vercel.app/**', mock_device)
+        page.on('request', lambda r: self.external.append(r.url) if not r.url.startswith(BASE) and not r.url.startswith('data:') and not r.url.startswith('blob:') and not r.url.startswith(DEVICE_API) else None)
 
     def clean(self, label, external=True):
         check(f'{label}: 콘솔 오류 0', not self.errors, self.errors[:3])
@@ -112,6 +127,12 @@ def overflow(page):
 
 def wait_settle(page, ms=260):
     page.wait_for_timeout(ms)
+
+
+def close_cloud_login(page):
+    """미연결 상태에서 임시저장하면 기기에 먼저 저장된 뒤 바로 뜨는 병원 연동 로그인 창을 닫는다."""
+    if page.locator('#cloudDialog[open]').count():
+        page.click('#cloudDialog [data-close]')
 
 
 def check_followup(browser):
@@ -267,6 +288,8 @@ def check_visit_weight(browser):
     check('JSON 회차 입력값 우선', weights() == ['4.2', '4.9'] and page.evaluate("window.__hrApp.getModel().patient.weight") == 4.9)
     page.click('#btnTempSave')
     page.wait_for_function("document.querySelector('#tempCount').textContent === '1'")
+    page.wait_for_selector('#cloudDialog[open]')
+    close_cloud_login(page)
     page.once('dialog', lambda d: d.accept())
     page.click('#btnNew')
 
@@ -1001,11 +1024,16 @@ def run():
         dp.keyboard.press('Control+s')
         dp.wait_for_function("document.querySelector('#tempCount').textContent === '1'")
         wait_settle(dp, 500)
+        # 미연결 상태 임시저장 → 기기에 먼저 저장되고 로그인 안내 창이 바로 뜬다
+        dp.wait_for_selector('#cloudDialog[open]')
+        check('미연결 임시저장 — 로그인 안내 창', '이 기기에 저장했어요' in dp.inner_text('#cloudDialog p'), dp.inner_text('#cloudDialog p'))
         check('보호자 문서에 차트번호 미노출', dp.evaluate('!window.__hrApp.getHtml().includes("012345")'))
         dp.reload(wait_until='load')
         dp.click('#btnTempSave')
         dp.wait_for_function("!document.querySelector('#btnTempSave').disabled")
         check('새로고침 후 같은 초안 갱신', dp.inner_text('#tempCount') == '1')
+        dp.wait_for_selector('#cloudDialog[open]')
+        close_cloud_login(dp)
         dp.click('#captureTextBtn')
         dp.fill('#captureText', '환자명: 나비 차트번호: 3388 종: 강아지 성별: MN 체중: 5.16 kg')
         dp.click('#captureParse')
@@ -1017,6 +1045,8 @@ def run():
         check('다른 차트번호로 전환 시 이전 검사 분리', dp.input_value('#pChart') == '3388' and dp.input_value('[data-field=weight]') == '5.16' and dp.evaluate('!window.__hrApp.getState().visits[0].wall1'))
         dp.click('#btnTempSave')
         dp.wait_for_function("document.querySelector('#tempCount').textContent === '2'")
+        dp.wait_for_selector('#cloudDialog[open]')
+        close_cloud_login(dp)
         dp.click('#btnTempList')
         dp.wait_for_selector('.draft-row')
         check('동명이환 별도 보관', dp.locator('.draft-row').count() == 2)

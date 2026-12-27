@@ -213,6 +213,9 @@ def main():
 
             # ---------- 6) 환자별 임시저장 ----------
             page.click("#btnTempSave")
+            # 미연결 상태에서는 기기에 먼저 저장되고 로그인 안내 창이 바로 뜬다
+            page.wait_for_selector("#cloudWrap:not([hidden])", timeout=5000)
+            page.click("#cloudClose")
             page.wait_for_timeout(700)
             # 다른 환자로 바꿔 두 번째 임시저장
             page.fill('[data-k="pt_name"]', "보리")
@@ -220,6 +223,8 @@ def main():
             page.fill('[data-k="pt_age"]', "3살")
             page.fill('[data-k="pt_date"]', "2026. 12. 15.")
             page.click("#btnTempSave")
+            page.wait_for_selector("#cloudWrap:not([hidden])", timeout=5000)
+            page.click("#cloudClose")
             page.wait_for_timeout(800)
             cnt = page.inner_text("#tempCount")
             check("임시저장 개수 표시", cnt, "(2건)")

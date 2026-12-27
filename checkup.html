@@ -16,7 +16,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261226-2';
+window.CHECKUP_BUILD_VERSION = '20261227-1';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -561,6 +561,8 @@ body{padding-bottom:20mm}
 .cloud-paste button{margin-top:1.4mm;border:1px solid var(--sky-2);background:#fff;color:var(--navy);font:inherit;
   font-size:7.4pt;font-weight:700;padding:1.2mm 2mm;border-radius:1.4mm;cursor:pointer}
 .cloud-paste button:hover{background:#eef6ff;border-color:var(--navy-3)}
+.cloud-adv{margin-top:2.2mm;padding:2mm 2.4mm;border:1px solid #d6e4f2;border-radius:1.8mm;background:#f8fbff}
+#cloudAdvBox .cloud-preset-row{margin:2mm 0 0}
 @media (max-width:520px){ .cloud-form{grid-template-columns:1fr} }
 #cloudWrap{z-index:220}
 
@@ -1786,7 +1788,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   <span class="appx-how" id="appendixHow">자동 · 품종·검사지 연동</span>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText" role="status">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19a5 5 0 0 1-1-9.9A7 7 0 0 1 19.5 11a4 4 0 0 1-1 8H7Z"/><path class="cloud-check" d="m9.5 13 2 2 4-4"/></svg><span id="cloudBarText">클라우드 미연결</span></button>
-    <button type="button" class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261226-2</button></div>
+    <button type="button" class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261227-1</button></div>
   <details class="tb-help" id="checkupHelp">
     <summary title="작성 방법"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 1 1 4.2 2.6c-1.2.7-1.5 1.2-1.5 2M12 17h.01"/></svg><span>사용법</span></summary>
     <div class="tb-tips">
@@ -1952,36 +1954,44 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   </div>
 </div>
 
-<!-- ☁️ 클라우드 임시저장 설정 (화면 전용 · 인쇄에는 나오지 않는다) -->
+<!-- ☁️ 클라우드 임시저장 연결 (화면 전용 · 인쇄에는 나오지 않는다)
+     기본 흐름은 이메일·비밀번호만 입력하면 끝난다 — Supabase 주소·공개(publishable) 키는 기본값이 들어 있고,
+     바꿔야 할 때만 「고급 설정」을 펼쳐 고친다. 넣은 값·토큰은 이 브라우저에만 저장되고 비밀번호는 저장하지 않는다. -->
 <div class="ocrw screen-only no-print" id="cloudWrap" hidden>
   <div class="ocrbox" role="dialog" aria-label="☁️ 클라우드 임시저장 연결">
     <div class="ocr-head">
       <b>☁️ 클라우드 임시저장 연결</b>
-      <span class="mini">WeCare EMR 과 같은 Supabase · 넣은 값은 이 브라우저에만 저장됩니다</span>
+      <span class="mini">WeCare EMR 과 같은 직원 계정 · 비밀번호는 저장하지 않습니다</span>
       <button type="button" class="ocr-x" id="cloudClose" title="닫기 (Esc)">✕</button>
     </div>
     <div class="cloud-state" id="cloudState">아직 연결하지 않았습니다</div>
     <div class="cloud-form">
-      <div class="cloud-preset-row">
-        <button type="button" class="ocr-btn" id="cloudPreset" title="위케어 EMR 과 같은 Supabase 주소·공개 키를 채웁니다 (로그인은 직접 입력)">🏥 위케어 EMR 기본값 채우기</button>
-        <span class="mini">누르면 주소·공개 키가 채워집니다 — 이메일과 비밀번호를 입력하면 됩니다</span>
-      </div>
-      <label for="cloudUrl">Supabase URL</label>
-      <input id="cloudUrl" type="url" placeholder="https://프로젝트id.supabase.co" autocomplete="off" spellcheck="false">
-      <label for="cloudKey">Anon key</label>
-      <input id="cloudKey" type="password" placeholder="eyJhbGciOi… (공개 anon 키)" autocomplete="off" spellcheck="false">
       <label for="cloudEmail">이메일</label>
       <input id="cloudEmail" type="email" placeholder="EMR 로그인 이메일" autocomplete="username" spellcheck="false">
       <label for="cloudPw">비밀번호</label>
       <input id="cloudPw" type="password" placeholder="EMR 로그인 비밀번호 (저장하지 않습니다)" autocomplete="current-password">
     </div>
-    <div class="cloud-note">EMR 설정 화면에 넣은 <b>Supabase URL·anon key</b>와 같은 값을 쓰면 됩니다.
+    <div class="cloud-note">이메일과 비밀번호만 넣으면 됩니다 — 이 기기에서 한 번만 로그인하면 PC·폰 저장 목록에 함께 올라가고,
+      심장 보고서와도 같은 직원 계정을 씁니다.
       로그인 토큰만 이 브라우저에 보관하고 비밀번호는 저장하지 않습니다 · 만료되면 자동으로 갱신합니다.<br>
       저장 위치는 <b>WeCare EMR 과 같은 attachments 표</b>이고, 작성기 초안은 <b>☁️ 표시</b>로 구분되어 EMR의 진료 사진·결과서 목록에는 섞이지 않습니다.</div>
-    <details class="cloud-paste" id="cloudPasteBox">
-      <summary>EMR 설정 JSON 붙여넣기 (URL·키를 손으로 안 쳐도 됩니다)</summary>
-      <textarea id="cloudJson" spellcheck="false" placeholder='{"mode":"supabase","supabaseUrl":"https://…supabase.co","supabaseKey":"eyJ…"}'></textarea>
-      <button type="button" id="cloudJsonApply">JSON 읽어 채우기</button>
+    <details class="cloud-paste" id="cloudAdvBox">
+      <summary>고급 설정 · Supabase 주소·공개 키 바꾸기 (보통 그대로 두면 됩니다)</summary>
+      <div class="cloud-form cloud-adv">
+        <label for="cloudUrl">Supabase URL</label>
+        <input id="cloudUrl" type="url" placeholder="https://프로젝트id.supabase.co" autocomplete="off" spellcheck="false">
+        <label for="cloudKey">Anon key</label>
+        <input id="cloudKey" type="password" placeholder="sb_publishable_… (공개 키)" autocomplete="off" spellcheck="false">
+      </div>
+      <div class="cloud-preset-row">
+        <button type="button" class="ocr-btn" id="cloudPreset" title="위케어 EMR 과 같은 Supabase 주소·공개 키를 채웁니다 (로그인은 직접 입력)">🏥 위케어 기본값으로 되돌리기</button>
+        <span class="mini">주소·공개 키가 바뀌었을 때만 누르세요</span>
+      </div>
+      <details class="cloud-paste" id="cloudPasteBox">
+        <summary>EMR 설정 JSON 붙여넣기 (URL·키를 손으로 안 쳐도 됩니다)</summary>
+        <textarea id="cloudJson" spellcheck="false" placeholder='{"mode":"supabase","supabaseUrl":"https://…supabase.co","supabaseKey":"…"}'></textarea>
+        <button type="button" id="cloudJsonApply">JSON 읽어 채우기</button>
+      </details>
     </details>
     <div class="ocr-foot">
       <button type="button" class="ocr-btn primary" id="cloudGo">☁️ 연결하기</button>
@@ -7683,7 +7693,9 @@ function tempSave(){
       if(cloudReady()){
         /* 이 기기 저장은 끝났고, 클라우드에도 곧바로 올린다(결과는 따로 알린다) */
         status('클라우드에 저장 중…', false);
+        cloudPushInFlight[rec.id] = true;
         cloudPush(rec).then(function(r){
+          delete cloudPushInFlight[rec.id];
           if(!r) return;
           toast(r.slim
             ? '☁️ 클라우드에 저장 — 사진은 용량이 커서 이 기기에만 보관'
@@ -7691,7 +7703,10 @@ function tempSave(){
           status('클라우드 저장됨 · ' + nowLabel(), false);
           cloudPaint();
           if(tempPanel && tempPanel.classList.contains('open')) tempRender();
+          /* 기기에만 남아 있던 다른 초안도 함께 올린다 */
+          cloudAutoUploadLocal();
         }, function(err){
+          delete cloudPushInFlight[rec.id];
           var msg = String((err && err.message) || err || '');
           toast('☁️ 클라우드 저장 실패 — 이 기기에는 저장됨' + (msg ? ' · ' + msg : ''));
           status('클라우드 저장 실패 (이 기기에는 저장됨)', true);
@@ -7700,6 +7715,8 @@ function tempSave(){
       }else{
         toast('💾 「' + tempLabel(rec) + '」 임시저장했습니다');
         status('임시저장됨 · ' + tempLabel(rec), false);
+        /* 기기에 먼저 저장한 뒤, 바로 로그인 창을 띄운다 — 한 번만 로그인하면 방금 저장한 초안(과 기기 보관 초안)이 클라우드에 올라간다 */
+        cloudOpen(true, '이 기기에 저장했어요 · 한 번만 로그인하면 PC·폰 저장 목록에 바로 올라가요');
       }
     });
   });
@@ -7847,9 +7864,11 @@ else tempBootSoon();
 
 /* ======================================================================
    ☁️ 클라우드 임시저장 — Supabase attachments 표에 함께 저장
-   · 원장님이 설정 창에서 넣은 Supabase URL·anon key·로그인 토큰만 이 브라우저의
-     localStorage('wecare-checkup-cloud-v1')에 둔다. 공개 페이지(checkup.html) 소스에는
-     URL·키·이메일·환자 정보를 절대 넣지 않는다 — wecarevet/wecarevet 는 공개 저장소다.
+   · 로그인 토큰·설정만 이 브라우저의 localStorage('wecare-checkup-cloud-v1')에 둔다.
+     공개 페이지(checkup.html) 소스에 넣는 것은 브라우저용 공개 값(프로젝트 URL·publishable 키)뿐이다 —
+     비밀 키·직원 비밀번호·이메일·환자 정보는 절대 넣지 않는다(wecarevet/wecarevet 는 공개 저장소다).
+   · 심장 보고서(heart-report.html)와 같은 공용 로그인 칸(wecare-checkup-cloud-v1)을 쓴다 —
+     어느 쪽에서 로그인해도 다른 쪽이 그대로 이어 쓴다.
    · WeCare EMR 과 같은 표·같은 계정을 쓰되 mime 을
      'application/vnd.wecare.checkup-draft+json' 으로 달리해 EMR 결과서·진료 사진과
      섞이지 않게 한다(EMR 목록은 mime 이 checkup+json 인 행만 읽는다).
@@ -7861,9 +7880,17 @@ else tempBootSoon();
      그대로). 그래도 행 상한(2.5MB)을 넘으면 그때만 사진을 빼고 글만 올린다. EMR 이 이 표를
      오프라인 캐시에 함께 담기 때문에 큰 사진을 그대로 올리면 EMR 캐시·회선 부담이 커진다.
    ====================================================================== */
-var CLOUD_LS = 'wecare-checkup-cloud-v1';
+var CLOUD_LS = 'wecare-checkup-cloud-v1';        /* 건강검진 + 심장 보고서 공용 로그인 칸 */
+var CLOUD_HEART_LS = 'wecare-heart-cloud-v1';    /* 예전 심장 보고서 단독 로그인 칸 · 심장보고서만 연동 끄기 'off' */
+var CLOUD_LOCK = 'wecare-cloud-auth-v1';         /* 두 페이지가 같은 토큰을 동시에 갱신하지 않게 하는 Web Locks 이름 */
+/* 🏥 위케어 EMR 기본값 — Supabase 주소·공개(publishable) 키. 로그인 창이 기본으로 채워 두므로 보통 손으로 넣지 않는다.
+   공개 키는 브라우저에서 쓰도록 만든 키이고, 접근 권한은 Supabase Auth + is_staff()/RLS 가 확인한다. 비밀번호는 저장하지 않는다 */
+var CLOUD_PRESET = {
+  url: 'https://jalkyairkabcnkovpgrb.supabase.co',
+  key: 'sb_publishable_00zqXFG2mlFW2sJJBhDxuA_s0l_BQLN'
+};
 var CLOUD_MIME = 'application/vnd.wecare.checkup-draft+json';
-var CLOUD_NAME = '건강검진 결과안내서 (작성기 임시저장)';
+var CLOUD_NAME = '건강검진 결과안내서 (작성기 임시저장)';;
 /* 한 행 본문 상한(2.5MB) — 넘으면 사진을 더 줄여 재시도하고, 5차까지 넘으면 사진만 빼고 글만 올린다.
    (EMR 오프라인 캐시에 무리가 없는 선. 예전 1.5MB 상한에서는 사진 10장만 넘어도 통째로 빠졌다) */
 var CLOUD_CAP = 2560 * 1024;
@@ -7877,20 +7904,70 @@ var CLOUD_STAGES = [
   { side: 380, q: 0.52 },
   { side: 320, q: 0.48 }
 ];
-var cloudCfg = cloudReadCfg();
+var cloudCfg = cloudLoadCfg();
 var cloudRows = [];                     /* 마지막으로 받아 둔 클라우드 목록 */
 var cloudSyncAt = 0, cloudSyncing = false, cloudSyncErr = '';
 
+/* 저장된 로그인 칸 하나를 해석한다 — https 주소와 살아 있는 세션이 있어야 연결된 것으로 본다 */
+function cloudCfgFrom(o, needKey){
+  if(!o || typeof o !== 'object') return null;
+  var url = String(o.url || '').trim().replace(/\/+$/, '');
+  var key = String(o.anonKey || '').trim();
+  var s = (o.session && o.session.access_token) ? o.session : null;
+  if(!s || !/^https:\/\/\S+$/i.test(url)) return null;
+  if(needKey && !key) return null;
+  return { url:url, anonKey:key, session:s };
+}
 function cloudReadCfg(){
   try{
-    var o = JSON.parse(localStorage.getItem(CLOUD_LS) || 'null');
-    if(!o || typeof o !== 'object') return { url:'', anonKey:'', session:null };
-    var s = (o.session && o.session.access_token) ? o.session : null;
-    return { url:String(o.url || ''), anonKey:String(o.anonKey || ''), session:s };
-  }catch(e){ return { url:'', anonKey:'', session:null }; }
+    var raw = localStorage.getItem(CLOUD_LS);
+    var shared = JSON.parse(raw || 'null');
+    var cfg = cloudCfgFrom(shared, true);
+    if(cfg) return cfg;
+    /* 예전에 심장 보고서에서만 로그인해 둔 칸(wecare-heart-cloud-v1)이 있으면 공용 세션으로 이어 쓴다.
+       'off' 는 '이 기기에서 심장보고서 연동만 끄기' 표시라 건드리지 않는다. */
+    var ownRaw = localStorage.getItem(CLOUD_HEART_LS);
+    if(ownRaw && ownRaw !== 'off'){
+      var own = cloudCfgFrom(JSON.parse(ownRaw), false);
+      if(own && own.url === CLOUD_PRESET.url){
+        return { url:own.url, anonKey:CLOUD_PRESET.key, session:own.session, fromHeart:true };
+      }
+    }
+    if(shared && typeof shared === 'object'){
+      return { url:String(shared.url || ''), anonKey:String(shared.anonKey || ''), session:null };
+    }
+  }catch(e){}
+  return { url:'', anonKey:'', session:null };
+}
+/* 설정을 읽어 반영한다. 예전 심장보고서 단독 로그인을 찾았으면 공용 칸(CLOUD_LS)으로 옮겨 둔다 —
+   그러면 두 페이지가 같은 토큰을 쓰고, 어느 쪽이 갱신해도 같은 곳에 쓴다. */
+function cloudLoadCfg(){
+  var next = cloudReadCfg();
+  if(next && next.fromHeart){
+    try{
+      localStorage.setItem(CLOUD_LS, JSON.stringify({ url:next.url, anonKey:next.anonKey, session:next.session }));
+      localStorage.removeItem(CLOUD_HEART_LS);
+    }catch(e){}
+    delete next.fromHeart;
+  }
+  cloudCfg = next;
+  return cloudCfg;
 }
 function cloudWriteCfg(){
-  try{ localStorage.setItem(CLOUD_LS, JSON.stringify(cloudCfg)); }catch(e){}
+  try{ localStorage.setItem(CLOUD_LS, JSON.stringify({ url:cloudCfg.url, anonKey:cloudCfg.anonKey, session:cloudCfg.session || null })); }catch(e){}
+}
+/* 예전 심장보고서 단독 로그인 칸이 남아 있으면 지운다('off' 표시는 이 기기 심장보고서 설정이므로 남긴다) */
+function cloudClearHeartLegacy(){
+  try{
+    var own = localStorage.getItem(CLOUD_HEART_LS);
+    if(own && own !== 'off') localStorage.removeItem(CLOUD_HEART_LS);
+  }catch(e){}
+}
+function cloudSameUser(a, b){
+  var ua = (a && a.user) || {}, ub = (b && b.user) || {};
+  if(ua.id && ub.id) return String(ua.id) === String(ub.id);
+  if(ua.email && ub.email) return String(ua.email) === String(ub.email);
+  return true;                       /* 예전 토큰에 사용자 정보가 없으면 같은 계정으로 본다 */
 }
 function cloudEmail(){ return String(((cloudCfg.session || {}).user || {}).email || ''); }
 function cloudReady(){ return !!(cloudCfg && cloudCfg.url && cloudCfg.anonKey && cloudCfg.session && cloudCfg.session.access_token); }
@@ -7924,23 +8001,43 @@ function cloudFail(o){
   return e;
 }
 
-/* 만료된 토큰은 refresh_token 으로 자동 갱신 — 성공하면 cloudCfg.session 을 새 값으로 */
+/* 만료된 토큰은 refresh_token 으로 자동 갱신 — 성공하면 cloudCfg.session 을 새 값으로.
+   심장 보고서·다른 탭과 같은 토큰을 쓰므로 두 페이지가 함께 쓰는 Web Locks(CLOUD_LOCK) 안에서
+   저장소를 다시 읽어, 이미 누가 새 토큰으로 바꿨으면 그것을 그대로 쓴다. */
 function cloudRefresh(){
-  var s = cloudCfg.session || {};
-  if(!s.refresh_token) return Promise.reject(new Error('다시 연결해 주세요'));
-  return fetch(cloudBase() + '/auth/v1/token?grant_type=refresh_token', {
-    method:'POST',
-    headers:{ 'Content-Type':'application/json', apikey: cloudCfg.anonKey },
-    body: JSON.stringify({ refresh_token: s.refresh_token })
-  }).then(cloudRead).then(function(o){
-    if(!o.res.ok) throw cloudFail(o);
-    var next = o.body || {};
-    if(!next.access_token) throw new Error('토큰을 받지 못했습니다');
-    if(!next.refresh_token) next.refresh_token = s.refresh_token;
-    if(next.expires_at == null && next.expires_in) next.expires_at = Math.floor(Date.now() / 1000) + Number(next.expires_in);
-    cloudCfg.session = next; cloudWriteCfg();
-    return next;
-  });
+  function run(){
+    var fresh = cloudLoadCfg();
+    var cur = cloudCfg.session || {};
+    if(fresh.session && fresh.session.access_token && fresh.session.access_token !== cur.access_token && cloudSameUser(fresh.session, cur)){
+      return Promise.resolve(fresh.session);
+    }
+    var s = (fresh.session && fresh.session.access_token) ? fresh.session : cur;
+    if(!s.refresh_token) return Promise.reject(new Error('다시 연결해 주세요'));
+    var url = String(fresh.url || CLOUD_PRESET.url).replace(/\/+$/, '');
+    var key = fresh.anonKey || CLOUD_PRESET.key;
+    return fetch(url + '/auth/v1/token?grant_type=refresh_token', {
+      method:'POST',
+      headers:{ 'Content-Type':'application/json', apikey: key },
+      body: JSON.stringify({ refresh_token: s.refresh_token })
+    }).then(cloudRead).then(function(o){
+      if(!o.res.ok) throw cloudFail(o);
+      var next = o.body || {};
+      if(!next.access_token) throw new Error('토큰을 받지 못했습니다');
+      if(!next.refresh_token) next.refresh_token = s.refresh_token;
+      if(next.expires_at == null && next.expires_in) next.expires_at = Math.floor(Date.now() / 1000) + Number(next.expires_in);
+      /* 갱신하는 사이 다른 탭이 로그아웃했거나 다른 계정으로 로그인했으면 덮어쓰지 않는다 */
+      var now = cloudReadCfg();
+      if(!now.session || !now.session.access_token) return Promise.reject(new Error('로그아웃되었습니다 — 다시 연결해 주세요'));
+      if(now.session.access_token !== s.access_token && cloudSameUser(now.session, s)){
+        cloudLoadCfg();
+        return cloudCfg.session;
+      }
+      cloudCfg = { url:url, anonKey:key, session:next };
+      cloudWriteCfg();
+      return next;
+    });
+  }
+  return navigator.locks ? navigator.locks.request(CLOUD_LOCK, run) : run();
 }
 
 function cloudCall(path, opts, retried){
@@ -8005,6 +8102,58 @@ function cloudList(){
   });
 }
 
+/* ---------- 기기 보관 초안 자동 업로드 ----------
+   로그인 중이면 기기에만 있는(클라우드에 아직 없는) 임시저장 초안을 저절로 올린다.
+   · 대상: auto(자동저장) 가 아니고, 클라우드 목록(cloudRows)에 같은 id·같은 환자·검진일 기록이 없는 초안
+   · 같은 환자·검진일의 원격 행이 이미 있으면 건드리지 않는다 — 새 원격을 오래된 로컬로 덮지 않는다
+   · cloudPushInFlight 로 동시에 같은 초안을 두 번 올리지 않는다 (cloudPush 는 같은 환자·검진일이면 같은 행을 upsert) */
+var cloudAutoBusy = false, cloudAutoAgain = false, cloudPushInFlight = {};
+function cloudLocalOnly(list){
+  return (list || []).filter(function(r){
+    if(!r || r.auto || !r.payload) return false;
+    if(cloudPushInFlight[r.id]) return false;
+    var key = identityOf(r);
+    var hit = (cloudRows || []).some(function(cr){
+      return (r.cloudId && cr.id === r.cloudId) || identityOf(cr) === key;
+    });
+    return !hit;
+  });
+}
+function cloudAutoUploadLocal(){
+  if(!cloudReady()) return Promise.resolve(0);
+  if(cloudAutoBusy){ cloudAutoAgain = true; return Promise.resolve(0); }
+  cloudAutoBusy = true;
+  return tempAll().then(function(list){
+    var cands = cloudLocalOnly(list);
+    var n = 0;
+    var chain = Promise.resolve();
+    cands.forEach(function(rec){
+      chain = chain.then(function(){
+        if(!cloudReady()) return;
+        cloudPushInFlight[rec.id] = true;
+        status('기기 보관 초안을 클라우드에 올리는 중…', false);
+        return cloudPush(rec).then(function(r){ if(r) n++; }, function(){})
+          .then(function(){ delete cloudPushInFlight[rec.id]; });
+      });
+    });
+    return chain.then(function(){ return n; });
+  }).then(function(n){
+    cloudAutoBusy = false;
+    if(n > 0){
+      toast('☁️ 기기 보관 ' + n + '건을 클라우드에 올렸습니다');
+      status('기기 보관 ' + n + '건 올림 · ' + nowLabel(), false);
+      cloudPaint();
+      tempRefreshCount();
+      if(tempPanel && tempPanel.classList.contains('open')) tempRender();
+    }
+    if(cloudAutoAgain){ cloudAutoAgain = false; setTimeout(cloudAutoUploadLocal, 0); }
+    return n;
+  }, function(){
+    cloudAutoBusy = false;
+    return 0;
+  });
+}
+
 /* 목록 패널을 열 때·저장/삭제 뒤에 조용히 맞춰 본다 */
 function cloudSync(loud){
   if(!cloudReady()){ cloudPaint(); return Promise.resolve(cloudRows); }
@@ -8014,8 +8163,12 @@ function cloudSync(loud){
     cloudSyncing = false; cloudPaint();
     tempRefreshCount();
     if(tempPanel && tempPanel.classList.contains('open')) tempRender();
-    if(loud) toast('☁️ 클라우드 ' + rows.length + '건을 받아 왔습니다');
-    return rows;
+    /* 받아 온 목록에 없는 기기 보관 초안이 있으면 로그인 상태이므로 바로 올린다 */
+    return cloudAutoUploadLocal().then(function(n){
+      if(n > 0) return cloudRows;          /* 업로드 결과는 cloudAutoUploadLocal 토스트가 알린다 */
+      if(loud) toast('☁️ 클라우드 ' + rows.length + '건을 받아 왔습니다');
+      return cloudRows;
+    });
   }, function(err){
     cloudSyncing = false;
     cloudSyncErr = String((err && err.message) || err || '동기화 실패');
@@ -8030,7 +8183,7 @@ function cloudPaint(){
   var on = cloudReady();
   var state = on
     ? ('연결됨 · ' + (cloudEmail() || '계정') + (cloudSyncing ? ' · 동기화 중…' : (cloudSyncErr ? ' · 오류: ' + cloudSyncErr : (cloudSyncAt ? ' · ' + tempAtLabel(cloudSyncAt) + ' 동기화' : ''))))
-    : (cloudCfg && cloudCfg.url ? '로그인 필요 — 이메일·비밀번호로 연결해 주세요' : '아직 연결하지 않았습니다');
+    : '로그인 필요 — 이메일·비밀번호로 연결해 주세요';
   var b = $('#tmpCloud');
   if(b){ b.textContent = '☁️ ' + (on ? '클라우드 연결됨' : '클라우드 연결'); b.classList.toggle('on', on); }
   var s = $('#cloudState'); if(s) s.textContent = state;
@@ -8230,44 +8383,54 @@ function tempMerged(list){
 }
 
 /* ---------- 설정 창 ---------- */
-function cloudOpen(force){
+function cloudOpen(force, message){
   var w = $('#cloudWrap');
   if(!w) return;
   var on = (typeof force === 'boolean') ? force : w.hasAttribute('hidden');
   if(!on){ w.setAttribute('hidden', ''); return; }
-  $('#cloudUrl').value = cloudCfg.url || '';
-  $('#cloudKey').value = cloudCfg.anonKey || '';
+  cloudLoadCfg();                       /* 다른 탭(심장 보고서)에서 로그인·해제한 상태를 반영 */
+  /* 저장된 사용자 지정 주소·키가 없으면 위케어 기본값(공개 값)을 채워 둔다 — 보통 이메일·비밀번호만 넣으면 된다 */
+  $('#cloudUrl').value = cloudCfg.url || CLOUD_PRESET.url;
+  $('#cloudKey').value = cloudCfg.anonKey || CLOUD_PRESET.key;
   $('#cloudEmail').value = cloudEmail();
   $('#cloudPw').value = '';
-  $('#cloudMsg').textContent = '';
+  $('#cloudMsg').textContent = message || '';
   w.removeAttribute('hidden');
   cloudPaint();
-  setTimeout(function(){ var f = $('#cloudUrl'); if(f && !f.value) f.focus(); }, 40);
+  setTimeout(function(){
+    var e = $('#cloudEmail'), p = $('#cloudPw');
+    var f = (e && e.value) ? p : e;
+    if(f) f.focus();
+  }, 40);
 }
 function cloudNote(msg){ var el = $('#cloudMsg'); if(el) el.textContent = msg; }
 
 function cloudConnect(){
-  var url = String($('#cloudUrl').value || '').trim().replace(/\/+$/, '');
-  var key = String($('#cloudKey').value || '').trim();
+  var url = String($('#cloudUrl').value || '').trim().replace(/\/+$/, '') || CLOUD_PRESET.url;
+  var key = String($('#cloudKey').value || '').trim() || CLOUD_PRESET.key;
   var email = String($('#cloudEmail').value || '').trim();
   var pw = String($('#cloudPw').value || '');
   var btn = $('#cloudGo');
   if(!/^https:\/\/\S+$/i.test(url)){ cloudNote('URL 은 https://프로젝트id.supabase.co 형식으로 넣어 주세요'); return; }
-  if(!key){ cloudNote('anon key 를 넣어 주세요'); return; }
-  if(!email || !pw){ cloudNote('이메일·비밀번호를 넣거나, 아래 EMR 설정 JSON 을 붙여넣어 주세요'); return; }
+  if(!email || !pw){ cloudNote('이메일과 비밀번호를 넣어 주세요'); return; }
   btn.disabled = true; cloudNote('연결하는 중…');
   cloudSignIn(url, key, email, pw).then(function(sess){
     cloudCfg = { url:url, anonKey:key, session:sess };
     cloudWriteCfg();
+    /* 예전 심장 보고서 단독 로그인 칸이 남아 있으면 정리 — 공용 로그인 하나만 남긴다 */
+    cloudClearHeartLegacy();
     $('#cloudPw').value = '';
     cloudPaint();
     return cloudList().then(function(rows){
-      cloudNote('연결되었습니다 · 클라우드 임시저장 ' + rows.length + '건');
-      toast('☁️ 클라우드에 연결했습니다 — 다른 기기와 같은 목록을 씁니다');
-      status('클라우드 ' + rows.length + '건 · ' + nowLabel(), false);
-      cloudOpen(false);
-      tempRefreshCount();
-      if(tempPanel && tempPanel.classList.contains('open')) tempRender();
+      /* 로그인 직후에는 기기에만 있던 임시저장 초안을 바로 올린다 */
+      return cloudAutoUploadLocal().then(function(up){
+        cloudNote('연결되었습니다 · 클라우드 임시저장 ' + cloudRows.length + '건' + (up ? ' · 기기 보관 ' + up + '건 올림' : ''));
+        if(!up) toast('☁️ 클라우드에 연결했습니다 — 다른 기기와 같은 목록을 씁니다');
+        status('클라우드 ' + cloudRows.length + '건' + (up ? ' · ' + up + '건 올림' : '') + ' · ' + nowLabel(), false);
+        cloudOpen(false);
+        tempRefreshCount();
+        if(tempPanel && tempPanel.classList.contains('open')) tempRender();
+      });
     }, function(err){
       cloudNote('로그인은 되었지만 목록을 읽지 못했습니다 — ' + String((err && err.message) || err));
     });
@@ -8295,40 +8458,36 @@ function cloudApplyJson(){
   if(url) $('#cloudUrl').value = url;
   if(key) $('#cloudKey').value = key;
   if(sess){
-    cloudCfg = { url: ($('#cloudUrl').value || '').trim().replace(/\/+$/, ''), anonKey: ($('#cloudKey').value || '').trim(), session:sess };
-    cloudWriteCfg(); cloudPaint();
+    cloudCfg = { url: ($('#cloudUrl').value || '').trim().replace(/\/+$/, '') || CLOUD_PRESET.url,
+                 anonKey: ($('#cloudKey').value || '').trim() || CLOUD_PRESET.key, session:sess };
+    cloudWriteCfg(); cloudClearHeartLegacy(); cloudPaint();
     $('#cloudEmail').value = cloudEmail();
     cloudNote('토큰까지 읽었습니다 — 바로 클라우드 목록을 씁니다');
     cloudList().then(function(rows){
-      cloudNote('연결되었습니다 · 클라우드 임시저장 ' + rows.length + '건');
-      cloudOpen(false); tempRefreshCount();
-      if(tempPanel && tempPanel.classList.contains('open')) tempRender();
+      return cloudAutoUploadLocal().then(function(up){
+        cloudNote('연결되었습니다 · 클라우드 임시저장 ' + cloudRows.length + '건' + (up ? ' · 기기 보관 ' + up + '건 올림' : ''));
+        cloudOpen(false); tempRefreshCount();
+        if(tempPanel && tempPanel.classList.contains('open')) tempRender();
+      });
     }, function(err){ cloudNote('토큰은 읽었지만 목록을 읽지 못했습니다 — ' + String((err && err.message) || err)); });
   }else{
-    cloudNote('URL·키를 넣었습니다 — 이메일·비밀번호를 넣고 ☁️ 연결하기를 누르거나, 토큰까지 들어 있는 JSON 을 붙여주세요');
+    cloudNote('URL·키를 넣었습니다 — 이메일과 비밀번호를 넣고 ☁️ 연결하기를 누르세요');
   }
 }
 
-/* 🏥 위케어 EMR 기본값 — Supabase 주소·공개(publishable) 키를 한 번에 채운다.
-   · 공개 키는 브라우저에서 쓰도록 만든 키(anon/publishable)이고, 비밀번호는 저장하지 않는다 */
-var CLOUD_PRESET = {
-  url: 'https://jalkyairkabcnkovpgrb.supabase.co',
-  key: 'sb_publishable_00zqXFG2mlFW2sJJBhDxuA_s0l_BQLN'
-};
+/* 🏥 위케어 기본값으로 되돌리기 — 공개 키는 브라우저에서 쓰도록 만든 키(anon/publishable)이고, 비밀번호는 저장하지 않는다 */
 function cloudFillPreset(){
   var u = $('#cloudUrl'), k = $('#cloudKey'), e = $('#cloudEmail');
   if(!u || !k || !e) return;
   u.value = CLOUD_PRESET.url;
   k.value = CLOUD_PRESET.key;
-
   var p = $('#cloudPw'); if(p){ p.value = ''; (e.value ? p : e).focus(); }
-  cloudNote('위케어 EMR 기본값을 넣었습니다 — 이메일과 비밀번호를 입력하고 ☁️ 연결하기를 누르세요');
+  cloudNote('위케어 기본값을 되돌렸습니다 — 이메일과 비밀번호를 입력하고 ☁️ 연결하기를 누르세요');
 }
 
 function cloudTestConn(){
-  var url = String($('#cloudUrl').value || '').trim().replace(/\/+$/, '');
-  var key = String($('#cloudKey').value || '').trim();
-  if(!url || !key){ cloudNote('URL 과 anon key 를 먼저 넣어 주세요'); return; }
+  var url = String($('#cloudUrl').value || '').trim().replace(/\/+$/, '') || CLOUD_PRESET.url;
+  var key = String($('#cloudKey').value || '').trim() || CLOUD_PRESET.key;
   if(!cloudReady() || !cloudCfg.session){ cloudNote('이메일·비밀번호로 먼저 연결해 주세요 (토큰이 필요합니다)'); return; }
   var prev = cloudCfg;
   cloudCfg = { url:url, anonKey:key, session:prev.session };
@@ -8342,12 +8501,15 @@ function cloudTestConn(){
   });
 }
 
+/* 연결 해제 = 공용 로그인 해제. 이 기기의 작성기·심장 보고서 모두 미연결이 된다(한 세션을 함께 쓰므로).
+   기기 임시저장 목록과 클라우드에 저장된 초안은 지우지 않는다. */
 function cloudDisconnect(){
-  if(!cloudCfg.session && !cloudCfg.url){ cloudNote('연결된 상태가 아닙니다'); return; }
-  if(!confirm('☁️ 클라우드 연결을 끊을까요?\n(이 기기의 임시저장 목록은 그대로 남고, 클라우드에 저장된 초안도 지우지 않습니다)')) return;
+  if(!cloudCfg.session){ cloudNote('연결된 상태가 아닙니다'); return; }
+  if(!confirm('☁️ 클라우드 연결을 끊을까요?\n(이 기기의 임시저장 목록은 그대로 남고, 클라우드에 저장된 초안도 지우지 않습니다 · 심장 보고서 연동도 함께 해제됩니다)')) return;
   var s = cloudCfg.session;
   cloudCfg.session = null;
   cloudWriteCfg();
+  cloudClearHeartLegacy();            /* 예전 심장 보고서 단독 세션도 함께 정리 */
   cloudRows = []; cloudSyncAt = 0; cloudSyncErr = '';
   cloudPaint();
   cloudNote('연결을 끊었습니다 (URL·키는 다음 연결을 위해 남겨 두었습니다)');
@@ -8361,10 +8523,35 @@ function cloudDisconnect(){
 
 function cloudBootSoon(){
   setTimeout(function(){
+    cloudLoadCfg();
     cloudPaint();
     if(cloudReady()) cloudSync(false);
   }, 900);
 }
+
+/* 다른 탭(심장 보고서·작성기 다른 창)에서 로그인·토큰 갱신·해제한 것을 이어 받는다 */
+window.addEventListener('storage', function(e){
+  if(e.key && e.key !== CLOUD_LS && e.key !== CLOUD_HEART_LS) return;
+  var was = cloudReady(), beforeToken = (cloudCfg.session || {}).access_token || '';
+  cloudLoadCfg();
+  var nowToken = (cloudCfg.session || {}).access_token || '';
+  cloudPaint();
+  if(cloudReady()){
+    if(!was){
+      toast('☁️ 클라우드 로그인을 이어받았습니다 — ' + (cloudEmail() || '직원 계정'));
+      cloudSync(false);               /* 새로 로그인했으니 목록을 맞추고 기기 보관 초안도 올린다 */
+    }else if(nowToken !== beforeToken){
+      cloudSync(false);
+    }
+    tempRefreshCount();
+  }else if(was){
+    cloudRows = []; cloudSyncAt = 0; cloudSyncErr = '';
+    cloudPaint();
+    tempRefreshCount();
+    toast('☁️ 클라우드 연결이 해제되었습니다');
+  }
+  if(tempPanel && tempPanel.classList.contains('open')) tempRender();
+});
 
 $('#tmpCloud').addEventListener('click', function(e){ e.stopPropagation(); cloudOpen(true); });
 $('#tmpCloudSync').addEventListener('click', function(e){ e.stopPropagation(); if(!cloudReady()){ cloudOpen(true); return; } cloudSync(true); });
@@ -8385,7 +8572,8 @@ window.__wcCloud = {
   rows: function(){ return (cloudRows || []).slice(); },
   state: function(){ return { url: cloudCfg.url, hasKey: !!cloudCfg.anonKey, email: cloudEmail(), at: cloudSyncAt, err: cloudSyncErr }; },
   cap: function(){ return CLOUD_CAP; },
-  stages: function(){ return CLOUD_STAGES.map(function(s){ return { side:s.side, q:s.q }; }); }
+  stages: function(){ return CLOUD_STAGES.map(function(s){ return { side:s.side, q:s.q }; }); },
+  autoUpload: cloudAutoUploadLocal
 };
 
 /* 검사지 · 카톡 창은 Esc 로 닫기 */

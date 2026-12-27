@@ -1,26 +1,46 @@
 // 직원 세션은 기존 is_staff()와 RLS를 사용한다. 기기 승인은 심장보고서 전용 API에서 매번 확인한다.
 const BASE = 'https://jalkyairkabcnkovpgrb.supabase.co';
 const PUBLIC_KEY = 'sb_publishable_00zqXFG2mlFW2sJJBhDxuA_s0l_BQLN';
+// 건강검진 작성기(checkup.html)와 함께 쓰는 공용 로그인 칸. 어느 쪽에서 직원 로그인을 해도 여기에 세션을 둔다.
 const SHARED = 'wecare-checkup-cloud-v1';
+// 예전 심장보고서 단독 로그인 칸. 새 직원 로그인은 SHARED 에 쓰지만, 이미 OWN 에 로그인해 둔 기기는 계속 읽는다.
+// OWN === 'off' 는 '이 기기에서 심장보고서 연동만 끄기' 표시 — 공용 세션이 있어도 심장보고서는 쓰지 않는다.
 const OWN = 'wecare-heart-cloud-v1';
 const DEVICE = 'wecare-heart-device-v1';
 const MANAGER = 'https://wecare-intelligence.vercel.app';
+// 두 페이지(검진서·심장보고서)가 같은 토큰을 동시에 갱신하지 않도록 함께 쓰는 Web Locks 이름
+const AUTH_LOCK = 'wecare-cloud-auth-v1';
 const TABLE = '/rest/v1/heart_report_drafts?';
 const validId = id => typeof id === 'string' && /^[0-9a-f-]{12,64}$/.test(id);
 const filter = row => {
   if (!validId(row.id) || !validId(row.revision)) throw Error('invalid-record');
   return 'id=eq.' + row.id + '&revision=eq.' + row.revision;
 };
+const normUrl = url => String(url || '').trim().replace(/\/+$/, '');
 
+// 저장된 로그인 칸 하나를 해석한다. 공용 칸(SHARED)은 건강검진 작성기가 쓰는 anonKey 도 있어야 한다.
+function stored(raw, requireUser, needKey) {
+  try {
+    if (!raw || raw === 'off') return null;
+    const value = JSON.parse(raw);
+    const session = value?.session;
+    if (normUrl(value?.url) !== BASE || !session?.access_token) return null;
+    if (requireUser && !session.user?.id) return null;
+    if (needKey && !value.anonKey) return null;
+    return { value, session };
+  } catch { return null; }
+}
+
+// 로그인 칸 우선순위: 심장보고서 단독 칸(OWN)에 이미 로그인해 둔 기기는 그 세션을 쓰고,
+// 없으면 건강검진 작성기에서 로그인한 공용 칸(SHARED)을 그대로 이어 쓴다. OWN === 'off' 는 심장보고서만 끈다.
 function config(requireUser = true) {
   try {
     const own = localStorage.getItem(OWN);
     if (own === 'off') return null;
-    const key = own ? OWN : SHARED;
-    const value = JSON.parse(localStorage.getItem(key));
-    if (value?.url?.replace(/\/+$/, '') === BASE && value.session?.access_token && (!requireUser || value.session.user?.id)) {
-      return { key, value, session: value.session };
-    }
+    const ownSaved = stored(own, requireUser, false);
+    if (ownSaved) return { key: OWN, value: ownSaved.value, session: ownSaved.session };
+    const shared = stored(localStorage.getItem(SHARED), requireUser, true);
+    if (shared) return { key: SHARED, value: shared.value, session: shared.session };
   } catch {}
   return null;
 }
@@ -50,16 +70,21 @@ async function renew(previous) {
   async function run() {
     const cfg = config();
     if (!cfg || cfg.session.user.id !== previous.user.id) fail(401);
+    // 다른 탭(건강검진 작성기 포함)이 먼저 새 토큰으로 바꿔 두었으면 그것을 그대로 쓴다.
     if (cfg.session.access_token !== previous.access_token) return cfg.session;
     if (!previous.refresh_token) fail(401);
     const session = await getToken('refresh_token', { refresh_token: previous.refresh_token });
     if (session.user.id !== previous.user.id) fail(401);
     const now = config();
-    if (now?.key !== cfg.key || now.session.access_token !== previous.access_token) fail(401);
-    localStorage.setItem(cfg.key, JSON.stringify({ ...cfg.value, session }));
+    if (!now || now.session.user.id !== previous.user.id) fail(401);
+    if (now.session.access_token !== previous.access_token) return now.session;
+    // 세션이 들어 있는 칸(OWN 또는 SHARED)에 그대로 쓴다. 공용 칸이면 작성기가 쓰는 모양(url·anonKey·session)을 지킨다.
+    const value = now.key === SHARED ? { ...now.value, url: BASE, anonKey: PUBLIC_KEY, session }
+      : { ...now.value, session };
+    localStorage.setItem(now.key, JSON.stringify(value));
     return session;
   }
-  return navigator.locks ? navigator.locks.request(OWN, run) : run();
+  return navigator.locks ? navigator.locks.request(AUTH_LOCK, run) : run();
 }
 
 // The private key never appears in a link, message, account ID or approval screen.
@@ -120,7 +145,7 @@ async function restoreCheckup() {
     await staff(session.access_token);
     if (current()) localStorage.setItem(cfg.key, JSON.stringify({ ...cfg.value, session }));
   };
-  await (navigator.locks ? navigator.locks.request(cfg.key, restore) : restore());
+  await (navigator.locks ? navigator.locks.request(AUTH_LOCK, restore) : restore());
 }
 
 export function hospitalCloud(onChange) {
@@ -179,7 +204,7 @@ export function hospitalCloud(onChange) {
         : '승인을 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.';
     } finally { if (checking === probe) checking = null; }
   }
-  async function open() {
+  async function open(message = '') {
     const cfg = config(), d = activeDevice(), seq = ++attempt;
     const linked = !!user() && (status === '병원 연동됨' || status.startsWith('연동 대기'));
     form.reset();
@@ -194,7 +219,7 @@ export function hospitalCloud(onChange) {
     note.textContent = linked
       ? (d ? '병원 연동됨 · ' + d.code.slice(0,8) + '…' + d.code.slice(-8)
            : cfg?.key === SHARED ? '건강검진 계정으로 연결됐습니다.' : '직원 계정으로 연결됐습니다.')
-      : '심장보고서 전용 기기 승인이 필요합니다.';
+      : (message || '심장보고서 전용 기기 승인이 필요합니다.');
     if (linked && status.startsWith('연동 대기')) {
       note.textContent = status + ' · 아직 병원에 저장되지 않은 기록이 있습니다. 저장 목록에서 연동 재시도를 눌러 주세요.';
     }
@@ -275,7 +300,11 @@ export function hospitalCloud(onChange) {
       if (!modal.open || attempt !== id) return;
       generation++;
       device = null;
-      localStorage.setItem(OWN, JSON.stringify({ url: BASE, session }));
+      // 심장보고서에서 직원 로그인을 해도 건강검진 작성기와 같은 공용 칸(SHARED)에 저장하고,
+      // 예전 단독 칸(OWN)·'off' 표시와 임시 기기 키(DEVICE)는 지운다.
+      localStorage.setItem(SHARED, JSON.stringify({ url: BASE, anonKey: PUBLIC_KEY, session }));
+      localStorage.removeItem(OWN);
+      localStorage.removeItem(DEVICE);
       changed();
     } catch (e) {
       if (attempt !== id || !modal.open) return;

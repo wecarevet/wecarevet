@@ -1,4 +1,4 @@
-import { hospitalCloud } from './cloud.js?v=20261227-sync2';
+import { hospitalCloud } from './cloud.js?v=20261227-sync3';
 
 // 임시저장 목록은 현재 편집본의 자동저장과 독립적이다.
 // 목록을 열 때 초음파 사진까지 모두 읽지 않도록 색인과 본문을 같은 트랜잭션에 저장한다.
@@ -156,6 +156,8 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
   const search = dialog.querySelector('.draft-search');
   let rows = [], active = null, activeRow = null, busy = false, unavailable = false;
   let generation = 0, lastSync = 0, retry = false, requested = null;
+  // 지금 올리는 중인 초안 revision — 로그인 직후·목록 열기·저장이 겹쳐도 같은 초안을 두 번 올리지 않는다.
+  const uploading = new Set();
   const cloud = hospitalCloud(async signedIn => {
     rows = [];
     generation++;
@@ -361,10 +363,18 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     if (failed) return message(what + '은 이 기기에만 보관했습니다. ' + failed);
     if (saved.remote) {
       const changed = saved.conflict || (previous?.remote && previous.id !== saved.id);
-      return message(what + (changed ? ' · 원본을 유지하고 병원에 새 사본을 저장했습니다.' : ' · 병원 연동 완료'));
+      message(what + (changed ? ' · 원본을 유지하고 병원에 새 사본을 저장했습니다.' : ' · 병원 연동 완료'));
+    } else {
+      message(what + (snapshot.sample ? ' · 예시는 이 기기에만 보관됩니다.' :
+        ' · 이 기기에만 보관했습니다. 다른 기기에서 보려면 병원 연동을 눌러 주세요.'));
+      // 임시저장(버튼·Ctrl+S)을 미연결 상태에서 눌렀으면, 기기에 먼저 저장한 뒤 바로 로그인/연동 창을 띄운다.
+      // 직원 계정으로 로그인하면(또는 한 번 승인하면) 방금 저장한 초안이 자동으로 클라우드에 올라간다.
+      if (!copy && !archive && !snapshot.sample) {
+        cloud.open('이 기기에 저장했어요 · 한 번만 로그인하면 PC·폰 저장 목록에 바로 올라가요');
+      }
     }
-    message(what + (snapshot.sample ? ' · 예시는 이 기기에만 보관됩니다.' :
-      ' · 이 기기에만 보관했습니다. 다른 기기에서 보려면 병원 연동을 눌러 주세요.'));
+    // 저장한 뒤에는 기기에만 남아 있는 다른 초안도 함께 점검한다(busy 중이면 guard 의 retry 로 이어진다).
+    if (!copy && !archive && !snapshot.sample) reconnect();
   }
 
   async function archiveExport() {
@@ -448,27 +458,67 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     const row = rows.find(item => item.id === node?.dataset.draft && !!item.remote === (node.dataset.source === 'cloud'));
     if (row) guard(() => handle(row, action));
   });
-  // 1회 저장 시 시작한 전송만 동일 계정에서 재시도한다. 기존의 기기 전용 기록은 직접 선택해 연동한다.
+  // 직원 계정으로 로그인해 있으면 병원에 아직 없는 기기 전용 초안을 자동으로 올린다.
+  // 예시(sample)는 절대 올리지 않고, 이미 올라간 revision·지금 올리는 중인 초안은 건너뛴다.
+  // upload()가 서버 저장을 확인하기 전에는 기기 사본을 지우지 않는다(충돌 시 새 사본 보존).
+  async function pushLocalOnly(account) {
+    const pending = rows.filter(r => !r.remote && !r.sample && !uploading.has(r.revision));
+    let done = 0;
+    for (const row of pending) {
+      if (account !== cloud.user()) break;
+      uploading.add(row.revision);
+      try {
+        const payload = await accessDraft(row);
+        if (!payload || payload.sample || account !== cloud.user()) continue;
+        const linked = await upload(row, payload, account);
+        done++;
+        if (active?.id === row.id && active.revision === row.revision) select(linked);
+      } catch { break; }
+      finally { uploading.delete(row.revision); }
+    }
+    return done;
+  }
+  // 로그인 중이면 목록을 맞추고, 기기에만 있던 초안(예시 제외)을 자동으로 올린 뒤 다시 맞춘다.
+  // 로그인 직후·목록 열기·저장·온라인·창 복귀 때 부른다.
+  // 단 기기 승인 계정(heart-device-...)은 머지된 기기 승인 동작을 지킨다 — 승인 전에 이 기기에만
+  // 저장해 둔 초안은 자동으로 올리지 않고 목록의 '병원에 연동'을 눌러야 공유한다.
   async function reconnect(initial = false) {
     if (busy) { retry = true; return; }
     if (!initial) await cloud.ensureConnection();
     if (busy) { retry = true; return; }
     const account = cloud.user();
     if (!account) return refresh();
-    const pending = (await localList().catch(() => [])).filter(r => r.pending === account);
-    if (busy) { retry = true; return; }
-    if (!pending.length) return refresh();
+    if (account.startsWith('heart-device-')) {
+      // 기기 승인 계정: 저장 중 실패해 pending 이 남은 같은 계정의 전송만 재시도한다.
+      const pending = (await localList().catch(() => [])).filter(r => r.pending === account);
+      if (busy) { retry = true; return; }
+      if (!pending.length) return refresh();
+      await guard(async () => {
+        for (const row of pending) {
+          if (account !== cloud.user()) break;
+          const payload = await accessDraft(row);
+          if (!payload || payload.sample || account !== cloud.user()) continue;
+          try {
+            const linked = await upload(row, payload, account);
+            if (active?.id === row.id && active.revision === row.revision) select(linked);
+          } catch { break; }
+        }
+        await refresh();
+      });
+      return;
+    }
     await guard(async () => {
-      for (const row of pending) {
-        if (account !== cloud.user()) break;
-        const payload = await accessDraft(row);
-        if (!payload || payload.sample || account !== cloud.user()) continue;
-        try {
-          const linked = await upload(row, payload, account);
-          if (active?.id === row.id && active.revision === row.revision) select(linked);
-        } catch { break; }
-      }
+      // 1) 원격 + 기기 목록을 맞춘다. rows 에는 아직 병원에 없는 기기 전용 초안(!remote)이 함께 들어 있다.
       await refresh();
+      if (account !== cloud.user()) return;
+      // 2) 기기에만 있던 초안(예시 제외)을 자동으로 올린다.
+      const done = await pushLocalOnly(account);
+      if (done) {
+        await refresh();
+        const text = `기기 보관 ${done}건을 클라우드에 올렸습니다`;
+        toast('☁️ ' + text);
+        if (dialog.open) { note.textContent = text + ' · ' + help; note.dataset.info = note.textContent; }
+      }
     });
   }
   window.addEventListener('online', () => reconnect());

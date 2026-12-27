@@ -275,18 +275,20 @@ def run(playwright):
     page.click("#labClose")
     page.wait_for_timeout(200)
 
-    # ---------- 8) 클라우드 기본값 ----------
+    # ---------- 8) 클라우드 기본값 — 이메일·비밀번호만 넣으면 되도록 주소·공개 키가 미리 채워진다 ----------
     page.evaluate("() => document.querySelector('#tmpCloud').click()")
     page.wait_for_timeout(500)
-    if page.is_visible("#cloudPreset"):
-        page.click("#cloudPreset")
-        page.wait_for_timeout(300)
-        check("클라우드 — 위케어 EMR 기본값", page.evaluate("""() => [document.querySelector('#cloudUrl').value,
-            document.querySelector('#cloudKey').value, document.querySelector('#cloudEmail').value]"""),
-              ["https://jalkyairkabcnkovpgrb.supabase.co", "sb_publishable_00zqXFG2mlFW2sJJBhDxuA_s0l_BQLN", ""])
-        check("클라우드 — 비밀번호는 비어 있음", page.evaluate("() => document.querySelector('#cloudPw').value"), "")
-    else:
-        check("클라우드 — 기본값 버튼", False, True)
+    check("클라우드 — 주소·공개 키 기본값 자동 입력", page.evaluate("""() => [document.querySelector('#cloudUrl').value,
+        document.querySelector('#cloudKey').value, document.querySelector('#cloudEmail').value]"""),
+          ["https://jalkyairkabcnkovpgrb.supabase.co", "sb_publishable_00zqXFG2mlFW2sJJBhDxuA_s0l_BQLN", ""])
+    check("클라우드 — 일반 흐름은 이메일·비밀번호만 (주소·키는 고급 설정에 접힘)", page.evaluate("""() =>
+        document.querySelector('#cloudEmail').checkVisibility() && document.querySelector('#cloudPw').checkVisibility() &&
+        !document.querySelector('#cloudUrl').checkVisibility() && !document.querySelector('#cloudPreset').checkVisibility()"""), True)
+    check("클라우드 — 비밀번호는 비어 있음", page.evaluate("() => document.querySelector('#cloudPw').value"), "")
+    page.click('#cloudAdvBox > summary')
+    page.wait_for_timeout(200)
+    check("클라우드 — 고급 설정을 펼치면 주소·키 보임", page.is_visible('#cloudUrl') and page.is_visible('#cloudKey')
+          and page.is_visible('#cloudPreset'), True)
 
     check("콘솔 오류 없음", errors, [])
     page.screenshot(path=os.path.join(SHOTS, "checkup_lab_notes_page.png"), full_page=False)

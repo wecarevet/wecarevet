@@ -165,6 +165,20 @@ def open_cloud(page):
     page.wait_for_selector("#cloudWrap:not([hidden])")
 
 
+def open_advanced(page):
+    """연결 창의 「고급 설정」(접힌 details)을 펼쳐 Supabase 주소·키 칸을 보이게 한다."""
+    if not page.is_visible("#cloudUrl"):
+        page.click("#cloudAdvBox > summary")
+        page.wait_for_timeout(150)
+
+
+def fill_endpoint(page, url=URL, key=ANON):
+    """기본값(위케어 프로젝트) 대신 가짜 시험 서버 주소·키로 바꿔 둔다."""
+    open_advanced(page)
+    page.fill("#cloudUrl", url)
+    page.fill("#cloudKey", key)
+
+
 def wait_for(page, fn, timeout=10.0):
     """조건을 기다린다 — Playwright 동기 API 는 호출할 때만 route 핸들러를 돌리므로
     time.sleep 대신 page.wait_for_timeout 으로 화면을 계속 돌려 준다."""
@@ -236,10 +250,11 @@ def main():
                   page.evaluate("() => localStorage.getItem('wecare-checkup-cloud-v1')"), None)
             check("미연결 — __wcCloud.ready", page.evaluate("() => window.__wcCloud.ready()"), False)
 
-            # ══════════ 2. EMR 설정 JSON 붙여넣기 ══════════
+            # ══════════ 2. EMR 설정 JSON 붙여넣기 (고급 설정 안) ══════════
             open_cloud(page)
             emr_json = json.dumps({"mode": "supabase", "supabaseUrl": URL, "supabaseKey": ANON})
-            page.click("#cloudPasteBox summary")
+            open_advanced(page)
+            page.click("#cloudPasteBox > summary")
             page.fill("#cloudJson", emr_json)
             page.click("#cloudJsonApply")
             page.wait_for_timeout(250)
@@ -333,8 +348,7 @@ def main():
             page2.wait_for_timeout(300)
             check("다른 기기 — 처음엔 미연결", page2.evaluate("() => window.__wcCloud.ready()"), False)
             open_cloud(page2)
-            page2.fill("#cloudUrl", URL)
-            page2.fill("#cloudKey", ANON)
+            fill_endpoint(page2)
             page2.fill("#cloudEmail", EMAIL)
             page2.fill("#cloudPw", PW)
             page2.click("#cloudGo")
@@ -439,8 +453,7 @@ def main():
             page3.wait_for_selector("#btnPrint", timeout=15000)
             page3.wait_for_timeout(400)
             open_cloud(page3)
-            page3.fill("#cloudUrl", URL)
-            page3.fill("#cloudKey", ANON)
+            fill_endpoint(page3)
             page3.fill("#cloudEmail", EMAIL)
             page3.fill("#cloudPw", PW)
             page3.click("#cloudGo")
@@ -578,8 +591,7 @@ def main():
             page4.wait_for_selector("#btnPrint", timeout=15000)
             page4.wait_for_timeout(300)
             open_cloud(page4)
-            page4.fill("#cloudUrl", URL)
-            page4.fill("#cloudKey", ANON)
+            fill_endpoint(page4)
             page4.fill("#cloudEmail", EMAIL)
             page4.fill("#cloudPw", PW)
             page4.click("#cloudGo")
@@ -626,8 +638,7 @@ def main():
             page5.wait_for_selector("#btnPrint", timeout=15000)
             page5.wait_for_timeout(400)
             open_cloud(page5)
-            page5.fill("#cloudUrl", URL)
-            page5.fill("#cloudKey", ANON)
+            fill_endpoint(page5)
             page5.fill("#cloudEmail", EMAIL)
             page5.fill("#cloudPw", PW)
             page5.click("#cloudGo")
