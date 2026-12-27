@@ -1,10 +1,11 @@
 // 플러스벳 환자 정보 캡처. 원본이나 OCR 전문은 보고서·임시저장·웹 요청에 넣지 않는다.
+import { ageFromBirth } from './core.js?v=20261227-1';
 const VENDOR = new URL('../../vendor/checkup/', import.meta.url).href;
 const FIELDS = [
   ['name', '환자명'], ['chartNo', '차트번호'], ['ownerName', '보호자'],
   ['species', '종', { dog: '강아지', cat: '고양이' }], ['breed', '품종'],
   ['sex', '성별', { M: '수컷', MN: '중성화 수컷', F: '암컷', FS: '중성화 암컷' }],
-  ['birth', '생년월일', 'date'], ['ageText', '나이'], ['weight', '체중 (kg)', 'number'],
+  ['ageText', '나이'], ['weight', '체중 (kg)', 'number'],
 ];
 
 // 여러 칸이 한 줄로 합쳐지거나, 한글 라벨 사이에 공백이 생긴 경우도 구분한다.
@@ -562,7 +563,11 @@ export function initPatientCapture({ onApply, getPatient, getTarget, onEchoPaste
     if (!current(job)) return;
     stop(job);
     $('#captureStop').hidden = true;
-    const count = Object.keys(values).length;
+    // 생년월일을 새 보고서에 입력하지 않고, 필요한 경우 나이로만 환산한다.
+    const { birth, ...reviewValues } = values;
+    values = reviewValues;
+    if (!values.ageText && birth) values.ageText = ageFromBirth(birth);
+    const count = Object.keys(values).filter(key => values[key]).length;
     if (!count) {
       say('환자 한 명의 정보만 보이도록 항목명과 값을 함께 캡처하거나 텍스트로 입력해 주세요.', 'warn');
       return;
