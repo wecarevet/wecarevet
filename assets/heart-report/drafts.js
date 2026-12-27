@@ -1,4 +1,4 @@
-import { hospitalCloud } from './cloud.js?v=20261227-device1';
+import { hospitalCloud } from './cloud.js?v=20261227-sync2';
 
 // 임시저장 목록은 현재 편집본의 자동저장과 독립적이다.
 // 목록을 열 때 초음파 사진까지 모두 읽지 않도록 색인과 본문을 같은 트랜잭션에 저장한다.
@@ -221,6 +221,7 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
           <button type="button" class="abtn sm" data-act="export" title="JSON 파일 내려받기">JSON</button>
           <button type="button" class="abtn sm danger" data-act="delete">삭제</button>
         </div>`;
+      if (row.remote) node.querySelector('[data-act=delete]').textContent = '병원에서 삭제';
       if (!row.remote && !row.sample) {
         const push = document.createElement('button');
         push.type = 'button';
@@ -252,7 +253,7 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
       req.onsuccess = () => done(req.result);
     });
   }
-  async function refresh() {
+  async function refresh(background = false) {
     const seq = ++generation;
     const account = cloud.user();
     const connect = dialog.querySelector('[data-act=connect]');
@@ -260,21 +261,33 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     if (seq !== generation || account !== cloud.user()) return;
     lastSync = Date.now();
     const synced = remote.value || [];
-    rows = [...synced, ...(local.value || []).filter(r => !synced.some(s => s.revision === r.revision))];
-    rows.sort((a, b) => b.at - a.at);
+    const next = [...synced, ...(local.value || []).filter(r => !synced.some(s => s.revision === r.revision))];
+    next.sort((a, b) => b.at - a.at);
+    const changed = rows.length !== next.length || next.some((r, i) =>
+      r.id !== rows[i].id || r.revision !== rows[i].revision || !!r.remote !== !!rows[i].remote);
+    rows = next;
     unavailable = local.status === 'rejected' && (!account || remote.status === 'rejected');
     count.textContent = unavailable ? '–' : String(rows.length);
     if (active?.remote && !activeRow) {
       activeRow = synced.find(r => r.id === active.id && r.revision === active.revision);
     }
     const warning = remote.status === 'rejected' ? cloud.error(remote.reason) : '';
-    const waiting = account && rows.filter(r => r.pending === account).length;
-    if (!warning) cloud.paint(waiting ? '연동 대기 ' + waiting + '건' : account ? '병원 연동됨' : '');
+    const waiting = rows.filter(r => !r.remote && r.pending).length;
+    const localOnly = rows.filter(r => !r.remote && !r.pending && !r.sample).length;
+    if (!warning) cloud.paint(account && waiting ? '연동 대기 ' + waiting + '건' : account ? '병원 연동됨' : '');
     connect.textContent = account ? '목록 새로고침' : '병원 연동';
     suggestHistory();
     if (dialog.open) {
-      note.textContent = warning || (account ? help : '지금은 이 기기의 기록만 보입니다. 병원 연동 후 다른 기기에서 불러올 수 있습니다.');
-      render();
+      const counts = ['병원 공유 ' + synced.length + '건',
+        waiting && '연동 대기 ' + waiting + '건',
+        localOnly && '이 기기에만 ' + localOnly + '건'].filter(Boolean).join(' · ');
+      const hint = localOnly ? '이 기기의 기록은 ‘병원에 연동’을 눌러 공유하세요.'
+        : waiting ? '‘연동 재시도’를 눌러 주세요.' : help;
+      const info = warning || (account ? counts + '  —  ' + hint
+        : '지금은 이 기기의 기록만 보입니다. 병원 연동 후 다른 기기에서 불러올 수 있습니다.');
+      if (!background || changed || note.dataset.info !== info) note.textContent = info;
+      note.dataset.info = info;
+      if (!background || changed || !list.childElementCount) render();
     }
   }
 
@@ -321,7 +334,7 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     if (!hasContent(state)) return message('환자 정보나 검사 내용을 먼저 입력해 주세요.');
     const snapshot = structuredClone(state);
     const previous = copy ? null : active;
-    if (!snapshot.sample) await cloud.ready;
+    if (!snapshot.sample) await cloud.ensureConnection();
     const account = snapshot.sample ? '' : cloud.user();
     const row = { ...summary(snapshot), id: uuid(), revision: uuid(), at: Date.now(),
       sample: !!snapshot.sample, pending: account };
@@ -367,7 +380,7 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     const title = `${label(row)}\n검사일 ${row.date || '미정'} · ${new Date(row.at).toLocaleString('ko-KR')} 저장`;
     const account = cloud.user();
     const scope = row.remote ? '병원 전체 기기의 공유 기록' : '이 기기의 임시저장본';
-    if (action === 'delete' && !confirm(`${title}\n\n${scope}을 삭제할까요? 삭제 후에는 복구할 수 없습니다.`)) return;
+    if (action === 'delete' && !confirm(`${title}\n\n${scope}을 삭제할까요? ${row.remote ? '다른 PC의 병원 목록에서도 사라집니다. ' : ''}삭제 후에는 복구할 수 없습니다.`)) return;
     let payload;
     try { payload = await (row.remote ? cloud.access : accessDraft)(row, action === 'delete'); }
     catch (err) { if (row.remote) return message(cloud.error(err)); throw err; }
@@ -436,9 +449,11 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     if (row) guard(() => handle(row, action));
   });
   // 1회 저장 시 시작한 전송만 동일 계정에서 재시도한다. 기존의 기기 전용 기록은 직접 선택해 연동한다.
-  async function reconnect() {
-    const account = cloud.user();
+  async function reconnect(initial = false) {
     if (busy) { retry = true; return; }
+    if (!initial) await cloud.ensureConnection();
+    if (busy) { retry = true; return; }
+    const account = cloud.user();
     if (!account) return refresh();
     const pending = (await localList().catch(() => [])).filter(r => r.pending === account);
     if (busy) { retry = true; return; }
@@ -456,12 +471,24 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
       await refresh();
     });
   }
-  window.addEventListener('online', reconnect);
-  window.addEventListener('focus', () => {
-    if (!busy && (dialog.open || !cloud.user() || Date.now() - lastSync > 60000)) reconnect();
-  });
+  window.addEventListener('online', () => reconnect());
+  const resume = () => {
+    if (!document.hidden && !busy && (dialog.open || !cloud.user() || Date.now() - lastSync > 10000)) reconnect();
+  };
+  window.addEventListener('focus', resume);
+  document.addEventListener('visibilitychange', resume);
+  // Only refresh summaries while a visible list is open. Never overwrite the editor.
+  let polling = false;
+  setInterval(async () => {
+    if (polling || busy || document.hidden || !dialog.open || !cloud.user() || Date.now() - lastSync < 4000
+        || document.querySelector('#cloudDialog').open) return;
+    polling = true;
+    try {
+      await refresh(true);
+    } finally { polling = false; }
+  }, 5000);
   cloud.ready.then(async () => {
-    await reconnect();
+    await reconnect(true);
     if (new URLSearchParams(location.search).get('connect') === '1' && !cloud.user() && !dialog.open) cloud.open();
   });
   return { reset: () => select(null), archiveExport, suggestHistory };
