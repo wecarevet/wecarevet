@@ -341,9 +341,9 @@ def check_clipboard(browser, synth, synth_wall):
     page.click('#captureParse')
     values = page.evaluate("""Object.fromEntries(Array.from(document.querySelectorAll('[data-capture]'),
         el => [el.dataset.capture, el.value]))""")
-    check('플러스벳 상단 바의 8개 항목을 분리하고 생년월일은 비워 둠',
+    check('플러스벳 상단 바의 8개 항목 분리 및 생년월일 입력란 제거',
           values == dict(name='예시별', chartNo='007321', ownerName='가상보호자', species='cat',
-                         breed='샴', sex='MN', ageText='8세 3개월', weight='5.68', birth=''))
+                         breed='샴', sex='MN', ageText='8세 3개월', weight='5.68'))
     page.click('#captureApply')
     check('연락처·보호자 번호·체표면적·원본은 보관하지 않음', page.evaluate("""() => {
         const s = window.__hrApp.getState();
@@ -479,7 +479,8 @@ def run():
         check('체중은 검사 회차 한 곳에서만 입력', page.locator('#pWeight,[data-p=weight]').count() == 0 and page.locator('[data-field=weight]').count() == 1)
         page.fill('#pBreed', '말티즈')
         page.select_option('#pSex', 'MN')
-        page.fill('#pBirth', '2019-05-01')
+        check('생년월일 입력란 없음', page.locator('#pBirth, [data-p=birth]').count() == 0)
+        page.fill('#pAgeText', '7세 7개월')
         v1 = page.locator('[data-testid=visit-card]').nth(0)
         v1.locator('[data-field=date]').fill('2026-09-19')
         v1.locator('[data-field=weight]').fill('7.30')
@@ -830,7 +831,7 @@ def run():
         cp.fill('#pOwner', '고양이 보호자')
         cp.fill('#pBreed', '코리안숏헤어')
         cp.select_option('#pSex', 'FS')
-        cp.fill('#pBirth', '2020-02-01')
+        cp.fill('#pAgeText', '6세 6개월')
         cv1 = cp.locator('[data-testid=visit-card]').nth(0)
         cv1.locator('[data-field=date]').fill('2026-08-10')
         cv1.locator('[data-field=weight]').fill('4.10')
@@ -1014,6 +1015,7 @@ def run():
         check('캡처 인식 후 확인 전 보류', dp.input_value('#pName') == '' and dp.input_value('#capture-name') == '나비')
         check('차트번호 앞자리 0 및 고양이 인식', dp.input_value('#capture-chartNo') == '012345' and dp.input_value('#capture-species') == 'cat')
         check('체중 소수점 인식', dp.input_value('#capture-weight') == '4.2')
+        check('캡처 검토창에 생년월일 항목 없음', dp.locator('[data-capture=birth]').count() == 0)
         dp.fill('#capture-weight', '4.57')
         dp.click('#captureApply')
         check('캡처에서 직접 수정한 값 적용', dp.input_value('[data-field=weight]') == '4.57' and dp.input_value('#pName') == '나비')

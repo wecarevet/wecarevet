@@ -1,3 +1,4 @@
+import { ageFromBirth } from './core.js?v=20261227-1';
 import { hospitalCloud } from './cloud.js?v=20261227-sync4';
 
 // 임시저장 목록은 현재 편집본의 자동저장과 독립적이다.
@@ -115,7 +116,7 @@ function hasContent(s) {
 function label(row) {
   const species = row.species === 'cat' ? '고양이' : '강아지';
   return [row.name || '이름 미입력', row.chartNo && '#' + row.chartNo, row.breed || species,
-    row.birth || row.age, row.owner && '보호자 ' + row.owner].filter(Boolean).join(' · ');
+    row.age || ageFromBirth(row.birth, row.date ? new Date(row.date) : new Date()), row.owner && '보호자 ' + row.owner].filter(Boolean).join(' · ');
 }
 
 function download(row, payload) {
