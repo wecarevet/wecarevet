@@ -12,12 +12,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="위케어 카톡카드">
-<link rel="preload" as="font" type="font/woff2" href="fonts/NotoSansKR.woff2" crossorigin>
+<link rel="stylesheet" href="fonts/checkup/ui.css?v=20261227-1">
 <style>
-@font-face{font-family:"WC Noto KR";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/NotoSansKR.woff2) format("woff2")}
 
 :root{
-  --font:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR",system-ui,sans-serif;
+  --font:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   --navy:#142646; --navy-deep:#0c1a30; --navy-2:#1b355c;
   --accent:#2d6cc0; --accent-2:#3f80d4; --accent-light:#e4eefb;
   --bg:#f2f5fa; --card:#ffffff; --line:#d9e2ee; --line-2:#c4d2e4;
@@ -334,7 +333,7 @@ small{font-size:.82em;font-weight:600;color:var(--muted)}
 
 /* ═══════════════ 기본 설정 ═══════════════ */
 var CW = 1080, CH = 1350;
-var FONT = '"WC Noto KR","Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans CJK KR",system-ui,sans-serif';
+var FONT = '"Pretendard","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 var PHONE = '031-994-6346';
 var ADDR = '경기도 고양시 일산동구 위시티4로 46';
 var LS_KEY = 'wc_care_card_v1';
@@ -1581,9 +1580,9 @@ function loadFonts(){
   if (!document.fonts || !document.fonts.load) { scheduleDraw(); return; }
   try {
     p = Promise.all([
-      document.fonts.load('500 40px "WC Noto KR"', '위케어 보호자 진료 요약'),
-      document.fonts.load('700 40px "WC Noto KR"', '위케어동물의료센터 초코'),
-      document.fonts.load('800 40px "WC Noto KR"', '위케어 보호자 요약 카드')
+      document.fonts.load('500 40px "Pretendard"', '위케어 보호자 진료 요약'),
+      document.fonts.load('700 40px "Pretendard"', '위케어동물의료센터 초코'),
+      document.fonts.load('400 40px "Pretendard"', '위케어 보호자 요약 카드')
     ]);
   } catch (e) { p = Promise.resolve(); }
   p.then(function(){ return document.fonts.ready; }).then(function(){
@@ -1692,7 +1691,7 @@ window.__careCard = {
   kstTodayISO: kstTodayISO,
   PRESETS: PRESETS,
   isFontReady: function(){
-    try { return document.fonts.check('700 40px "WC Noto KR"'); } catch (e) { return false; }
+    try { return document.fonts.check('700 40px "Pretendard"'); } catch (e) { return false; }
   },
   isLogoDone: function(){ return logoDone; }
 };

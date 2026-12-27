@@ -747,7 +747,10 @@ def run():
         check('저장 HTML: DOCTYPE·lang', html.startswith('<!DOCTYPE html>') and '<html lang="ko">' in html)
         check('저장 HTML: 단계 안내·Q&A·철학 포함', 'data-testid="heart-guide"' in html and 'data-testid="heart-qa"' in html and 'data-testid="heart-philosophy"' in html)
         check('저장 HTML: 사진 data URL 내장', 'data-testid="heart-echo-image"' in html and '<img src="data:image/jpeg;base64,' in html)
-        check('저장 HTML: 외부 리소스 없음', not re.search(r'<script[^>]+src=|<link[^>]+href=|<img[^>]+src="(?!data:)', html, re.I) and 'http://' not in html and 'https://' not in html, re.findall(r'https?://\S{0,60}', html)[:3])
+        font_link = '<link rel="stylesheet" href="https://wecarevet.github.io/wecarevet/fonts/checkup/ui.css">'
+        clean_html = html.replace(font_link, '')   # 단독 저장본이 어디서 열려도 Pretendard 를 쓰도록 두는 글꼴 stylesheet 하나만 예외
+        check('저장 HTML: Pretendard 글꼴 link', font_link in html)
+        check('저장 HTML: 외부 리소스 없음(글꼴 link 외)', not re.search(r'<script[^>]+src=|<link[^>]+href=|<img[^>]+src="(?!data:)', clean_html, re.I) and 'http://' not in clean_html and 'https://' not in clean_html, re.findall(r'https?://\S{0,60}', clean_html)[:3])
         check('저장 HTML: A4 인쇄 스타일', '@page { size: A4' in html and '@media print' in html)
         check('저장 HTML: 푸터 연락처', 'wecarevet@naver.com' in html and '031-994-6346' in html)
         # 인쇄 버튼 → iframe print 호출 여부

@@ -1053,7 +1053,10 @@ function saveHtmlFile() {
     return;
   }
   try {
-    downloadText(lastFilename, lastHtml, 'text/html;charset=utf-8');
+    /* 단독 HTML 은 파일을 어디로 내려받아 열어도 Pretendard 가 떠 있도록 글꼴 주소를 사이트 절대 경로로 바꾼다 */
+    const html = lastHtml.replace('href="fonts/checkup/ui.css"',
+      'href="https://wecarevet.github.io/wecarevet/fonts/checkup/ui.css"');
+    downloadText(lastFilename, html, 'text/html;charset=utf-8');
     toast(`저장했습니다 — ${lastFilename}`);
     drafts.archiveExport();
   } catch (err) {

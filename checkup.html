@@ -16,7 +16,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261227-2';
+window.CHECKUP_BUILD_VERSION = '20261227-3';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -1804,7 +1804,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   <span class="appx-how" id="appendixHow">자동 · 품종·검사지 연동</span>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText" role="status">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19a5 5 0 0 1-1-9.9A7 7 0 0 1 19.5 11a4 4 0 0 1-1 8H7Z"/><path class="cloud-check" d="m9.5 13 2 2 4-4"/></svg><span id="cloudBarText">클라우드 미연결</span></button>
-    <button type="button" class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261227-2</button></div>
+    <button type="button" class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261227-3</button></div>
   <details class="tb-help" id="checkupHelp">
     <summary title="작성 방법"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 1 1 4.2 2.6c-1.2.7-1.5 1.2-1.5 2M12 17h.01"/></svg><span>사용법</span></summary>
     <div class="tb-tips">
@@ -3295,6 +3295,7 @@ function dateKey(raw){
 }
 /* 차트번호는 문자열로 유지한다. 번호 없는 문서는 명시적으로 불러온 초안만 갱신한다. */
 var ckPrevious = null, ckBirth = '', ckSpecies = '', ckDraftKey = ckNewKey();
+var ckCloudId = '', ckLoadedInfo = '';   /* 불러온 초안의 클라우드 행 id — 같은 환자로 다시 저장하면 새 행 대신 그 행을 덮어쓴다 */
 function ckNewKey(){
   var a = crypto.getRandomValues(new Uint32Array(4));
   return Array.from(a, function(n){return n.toString(16).padStart(8,'0');}).join('');
@@ -3464,6 +3465,7 @@ function stripLegacyCheckPoints(html){
 function applyPayload(d){
   if(!d || typeof d !== 'object' || Array.isArray(d)) return false;
   if(!d.fields && !d.photos && !d.pd) return false;
+  ckCloudId = ''; ckLoadedInfo = '';      /* 다른 경로로 불러오면 클라우드 행 연결을 끊는다 */
   ckDraftKey = typeof d.draftKey==='string' && /^[0-9a-f]{32}$/.test(d.draftKey) ? d.draftKey : ckNewKey();
   ckPrevious = ckSnapshot(d.previous);
   ckBirth = ckCompareDate(d.patientBirth);
@@ -5200,7 +5202,7 @@ function ckClearFields(){
   applyCkDefaults();
 }
 function ckReset(){
-  ckDraftKey=ckNewKey(); ckPrevious=null; ckBirth=''; ckSpecies='';
+  ckDraftKey=ckNewKey(); ckCloudId=''; ckLoadedInfo=''; ckPrevious=null; ckBirth=''; ckSpecies='';
   lastPayload = null; parkQueue = []; clearTimeout(parkTimer);
   try{ localStorage.removeItem(KEY); }catch(e){}
   ckClearFields();
@@ -7701,6 +7703,10 @@ function tempSave(){
   p.firstSeen = Date.now();
   var rec = { id:'t' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
               name:currentName(), age:asmField('pt_age'), dateKey:p.dateKey, at:Date.now(), payload:p };
+  /* 불러온 초안과 같은 환자(차트번호·이름·검진일)로 다시 저장하면 그 초안의 클라우드 행을 덮어쓴다 */
+  if(ckCloudId && ckLoadedInfo === (ckNumber(rec) + '\u0000' + String(rec.name || '').trim() + '\u0000' + String(rec.dateKey || ''))){
+    rec.cloudId = ckCloudId;
+  }
   tempAll().then(function(list){
     /* 같은 환자 · 같은 검진일이면 새로 쌓지 않고 그 항목을 갱신 */
     var cur = identityOf(rec);
@@ -7760,9 +7766,14 @@ function tempRowNode(it){
   }
   nn.appendChild(doc.createTextNode(tempLabel(rec)));
   var ss = doc.createElement('div'); ss.className = 's';
+  var metaOnly = !rec.payload;
   var ph = ((rec.payload && rec.payload.photos) || []).length;
-  ss.textContent = '검진일 ' + (ckCompareDate((rec.payload.fields || {}).pt_date) || '미입력') + ' · 사진 ' + ph + '장' +
-    ((rec.payload && rec.payload.photosSkipped) ? ' (사진 미포함)' : '') +
+  var dayTxt = metaOnly ? (ckCompareDate(rec.dateKey) || rec.dateKey || '미입력')
+                        : (ckCompareDate(((rec.payload || {}).fields || {}).pt_date) || '미입력');
+  var skip = metaOnly ? !!rec.photosSkipped : !!(rec.payload && rec.payload.photosSkipped);
+  var photoTxt = metaOnly ? (skip ? '사진 미포함' : '사진은 불러오면 표시')
+                          : ('사진 ' + ph + '장' + (skip ? ' (사진 미포함)' : ''));
+  ss.textContent = '검진일 ' + dayTxt + ' · ' + photoTxt +
     (it.cloud ? (it.newer ? ' · ☁️ 다른 기기에서 최근 저장' : ' · ☁️ 클라우드') : '');
   m.appendChild(nn); m.appendChild(ss);
   var b1 = doc.createElement('button'); b1.type = 'button'; b1.setAttribute('data-act', 'load'); b1.textContent = '불러오기';
@@ -7862,6 +7873,8 @@ function tempLoad(rec){
   }
   lastPayload = null; parkQueue = []; clearTimeout(parkTimer);
   applyPayload(rec.payload);
+  ckCloudId = rec.cloudId || '';
+  ckLoadedInfo = ckNumber(rec) + '\u0000' + String(rec.name || '').trim() + '\u0000' + String(rec.dateKey || '');
   state.labs = (state.labs || []).slice();
   syncPhotoBtn(); syncMetricBlank(); renderPd(); syncPid();
   lastPayload = buildPayload();
@@ -7892,15 +7905,23 @@ if(tempPanel){
     if(!btn) return;
     var row = btn.closest('[data-tmp]');
     var id = row ? row.getAttribute('data-tmp') : '';
-    var rec = null;
+    var act = btn.getAttribute('data-act');
     tempAll().then(function(list){
       var rec = null;
       tempMerged(list).forEach(function(it){ if(it.rec.id === id) rec = it.rec; });
       if(!rec) return;
-      if(btn.getAttribute('data-act') === 'load') tempLoad(rec);
-      else if(btn.getAttribute('data-act') === 'followup') ckFollowup(rec);
-      else if(btn.getAttribute('data-act') === 'export') tempExport(rec);
-      else tempRemove(rec);
+      if(act === 'delete'){ tempRemove(rec); return; }
+      /* 목록의 경량 항목은 불러오기·재검진·파일 저장을 누를 때 해당 1건만 내려받는다 */
+      cloudNeedPayload(rec).then(function(full){
+        if(!full) return;
+        if(act === 'load') tempLoad(full);
+        else if(act === 'followup') ckFollowup(full);
+        else if(act === 'export') tempExport(full);
+      }, function(err){
+        var msg = String((err && err.message) || err || '불러오지 못했습니다');
+        toast('☁️ 초안을 불러오지 못했습니다 — ' + msg);
+        status('클라우드 초안 불러오기 실패', true);
+      });
     });
   });
 }
@@ -7956,7 +7977,8 @@ var CLOUD_STAGES = [
   { side: 320, q: 0.48 }
 ];
 var cloudCfg = cloudLoadCfg();
-var cloudRows = [];                     /* 마지막으로 받아 둔 클라우드 목록 */
+var cloudRows = [];                     /* 마지막으로 받아 둔 클라우드 목록 (경량 메타만 — 본문은 누를 때 1건만) */
+var cloudListOk = false;                /* 목록을 실제로 받아 온 뒤에만 true — 모르는 채로 자동 업로드하지 않는다 */
 var cloudSyncAt = 0, cloudSyncing = false, cloudSyncErr = '';
 
 /* 저장된 로그인 칸 하나를 해석한다 — https 주소와 살아 있는 세션이 있어야 연결된 것으로 본다 */
@@ -8142,15 +8164,123 @@ function cloudParseRow(row){
            dateKey:String(d.dateKey || p.dateKey || ''), at:at, payload:p,
            photosSkipped: !!(d.photosSkipped || p.photosSkipped), updatedAt:String(row.updated_at || '') };
 }
+/* 경량 목록(checkup_draft_list RPC) 한 줄 → 목록 레코드. memo 본문·사진은 없고 이름·나이·검진일·차트번호만 담는다.
+   차트번호·이름·검진일을 fields 에 그대로 넣어, identityOf() 가 전체 payload 행과 같은 값을 내게 한다. */
+function cloudParseMeta(row){
+  if(!row || !row.id) return null;
+  var day = String(row.date_key || row.dateKey || '');
+  var name = String(row.draft_name != null ? row.draft_name : (row.name || '')).trim();
+  var chart = String(row.chart_no != null ? row.chart_no : (row.chartNo || '')).trim();
+  var at = Number(row.at_ms || 0);
+  if(!at && row.updated_at) at = Date.parse(row.updated_at) || 0;
+  return { id:String(row.id), name:name, age:String(row.age || ''), dateKey:day, chartNo:chart, at:at,
+           photosSkipped:!!row.photos_skipped, updatedAt:String(row.updated_at || ''), takenAt:String(row.taken_at || ''),
+           payload:null, metaOnly:true,
+           fields:{ pt_name:name, pt_chart:chart, pt_date:ckCompareDate(day) || '' } };
+}
+/* 목록 조회 — Supabase RPC checkup_draft_list 로 메타 정보만 받는다(예전: 46MB 통째, 지금: 7.5KB).
+   본문(memo·사진)은 내려받지 않는다. RPC 가 없는 예전 서버(404)에서만 옛 조회로 내려간다.
+   실패하면 cloudListOk = false — 목록을 모르는 채로 기기 초안을 자동 업로드하지 않는다(중복 재업로드 차단). */
 function cloudList(){
-  var q = 'select=id,name,memo,updated_at,taken_at&mime=eq.' + encodeURIComponent(CLOUD_MIME) +
-          '&order=updated_at.desc&limit=200';
-  return cloudCall('/rest/v1/attachments?' + q).then(function(rows){
+  return cloudCall('/rest/v1/rpc/checkup_draft_list', {
+    method:'POST', body: JSON.stringify({ p_limit: 200 })
+  }).then(function(rows){
     var list = Array.isArray(rows) ? rows : [];
-    cloudRows = list.map(cloudParseRow).filter(function(r){ return !!r; });
+    cloudRows = list.map(cloudParseMeta).filter(function(r){ return !!r; });
+    cloudListOk = true;
     cloudSyncAt = Date.now(); cloudSyncErr = '';
     return cloudRows;
+  }, function(err){
+    if(err && err.status === 404){
+      var q = 'select=id,name,memo,updated_at,taken_at&mime=eq.' + encodeURIComponent(CLOUD_MIME) +
+              '&order=updated_at.desc&limit=200';
+      return cloudCall('/rest/v1/attachments?' + q).then(function(rows){
+        var list = Array.isArray(rows) ? rows : [];
+        cloudRows = list.map(cloudParseRow).filter(function(r){ return !!r; });
+        cloudListOk = true;
+        cloudSyncAt = Date.now(); cloudSyncErr = '';
+        return cloudRows;
+      }, function(err2){
+        cloudListOk = false;
+        throw err2;
+      });
+    }
+    cloudListOk = false;
+    throw err;
   });
+}
+/* 본문 지연 로드 — 목록에서 고른 1건만 memo·사진을 내려받아 cloudRows 캐시에 채운다 */
+function cloudFetchOne(id){
+  if(!cloudReady() || !id) return Promise.reject(new Error('클라우드 연결이 필요합니다'));
+  var key = String(id);
+  var q = 'select=id,name,memo,updated_at,taken_at&id=eq.' + encodeURIComponent(key) + '&limit=1';
+  return cloudCall('/rest/v1/attachments?' + q).then(function(rows){
+    var row = (Array.isArray(rows) && rows[0]) ? rows[0] : null;
+    var parsed = row ? cloudParseRow(row) : null;
+    if(!parsed) throw new Error('저장된 초안 내용을 찾지 못했습니다');
+    var hit = false;
+    (cloudRows || []).forEach(function(cr){
+      if(cr.id !== key) return;
+      cr.payload = parsed.payload; cr.metaOnly = false;
+      if(parsed.name) cr.name = parsed.name;
+      if(parsed.age) cr.age = parsed.age;
+      if(parsed.dateKey) cr.dateKey = parsed.dateKey;
+      if(parsed.at) cr.at = parsed.at;
+      cr.photosSkipped = parsed.photosSkipped;
+      if(parsed.updatedAt) cr.updatedAt = parsed.updatedAt;
+      hit = true;
+    });
+    if(!hit) cloudRows.unshift(parsed);
+    return parsed;
+  });
+}
+/* 목록의 경량 항목(본문 없음)은 누를 때 해당 1건만 내려받는다 — 이미 본문이 있으면 그대로 쓴다 */
+function cloudNeedPayload(rec){
+  if(!rec) return Promise.resolve(null);
+  if(rec.payload && !rec.metaOnly) return Promise.resolve(rec);
+  var cid = rec.cloudId || (String(rec.id || '').indexOf('c:') === 0 ? String(rec.id).slice(2) : '');
+  if(!cid || !cloudReady()) return Promise.reject(new Error('클라우드 연결이 필요합니다'));
+  status('☁️ 초안 불러오는 중…', false);
+  return cloudFetchOne(cid).then(function(full){
+    rec.payload = full.payload; rec.metaOnly = false;
+    rec.photosSkipped = full.photosSkipped;
+    if(full.name) rec.name = full.name;
+    if(full.age) rec.age = full.age;
+    if(full.dateKey) rec.dateKey = full.dateKey;
+    if(full.at) rec.at = full.at;
+    return rec;
+  });
+}
+/* 두 기록(로컬 초안 또는 클라우드 행)이 같은 검진서인지.
+   전체 payload 가 있으면 identityOf 가 바로 같고, 경량(metaOnly) 행은 draftKey 를 모르므로
+   결정적 행 id(cloudDraftIdSync)로 견준다. */
+function cloudSameRecord(rec, cr){
+  if(!rec || !cr) return false;
+  if(rec.cloudId && cr.id && rec.cloudId === cr.id) return true;
+  if(cr.id && (rec.id === cr.id || rec.id === ('c:' + cr.id))) return true;
+  if(identityOf(rec) === identityOf(cr)) return true;
+  if(cr.metaOnly && rec.payload){
+    try{ if(cloudDraftIdSync(rec) === cr.id) return true; }catch(e){}
+  }
+  return false;
+}
+/* 차트번호가 없는(번호 없음) 기록 — 같은 이름·검진일이고 저장 시각이 같으면 같은 초안으로 본다.
+   차트번호가 있으면 identityOf 가 가린다. loose=false 는 저장 시각(at ms) 정확히 일치,
+   loose=true 는 같은 분(목록에 보이는 저장 시각이 같은 분)까지 같으면 같은 초안.
+   이름·검진일·시각(분)이 다르면 서로 다른 미입력 초안으로 남긴다. */
+function cloudSameMinuteRecord(rec, cr, loose){
+  if(!rec || !cr) return false;
+  if(ckNumber(rec) || ckNumber(cr)) return false;
+  var nm = String(rec.name || '').trim(), cn = String(cr.name || '').trim();
+  if(nm !== cn) return false;
+  var day = String(rec.dateKey || ckCompareDate(((rec.payload || {}).fields || {}).pt_date) || '');
+  if(!day || day !== String(cr.dateKey || '')) return false;
+  var ag = String(rec.age || '').trim(), cg = String(cr.age || '').trim();
+  if(ag && cg && ag !== cg) return false;
+  var a = Number(rec.at || 0), b = Number(cr.at || 0);
+  if(!a || !b) return false;
+  if(a === b) return true;
+  return !!loose && Math.floor(a / 60000) === Math.floor(b / 60000);
 }
 
 /* ---------- 기기 보관 초안 자동 업로드 ----------
@@ -8163,15 +8293,17 @@ function cloudLocalOnly(list){
   return (list || []).filter(function(r){
     if(!r || r.auto || !r.payload) return false;
     if(cloudPushInFlight[r.id]) return false;
-    var key = identityOf(r);
     var hit = (cloudRows || []).some(function(cr){
-      return (r.cloudId && cr.id === r.cloudId) || identityOf(cr) === key;
+      return cloudSameRecord(r, cr) || cloudSameMinuteRecord(r, cr, true);
     });
     return !hit;
   });
 }
 function cloudAutoUploadLocal(){
   if(!cloudReady()) return Promise.resolve(0);
+  /* 목록을 한 번도 받아 오지 못했거나(cloudListOk=false) 실패했으면 절대 올리지 않는다 —
+     클라우드에 이미 있는 초안을 모르는 채로 다시 올려 중복을 만드는 일을 막는다 */
+  if(!cloudListOk) return Promise.resolve(0);
   if(cloudAutoBusy){ cloudAutoAgain = true; return Promise.resolve(0); }
   cloudAutoBusy = true;
   return tempAll().then(function(list){
@@ -8250,13 +8382,71 @@ function cloudPaint(){
 }
 
 /* 차트번호와 이름은 클라우드 요청 주소에 노출하지 않는다. */
-async function cloudDraftId(rec){
-  var day = String(rec.dateKey || '').replace(/[^0-9]/g, '').slice(0, 8);
-  var bytes = new TextEncoder().encode(identityOf(rec));
-  var digest = await crypto.subtle.digest('SHA-256',bytes);
-  var key = Array.from(new Uint8Array(digest).slice(0,16),function(b){return b.toString(16).padStart(2,'0');}).join('');
-  return 'ckdraft_' + (day || '00000000') + '_' + key;
+/* identity 문자열의 SHA-256 — crypto.subtle 은 비동기라서 목록 병합(tempMerged, 동기)에서
+   같은 행 id 를 계산할 수 없다. 입력은 짧은 JSON 문자열뿐이라 작은 동기 SHA-256 을 쓴다. */
+var CK_SHA256_K = [
+  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+];
+function ckUtf8Bytes(str){
+  var out = [], i, c;
+  for(i = 0; i < str.length; i++){
+    c = str.charCodeAt(i);
+    if(c < 0x80) out.push(c);
+    else if(c < 0x800) out.push(0xC0 | (c >> 6), 0x80 | (c & 63));
+    else if(c >= 0xD800 && c <= 0xDBFF && i + 1 < str.length){
+      var d = str.charCodeAt(++i), cp = 0x10000 + ((c - 0xD800) << 10) + (d - 0xDC00);
+      out.push(0xF0 | (cp >> 18), 0x80 | ((cp >> 12) & 63), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63));
+    } else out.push(0xE0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+  }
+  return out;
 }
+function ckSha256Hex(str){
+  var bytes = ckUtf8Bytes(String(str)), l = bytes.length, i, off;
+  var total = ((l + 9 + 63) >> 6) << 6;
+  var buf = new Array(total);
+  for(i = 0; i < total; i++) buf[i] = i < l ? bytes[i] : (i === l ? 0x80 : 0);
+  var bits = l * 8;
+  buf[total - 4] = (bits >>> 24) & 255; buf[total - 3] = (bits >>> 16) & 255;
+  buf[total - 2] = (bits >>> 8) & 255; buf[total - 1] = bits & 255;
+  var h = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  var w = new Array(64);
+  for(off = 0; off < total; off += 64){
+    for(i = 0; i < 16; i++) w[i] = (buf[off+i*4] << 24) | (buf[off+i*4+1] << 16) | (buf[off+i*4+2] << 8) | buf[off+i*4+3];
+    for(i = 16; i < 64; i++){
+      var x = w[i-15], y = w[i-2];
+      var s0 = ((x >>> 7) | (x << 25)) ^ ((x >>> 18) | (x << 14)) ^ (x >>> 3);
+      var s1 = ((y >>> 17) | (y << 15)) ^ ((y >>> 19) | (y << 13)) ^ (y >>> 10);
+      w[i] = (w[i-16] + s0 + w[i-7] + s1) | 0;
+    }
+    var a = h[0], b = h[1], c2 = h[2], d2 = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+    for(i = 0; i < 64; i++){
+      var S1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+      var ch = (e & f) ^ (~e & g);
+      var t1 = (hh + S1 + ch + CK_SHA256_K[i] + w[i]) | 0;
+      var S0 = ((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10));
+      var maj = (a & b) ^ (a & c2) ^ (b & c2);
+      var t2 = (S0 + maj) | 0;
+      hh = g; g = f; f = e; e = (d2 + t1) | 0; d2 = c2; c2 = b; b = a; a = (t1 + t2) | 0;
+    }
+    h[0] = (h[0] + a) | 0; h[1] = (h[1] + b) | 0; h[2] = (h[2] + c2) | 0; h[3] = (h[3] + d2) | 0;
+    h[4] = (h[4] + e) | 0; h[5] = (h[5] + f) | 0; h[6] = (h[6] + g) | 0; h[7] = (h[7] + hh) | 0;
+  }
+  return h.map(function(v){ return (v >>> 0).toString(16).padStart(8, '0'); }).join('');
+}
+/* 행 id = 'ckdraft_' + 날짜 + '_' + identityOf(rec) 의 SHA-256 앞 16바이트(32 hex) */
+function cloudDraftIdSync(rec){
+  var day = String(rec.dateKey || '').replace(/[^0-9]/g, '').slice(0, 8);
+  var hex = ckSha256Hex(identityOf(rec));
+  return 'ckdraft_' + (day || '00000000') + '_' + hex.slice(0, 32);
+}
+async function cloudDraftId(rec){ return cloudDraftIdSync(rec); }
 function cloudSlimPayload(p){
   var out = {};
   Object.keys(p || {}).forEach(function(k){ out[k] = p[k]; });
@@ -8346,7 +8536,12 @@ function cloudPushRow(id, doc){
    · 5차까지 줄여도 넘거나 서버가 413 을 주면 그때만 사진만 빼고 다시(최후 안전장치) */
 async function cloudPush(rec){
   if(!cloudReady() || !rec || !rec.payload) return Promise.resolve(null);
-  var id = rec.cloudId || await cloudDraftId(rec);
+  var id = rec.cloudId || cloudDraftIdSync(rec);
+  /* 목록에 같은 검진서가 이미 있으면 새 id 로 또 올리지 않고 그 행을 덮어쓴다(upsert) */
+  for(var ci = 0; ci < (cloudRows || []).length; ci++){
+    var prevRow = cloudRows[ci];
+    if(prevRow && prevRow.id && prevRow.id !== id && cloudSameRecord(rec, prevRow)){ id = prevRow.id; break; }
+  }
   var slim = false, used = 0;
   function docFor(payload, dropPhotos){
     return { kind:'checkup-draft', v:1, app:'wecare-checkup-editor',
@@ -8377,15 +8572,20 @@ async function cloudPush(rec){
   }).then(function(){
     rec.cloudId = id;
     var key = identityOf(rec), hit = false;
+    var chart = ckNumber(rec);
+    var rawDate = ckCompareDate(((rec.payload || {}).fields || {}).pt_date) || '';
     (cloudRows || []).forEach(function(r){
-      if(r.id === id || identityOf(r) === key){
+      if(r.id === id || (!r.metaOnly && identityOf(r) === key)){
         r.id = id; r.name = rec.name; r.age = rec.age; r.dateKey = rec.dateKey; r.at = rec.at;
-        r.payload = rec.payload; r.photosSkipped = slim; hit = true;
+        r.chartNo = chart;
+        r.fields = { pt_name:rec.name, pt_chart:chart, pt_date:rawDate };
+        r.payload = rec.payload; r.metaOnly = false; r.photosSkipped = slim; hit = true;
       }
     });
     if(!hit){
       cloudRows.unshift({ id:id, name:rec.name, age:rec.age, dateKey:rec.dateKey, at:rec.at,
-                          payload:rec.payload, photosSkipped:slim, updatedAt:new Date().toISOString() });
+                          chartNo:chart, fields:{ pt_name:rec.name, pt_chart:chart, pt_date:rawDate },
+                          payload:rec.payload, metaOnly:false, photosSkipped:slim, updatedAt:new Date().toISOString() });
     }
     cloudSyncAt = Date.now(); cloudSyncErr = '';
     return { id:id, slim:slim, stage:used };
@@ -8404,30 +8604,49 @@ function cloudRemoveRow(rec){
   });
 }
 
+/* 클라우드 행 → 목록 항목 모양. 경량 행은 payload 가 없다(metaOnly) — 본문은 누를 때 불러온다 */
+function cloudRowRec(cr, id){
+  return { id:id || ('c:' + cr.id), name:cr.name, age:cr.age, dateKey:cr.dateKey, at:cr.at,
+           payload:cr.payload || null, cloudId:cr.id, photosSkipped:cr.photosSkipped,
+           metaOnly:!cr.payload, chartNo:cr.chartNo || '', fields:cr.fields || null };
+}
 /* 임시저장 목록 — 로컬(IndexedDB) + 클라우드 병합(같은 환자면 최신 쪽 내용) */
 function tempMerged(list){
-  var out = [], byIdent = {};
+  var out = [], locals = [];
   (list || []).forEach(function(r){
     var it = { rec:r, cloud:false, newer:false };
-    out.push(it); if(!r.auto) byIdent[identityOf(r)] = it;
+    out.push(it); if(!r.auto) locals.push(it);
   });
-  (cloudRows || []).forEach(function(cr){
-    var key = identityOf(cr), hit = byIdent[key];
-    if(!hit){
-      out.push({ rec:{ id:'c:' + cr.id, name:cr.name, age:cr.age, dateKey:cr.dateKey, at:cr.at,
-                        payload:cr.payload, cloudId:cr.id, photosSkipped:cr.photosSkipped },
-                 cloud:true, newer:false });
-      return;
+  function findLocal(cr, loose){
+    for(var i = 0; i < locals.length; i++){
+      if(locals[i].cloud) continue;          /* 클라우드 행 하나는 로컬 한 건에만 붙는다 */
+      var lr = locals[i].rec;
+      if(cloudSameRecord(lr, cr)) return locals[i];
+      if(cloudSameMinuteRecord(lr, cr, loose)) return locals[i];
     }
+    return null;
+  }
+  var rest = [];
+  /* 1차 — 같은 기록(payload identity · 클라우드 id · 결정적 행 id · 번호 없는 기록의 같은 저장 시각) */
+  (cloudRows || []).forEach(function(cr){
+    var hit = findLocal(cr, false);
+    if(!hit){ rest.push(cr); return; }
     hit.cloud = true;
-    if((cr.at || 0) > (hit.rec.at || 0)){
-      /* 다른 기기에서 더 최근에 저장 — 그 내용을 보여 준다 */
-      hit.rec = { id:hit.rec.id, name:cr.name, age:cr.age, dateKey:cr.dateKey, at:cr.at,
-                  payload:cr.payload, cloudId:cr.id, photosSkipped:cr.photosSkipped };
+    if(cloudSameRecord(hit.rec, cr) && (cr.at || 0) > (hit.rec.at || 0)){
+      /* 다른 기기에서 더 최근에 저장 — 그 내용을 보여 준다(본문은 누를 때 받는다) */
+      hit.rec = cloudRowRec(cr, hit.rec.id);
       hit.newer = true;
     }else{
+      /* 같은 기록의 로컬 본 + 클라우드 본 — 로컬 payload 를 그대로 두어 누르면 바로 불러온다 */
       hit.rec.cloudId = cr.id;
     }
+  });
+  /* 2차 — 차트번호 없는(번호 없음) 기록: 같은 이름·검진일이고 같은 분에 저장된 로컬·클라우드 본을 1줄로 */
+  rest.forEach(function(cr){
+    var hit = findLocal(cr, true);
+    if(!hit){ out.push({ rec:cloudRowRec(cr), cloud:true, newer:false }); return; }
+    hit.cloud = true;
+    hit.rec.cloudId = cr.id;
   });
   out.sort(function(a, b){ return (b.rec.at || 0) - (a.rec.at || 0); });
   return out;
@@ -8561,7 +8780,7 @@ function cloudDisconnect(){
   cloudCfg.session = null;
   cloudWriteCfg();
   cloudClearHeartLegacy();            /* 예전 심장 보고서 단독 세션도 함께 정리 */
-  cloudRows = []; cloudSyncAt = 0; cloudSyncErr = '';
+  cloudRows = []; cloudListOk = false; cloudSyncAt = 0; cloudSyncErr = '';
   cloudPaint();
   cloudNote('연결을 끊었습니다 (URL·키는 다음 연결을 위해 남겨 두었습니다)');
   toast('☁️ 클라우드 연결을 끊었습니다');
@@ -8596,7 +8815,7 @@ window.addEventListener('storage', function(e){
     }
     tempRefreshCount();
   }else if(was){
-    cloudRows = []; cloudSyncAt = 0; cloudSyncErr = '';
+    cloudRows = []; cloudListOk = false; cloudSyncAt = 0; cloudSyncErr = '';
     cloudPaint();
     tempRefreshCount();
     toast('☁️ 클라우드 연결이 해제되었습니다');
@@ -8621,10 +8840,13 @@ window.__wcCloud = {
   ready: cloudReady,
   email: cloudEmail,
   rows: function(){ return (cloudRows || []).slice(); },
-  state: function(){ return { url: cloudCfg.url, hasKey: !!cloudCfg.anonKey, email: cloudEmail(), at: cloudSyncAt, err: cloudSyncErr }; },
+  state: function(){ return { url: cloudCfg.url, hasKey: !!cloudCfg.anonKey, email: cloudEmail(), at: cloudSyncAt, err: cloudSyncErr, listOk: cloudListOk }; },
+  listOk: function(){ return cloudListOk; },
   cap: function(){ return CLOUD_CAP; },
   stages: function(){ return CLOUD_STAGES.map(function(s){ return { side:s.side, q:s.q }; }); },
-  autoUpload: cloudAutoUploadLocal
+  autoUpload: cloudAutoUploadLocal,
+  fetchOne: cloudFetchOne,
+  draftId: cloudDraftIdSync
 };
 
 /* 검사지 · 카톡 창은 Esc 로 닫기 */

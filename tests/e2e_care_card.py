@@ -59,7 +59,7 @@ def main():
     for token in ["841-18-01967", "jglker4", "카이엔", "cayenne", "Cayenne"]:
         check("소스에 개인정보 없음 — " + token, token not in src)
     check("외부 CDN 링크 없음 (http(s):// 없음)", not re.search(r"https?://", src.replace("http://www.w3.org", "")))
-    check("로컬 Noto Sans KR 변수 폰트 사용", "fonts/NotoSansKR.woff2" in src)
+    check("공통 Pretendard 글꼴(fonts/checkup/ui.css) 사용", "fonts/checkup/ui.css" in src)
     check("my.html 에 💌 링크 있음", "care-card.html" in open(os.path.join(ROOT, "my.html"), encoding="utf-8").read())
 
     with sync_playwright() as p:
@@ -90,7 +90,7 @@ def main():
 
             # 기본 로드
             check("%s — 제목" % label, "카톡 진료 요약 카드" in pg.title(), pg.title())
-            check("%s — 폰트 로드(Noto KR)" % label, pg.evaluate("__careCard.isFontReady()"))
+            check("%s — 폰트 로드(Pretendard)" % label, pg.evaluate("__careCard.isFontReady()"))
             check("%s — 오늘 날짜 기본값(KST)" % label, pg.input_value("#visitDate") == pg.evaluate("__careCard.kstTodayISO()"), pg.input_value("#visitDate"))
             check("%s — 프리셋 5종 렌더" % label, pg.eval_on_selector_all("#presets .preset", "e=>e.length") == 5)
             check("%s — 상태 배지 4종" % label, pg.eval_on_selector_all(".badge", "e=>e.length") == 4)

@@ -43,6 +43,7 @@ URL = "https://demo-project-abc.supabase.co"
 ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.demo-anon-key-for-tests"
 EMAIL = "doctor@wecare.test"
 PW = "wecare-pass-1234"
+CLOUD_MIME = "application/vnd.wecare.checkup-draft+json"
 
 passed, failed = [], []
 
@@ -72,6 +73,8 @@ REST_LOG = []       # {method, path, query, body, auth}
 AUTH_LOG = []       # {grant, ok}
 TOKEN = {"n": 1}
 FORCE_413 = {"on": False}
+RPC_MODE = {"fail": 0}      # 0=정상, 404=RPC 없는 옛 서버, 500=서버 오류
+FETCH_FAIL = {"on": False}  # 본문 1건 조회 실패(500) 모사
 
 CORS = {
     "access-control-allow-origin": "*",
@@ -115,6 +118,51 @@ def on_auth(route, request):
     return reply(route, 404, {"msg": "unknown grant"})
 
 
+def draft_meta_rows(store, body_txt):
+    """RPC checkup_draft_list 모사 — attachments 행 memo(JSON)에서 메타만 뽑는다(실서버 SQL 과 같은 규칙).
+    본문·사진은 넣지 않는다 — 목록은 메타만, 내용은 불러올 때 1건씩."""
+    limit = 200
+    try:
+        b = json.loads(body_txt or "{}")
+        if isinstance(b, dict) and b.get("p_limit") is not None:
+            limit = int(b.get("p_limit"))
+    except Exception:
+        pass
+    limit = min(max(limit, 1), 200)
+    out = []
+    for r in store.values():
+        if r.get("mime") != CLOUD_MIME:
+            continue
+        memo = r.get("memo")
+        if not isinstance(memo, str) or not memo.startswith("{"):
+            continue
+        try:
+            d = json.loads(memo)
+        except Exception:
+            continue
+        p = d.get("payload") or {}
+        f = p.get("fields") or {}
+        chart = f.get("pt_chart")
+        if chart is None:
+            chart = p.get("chartNo")
+        if chart is None:
+            chart = p.get("chart")
+        at = d.get("at")
+        at_ms = at if isinstance(at, int) else (int(at) if isinstance(at, str) and at.isdigit() else None)
+        skip = d.get("photosSkipped")
+        if skip is None:
+            skip = p.get("photosSkipped")
+        out.append({
+            "id": r.get("id"), "row_name": r.get("name"),
+            "draft_name": d.get("name") or "", "age": d.get("age") or "",
+            "date_key": d.get("dateKey") or "", "chart_no": str(chart or ""),
+            "at_ms": at_ms, "photos_skipped": bool(skip) if skip is not None else False,
+            "updated_at": r.get("updated_at"), "taken_at": r.get("taken_at"),
+        })
+    out.sort(key=lambda x: x.get("updated_at") or "", reverse=True)
+    return out[:limit]
+
+
 def on_rest(route, request):
     if request.method == "OPTIONS":
         return route.fulfill(status=204, headers=CORS, body="")
@@ -122,7 +170,20 @@ def on_rest(route, request):
     q = parse_qs(u.query)
     REST_LOG.append({"method": request.method, "path": u.path, "query": u.query,
                      "body": request.post_data or "", "auth": request.headers.get("authorization", "")})
+    if u.path.endswith("/rpc/checkup_draft_list"):
+        if RPC_MODE["fail"]:
+            st = RPC_MODE["fail"]
+            return reply(route, st, {"code": "PGRST202" if st == 404 else "XX000",
+                                      "message": "Could not find the function public.checkup_draft_list" if st == 404 else "rpc failed"})
+        return reply(route, 200, draft_meta_rows(STORE, request.post_data or ""))
     if request.method == "GET":
+        idf = (q.get("id") or [""])[0]
+        if idf.startswith("eq."):
+            if FETCH_FAIL["on"]:
+                return reply(route, 500, {"message": "forced fetch failure"})
+            one = STORE.get(idf[3:])
+            rows = [{k: one.get(k) for k in ("id", "name", "memo", "updated_at", "taken_at")}] if one else []
+            return reply(route, 200, rows)
         mime = (q.get("mime") or [""])[0]
         rows = []
         for r in STORE.values():
@@ -601,7 +662,9 @@ def main():
             page4.wait_for_selector("#tmpPanel .arc-row", timeout=10000)
             page4.wait_for_timeout(400)
             row_txt = page4.locator("#tmpPanel .arc-row", has_text="다사진").first.inner_text()
-            check_true("사진 복원 기기 — 목록에 사진 12장", "사진 12장" in row_txt and "사진 미포함" not in row_txt,
+            # 경량 목록(metaOnly)은 사진 수를 모른다 — 사진 수는 같은 기기(로컬 본)에 있을 때만, 클라우드 전용 줄은 '사진은 불러오면 표시'
+            check_true("사진 복원 기기 — 목록 대사진 줄(사진은 불러오면 표시·미포함 아님)",
+                       "사진은 불러오면 표시" in row_txt and "사진 미포함" not in row_txt,
                        row_txt.replace("\n", " "))
             page4.locator("#tmpPanel .arc-row", has_text="다사진").first.locator('button[data-act="load"]').click()
             check_true("사진 복원 기기 — 불러오면 사진 12장", wait_for(page4, lambda: page4.evaluate(
@@ -616,7 +679,8 @@ def main():
             page4.wait_for_selector("#tmpPanel .arc-row", timeout=10000)
             page4.wait_for_timeout(400)
             row40 = page4.locator("#tmpPanel .arc-row", has_text="최대사진").first.inner_text()
-            check_true("사진 복원 기기 — 목록에 사진 40장", "사진 40장" in row40 and "사진 미포함" not in row40,
+            check_true("사진 복원 기기 — 목록 최대사진 줄(사진은 불러오면 표시·미포함 아님)",
+                       "사진은 불러오면 표시" in row40 and "사진 미포함" not in row40,
                        row40.replace("\n", " "))
             page4.locator("#tmpPanel .arc-row", has_text="최대사진").first.locator('button[data-act="load"]').click()
             check_true("사진 복원 기기 — 불러오면 사진 40장", wait_for(page4, lambda: page4.evaluate(

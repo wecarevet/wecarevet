@@ -1271,7 +1271,7 @@ body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.65 va
 .brand, .band-right { position: relative; line-height: 1.3; }
 .brand { display: flex; align-items: center; gap: clamp(7px, 1.8vw, 14px); font-size: clamp(13px, 2.65vw, 18px); font-weight: 700; }
 .logo { width: clamp(30px, 7vw, 52px); aspect-ratio: 1; flex-shrink: 0; background: center / contain no-repeat; filter: brightness(0) invert(1); }
-.brand-en, .band-en { display: block; font: 600 clamp(6.4px, 1.2vw, 9px)/1.35 Arial, sans-serif; letter-spacing: .18em; color: #b2cdea; }
+.brand-en, .band-en { display: block; font: 600 clamp(6.4px, 1.2vw, 9px)/1.35 var(--font); letter-spacing: .18em; color: #b2cdea; }
 .brand-en { margin-top: 5px; }
 .band-right { text-align: right; font-size: clamp(15px, 3.2vw, 23px); font-weight: 800; }
 .band-right em { font-style: normal; color: #cfe3f8; }
@@ -1279,9 +1279,9 @@ body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.65 va
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin: 13px 0; }
 .sec-title { font-size: 19.5px; font-weight: 800; letter-spacing: -.03em; margin: 30px 0 12px; line-height: 1.4; color: var(--navy); }
 h2.sec-title { display: flex; align-items: center; gap: 10px; counter-increment: section; }
-h2.sec-title::before { content: counter(section, decimal-leading-zero); display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(150deg, #1d4c80, #10335e); color: #fff; font: bold 12.5px Arial, sans-serif; letter-spacing: 0; }
+h2.sec-title::before { content: counter(section, decimal-leading-zero); display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(150deg, #1d4c80, #10335e); color: #fff; font: 700 12.5px/1 var(--font); letter-spacing: 0; }
 h2.sec-title::after { content: ""; height: 1px; flex: 1; background: linear-gradient(90deg, var(--line), #eaf1f755); }
-.sec-title small { font: bold 9.5px Arial, sans-serif; color: #5a7593; letter-spacing: .16em; text-transform: uppercase; }
+.sec-title small { font: 700 9.5px/1.3 var(--font); color: #5a7593; letter-spacing: .16em; text-transform: uppercase; }
 .sec-sub { font-size: 13.5px; color: #4d6480; margin: -2px 0 12px; line-height: 1.55; }
 .patient-grid { display: grid; grid-template-columns: 1fr 1.18fr 1.25fr; gap: 12px 0; padding: 16px 0; border: 1px solid var(--line); background: #fff; border-radius: 12px; margin-top: -26px; position: relative; box-shadow: 0 4px 14px #10335e14; }
 .patient-grid div { min-width: 0; padding: 0 clamp(10px, 3vw, 23px); }
@@ -1293,7 +1293,7 @@ h2.sec-title::after { content: ""; height: 1px; flex: 1; background: linear-grad
 .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: clamp(7px, 1.8vw, 12px); }
 .measure { display: flex; flex-direction: column; min-width: 0; padding: 12px clamp(10px, 2.2vw, 15px) 11px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); }
 .measure .m-top { display: flex; align-items: center; justify-content: space-between; gap: 5px; flex-wrap: wrap; }
-.measure .m-key { font: 800 11px/1.3 Arial, sans-serif; letter-spacing: .01em; color: #3d6591; }
+.measure .m-key { font: 800 11px/1.3 var(--font); letter-spacing: .01em; color: #3d6591; }
 .measure .m-val { display: flex; align-items: baseline; gap: 2px; margin: 4px 0 1px; }
 .measure strong { font-size: clamp(27px, 4.6vw, 33px); font-weight: 800; line-height: 1.15; letter-spacing: -.04em; color: var(--navy); }
 .measure small { font-size: 13px; font-weight: 700; color: var(--ink-3); margin-left: 3px; letter-spacing: 0; }
@@ -2020,12 +2020,17 @@ function reportHeader(model, clinic, date) {
   </div>` : ''}`;
 }
 
+// 보호자용 보고서(미리보기 iframe srcdoc · 단독 HTML)도 작성기와 같은 Pretendard 를 쓴다.
+// srcdoc 은 heart-report.html 주소를 기준으로 상대 경로 fonts/checkup/ui.css 를 불러온다.
+const HR_FONT_LINK = '<link rel="stylesheet" href="fonts/checkup/ui.css">';
+
 // 검사일만 입력된 상태에서는 병기·진단·재검일을 표시하지 않는다.
 function emptyReport(model, clinic, date, images) {
   return `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>${h(model?.patient?.name || '')} 심장 보고서</title>
+${HR_FONT_LINK}
 <style>${HEART_REPORT_CSS}${HR_GUIDE_CSS}</style></head><body><main class="wrap">
   ${reportHeader(model, clinic, date)}
   <p class="awaiting">심장 검사 기록이 아직 없습니다. 수치 또는 병기를 입력해 주세요.</p>
@@ -2095,6 +2100,7 @@ function heartReportHtml(model, opts = {}) {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="color-scheme" content="light" />
 <title>${h(model.title)}</title>
+${HR_FONT_LINK}
 <style>${HEART_REPORT_CSS}${HR_GUIDE_CSS}</style>
 </head>
 <body>

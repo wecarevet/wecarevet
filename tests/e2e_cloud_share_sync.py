@@ -131,6 +131,8 @@ def on_rest(route, request):
                 "apikey": request.headers.get("apikey", "")})
     if u.path.endswith("/rpc/is_staff"):
         return reply(route, 200, True)
+    if u.path.endswith("/rpc/checkup_draft_list"):
+        return reply(route, 200, checkup_draft_meta(ATT, body_txt))
     if u.path.endswith("/attachments"):
         return attachments_rest(route, request, q, body_txt)
     if u.path.endswith("/heart_report_drafts"):
@@ -140,6 +142,11 @@ def on_rest(route, request):
 
 def attachments_rest(route, request, q, body_txt):
     if request.method == "GET":
+        idf = (q.get("id") or [""])[0]
+        if idf.startswith("eq."):
+            one = ATT.get(idf[3:])
+            rows = [{k: one.get(k) for k in ("id", "name", "memo", "updated_at", "taken_at")}] if one else []
+            return reply(route, 200, rows)
         mime = (q.get("mime") or [""])[0]
         rows = []
         for r in ATT.values():
@@ -165,6 +172,50 @@ def attachments_rest(route, request, q, body_txt):
             ATT.pop(idf[3:], None)
         return route.fulfill(status=204, headers=CORS, body="")
     return reply(route, 200, [])
+
+
+def checkup_draft_meta(store, body_txt):
+    """RPC checkup_draft_list 모사 — 검진서 초안 메타만 돌려준다(본문·사진 없음)."""
+    limit = 200
+    try:
+        b = json.loads(body_txt or "{}")
+        if isinstance(b, dict) and b.get("p_limit") is not None:
+            limit = int(b.get("p_limit"))
+    except Exception:
+        pass
+    limit = min(max(limit, 1), 200)
+    out = []
+    for r in store.values():
+        if r.get("mime") != CHECKUP_MIME:
+            continue
+        memo = r.get("memo")
+        if not isinstance(memo, str) or not memo.startswith("{"):
+            continue
+        try:
+            d = json.loads(memo)
+        except Exception:
+            continue
+        p = d.get("payload") or {}
+        f = p.get("fields") or {}
+        chart = f.get("pt_chart")
+        if chart is None:
+            chart = p.get("chartNo")
+        if chart is None:
+            chart = p.get("chart")
+        at = d.get("at")
+        at_ms = at if isinstance(at, int) else (int(at) if isinstance(at, str) and at.isdigit() else None)
+        skip = d.get("photosSkipped")
+        if skip is None:
+            skip = p.get("photosSkipped")
+        out.append({
+            "id": r.get("id"), "row_name": r.get("name"),
+            "draft_name": d.get("name") or "", "age": d.get("age") or "",
+            "date_key": d.get("dateKey") or "", "chart_no": str(chart or ""),
+            "at_ms": at_ms, "photos_skipped": bool(skip) if skip is not None else False,
+            "updated_at": r.get("updated_at"), "taken_at": r.get("taken_at"),
+        })
+    out.sort(key=lambda x: x.get("updated_at") or "", reverse=True)
+    return out[:limit]
 
 
 def heart_rest(route, request, q, body_txt):

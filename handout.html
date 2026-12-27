@@ -7,7 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; font-src data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
 <title>보호자 안내문 PDF · 위케어 스태프</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#eff3f7;color:#173458;font:15px/1.55 "WeCare Noto KR","Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+*{box-sizing:border-box}body{margin:0;background:#eff3f7;color:#173458;font:15px/1.55 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
 header,.actions,.row,.between{display:flex;align-items:center;gap:10px}header,.between{justify-content:space-between}header{padding:14px 4vw;background:#10335e;color:white}header a{color:white;text-decoration:none;font-weight:700}
 button,input,select,textarea{font:inherit;color:inherit;border:1px solid #cbd7e3;background:white;border-radius:9px;padding:9px 12px;min-width:0}
 button{font-weight:700;cursor:pointer}button:hover{filter:brightness(.94)}button:disabled{opacity:.6;cursor:default}button.main{background:#116b61;color:white;border-color:#116b61}header button{color:#10335e}header button.main{background:#b2eee0;color:#083e42;border:none}
@@ -22,7 +22,7 @@ h1{margin:0;font-size:23px;letter-spacing:-.8px}label,.label{font-weight:700;dis
 </style>
 <style id="paperCSS">
 .paper,.paper *{box-sizing:border-box}
-.paper{position:relative;width:793px;height:1122px;background:white;color:#20364d;font:16px/1.7 "WeCare Noto KR","Noto Sans CJK KR","Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.32px;word-break:keep-all;overflow-wrap:anywhere;padding:45px 60px 0;border-top:8px solid #10335e}
+.paper{position:relative;width:793px;height:1122px;background:white;color:#20364d;font:16px/1.7 Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;letter-spacing:-.32px;word-break:keep-all;overflow-wrap:anywhere;padding:45px 60px 0;border-top:8px solid #10335e}
 .paper .letter,.paper .foot,.paper .identity{display:flex;align-items:center;justify-content:space-between}
 .paper .letter{font-size:15px;color:#10335e;border-bottom:1px solid #bccddd;padding-bottom:17px;margin-bottom:23px}
 .paper .identity{font-weight:bold;font-size:17px;gap:10px;line-height:1.35}.paper .identity img{width:40px;height:40px;object-fit:contain}.paper .identity small{display:block;font-size:10px;letter-spacing:1.3px;color:#52708f}
@@ -133,16 +133,28 @@ async function loadPrintFont(){
  // Keep the font on our origin. SVG image documents need a self-contained font.
  const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),15000);
  try{
-  const res=await fetch('fonts/NotoSansKR.woff2',{signal:abort.signal});
-  if(!res.ok)throw Error('font unavailable');
-  const data=new Uint8Array(await res.arrayBuffer());
-  let raw='';
-  for(let i=0;i<data.length;i+=32768)raw+=String.fromCharCode(...data.subarray(i,i+32768));
-  const source='url(data:font/woff2;base64,'+btoa(raw)+') format("woff2")';
-  const face=new FontFace('WeCare Noto KR',source,{weight:'100 900'});
-  await face.load();
-  document.fonts.add(face);
-  fontCSS='@font-face{font-family:"WeCare Noto KR";font-weight:100 900;src:'+source+'}';
+  /* 작성기(checkup.html)와 같은 Pretendard — ui.css 의 @font-face 규칙을 데이터 URL 로 담아 화면·PDF 에 함께 쓴다 */
+  const css=await (await fetch('fonts/checkup/ui.css',{signal:abort.signal})).text();
+  const rules=(css.match(/@font-face\{[^}]+\}/g)||[]).filter(r=>/pretendard-(400|700)-/.test(r));
+  if(!rules.length)throw Error('font unavailable');
+  const cache={};let out='';
+  for(const rule of rules){
+   const name=rule.match(/url\((pretendard-(?:400|700)-[a-z0-9]+\.woff2)\)/)[1];
+   if(!cache[name]){
+    const res=await fetch('fonts/checkup/'+name,{signal:abort.signal});
+    if(!res.ok)throw Error('font unavailable');
+    const data=new Uint8Array(await res.arrayBuffer());
+    let raw='';
+    for(let i=0;i<data.length;i+=32768)raw+=String.fromCharCode(...data.subarray(i,i+32768));
+    cache[name]='url("data:font/woff2;base64,'+btoa(raw)+'") format("woff2")';
+   }
+   out+=rule.replace(/url\([^)]+\)\s*format\(["']woff2["']\)/,cache[name]);
+  }
+  fontCSS=out;
+  let st=document.getElementById('printFontCSS');
+  if(!st){st=document.createElement('style');st.id='printFontCSS';document.head.appendChild(st)}
+  st.textContent=fontCSS;
+  try{await document.fonts.ready}catch{}
  }catch{
   const notice=element('small','전용 글꼴을 불러오지 못해 기기 기본 글꼴을 사용합니다. 새로고침하면 다시 시도합니다.');
   $('msg').after(notice)
