@@ -1,4 +1,4 @@
-import { measurementTrend, trendGeometry, xLabelIndices, shortDate, escapeHtml as h } from './core.js?v=20261227-vis2';
+import { measurementTrend, trendGeometry, xLabelIndices, shortDate, escapeHtml as h } from './core.js?v=20261227-guide1';
 
 // Keep the clinician graph and the printable metric picker in the same units.
 export function comparisonMetrics(model) {

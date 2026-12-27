@@ -629,6 +629,13 @@ def run():
         print('5) 안내 문구 직접 수정 보존 · 기본 멘트 다시 채우기 · 토글')
         page.select_option('[data-testid=guide-stage]', 'B1')
         wait_settle(page, 300)
+        emphasis = '.guide-list .guide-emphasis strong'
+        original = page.input_value('#guideText')
+        check('기본 안내에 개별 강조 없음', frame_of(page).locator(emphasis).count() == 0)
+        page.fill('#guideText', '추가 안내 한 줄\n\n' + original + '\n보호자에게 드리는 안내')
+        wait_settle(page, 250)
+        check('순서와 빈 줄에 관계없이 추가 문장만 강조',
+              frame_of(page).locator(emphasis).all_text_contents() == ['추가 안내 한 줄', '보호자에게 드리는 안내'])
         page.fill('[data-testid=guide-text]', '직접 고친 안내 멘트입니다')
         wait_settle(page, 250)
         check('직접 고침 표시', '직접 고친 문구' in page.inner_text('[data-testid=guide-stage-info]'))
@@ -651,6 +658,7 @@ def run():
         page.select_option('[data-testid=guide-stage]', 'B1')
         wait_settle(page, 300)
         check('다른 단계 갔다 돌아와도 내 수정 유지', page.input_value('[data-testid=guide-text]') == '직접 고친 안내 멘트입니다')
+        check('문구와 병기 전환 후에도 강조 유지', frame_of(page).locator(emphasis).all_text_contents() == ['직접 고친 안내 멘트입니다'])
         # 기본 멘트 다시 채우기
         page.click('[data-testid=btn-guide-reset]')
         wait_settle(page, 350)
@@ -667,6 +675,7 @@ def run():
         page.locator('[data-qa-a]').last.fill('추가 답변 첫 줄\n추가 답변 둘째 줄')
         wait_settle(page, 350)
         check('미리보기 Q&A 4장', frame_of(page).locator('[data-testid=heart-qa]').count() == 4)
+        check('기본 문구 복원 후 Q&A만 편집하면 관리 안내 강조 없음', frame_of(page).locator(emphasis).count() == 0)
         check('미리보기 추가 질문 표시', '추가로 궁금한 점인가요?' in frame_of(page).locator('[data-testid=heart-qa]').last.inner_text())
         page.locator('[data-qa-del]').last.click()
         wait_settle(page, 350)
