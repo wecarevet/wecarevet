@@ -118,7 +118,11 @@ def seed(page, data=None, raw=None):
     page.wait_for_function("k=>!localStorage.getItem(k)",arg=KEY,timeout=5000)
     assert not cp_of(page).strip()
     page.click("#btnTempList")
-    page.locator("#tmpPanel [data-tmp^='auto-'] [data-act=load]").first.click()
+    # 기기 자동저장은 실제 임시저장과 분리된 접힌 영역에 있다 — 펼쳐 놓고 불러온다.
+    page.wait_for_selector("#tmpAutoBox:not([hidden])", timeout=8000)
+    if not page.eval_on_selector("#tmpAutoBox", "el => el.open"):
+        page.click("#tmpAutoSum")
+    page.locator("#tmpAutoBox[open] [data-tmp^='auto-'] [data-act=load]").first.click()
     page.wait_for_timeout(250)
 
 

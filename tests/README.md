@@ -9,6 +9,7 @@
     python3 tests/e2e_checkup_pdf.py
     python3 tests/e2e_checkup_photo_pdf.py  # 사진 칸 PDF → 내장 사진 낱개 추출 (로고 제외·중복 제거·쪽 전체 폴백·검사 사진·04 블록·끌어다 놓기·90° 회전) (64항목)
     python3 tests/e2e_checkup_cloud.py       # ☁️ 클라우드 임시저장 동기화 (128항목 · Supabase 목킹 · 사진 40장)
+    python3 tests/e2e_checkup_drafts_split.py # 저장 목록 — 실제 임시저장과 이 기기 자동저장 백업 분리 (43항목)
     python3 tests/e2e_cloud_share_sync.py    # ☁️ 검진·심장 로그인 공유 · 간단 로그인 창 · 기기 보관 초안 자동 업로드 · 미연결 임시저장 안내 (108항목 · Supabase 목킹)
     python3 tests/e2e_checkup_lab_notes.py   # 🩸 전체 혈액검사 47종·보호자 설명·이상 안내문·ChatGPT 복사·다음 검진일·RETIC(%) (51항목)
     python3 tests/e2e_checkup_legacy_cp.py    # 🧹 05 옛 자동 5줄 자동 정리 · 플러스벳 검사지 날짜 반영 (33항목)

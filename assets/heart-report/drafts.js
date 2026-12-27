@@ -1,4 +1,4 @@
-import { hospitalCloud } from './cloud.js?v=20261227-sync3';
+import { hospitalCloud } from './cloud.js?v=20261227-sync4';
 
 // 임시저장 목록은 현재 편집본의 자동저장과 독립적이다.
 // 목록을 열 때 초음파 사진까지 모두 읽지 않도록 색인과 본문을 같은 트랜잭션에 저장한다.
@@ -145,7 +145,7 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
   dialog.setAttribute('aria-labelledby', 'draftTitle');
   dialog.innerHTML = `
     <div class="draft-head"><h2 id="draftTitle">저장 목록 · 재진</h2>
-      <button type="button" class="draft-link" data-act="connect">병원 연동</button>
+      <button type="button" class="draft-link" data-act="connect">클라우드 연결</button>
       <button class="abtn sm" type="button" data-act="close">닫기</button></div>
     <p class="draft-note" role="status"></p>
     <input type="search" class="draft-search" autocomplete="off" aria-label="임시저장 검색" placeholder="환자명, 차트번호, 보호자명으로 검색">
@@ -223,13 +223,13 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
           <button type="button" class="abtn sm" data-act="export" title="JSON 파일 내려받기">JSON</button>
           <button type="button" class="abtn sm danger" data-act="delete">삭제</button>
         </div>`;
-      if (row.remote) node.querySelector('[data-act=delete]').textContent = '병원에서 삭제';
+      if (row.remote) node.querySelector('[data-act=delete]').textContent = '클라우드에서 삭제';
       if (!row.remote && !row.sample) {
         const push = document.createElement('button');
         push.type = 'button';
         push.className = 'abtn sm';
         push.dataset.act = 'sync';
-        push.textContent = row.pending ? '연동 재시도' : '병원에 연동';
+        push.textContent = row.pending ? '저장 재시도' : '클라우드에 저장';
         node.querySelector('.draft-actions').prepend(push);
       }
       node.querySelector('strong').textContent = title;
@@ -237,7 +237,7 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
       info.textContent = `검사일 ${row.date || '미정'} · ${row.visitIds.length}회차 · 사진 ${row.photos}장`;
       const selected = matches(row, active, current);
       node.classList.toggle('is-active', !!selected);
-      time.textContent = (row.remote ? '병원 공유 · ' : row.pending ? '연동 대기 · ' : '이 기기 · ') + (selected ? '편집 중 · ' : '') + new Date(row.at).toLocaleString('ko-KR') + ' 저장';
+      time.textContent = (row.remote ? '☁️ 클라우드 · ' : row.pending ? '저장 대기 · ' : '이 기기 · ') + (selected ? '편집 중 · ' : '') + new Date(row.at).toLocaleString('ko-KR') + ' 저장';
       list.append(node);
     }
     if (!list.childElementCount) {
@@ -276,17 +276,17 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     const warning = remote.status === 'rejected' ? cloud.error(remote.reason) : '';
     const waiting = rows.filter(r => !r.remote && r.pending).length;
     const localOnly = rows.filter(r => !r.remote && !r.pending && !r.sample).length;
-    if (!warning) cloud.paint(account && waiting ? '연동 대기 ' + waiting + '건' : account ? '병원 연동됨' : '');
-    connect.textContent = account ? '목록 새로고침' : '병원 연동';
+    if (!warning) cloud.paint(account && waiting ? '☁️ 클라우드 대기 ' + waiting + '건' : account ? '☁️ 클라우드 연결됨' : '');
+    connect.textContent = account ? '목록 새로고침' : '클라우드 연결';
     suggestHistory();
     if (dialog.open) {
-      const counts = ['병원 공유 ' + synced.length + '건',
-        waiting && '연동 대기 ' + waiting + '건',
+      const counts = ['클라우드 ' + synced.length + '건',
+        waiting && '저장 대기 ' + waiting + '건',
         localOnly && '이 기기에만 ' + localOnly + '건'].filter(Boolean).join(' · ');
-      const hint = localOnly ? '이 기기의 기록은 ‘병원에 연동’을 눌러 공유하세요.'
-        : waiting ? '‘연동 재시도’를 눌러 주세요.' : help;
+      const hint = localOnly ? '이 기기의 기록은 ‘클라우드에 저장’을 눌러 올리세요.'
+        : waiting ? '‘저장 재시도’를 눌러 주세요.' : help;
       const info = warning || (account ? counts + '  —  ' + hint
-        : '지금은 이 기기의 기록만 보입니다. 병원 연동 후 다른 기기에서 불러올 수 있습니다.');
+        : '지금은 이 기기의 기록만 보입니다. 클라우드 연결 후 다른 기기에서 불러올 수 있습니다.');
       if (!background || changed || note.dataset.info !== info) note.textContent = info;
       note.dataset.info = info;
       if (!background || changed || !list.childElementCount) render();
@@ -363,10 +363,10 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     if (failed) return message(what + '은 이 기기에만 보관했습니다. ' + failed);
     if (saved.remote) {
       const changed = saved.conflict || (previous?.remote && previous.id !== saved.id);
-      message(what + (changed ? ' · 원본을 유지하고 병원에 새 사본을 저장했습니다.' : ' · 병원 연동 완료'));
+      message(what + (changed ? ' · 원본을 유지하고 클라우드에 새 사본을 저장했습니다.' : ' · ☁️ 클라우드에 저장했습니다'));
     } else {
       message(what + (snapshot.sample ? ' · 예시는 이 기기에만 보관됩니다.' :
-        ' · 이 기기에만 보관했습니다. 다른 기기에서 보려면 병원 연동을 눌러 주세요.'));
+        ' · 이 기기에만 보관했습니다. 다른 기기에서 보려면 클라우드 연결을 눌러 주세요.'));
       // 임시저장(버튼·Ctrl+S)을 미연결 상태에서 눌렀으면, 기기에 먼저 저장한 뒤 바로 로그인/연동 창을 띄운다.
       // 직원 계정으로 로그인하면(또는 한 번 승인하면) 방금 저장한 초안이 자동으로 클라우드에 올라간다.
       if (!copy && !archive && !snapshot.sample) {
@@ -389,8 +389,8 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
   async function handle(row, action) {
     const title = `${label(row)}\n검사일 ${row.date || '미정'} · ${new Date(row.at).toLocaleString('ko-KR')} 저장`;
     const account = cloud.user();
-    const scope = row.remote ? '병원 전체 기기의 공유 기록' : '이 기기의 임시저장본';
-    if (action === 'delete' && !confirm(`${title}\n\n${scope}을 삭제할까요? ${row.remote ? '다른 PC의 병원 목록에서도 사라집니다. ' : ''}삭제 후에는 복구할 수 없습니다.`)) return;
+    const scope = row.remote ? '클라우드에 저장된 공유 기록' : '이 기기의 임시저장본';
+    if (action === 'delete' && !confirm(`${title}\n\n${scope}을 삭제할까요? ${row.remote ? '다른 PC의 클라우드 목록에서도 사라집니다. ' : ''}삭제 후에는 복구할 수 없습니다.`)) return;
     let payload;
     try { payload = await (row.remote ? cloud.access : accessDraft)(row, action === 'delete'); }
     catch (err) { if (row.remote) return message(cloud.error(err)); throw err; }
@@ -403,15 +403,15 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
       await refresh();
       message('임시저장본을 삭제했습니다. 현재 편집 화면은 유지됩니다.');
     } else if (action === 'sync' && !row.remote) {
-      if (payload.sample) return message('예시는 병원에 공유하지 않습니다.');
+      if (payload.sample) return message('예시는 클라우드에 저장하지 않습니다.');
       if (!account) { requested = row; return cloud.open(); }
-      if (!confirm(title + '\n\n사진을 포함한 이 기기 기록을 병원 저장 목록으로 옮길까요?')) return;
+      if (!confirm(title + '\n\n사진을 포함한 이 기기 기록을 클라우드에 올릴까요?')) return;
       let linked;
       try { linked = await upload(row, payload, account); }
       catch (err) { return message(cloud.error(err)); }
       if (active?.id === row.id && active.revision === row.revision) select(linked);
       await refresh();
-      message(linked.conflict ? '원본을 유지하고 병원 목록에 사본을 저장했습니다.' : '병원 연동 완료');
+      message(linked.conflict ? '원본을 유지하고 클라우드에 사본을 저장했습니다.' : '☁️ 클라우드에 저장했습니다');
     } else if (action === 'export') {
       download(row, payload);
       message('다른 기기에서 JSON 불러오기로 열 수 있습니다.');
@@ -481,7 +481,7 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
   // 로그인 중이면 목록을 맞추고, 기기에만 있던 초안(예시 제외)을 자동으로 올린 뒤 다시 맞춘다.
   // 로그인 직후·목록 열기·저장·온라인·창 복귀 때 부른다.
   // 단 기기 승인 계정(heart-device-...)은 머지된 기기 승인 동작을 지킨다 — 승인 전에 이 기기에만
-  // 저장해 둔 초안은 자동으로 올리지 않고 목록의 '병원에 연동'을 눌러야 공유한다.
+  // 저장해 둔 초안은 자동으로 올리지 않고 목록의 '클라우드에 저장'을 눌러야 올라간다.
   async function reconnect(initial = false) {
     if (busy) { retry = true; return; }
     if (!initial) await cloud.ensureConnection();

@@ -167,15 +167,15 @@ export function hospitalCloud(onChange) {
   const user = () => activeDevice()?.id || config()?.session.user?.id || '';
   function paint(text = '') {
     status = text;
-    badge.textContent = text || (user() ? '연동 확인 중' : '병원 연동');
-    badge.dataset.ok = String(text === '병원 연동됨');
-    badge.title = user() ? '기기 연동 상태 확인' : '병원 기기로 한 번 승인하면 자동 연결됩니다.';
+    badge.textContent = text || (user() ? '☁️ 클라우드 확인 중' : '☁️ 클라우드');
+    badge.dataset.ok = String(text === '☁️ 클라우드 연결됨');
+    badge.title = user() ? '기기 클라우드 연결 상태 확인' : '병원 기기로 한 번 승인하면 자동으로 연결됩니다.';
   }
   function error(err) {
     const auth = [400, 401, 403].includes(err?.code);
-    paint(auth ? '기기 승인 확인' : '연동 확인 필요');
-    return auth ? '병원 연동에서 기기 승인을 확인해 주세요.'
-      : '병원에 연결하지 못했습니다. 연결 후 다시 시도해 주세요.';
+    paint(auth ? '기기 승인 확인' : '연결 확인 필요');
+    return auth ? '☁️ 클라우드 연결에서 기기 승인을 확인해 주세요.'
+      : '☁️ 클라우드에 연결하지 못했습니다. 연결 후 다시 시도해 주세요.';
   }
   function changed() {
     authorized = '';
@@ -206,7 +206,7 @@ export function hospitalCloud(onChange) {
   }
   async function open(message = '') {
     const cfg = config(), d = activeDevice(), seq = ++attempt;
-    const linked = !!user() && (status === '병원 연동됨' || status.startsWith('연동 대기'));
+    const linked = !!user() && (status === '☁️ 클라우드 연결됨' || status.startsWith('☁️ 클라우드 대기'));
     form.reset();
     form.querySelector('button').disabled = false;
     manual.open = false;
@@ -217,11 +217,11 @@ export function hospitalCloud(onChange) {
     copy.textContent = '코드 복사';
     check.textContent = disabled() ? '이 기기 다시 연결' : '승인 상태 확인';
     note.textContent = linked
-      ? (d ? '병원 연동됨 · ' + d.code.slice(0,8) + '…' + d.code.slice(-8)
+      ? (d ? '☁️ 클라우드 연결됨 · ' + d.code.slice(0,8) + '…' + d.code.slice(-8)
            : cfg?.key === SHARED ? '건강검진 계정으로 연결됐습니다.' : '직원 계정으로 연결됐습니다.')
       : (message || '심장보고서 전용 기기 승인이 필요합니다.');
-    if (linked && status.startsWith('연동 대기')) {
-      note.textContent = status + ' · 아직 병원에 저장되지 않은 기록이 있습니다. 저장 목록에서 연동 재시도를 눌러 주세요.';
+    if (linked && status.startsWith('☁️ 클라우드 대기')) {
+      note.textContent = status + ' · 아직 클라우드에 저장되지 않은 기록이 있습니다. 저장 목록에서 저장 재시도를 눌러 주세요.';
     }
     off.hidden = !cfg && !d;
     reuse.hidden = true;
@@ -317,7 +317,7 @@ export function hospitalCloud(onChange) {
     const seq = ++generation;
     if (disabled()) return;
     if (storedKey()) {
-      paint('연동 확인 중');
+      paint('☁️ 클라우드 확인 중');
       try {
         const d = await deviceInfo(false);
         if (d && (await deviceCall(d, 'status'))[0]?.ok && seq === generation && !disabled() && d.key === storedKey()) {

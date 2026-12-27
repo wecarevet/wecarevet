@@ -139,6 +139,7 @@ class FakeHospital:
 
 def connected(page):
     expect(page.locator("#cloudBadge")).to_have_attribute("data-ok", "true", timeout=10000)
+    expect(page.locator("#cloudBadge")).to_have_text("☁️ 클라우드 연결됨")
     close_cloud(page)
 
 
@@ -270,8 +271,8 @@ def check(browser, hospital):
     print("PASS · late device approval recovered before saving without reload")
     first.bring_to_front()
     expect(first.locator(".draft-row[data-source=cloud]")).to_contain_text(PATIENT, timeout=12000)
-    expect(first.locator(".draft-note")).to_contain_text("병원 공유 1건")
-    expect(first.locator('[data-act="delete"]')).to_have_text("병원에서 삭제")
+    expect(first.locator(".draft-note")).to_contain_text("클라우드 1건")
+    expect(first.locator('[data-act="delete"]')).to_have_text("클라우드에서 삭제")
     late.fill("#pAgeText", "7세")
     late.click("#btnTempSave")
     expect(late.locator("#btnTempSave")).to_be_enabled()

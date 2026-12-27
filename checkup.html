@@ -16,7 +16,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261227-1';
+window.CHECKUP_BUILD_VERSION = '20261227-2';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -1599,6 +1599,18 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
 #tmpPanel [data-act=followup]:hover{background:#cdeee8}
 #tmpPanel #ckDraftSearch{margin:0 0 9px}
 #tmpPanel .ck-find-note{color:#567288;font-size:11px;line-height:1.45;margin:0 0 10px;white-space:normal}
+#tmpPanel .arc-auto{margin-top:10px;border-top:1px dashed #c9d8e6;padding-top:8px;min-width:0}
+#tmpPanel .arc-auto>summary{cursor:pointer;list-style:none;display:block;color:#526b80;font-size:12px;font-weight:700;line-height:1.45;padding:4px 2px;white-space:normal;overflow-wrap:anywhere}
+#tmpPanel .arc-auto>summary::-webkit-details-marker{display:none}
+#tmpPanel .arc-auto>summary::before{content:'▸ ';font-size:11px;color:#7b90a4}
+#tmpPanel .arc-auto[open]>summary::before{content:'▾ ';color:#526b80}
+#tmpPanel .arc-auto>summary:hover{color:#204867}
+#tmpPanel .arc-auto-list{margin-top:7px;gap:1.2mm}
+#tmpPanel .arc-auto .arc-row{background:#f6f8fa;border-color:#dde5ec}
+#tmpPanel .arc-auto .arc-row:hover{background:#f0f4f8;border-color:#c4d2e0}
+#tmpPanel .arc-auto .arc-row .n{color:#4a6076;font-weight:600}
+#tmpPanel .arc-auto .arc-row .s{color:#70849a}
+#tmpPanel .arc-auto .arc-row button{background:#fbfdff}
 @media screen{.ck-tools+#doc{margin-top:13px}}
 @media screen and (max-width:735px){
  .ck-tools-main{display:grid;grid-template-columns:1fr auto;gap:8px}
@@ -1722,6 +1734,10 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
         <input type="search" id="ckDraftSearch" placeholder="차트번호 또는 환자명 검색" aria-label="차트번호 또는 환자명 검색" autocomplete="off">
         <div class="ck-find-note">재검진은 이전 수치만 비교합니다. 차트번호 없는 기록은 불러온 뒤 번호를 입력하고 임시저장해 주세요.</div>
         <div class="arc-list" id="tmpList"></div>
+        <details class="arc-auto" id="tmpAutoBox" hidden>
+          <summary id="tmpAutoSum">이 기기 자동저장 · 이 브라우저 백업</summary>
+          <div class="arc-list arc-auto-list" id="tmpAutoList"></div>
+        </details>
         <div class="tmp-io">
           <button type="button" id="tmpExport">⤓ 이 기기 파일로 내보내기(.json)</button>
           <button type="button" id="tmpImport">⤒ 파일에서 불러오기</button>
@@ -1788,7 +1804,7 @@ body.dragging::after{content:"여기에 사진을 놓으면 첨부됩니다";pos
   <span class="appx-how" id="appendixHow">자동 · 품종·검사지 연동</span>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText" role="status">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19a5 5 0 0 1-1-9.9A7 7 0 0 1 19.5 11a4 4 0 0 1-1 8H7Z"/><path class="cloud-check" d="m9.5 13 2 2 4-4"/></svg><span id="cloudBarText">클라우드 미연결</span></button>
-    <button type="button" class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261227-1</button></div>
+    <button type="button" class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261227-2</button></div>
   <details class="tb-help" id="checkupHelp">
     <summary title="작성 방법"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 1 1 4.2 2.6c-1.2.7-1.5 1.2-1.5 2M12 17h.01"/></svg><span>사용법</span></summary>
     <div class="tb-tips">
@@ -7543,6 +7559,11 @@ $('#kakRebuild').addEventListener('click', function(){
 var TEMP_DB = 'wecare-checkup-temp', TEMP_STORE = 'saves', TEMP_LS = 'wecare-checkup-temp-v1';
 var tempDB = null, tempDBSettled = false, tempCache = [];
 var tempPanel = $('#tmpPanel');
+var tmpAutoBox = $('#tmpAutoBox'), tmpAutoList = $('#tmpAutoList'), tmpAutoSum = $('#tmpAutoSum');
+var tmpAutoUserOpen = false;   /* 접힌 자동저장 영역을 사용자가 직접 펼쳐 둔 상태(검색 중에는 검색이 펼침을 결정) */
+if(tmpAutoBox) tmpAutoBox.addEventListener('toggle', function(){
+  if(!tmpAutoBox.hidden && !$('#ckDraftSearch').value.trim()) tmpAutoUserOpen = tmpAutoBox.open;
+});
 
 function tempAtLabel(ts){
   var d = new Date(ts || Date.now()), p = function(n){ return (n < 10 ? '0' : '') + n; };
@@ -7635,10 +7656,14 @@ function tempDel(id){
     return true;
   });
 }
+function tempSavedCount(list){
+  /* 실제 임시저장(직접 저장·클라우드)만 센다 — 이 기기 자동저장 백업은 별도 영역이므로 제외 */
+  return tempMerged(list).filter(function(it){ return !it.rec.auto; }).length;
+}
 function tempRefreshCount(){
   var el = $('#tempCount');
   if(!el) return;
-  tempAll().then(function(list){ el.textContent = String(tempMerged(list).length); });
+  tempAll().then(function(list){ el.textContent = String(tempSavedCount(list)); });
 }
 
 function tempExport(rec){
@@ -7652,11 +7677,12 @@ function tempExport(rec){
 function tempRemove(rec){
   if(!rec) return;
   var cloudOn = !!rec.cloudId && !rec.auto && cloudReady();
-  if(!confirm('임시저장 「' + tempLabel(rec) + '」을 지울까요?\n' + (cloudOn ? '(☁️ 클라우드에 저장된 같은 검진서도 함께 지워집니다 · ' : '(') + '되돌릴 수 없습니다)')) return;
+  var kind = rec.auto ? '이 기기 자동저장' : '임시저장';
+  if(!confirm(kind + ' 「' + tempLabel(rec) + '」을 지울까요?\n' + (cloudOn ? '(☁️ 클라우드에 저장된 같은 검진서도 함께 지워집니다 · ' : '(') + '되돌릴 수 없습니다)')) return;
   tempDel(rec.id).then(function(){
     tempRefreshCount();
     tempRender();
-    toast(cloudOn ? '임시저장에서 지웠습니다 — ☁️ 클라우드도 지우는 중…' : '임시저장에서 지웠습니다');
+    toast(cloudOn ? kind + '에서 지웠습니다 — ☁️ 클라우드도 지우는 중…' : kind + '에서 지웠습니다');
     if(!cloudOn) return;
     cloudRemoveRow(rec).then(function(){
       toast('☁️ 클라우드에서도 지웠습니다');
@@ -7722,6 +7748,34 @@ function tempSave(){
   });
 }
 
+function tempRowNode(it){
+  var rec = it.rec;
+  var row = doc.createElement('div');
+  row.className = 'arc-row' + (it.cloud ? ' cloud' : ''); row.setAttribute('data-tmp', rec.id);
+  var m = doc.createElement('div'); m.className = 'm';
+  var nn = doc.createElement('div'); nn.className = 'n';
+  if(it.cloud){
+    var tag = doc.createElement('span'); tag.className = 'arc-cloudtag'; tag.textContent = '☁️';
+    nn.appendChild(tag);
+  }
+  nn.appendChild(doc.createTextNode(tempLabel(rec)));
+  var ss = doc.createElement('div'); ss.className = 's';
+  var ph = ((rec.payload && rec.payload.photos) || []).length;
+  ss.textContent = '검진일 ' + (ckCompareDate((rec.payload.fields || {}).pt_date) || '미입력') + ' · 사진 ' + ph + '장' +
+    ((rec.payload && rec.payload.photosSkipped) ? ' (사진 미포함)' : '') +
+    (it.cloud ? (it.newer ? ' · ☁️ 다른 기기에서 최근 저장' : ' · ☁️ 클라우드') : '');
+  m.appendChild(nn); m.appendChild(ss);
+  var b1 = doc.createElement('button'); b1.type = 'button'; b1.setAttribute('data-act', 'load'); b1.textContent = '불러오기';
+  var b3 = doc.createElement('button'); b3.type = 'button'; b3.setAttribute('data-act', 'export'); b3.title = '이 항목을 .json 파일로 내보내기 (다른 기기로 옮길 때)'; b3.textContent = '⤓ 파일';
+  var b2 = doc.createElement('button'); b2.type = 'button'; b2.className = 'del'; b2.setAttribute('data-act', 'delete'); b2.textContent = '삭제';
+  row.appendChild(m); row.appendChild(b1);
+  if(ckNumber(rec)){
+    var follow = doc.createElement('button'); follow.type='button'; follow.setAttribute('data-act','followup');
+    follow.textContent='재검진'; follow.title='이전 검사 수치는 비교표에만 사용합니다.'; row.appendChild(follow);
+  }
+  row.appendChild(b3); row.appendChild(b2);
+  return row;
+}
 function tempRender(){
   if(!tempPanel) return;
   var cur = $('#tmpCur');
@@ -7738,49 +7792,42 @@ function tempRender(){
   tempAll().then(function(list){
     if(seq!==ckRenderSeq)return;
     box.textContent = '';
-    var rows = tempMerged(list);
+    if(tmpAutoList) tmpAutoList.textContent = '';
+    /* 실제 임시저장(직접 저장·클라우드)과 이 기기 자동저장 백업을 두 영역으로 나눈다 */
+    var all = tempMerged(list);
+    var savedAll = all.filter(function(it){ return !it.rec.auto; });
+    var autoAll = all.filter(function(it){ return !!it.rec.auto; });
     var el = $('#tempCount');
-    if(el) el.textContent = String(rows.length);
-    var query=$('#ckDraftSearch').value.trim().toLowerCase();
-    if(query)rows=rows.filter(function(it){
+    if(el) el.textContent = String(savedAll.length);
+    var searchRaw = $('#ckDraftSearch').value;
+    var query = searchRaw.trim().toLowerCase();
+    function hits(it){
       var chart=ckNumber(it.rec).toLowerCase();
-      return ckExact ? ckNumber(it.rec)===$('#ckDraftSearch').value : chart.includes(query) || String(it.rec.name||'').toLowerCase().includes(query);
-    });
-    if(!rows.length){
+      return ckExact ? ckNumber(it.rec)===searchRaw : chart.includes(query) || String(it.rec.name||'').toLowerCase().includes(query);
+    }
+    var saved = query ? savedAll.filter(hits) : savedAll;
+    var autos = query ? autoAll.filter(hits) : autoAll;
+    if(!saved.length){
       var e = doc.createElement('div');
       e.className = 'arc-empty';
-      e.textContent = query ? '일치하는 기록이 없습니다. 검색어를 지우면 전체 목록이 열립니다.' : '아직 임시저장한 검진서가 없습니다.';
+      e.textContent = query
+        ? (autos.length ? '임시저장한 검진서 중에는 일치하는 기록이 없습니다. 아래 이 기기 자동저장에서 ' + autos.length + '건을 찾았습니다.'
+                        : '일치하는 기록이 없습니다. 검색어를 지우면 전체 목록이 열립니다.')
+        : '아직 임시저장한 검진서가 없습니다.';
       box.appendChild(e);
+    } else saved.forEach(function(it){ box.appendChild(tempRowNode(it)); });
+    if(!tmpAutoBox || !tmpAutoList || !tmpAutoSum) return;
+    if(!autos.length){
+      tmpAutoBox.hidden = true;
+      tmpAutoBox.open = false;
       return;
     }
-    rows.forEach(function(it){
-      var rec = it.rec;
-      var row = doc.createElement('div');
-      row.className = 'arc-row' + (it.cloud ? ' cloud' : ''); row.setAttribute('data-tmp', rec.id);
-      var m = doc.createElement('div'); m.className = 'm';
-      var nn = doc.createElement('div'); nn.className = 'n';
-      if(it.cloud){
-        var tag = doc.createElement('span'); tag.className = 'arc-cloudtag'; tag.textContent = '☁️';
-        nn.appendChild(tag);
-      }
-      nn.appendChild(doc.createTextNode((rec.auto?'[이 기기 자동저장] ':'')+tempLabel(rec)));
-      var ss = doc.createElement('div'); ss.className = 's';
-      var ph = ((rec.payload && rec.payload.photos) || []).length;
-      ss.textContent = '검진일 ' + (ckCompareDate((rec.payload.fields || {}).pt_date) || '미입력') + ' · 사진 ' + ph + '장' +
-        ((rec.payload && rec.payload.photosSkipped) ? ' (사진 미포함)' : '') +
-        (it.cloud ? (it.newer ? ' · ☁️ 다른 기기에서 최근 저장' : ' · ☁️ 클라우드') : '');
-      m.appendChild(nn); m.appendChild(ss);
-      var b1 = doc.createElement('button'); b1.type = 'button'; b1.setAttribute('data-act', 'load'); b1.textContent = '불러오기';
-      var b3 = doc.createElement('button'); b3.type = 'button'; b3.setAttribute('data-act', 'export'); b3.title = '이 항목을 .json 파일로 내보내기 (다른 기기로 옮길 때)'; b3.textContent = '⤓ 파일';
-      var b2 = doc.createElement('button'); b2.type = 'button'; b2.className = 'del'; b2.setAttribute('data-act', 'delete'); b2.textContent = '삭제';
-      row.appendChild(m); row.appendChild(b1);
-      if(ckNumber(rec)){
-        var follow = doc.createElement('button'); follow.type='button'; follow.setAttribute('data-act','followup');
-        follow.textContent='재검진'; follow.title='이전 검사 수치는 비교표에만 사용합니다.'; row.appendChild(follow);
-      }
-      row.appendChild(b3); row.appendChild(b2);
-      box.appendChild(row);
-    });
+    tmpAutoBox.hidden = false;
+    tmpAutoSum.textContent = '이 기기 자동저장 (' + autos.length + '건)' +
+      (query && autos.length !== autoAll.length ? ' · 전체 ' + autoAll.length + '건' : '') + ' · 이 브라우저 백업';
+    autos.forEach(function(it){ tmpAutoList.appendChild(tempRowNode(it)); });
+    /* 평소에는 접힘 — 검색어가 자동저장 항목과 맞으면 펼쳐서 보여 준다 */
+    tmpAutoBox.open = !!query || tmpAutoUserOpen;
   });
 }
 function tempToggle(force){
@@ -7800,7 +7847,11 @@ function tempToggle(force){
     if(r.right > vw - pad) shift = (vw - pad) - r.right;
     if(r.left + shift < pad) shift = pad - r.left;
     tempPanel.style.left = shift ? (shift + 'px') : '';
-  } else tempPanel.style.left = '';
+  } else {
+    tempPanel.style.left = '';
+    tmpAutoUserOpen = false;
+    if(tmpAutoBox) tmpAutoBox.open = false;
+  }
 }
 function tempLoad(rec){
   if(!rec || !rec.payload) return;
