@@ -1,6 +1,6 @@
 // 위케어 상세 안내. 이전 심장보고서(3cdbba8)의 병기별 멘트를 선택해 쓸 수 있도록 보존한다.
 // 검사 간격은 본문만 제안한다. 치료 목적은 원래 문구를 쓰고 예후 비율은 단정하지 않는다.
-import { applyGuideTokens, guidanceContext, PHILOSOPHY } from './core.js?v=20261227-2';
+import { applyGuideTokens, guidanceContext, PHILOSOPHY } from './core.js?v=20261227-3';
 
 export const WECARE_PURPOSE = {
   quote: '“심장병은 완치라는 것보다는 관리라는 말이 어울리는 질환입니다. 계속 진행하는 질환일 수 있지만, 적절한 상황에서의 적절한 약물의 처방 및 제외를 통해 올바른 약물 처방을 추구하며 아이를 항상 편안하게 만드는 것이 목적입니다.”',

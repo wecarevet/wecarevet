@@ -355,3 +355,24 @@ html.touch-ui #echoPaste kbd{display:none}
 #phiText{min-height:118px}
 .visit-head{padding-top:2px}
 .visit+.visit{margin-top:26px}
+/* 동반 진단 — 주 병기 옆에 ‘+’로 붙이는 복수 선택 칩 + 직접 추가 */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.comorbid-box{margin:0 0 12px;padding:12px 14px;border:1px solid #d2e0f0;border-radius:11px;background:linear-gradient(180deg,#f4f9ff,#fbfdff)}
+.comorbid-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px 12px;margin-bottom:9px}
+.comorbid-title{font-size:13.5px;font-weight:750;color:var(--navy)}
+.comorbid-title small{font-size:11.5px;font-weight:500;color:var(--muted);margin-left:3px}
+.comorbid-preview{font-size:12px;font-weight:750;color:var(--blue);font-variant-numeric:tabular-nums}
+.comorbid-preview:empty{display:none}
+.comorbid-chips{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:9px}
+.comorbid-chip{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:5px 12px;border-radius:999px;border:1px solid #b9cde2;background:#fff;color:#33506e;font-size:13.5px;font-weight:650;line-height:1.3;transition:background .15s,border-color .15s}
+.comorbid-chip:hover{border-color:#6d9ccf;background:#eef6ff}
+.comorbid-chip.on{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:750}
+.comorbid-chip.on:hover{background:#1d4c80}
+.comorbid-chip .cx{font-size:12px;line-height:1;opacity:.8;margin-left:1px}
+.comorbid-chip .link-dot{width:6px;height:6px;border-radius:50%;background:#9ed0ff;flex:none}
+.comorbid-chip:not(.on) .link-dot{display:none}
+.comorbid-add{display:flex;gap:7px;align-items:center}
+.comorbid-add input{flex:1 1 auto;min-width:0;height:38px;padding:7px 11px;font-size:13.5px}
+.comorbid-add .abtn{min-height:38px;flex:none}
+@media(max-width:720px){.comorbid-add input{font-size:16px!important}.comorbid-title small{display:block;margin-left:0;margin-top:1px}}
+@media(max-width:535px){.comorbid-box{padding:10px}.comorbid-chip{min-height:36px;padding:6px 11px}.comorbid-chip.on{padding-right:15px}.comorbid-chip .cx{font-size:14px;line-height:1.2}}

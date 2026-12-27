@@ -1,7 +1,7 @@
 # tests — 검진서 작성기 자동 검사
 
-    python3 tests/e2e_heart_report.py        # 🫀 심장 보고서 독립 페이지 — 개 MMVD·고양이 HCM/DCM/RCM·사진 OCR·HTML/PDF·모바일 1440/673/360
-    node tests/heart_report_test.mjs         # 🫀 심장 보고서 계산(TRPG·MINE·ACVIM·고양이 병기·심벽 두께)·문서·단계별 멘트·OCR 파서
+    python3 tests/e2e_heart_report.py        # 🫀 심장 보고서 독립 페이지 — 개 MMVD·고양이 HCM/DCM/RCM·동반 진단 칩·사진 OCR·HTML/PDF·모바일 1440/673/360 (499항목)
+    node tests/heart_report_test.mjs         # 🫀 심장 보고서 계산(TRPG·MINE·ACVIM·고양이 병기·심벽 두께)·동반 진단·문서·단계별 멘트·OCR 파서 (667항목)
     python3 tests/e2e_stocks_rebalance.py     # stocks 리밸런싱·배당 캘린더 · PC/모바일 (144항목)
     python3 tests/e2e_checkup_version.py     # 접속 시 자동 최신버전 갱신 (19항목)
     python3 tests/e2e_checkup_inline_buttons.py
@@ -34,6 +34,18 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 4. `downloads/위케어_건강검진결과서_편집기.html` 사본도 같이 복사한다.
 
 버전을 올리지 않으면 브라우저·CDN 캐시(최대 10분)에 남은 옛 화면을 원장님이 계속 보게 된다.
+
+## 🫀 심장 보고서 동반 진단 — 병기 + 폐고혈압 · 삼첨판 부전 (2026-12-27 · heart-report ?v=20261227-3)
+
+- **동반 진단 칩(`#comorbidBox`)** — 04 보호자 안내의 `최근 회차 병기(#guideStage)` 바로 아래.
+  기본 후보 `폐고혈압` · `삼첨판 부전` 이 맨 앞, 보조 후보 `심방세동` · `폐수종` 이 뒤.
+  직접 입력 칸(`#comorbidInput` + `＋ 추가`, Enter)으로 어떤 진단이든 최대 8개까지 붙이고, 활성 칩의 `×` 로 뺀다.
+  선택은 각 회차 `visits[i].comorbidities`(문자열 배열)에 저장된다 — localStorage·IndexedDB 임시저장·클라우드·JSON 에 그대로 포함, 필드 없는 옛 초안은 빈 배열로 시작.
+- **기록 연동(`visitComorbidities`)** — `trPresent` 또는 `TR Vmax > 0` → `삼첨판 부전`, 수의사가 고른 PH 가능성 `중간`/`높음` → `폐고혈압`.
+  **TRPG 수치만으로 폐고혈압을 붙이지 않는다**(`phGradeFromTrpg` 여전히 `''`). 칩을 누르면 03 회차의 `trPresent`·`phGrade` 도 함께 맞춰지고, `TR Vmax` 가 있으면 삼첨판 부전 칩 해제를 막아 측정값을 지우지 않는다.
+- **보고서 표시** — 병기 배지(`heart-stage-chip`)·제목/`<title>`·판정 카드 요약 배지(`heart-comorbid-summary`)·작성기 배지(`pv-stage`)·회차 칩·카톡 문구·파일명(안전 문자)에서 `B2 + 폐고혈압 + 삼첨판 부전` 형식.
+  고양이 심근병증은 `HCM B2 + 폐고혈압`, TRPH 카드·`rightHeartText`·TR 그림은 동반 진단과 중복되지 않게 합쳐 보여 준다.
+- **테스트** — `heart_report_test.mjs` 4.7절(동반 진단 65항목) · `e2e_heart_report.py` 15절 `check_comorbid`(61항목, 스크린샷은 기본 `/workspace/downloads/심장보고서_동반진단_*.png`).
 
 ## 📱 A4 결과서 화면 폭 맞춤 · 경량 목록 photo_count · 패널 글자 잘림 (2026-12-27 · v20261227-4)
 

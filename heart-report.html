@@ -11,8 +11,8 @@
 <meta name="theme-color" content="#10335E">
 <meta name="description" content="위케어동물의료센터 원내 전용 심장 보고서 작성기">
 <link rel="stylesheet" href="fonts/checkup/ui.css?v=20261227-1">
-<link rel="stylesheet" href="./assets/heart-report/editor.css?v=20261227-2">
-<link rel="stylesheet" href="./assets/heart-report/comparison.css?v=20261227-2">
+<link rel="stylesheet" href="./assets/heart-report/editor.css?v=20261227-3">
+<link rel="stylesheet" href="./assets/heart-report/comparison.css?v=20261227-3">
 </head>
 <body data-tab="form">
 <svg class="icons" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -127,6 +127,18 @@
         </div>
         <button type="button" class="abtn" id="btnGuideReset" data-testid="btn-guide-reset">기본 문구 복원</button>
       </div>
+      <div class="comorbid-box" id="comorbidBox" data-testid="comorbid-box" aria-label="동반 진단">
+        <div class="comorbid-head">
+          <span class="comorbid-title">동반 진단 <small>주 병기 옆에 ‘+’로 함께 표시 · 여러 개 선택 가능</small></span>
+          <span class="comorbid-preview" id="comorbidPreview" data-testid="comorbid-preview" aria-live="polite"></span>
+        </div>
+        <div class="comorbid-chips" id="comorbidChips" role="group" aria-label="동반 진단 선택"></div>
+        <div class="comorbid-add">
+          <label class="sr-only" for="comorbidInput">동반 진단 직접 입력</label>
+          <input type="text" id="comorbidInput" data-testid="comorbid-input" placeholder="직접 추가 — 예: 심방세동, 폐수종 (Enter 또는 ＋ 추가)" autocomplete="off" maxlength="30">
+          <button type="button" class="abtn sm" id="btnComorbidAdd" data-testid="comorbid-add">＋ 추가</button>
+        </div>
+      </div>
       <p class="hint" id="dueHint" aria-live="polite"></p>
       <div class="guide-stage-info" id="guideStageInfo" data-testid="guide-stage-info"></div>
       <div id="guideEditor" data-testid="guide-editor"></div>
@@ -181,7 +193,7 @@
 <dialog id="draftDialog" aria-label="심장 보고서 임시저장 목록"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="jsonInput" accept=".json,application/json" hidden>
-<script type="module" src="./assets/heart-report/app.js?v=20261227-2"></script>
+<script type="module" src="./assets/heart-report/app.js?v=20261227-3"></script>
 <noscript><p>이 페이지는 JavaScript가 필요합니다.</p></noscript>
 </body>
 </html>

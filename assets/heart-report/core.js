@@ -91,6 +91,61 @@ function trpgFromVmax(vmax) {
 /** @deprecated TRPG 단독으로 PH 가능성을 분류할 수 없어 항상 미평가를 반환한다. */
 function phGradeFromTrpg() { return ''; }
 
+// ── 동반 진단 ────────────────────────────────────────────────
+// 주 병기(B1/B2/C/D·HCM 등) 옆에 ‘+’로 붙이는 보조 진단.
+// 기본 원클릭 후보는 폐고혈압 · 삼첨판 부전이 맨 앞, 자주 쓰는 보조 후보가 뒤에 온다.
+const COMORBID_PRESETS = ['폐고혈압', '삼첨판 부전', '심방세동', '폐수종'];
+const COMORBID_ALIASES = {
+  ph: '폐고혈압', '폐고혈압(ph)': '폐고혈압', '폐동맥고혈압': '폐고혈압',
+  tr: '삼첨판 부전', '삼첨판부전': '삼첨판 부전', '삼첨판부전(tr)': '삼첨판 부전',
+  '삼첨판역류': '삼첨판 부전', '삼첨판역류(tr)': '삼첨판 부전',
+  af: '심방세동', afib: '심방세동',
+};
+
+/** 직접 입력한 동반 진단 이름 정리 — 앞뒤 기호·과잉 공백을 지우고 흔한 약어를 표시명으로 바꾼다 */
+function normalizeComorbidityLabel(raw) {
+  let s = String(raw === null || raw === undefined ? '' : raw).replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim();
+  s = s.replace(/^[+×✕·•\-]+/, '').replace(/[+×✕·•]+$/, '').trim();
+  if (!s) return '';
+  const key = s.replace(/\s+/g, '').toLowerCase();
+  if (Object.hasOwn(COMORBID_ALIASES, key)) s = COMORBID_ALIASES[key];
+  if (s.length > 24) s = s.slice(0, 24).trim();
+  return s;
+}
+
+/** 동반 진단 목록 정리 — 빈 값·중복을 버리고 최대 8개까지 */
+function normalizeComorbidities(list) {
+  const arr = Array.isArray(list) ? list : (typeof list === 'string' ? [list] : []);
+  const out = [];
+  for (const raw of arr) {
+    const label = normalizeComorbidityLabel(raw);
+    if (label && !out.includes(label)) out.push(label);
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
+/** 기본 후보(폐고혈압 · 삼첨판 부전 · 심방세동 · 폐수종) 순서, 그 뒤에 직접 입력한 항목 순서 */
+function sortComorbidities(list) {
+  const arr = normalizeComorbidities(list);
+  const preset = COMORBID_PRESETS.filter((p) => arr.includes(p));
+  return [...preset, ...arr.filter((x) => !COMORBID_PRESETS.includes(x))];
+}
+
+/**
+ * 회차의 동반 진단 목록 — 저장된 선택 + 기록과 연동되는 항목.
+ *  · 삼첨판 역류 있음(trPresent) 이거나 TR Vmax > 0 → ‘삼첨판 부전’
+ *  · 수의사가 고른 PH 가능성 ‘중간’·‘높음’ → ‘폐고혈압’
+ * TRPG 수치만으로 폐고혈압을 붙이지 않는다(수의사가 칩을 누르거나 phGrade 를 고른 경우에만).
+ */
+function visitComorbidities(meas = {}) {
+  const out = normalizeComorbidities(meas.comorbidities);
+  const add = (label) => { if (!out.includes(label)) out.push(label); };
+  if (meas.trPresent === true || num(meas.trVmax) > 0) add('삼첨판 부전');
+  if (['중간', '높음'].includes(String(meas.phGrade || ''))) add('폐고혈압');
+  return sortComorbidities(out);
+}
+
 const MMVD_STAGE_LABEL = {
   B1: 'B1 — 심잡음 있음, 심비대 없음',
   B2: 'B2 — 심비대 기준 충족, 임상 증상 없음',
@@ -302,7 +357,7 @@ function echoSummaryLine(meas = {}, patient = {}) {
   if (a.stage !== '-') parts.push(`MMVD ${a.stage}`);
   return parts.join(' · ');
 }
-  return { trpgFromVmax, phGradeFromTrpg, round, lviddn, laAoRatio, fractionalShortening, ejectionFraction, eaRatio, eePrimeRatio, mmvdStage, echoValues, echoAssessment, echoDraftText, echoSummaryLine, ECHO_LIMITS, PH_GRADES, MMVD_STAGE_LABEL };
+  return { trpgFromVmax, phGradeFromTrpg, round, lviddn, laAoRatio, fractionalShortening, ejectionFraction, eaRatio, eePrimeRatio, mmvdStage, echoValues, echoAssessment, echoDraftText, echoSummaryLine, ECHO_LIMITS, PH_GRADES, MMVD_STAGE_LABEL, COMORBID_PRESETS, normalizeComorbidityLabel, normalizeComorbidities, sortComorbidities, visitComorbidities };
 })();
 
 const HRMine = (() => {
@@ -701,17 +756,29 @@ const HEART_FIGURE_CSS = `
   return { heartFigureSvg, HEART_FIGURE_CSS };
 })();
 
-// 수의사가 입력한 가능성만 설명한다. 역류 수치로 폐고혈압을 추론하지 않는다.
+// 수의사가 입력한 가능성·동반 진단만 설명한다. 역류 수치(TRPG)로 폐고혈압을 추론하지 않는다.
 function rightHeartText(t) {
   const lines = [];
-  if (t.trPresent) lines.push('심장 오른쪽 판막이 닫힐 때 피가 일부 거꾸로 샙니다. 이를 삼첨판 역류라고 합니다.');
+  const trComorbid = Boolean(t.trComorbid || (t.comorbidities || []).includes('삼첨판 부전'));
+  const phComorbid = Boolean(t.phComorbid || (t.comorbidities || []).includes('폐고혈압'));
+  if (t.trPresent || trComorbid) lines.push('심장 오른쪽 판막이 닫힐 때 피가 일부 거꾸로 샙니다. 이를 삼첨판 역류라고 하며, 삼첨판 부전이라고도 합니다.');
   const ph = {
     '없음': '이번 검사에서 폐고혈압을 의심할 만한 소견은 보이지 않았습니다.',
     '낮음': '이번 검사에서는 폐고혈압이 있을 가능성이 낮습니다.',
     '중간': '폐고혈압이 있을 가능성은 중간 정도입니다. 다른 검사 결과도 함께 살펴야 합니다.',
     '높음': '심장에서 폐로 피를 보내는 혈관의 압력이 높아졌을 가능성이 큽니다. 이런 상태를 폐고혈압이라고 합니다.',
   };
-  if (t.phGrade) lines.push(Object.hasOwn(ph, t.phGrade) ? ph[t.phGrade] : '폐고혈압 가능성에 대한 평가 · ' + t.phGrade);
+  const grade = String(t.phGrade || '');
+  if (grade) {
+    // 수의사가 ‘폐고혈압’ 동반 진단을 직접 고른 경우, 가능성 ‘낮음/없음’ 문구와 충돌하지 않게 동반 진단을 설명한다.
+    if (phComorbid && ['없음', '낮음'].includes(grade)) {
+      lines.push('폐고혈압이 동반된 것으로 기록되어 있습니다. 심장에서 폐로 피를 보내는 혈관의 압력이 높은 상태를 말합니다.');
+    } else {
+      lines.push(Object.hasOwn(ph, grade) ? ph[grade] : '폐고혈압 가능성에 대한 평가 · ' + grade);
+    }
+  } else if (phComorbid) {
+    lines.push('폐고혈압이 동반되어 있습니다. 심장에서 폐로 피를 보내는 혈관의 압력이 높은 상태를 말합니다.');
+  }
   return lines;
 }
 
@@ -728,7 +795,7 @@ function sleepAdvice(model) {
 
 const HRReport = (() => {
   const { localDate, todayISO, fmtDate, escapeHtml: h, ageFromBirth } = HRUtil;
-  const { echoAssessment, ECHO_LIMITS } = HREcho;
+  const { echoAssessment, ECHO_LIMITS, sortComorbidities } = HREcho;
   const { mineScore2, MINE2_CUTS, MINE2_GRADES, isHighRiskB2 } = HRMine;
   const { isEchoStudy, stagesFromText } = HRTrack;
   const { assessVhs } = HRImaging;
@@ -925,6 +992,7 @@ function heartVisitsOf(pacs = [], patient = {}) {
       trpg: v.trpg || null,
       trPresent: Boolean(v.trPresent),
       phGrade: v.phGrade || '',
+      comorbidities: visitComorbidities(meas),
       stage,
       stageManual: Boolean(stageOverride),
       stageLabel: stage === 'HCM' ? 'HCM' : (STAGE_DESC[stage] || stage),
@@ -1042,12 +1110,21 @@ function buildHeartReport({ patient = {}, pacs = [], soaps = [], manualNextDue =
   const stage = latest ? latest.stage : '-';
   const hasMmvd = !isCM && stage !== 'A' && (['B1', 'B2', 'C', 'D'].includes(stage) || Boolean(latest && latest.mrGrade));
   const highRiskB2 = isHighRiskB2(stage, mine);
+  // 동반 진단 — 최근 회차에 선택된 항목 + 기록(TR·PH 평가)과 연동된 항목
+  const comorbidities = sortComorbidities(latest ? latest.comorbidities : []);
+  const hasComorbidities = comorbidities.length > 0;
+  const diagnosisMain = diagnosisMainLabel(stage, { isCM, disease: isCM ? cmDisease : '' });
+  const diagnosis = hasComorbidities ? [diagnosisMain, ...comorbidities].filter(Boolean).join(' + ') : '';
 
-  // TR 또는 수의사가 입력한 PH 평가가 기록된 경우에만 카드가 붙는다.
-  const trVisits = visits.filter((v) => v.trPresent || v.trVmax || v.trpg || v.phGrade);
+  // TR·PH 소견 또는 폐고혈압/삼첨판 부전 동반 진단이 기록된 경우에만 카드가 붙는다.
+  const rightHeartComorbid = (v) => (v.comorbidities || []).some((c) => c === '폐고혈압' || c === '삼첨판 부전');
+  const trVisits = visits.filter((v) => v.trPresent || v.trVmax || v.trpg || v.phGrade || rightHeartComorbid(v));
   const hasTrPh = trVisits.includes(latest);
   const trph = hasTrPh ? {
     trPresent: Boolean(latest && latest.trPresent),
+    trComorbid: comorbidities.includes('삼첨판 부전'),
+    phComorbid: comorbidities.includes('폐고혈압'),
+    comorbidities,
     trVmax: latest && latest.trVmax ? latest.trVmax : null,
     trpg: latest && latest.trpg ? latest.trpg : null,
     phGrade: (latest && latest.phGrade) || '',
@@ -1129,16 +1206,36 @@ function buildHeartReport({ patient = {}, pacs = [], soaps = [], manualNextDue =
     highRiskB2,
     mine,
     meta,
-    title: heartTitle({ patient, stage, latest, disease: isCM ? cmDisease : '' }),
+    comorbidities,
+    hasComorbidities,
+    diagnosisMain,
+    diagnosis,
+    title: heartTitle({ patient, stage, latest, disease: isCM ? cmDisease : '', isCM, comorbidities }),
     empty: !latest,
   };
   model.conclusion = conclusionOf(model);
   return model;
 }
 
-/** 보호자에게는 검사명과 현재 단계를 먼저 알린다. */
-function heartTitle({ patient = {}, stage = '-', latest = null, disease = '' } = {}) {
+/** 주 병기 표기 — MMVD: B2 · 심근병증: HCM B2 / HCM */
+function diagnosisMainLabel(stage, { isCM = false, disease = '' } = {}) {
+  if (!stage || stage === '-') return '';
+  if (isCM) return stage === 'HCM' ? 'HCM' : `${disease} ${stage}`;
+  if (stage === 'HCM') return 'HCM';
+  return stage;
+}
+
+/** 보호자에게는 검사명과 현재 단계를 먼저 알린다. 동반 진단이 있으면 ‘병기 + 동반 진단’을 함께 보여 준다. */
+function heartTitle({ patient = {}, stage = '-', latest = null, disease = '', isCM = false, comorbidities = [] } = {}) {
   const title = (patient.name ? patient.name + '의 ' : '') + '심장 검사 결과';
+  const comorb = sortComorbidities(comorbidities);
+  if (comorb.length) {
+    const cm = Boolean(isCM || (disease && CM_DISEASES[disease]) || stage === 'HCM');
+    const diseasePhrase = cm ? ((CM_DISEASES[disease] && CM_DISEASES[disease].name) || '비대성 심근증(HCM)') : (stage === 'A' ? '' : '승모판 질환');
+    const main = cm ? (stage === 'HCM' ? '' : stage) : (stage === '-' ? '' : stage);
+    const diag = [main, ...comorb].filter(Boolean).join(' + ');
+    return [title, diseasePhrase, diag].filter(Boolean).join(' · ');
+  }
   if (!latest || stage === '-' || stage === 'A') return title;
   if (disease && CM_DISEASES[disease]) return title + ' · ' + CM_DISEASES[disease].name;
   if (stage === 'HCM') return title + ' · 비대성 심근증';
@@ -1191,6 +1288,9 @@ function conclusionOf(model) {
   if (!isCM && latest.e > 1.5) paragraphs.push('좌심실로 피가 들어오는 속도가 빠릅니다. 다른 검사 결과와 함께 살펴봅니다.');
   if (model.highRiskB2) paragraphs.push('초음파 점수가 높은 범위여서 심장 상태가 변하는지 주의 깊게 살펴야 합니다.');
   if (model.trph) paragraphs.push(...rightHeartText(model.trph));
+  // 폐고혈압·삼첨판 부전 외의 동반 진단(심방세동·폐수종·직접 입력 등)은 한 줄로 알린다.
+  const otherComorbid = (model.comorbidities || []).filter((c) => c !== '폐고혈압' && c !== '삼첨판 부전');
+  if (otherComorbid.length) paragraphs.push(`이번 검사에서 함께 확인된 동반 진단은 ${otherComorbid.join(', ')}입니다.`);
 
   const points = [];
   if (['C','D'].includes(stage) || latest.clinicalSigns || latest.meds) {
@@ -1200,32 +1300,36 @@ function conclusionOf(model) {
   }
   if (latest.meds) points.push('처방받은 약 · ' + latest.meds);
   points.push('아이가 깊이 잠들었을 때 1분 동안 숨 쉬는 횟수를 세어 보세요. ' + sleepAdvice(model));
-  if (model.hasTrPh || stage === 'C' || stage === 'D') points.push('가만히 있어도 숨쉬기 힘들어하거나 쓰러지면 바로 응급 진료를 받으세요.');
+  if (model.hasTrPh || model.hasComorbidities || stage === 'C' || stage === 'D') points.push('가만히 있어도 숨쉬기 힘들어하거나 쓰러지면 바로 응급 진료를 받으세요.');
   return { headline, paragraphs, points,
     tone: stage === 'C' || stage === 'D' ? 'red' : (stage === 'B2' ? 'amber' : (stage === 'B1' ? 'blue' : 'green')) };
 }
 
-/** 파일 이름 — {환자명}_심장보고서_{검사일}.html */
+/** 파일 이름 — {환자명}_심장보고서_{검사일}[_{병기+동반진단}].html (안전 문자만) */
 function heartReportFilename(model, { today = todayISO() } = {}) {
   const name = String((model && model.patient && model.patient.name) || '환자').replace(/[\\/:*?"<>|\s]+/g, '');
   const date = model && model.latest ? model.latest.date : today;
-  return `${name || '환자'}_심장보고서_${date}.html`;
+  const diag = String((model && model.diagnosis) || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 60);
+  return `${name || '환자'}_심장보고서_${date}${diag ? '_' + diag : ''}.html`;
 }
 
 /** 문자·카톡에 붙일 요약 */
 function heartReportPlainText(model, { clinic = DEFAULT_CLINIC.name, today = todayISO() } = {}) {
   if (!model || model.empty) return '';
   const c = model.conclusion;
+  const diagnosisLine = model.diagnosis
+    ? ' · ' + model.diagnosis
+    : (['A','B1','B2','C','D'].includes(model.stage) ? ' · ' + model.stage + '단계' : '');
   const lines = [
     '[' + clinic + '] ' + model.title,
-    fmtDate(model.latest.date) + (['A','B1','B2','C','D'].includes(model.stage) ? ' · ' + model.stage + '단계' : ''),
+    fmtDate(model.latest.date) + diagnosisLine,
     c.headline, ...c.paragraphs,
     '', ...c.points.map(p => '• ' + p),
     ...(model.meta.nextDue ? ['다음 재진일은 ' + fmtDate(model.meta.nextDue) + '입니다.'] : []),
   ];
   return lines.filter(v => typeof v === 'string').join('\n');
 }
-  return { shortDate, xLabelIndices, trendGeometry, measurementTrend, validNextDue, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, conclusionOf, heartReportFilename, heartReportPlainText, HEART_TRENDS };
+  return { shortDate, xLabelIndices, trendGeometry, measurementTrend, validNextDue, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, diagnosisMainLabel, conclusionOf, heartReportFilename, heartReportPlainText, HEART_TRENDS };
 })();
 
 const HRHtml = (() => {
@@ -1337,7 +1441,10 @@ h2.sec-title::after { content: ""; height: 1px; flex: 1; background: linear-grad
 .verdict .submeta { font-size: 12.5px; color: var(--ink-3); margin: 0 0 12px; }
 .verdict .lead { font-size: 16.5px; font-weight: 800; color: var(--navy); line-height: 1.55; margin: 0 0 12px; border-left: 4px solid #3d74ad; background: linear-gradient(90deg, #e7f1fc, #f6faff); border-radius: 0 9px 9px 0; padding: 12px 14px; letter-spacing: -.025em; }
 .verdict p { margin: 0 0 8px; color: var(--ink-2); font-size: 14.5px; line-height: 1.7; }
-.stage-chip { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 800; padding: 4px 12px; border-radius: 999px; margin-bottom: 9px; letter-spacing: -.01em; }
+.stage-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; font-size: 13px; font-weight: 800; padding: 4px 12px; border-radius: 999px; margin-bottom: 9px; letter-spacing: -.01em; white-space: normal; overflow-wrap: anywhere; line-height: 1.45; }
+.comorbid-line { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin: 3px 0 9px; }
+.comorbid-kicker { font-size: 11.5px; font-weight: 800; color: var(--accent); letter-spacing: .02em; margin-right: 2px; }
+.comorbid-badge { display: inline-flex; align-items: center; font-size: 12.5px; font-weight: 800; color: var(--navy); background: #eaf3fc; border: 1px solid #b9d2ec; border-radius: 999px; padding: 3px 10px; line-height: 1.35; letter-spacing: -.01em; }
 .t-red { color: var(--red); } .t-amber { color: var(--amber); } .t-green { color: var(--green); } .t-blue { color: var(--blue); }
 .chip-red { background: var(--red-soft); color: var(--red); } .chip-amber { background: var(--amber-soft); color: var(--amber); }
 .chip-green { background: var(--green-soft); color: var(--green); } .chip-blue { background: var(--blue-soft); color: var(--blue); }
@@ -1755,30 +1862,36 @@ function figuresSection(model) {
       ${heartFigureSvg(kind)}
       <figcaption>${h(caption)}</figcaption>
     </figure>`;
+  // 삼첨판 부전 동반 진단이 있으면 TR 소견을 기록하지 않았어도 오른쪽 판막 그림을 보여 준다.
+  const trFigure = model.latest && (model.latest.trPresent || (model.latest.comorbidities || []).includes('삼첨판 부전'))
+    ? fig('tr', '심장 오른쪽 판막(삼첨판) 사이로 피가 일부 거꾸로 샙니다.', 'heart-figure-tr') : '';
   if (model.isCM) {
     return `<div class="figures">
       ${legend}
       ${fig('normal', '판막이 잘 닫히면 피가 한 방향으로만 흐릅니다.', 'heart-figure-normal')}
-      ${model.latest && model.latest.trPresent ? fig('tr', '심장 오른쪽 판막(삼첨판) 사이로 피가 일부 거꾸로 샙니다.', 'heart-figure-tr') : ''}
+      ${trFigure}
     </div>`;
   }
   return `<div class="figures">
       ${legend}
       ${fig('normal', '판막이 잘 닫히면 피가 한 방향으로만 흐릅니다.', 'heart-figure-normal')}
       ${model.hasMmvd ? fig('mmvd', '심장 왼쪽 판막(승모판)이 잘 닫히지 않아 피가 일부 거꾸로 샙니다.', 'heart-figure-mmvd') : ''}
-      ${model.latest && model.latest.trPresent ? fig('tr', '심장 오른쪽 판막(삼첨판) 사이로 피가 일부 거꾸로 샙니다.', 'heart-figure-tr') : ''}
+      ${trFigure}
     </div>`;
 }
 
 function trphCard(model) {
   if (!model.hasTrPh) return '';
   const t = model.trph;
-  const heading = t.phGrade ? '폐고혈압이란 무엇인가요?' : '심장 오른쪽 판막은 어떤가요?';
+  const phComorb = Boolean(t.phComorbid || (t.comorbidities || []).includes('폐고혈압'));
+  const trComorb = Boolean(t.trComorbid || (t.comorbidities || []).includes('삼첨판 부전'));
+  const showPh = Boolean(t.phGrade) || phComorb;
+  const heading = showPh ? '폐고혈압이란 무엇인가요?' : '심장 오른쪽 판막은 어떤가요?';
   return `<div class="card" data-testid="heart-trph-card">
       <div class="sec-title" style="margin:0 0 6px">${heading}</div>
-      ${t.phGrade ? '<p style="margin:0">심장에서 폐로 피를 보내는 혈관의 압력이 높은 상태입니다. 이 압력이 높아지면 심장 오른쪽이 더 힘껏 피를 보내야 합니다.</p>' : ''}
+      ${showPh ? '<p style="margin:0">심장에서 폐로 피를 보내는 혈관의 압력이 높은 상태입니다. 이 압력이 높아지면 심장 오른쪽이 더 힘껏 피를 보내야 합니다.</p>' : ''}
       ${t.phGrade && ['중간','높음'].includes(t.phGrade) ? '<p style="margin:6px 0 0">아래 표에서 ‘' + h(t.phGrade) + '’은 폐고혈압이 있을 가능성을 뜻합니다. 이 결과만으로 병이 얼마나 심한지는 알 수 없습니다.</p>' : ''}
-      ${!t.phGrade && t.trPresent ? '<p style="margin:0">오른쪽 판막은 피가 한 방향으로 흐르도록 도와줍니다. 이 판막 사이로 피가 거꾸로 새는 것을 삼첨판 역류라고 합니다.</p>' : ''}
+      ${!showPh && (t.trPresent || trComorb) ? '<p style="margin:0">오른쪽 판막은 피가 한 방향으로 흐르도록 도와줍니다. 이 판막 사이로 피가 거꾸로 새는 것을 삼첨판 역류라고 합니다.</p>' : ''}
       ${t.trpg || t.trVmax ? '<p class="sec-sub" style="margin:8px 0 0">피가 새는 속도나 심장 안의 압력 차이만으로는 폐고혈압 여부를 알 수 없습니다. 심장 모양과 증상도 함께 봅니다.</p>' : ''}
     </div>`;
 }
@@ -2084,9 +2197,16 @@ function heartReportHtml(model, opts = {}) {
     m.previousDate ? `직전 검사 ${fmtDate(m.previousDate)}` : '첫 검사',
     weightTxt,
   ].filter(Boolean);
+  const combinedDiag = model.diagnosis || '';
+  const stageChipBase = model.highRiskB2 ? 'B2단계 · 초음파 점수 높음'
+    : (model.isCM ? (model.stage === 'HCM' ? 'HCM' : (model.stage === '-' ? '단계 확인 필요' : `${model.disease} ${model.stage}단계`)) : (model.stage === '-' ? '단계 확인 필요' : `${model.stage}단계`));
+  const stageChipText = combinedDiag ? `${combinedDiag}${model.highRiskB2 ? ' · 초음파 점수 높음' : ''}` : stageChipBase;
   const stageChip = `<span class="stage-chip chip-${model.conclusion.tone === 'none' ? 'blue' : model.conclusion.tone}" data-testid="heart-stage-chip">
-      ${model.highRiskB2 ? 'B2단계 · 초음파 점수 높음' : h(model.isCM ? (model.stage === 'HCM' ? 'HCM' : (model.stage === '-' ? '단계 확인 필요' : `${model.disease} ${model.stage}단계`)) : (model.stage === '-' ? '단계 확인 필요' : `${model.stage}단계`))}
+      ${h(stageChipText)}
     </span>`;
+  const comorbidSummary = model.hasComorbidities
+    ? `<div class="comorbid-line" data-testid="heart-comorbid-summary"><span class="comorbid-kicker">동반 진단</span>${model.comorbidities.map((c) => `<span class="comorbid-badge">${h(c)}</span>`).join('')}</div>`
+    : '';
   const mineTxt = model.isCM
     ? ''
     : (model.hasMmvd && model.mine && model.mine.total !== null ? `초음파 점수 ${model.mine.total}점 (${model.mine.label})` : '');
@@ -2110,6 +2230,7 @@ ${HR_FONT_LINK}
   <section class="card verdict tone-${model.conclusion.tone}" data-testid="heart-verdict">
     ${stageChip}
     <h1 data-testid="heart-report-title">${h(model.title)}</h1>
+    ${comorbidSummary}
     <p class="submeta">${h(subParts.join(' · '))}</p>
     <p class="lead">${h(model.conclusion.headline)}</p>
     ${paragraphs}
@@ -2549,7 +2670,7 @@ function guidanceContext(model) {
   const cm = model && model.isCM && CM_DISEASES[diseaseCode] ? CM_DISEASES[diseaseCode] : null;
   const def = (p.species === 'cat' && cm ? CAT_STAGE_GUIDE : STAGE_GUIDE)[stage] || null;
   const mr = latest && latest.mrGrade ? latest.mrGrade : '';
-  const tr = Boolean(latest && latest.trPresent);
+  const tr = Boolean(latest && (latest.trPresent || (latest.comorbidities || []).includes('삼첨판 부전')));
   let valves = '';
   if (mr && tr) valves = '이첨판(승모판)·삼첨판 역류';
   else if (mr) valves = '이첨판(승모판) 역류';
@@ -2980,11 +3101,11 @@ function ocrVisitPatch(parsed, visit = {}, { weight } = {}) {
 
 // ── 내보내기 ────────────────────────────────────────────────
 export const { todayISO, localDate, fmtDate, escapeHtml, ageFromBirth } = HRUtil;
-export const { trpgFromVmax, phGradeFromTrpg, round, lviddn, laAoRatio, fractionalShortening, ejectionFraction, eaRatio, eePrimeRatio, mmvdStage, echoValues, echoAssessment, echoDraftText, echoSummaryLine, ECHO_LIMITS, PH_GRADES, MMVD_STAGE_LABEL } = HREcho;
+export const { trpgFromVmax, phGradeFromTrpg, round, lviddn, laAoRatio, fractionalShortening, ejectionFraction, eaRatio, eePrimeRatio, mmvdStage, echoValues, echoAssessment, echoDraftText, echoSummaryLine, ECHO_LIMITS, PH_GRADES, MMVD_STAGE_LABEL, COMORBID_PRESETS, normalizeComorbidityLabel, normalizeComorbidities, sortComorbidities, visitComorbidities } = HREcho;
 export const { laAoPoint, lviddnPoint, eVelPoint, fsPoint, gradeOf, mineScore2, mineScoreClassic, isHighRiskB2, MINE2_CUTS, MINE2_GRADES, MINE_GRADES, MINE_GRADE_LABEL, isAdvancedB2 } = HRMine;
 export const { isEchoStudy, stagesFromText } = HRTrack;
 export const { assessVhs, vhsLimit, VHS_LIMIT } = HRImaging;
 export const { heartFigureSvg, HEART_FIGURE_CSS } = HRFigure;
-export const { shortDate, xLabelIndices, trendGeometry, measurementTrend, validNextDue, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, conclusionOf, heartReportFilename, heartReportPlainText, HEART_TRENDS } = HRReport;
+export const { shortDate, xLabelIndices, trendGeometry, measurementTrend, validNextDue, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, diagnosisMainLabel, conclusionOf, heartReportFilename, heartReportPlainText, HEART_TRENDS } = HRReport;
 export const { heartReportHtml, HEART_REPORT_CSS } = HRHtml;
 export { DEFAULT_CLINIC, PHILOSOPHY, CAT_PHILOSOPHY, CM_DISEASES, CAT_EPIGRAPH, HCM_PROGNOSIS, STAGE_LIST, STAGE_GUIDE, CAT_STAGE_GUIDE, guidanceContext, applyGuideTokens, defaultGuide, guideTemplateInfo, wallGradeOf, catStageOf, hrResolveGuide, ocrNum, ocrLengthMm, parseEchoOverlayText, parseEchoDate, describeOcrResult, ocrVisitPatch };

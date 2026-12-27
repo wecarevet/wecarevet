@@ -8,11 +8,12 @@ import {
   parseEchoOverlayText, parseEchoDate, describeOcrResult, ocrVisitPatch,
   echoAssessment, mineScore2, trpgFromVmax, fmtDate, todayISO, escapeHtml, ageFromBirth,
   ECHO_LIMITS, PH_GRADES, validNextDue,
-} from './core.js?v=20261227-2';
-import { renderComparison, reportTrends } from './comparison.js?v=20261227-2';
-import { wecareGuide, WECARE_PURPOSE, WECARE_CAT_PURPOSE } from './wecare-guide.js?v=20261227-2';
-import { initPatientCapture } from './patient-capture.js?v=20261227-2';
-import { initDrafts } from './drafts.js?v=20261227-2';
+  COMORBID_PRESETS, normalizeComorbidityLabel, normalizeComorbidities, sortComorbidities, visitComorbidities,
+} from './core.js?v=20261227-3';
+import { renderComparison, reportTrends } from './comparison.js?v=20261227-3';
+import { wecareGuide, WECARE_PURPOSE, WECARE_CAT_PURPOSE } from './wecare-guide.js?v=20261227-3';
+import { initPatientCapture } from './patient-capture.js?v=20261227-3';
+import { initDrafts } from './drafts.js?v=20261227-3';
 
 const STORAGE_KEY = 'wc_heart_report_v1';
 const MAX_IMAGES = 2;
@@ -45,7 +46,7 @@ function blankVisit(date = '') {
   return {
     id: uid('v'), date, manualNextDue: '', weight: '', la: '', ao: '', lvidd: '', lvids: '',
     e: '', a: '', ePrime: '', murmurGrade: '', mrGrade: '없음',
-    trPresent: false, trVmax: '', trpg: '', phGrade: '',
+    trPresent: false, trVmax: '', trpg: '', phGrade: '', comorbidities: [],
     clinicalSigns: false, refractory: false, stageOverride: '',
     ntProBnp: '', vhs: '', wall1: '', wall2: '', wall3: '', wall4: '', meds: '', note: '',
   };
@@ -87,7 +88,15 @@ function normalizeState(raw) {
   const base = blankState();
   const s = { ...base, ...(raw || {}) };
   s.patient = { ...base.patient, ...((raw && raw.patient) || {}) };
-  const visits = Array.isArray(raw && raw.visits) ? raw.visits.filter(Boolean).map((v) => ({ ...blankVisit(v.date || ''), ...v })) : [];
+  const visits = Array.isArray(raw && raw.visits) ? raw.visits.filter(Boolean).map((v) => {
+    const nv = { ...blankVisit(v.date || ''), ...v };
+    // 구 초안(필드 없음)은 비어 있는 배열에서 시작해 기록(TR 있음 · TR Vmax · PH 중간/높음)과 연동된다.
+    nv.comorbidities = visitComorbidities({
+      comorbidities: Array.isArray(v.comorbidities) ? v.comorbidities : [],
+      trPresent: Boolean(nv.trPresent), trVmax: numOrEmpty(nv.trVmax), phGrade: nv.phGrade || '',
+    });
+    return nv;
+  }) : [];
   s.visits = visits.length ? visits : [blankVisit(todayISO())];
   if (!Number.isInteger(s.historyCount) || s.historyCount < 0 || s.historyCount >= s.visits.length) s.historyCount = 0;
   // 구버전의 환자 체중은 가장 최근 편집 회차가 비어 있을 때만 옮긴다.
@@ -176,6 +185,7 @@ function latestVisit(s = state) {
 // 새 환자의 기본 검사일과 체중만으로 소견을 만들지 않는다.
 function hasFindings(v) {
   if (v.stageOverride || v.clinicalSigns || v.trPresent || v.phGrade || (v.mrGrade && v.mrGrade !== '없음')) return true;
+  if (Array.isArray(v.comorbidities) && v.comorbidities.length) return true;
   return ['la','ao','lvidd','lvids','e','a','ePrime','murmurGrade','trVmax','trpg',
     'ntProBnp','vhs','wall1','wall2','wall3','wall4'].some(key => numOrEmpty(v[key]) !== '');
 }
@@ -207,6 +217,7 @@ function buildPacs(forComparison = false) {
       murmurGrade: numOrEmpty(v.murmurGrade) || '', mrGrade: v.mrGrade || '없음',
       trPresent: Boolean(v.trPresent), trVmax: numOrEmpty(v.trVmax), trpg: numOrEmpty(v.trpg),
       phGrade: v.phGrade || '', clinicalSigns: Boolean(v.clinicalSigns), refractory: Boolean(v.refractory),
+      comorbidities: effectiveComorbids(v),
       stageOverride: v.stageOverride || (cat && calc.stage && calc.stage !== '-' ? calc.stage : ''),
       ntProBnp: numOrEmpty(v.ntProBnp),
       wall1: numOrEmpty(v.wall1), wall2: numOrEmpty(v.wall2), wall3: numOrEmpty(v.wall3), wall4: numOrEmpty(v.wall4),
@@ -488,7 +499,23 @@ function visitCalc(v) {
     : a.stage;
   const stage = v.stageOverride ? String(v.stageOverride).replace(/^MMVD\s*/i, '') : autoStage;
   const wg = wallMax ? wallGradeOf(wallMax) : null;
-  return { a, mine, stage, autoStage, wallMax, wallGrade: wg, walls };
+  const comorbidities = effectiveComorbids(v);
+  return { a, mine, stage, autoStage, wallMax, wallGrade: wg, walls, comorbidities };
+}
+/** 회차의 동반 진단 — 저장된 선택 + 기록(삼첨판 역류 · TR Vmax · PH 중간/높음) 연동 */
+function effectiveComorbids(v) {
+  if (!v) return [];
+  return visitComorbidities({
+    comorbidities: Array.isArray(v.comorbidities) ? v.comorbidities : [],
+    trPresent: Boolean(v.trPresent), trVmax: numOrEmpty(v.trVmax), phGrade: v.phGrade || '',
+  });
+}
+/** 기록에서 연동되어 선택된 동반 진단인지(직접 누른 칩과 구분해 표시) */
+function linkedComorbid(v, label) {
+  if (!v) return false;
+  if (label === '삼첨판 부전') return Boolean(v.trPresent) || numOrEmpty(v.trVmax) !== '';
+  if (label === '폐고혈압') return ['중간', '높음'].includes(v.phGrade || '');
+  return false;
 }
 function stageTone(stage) {
   if (stage === 'C' || stage === 'D') return 'red';
@@ -500,14 +527,17 @@ function updateVisitSummaries() {
   $$('#visits .visit').forEach((card) => {
     const v = state.visits.find((x) => x.id === card.dataset.visit);
     if (!v) return;
-    const { a, mine, stage, wallMax, wallGrade } = visitCalc(v);
+    const { a, mine, stage, wallMax, wallGrade, comorbidities } = visitCalc(v);
     const species = state.patient.species || 'dog';
     const cat = species === 'cat';
     const val = a.values;
     const parts = [];
     const chip = $('[data-visit-stage]', card);
     if (chip) {
-      chip.textContent = stage === '-' ? (hasFindings(v) ? '병기 확인 필요' : '입력 대기') : (cat ? `${catDisease()} ${stage}` : `ACVIM ${stage}`);
+      const baseChip = stage === '-' ? (hasFindings(v) ? '병기 확인 필요' : '입력 대기') : (cat ? `${catDisease()} ${stage}` : `ACVIM ${stage}`);
+      chip.textContent = comorbidities.length
+        ? (stage !== '-' ? `${baseChip} + ${comorbidities.join(' + ')}` : `${baseChip} · ${comorbidities.join(' · ')}`)
+        : baseChip;
       chip.className = 'stage-chip ' + stageTone(stage);
     }
     const trHint = $('[data-trvmax-hint]', card);
@@ -538,6 +568,7 @@ function updateVisitSummaries() {
       return;
     }
     if (stage !== '-') parts.push(`병기 <b>${escapeHtml(stage)}</b>${v.stageOverride ? ' (수동)' : ' (자동)'}`);
+    if (comorbidities.length) parts.push(`동반 진단 <b>${escapeHtml(comorbidities.join(' + '))}</b>`);
     if (sum) sum.innerHTML = parts.join(' · ');
   });
 }
@@ -553,12 +584,14 @@ function guideInfoText(model) {
   const stage = model.stage;
   const tpl = guideTemplateInfo(stage, model);
   const lv = latestVisit();
+  const comorbNote = (model.comorbidities && model.comorbidities.length)
+    ? ` · 동반 진단 <b>${escapeHtml(model.comorbidities.join(' + '))}</b>` : '';
   if (!tpl) {
     if (model.empty) return '회차를 넣으면 병기에 맞는 안내 멘트가 자동으로 채워집니다.';
-    return `현재 병기 <b>${stage === '-' ? '자동 판정 불가' : escapeHtml(stage)}</b> — 회차의 ‘병기’를 고르거나 수치를 넣어 주세요.`;
+    return `현재 병기 <b>${stage === '-' ? '자동 판정 불가' : escapeHtml(stage)}</b>${comorbNote} — 회차의 ‘병기’를 고르거나 수치를 넣어 주세요.`;
   }
   const edited = state.guide.stages[stage]?.edited;
-  return `현재 병기 <b>${escapeHtml(tpl.label)}</b>${lv && lv.stageOverride ? ' (수동 선택)' : ' (수치로 자동 판정)'} · ${edited ? '직접 고친 문구 사용 중' : '기본 멘트 자동 채움'}`;
+  return `현재 병기 <b>${escapeHtml(tpl.label)}</b>${lv && lv.stageOverride ? ' (수동 선택)' : ' (수치로 자동 판정)'}${comorbNote} · ${edited ? '직접 고친 문구 사용 중' : '기본 멘트 자동 채움'}`;
 }
 function renderGuideEditor(model, { focusQa = -1 } = {}) {
   const editor = $('#guideEditor');
@@ -694,7 +727,15 @@ function updateBadges(model) {
   const cls = tone === 'blue' || tone === 'none' ? '' : tone;
   const chips = [];
   if (model.empty && state.historyCount) chips.push(`<span class="badge amber">${escapeHtml(reportIssue())}</span>`);
-  if (!model.empty) chips.push(`<span class="badge ${cls}" data-testid="pv-stage">${escapeHtml(model.highRiskB2 ? 'B2 · MINE 고위험' : model.stage === '-' ? '병기 확인 필요' : model.isCM ? (model.stage === 'HCM' ? 'HCM' : `${model.disease} ${model.stage}`) : `ACVIM ${model.stage}`)}</span>`);
+  if (!model.empty) {
+    const diag = model.diagnosis || '';
+    let stageText;
+    if (model.highRiskB2) stageText = diag ? `${model.isCM ? diag : 'ACVIM ' + diag} · MINE 고위험` : 'B2 · MINE 고위험';
+    else if (model.stage === '-') stageText = diag || '병기 확인 필요';
+    else if (model.isCM) stageText = diag || (model.stage === 'HCM' ? 'HCM' : `${model.disease} ${model.stage}`);
+    else stageText = diag ? `ACVIM ${diag}` : `ACVIM ${model.stage}`;
+    chips.push(`<span class="badge ${cls}" data-testid="pv-stage">${escapeHtml(stageText)}</span>`);
+  }
   if (model.hasMmvd && model.mine && model.mine.total !== null) chips.push(`<span class="badge" data-testid="pv-mine">MINE ${model.mine.total}점 · ${escapeHtml(model.mine.label)}</span>`);
   if (model.hasTrPh) chips.push(`<span class="badge amber" data-testid="pv-trph">TR/PH 기록 있음</span>`);
   if (!model.empty) chips.push(`<span class="badge">심초음파 ${model.meta.count}회 · ${escapeHtml(fmtDate(model.meta.range.from))} ~ ${escapeHtml(fmtDate(model.meta.range.to))}</span>`);
@@ -703,6 +744,94 @@ function updateBadges(model) {
   const dot = $('#tabStageDot');
   if (dot) dot.textContent = model.empty || model.stage === '-' ? '' : model.stage;
 }
+// ── 동반 진단 칩 ─────────────────────────────────────────────
+function renderComorbidBox(model = lastModel) {
+  const box = $('#comorbidBox');
+  if (!box) return;
+  const lv = latestVisit();
+  const chipsBox = $('#comorbidChips');
+  const preview = $('#comorbidPreview');
+  if (!chipsBox) return;
+  if (!lv) { chipsBox.innerHTML = ''; if (preview) preview.textContent = ''; return; }
+  const list = effectiveComorbids(lv);
+  const labels = sortComorbidities([...COMORBID_PRESETS, ...list]);
+  chipsBox.innerHTML = labels.map((label) => {
+    const on = list.includes(label);
+    const linked = on && linkedComorbid(lv, label);
+    const title = on
+      ? (linked ? '심초음파 기록과 연동되어 선택됨 — 다시 누르면 해제' : '다시 누르면 동반 진단에서 뺍니다')
+      : '눌러서 동반 진단에 추가';
+    return `<button type="button" class="comorbid-chip${on ? ' on' : ''}" data-comorbid="${escapeHtml(label)}" aria-pressed="${on}" data-testid="comorbid-chip" title="${title}">${escapeHtml(label)}${on ? '<span class="cx" aria-hidden="true">×</span>' : ''}${linked ? '<i class="link-dot" aria-hidden="true"></i>' : ''}</button>`;
+  }).join('');
+  const diag = model && !model.empty ? model.diagnosis : '';
+  if (preview) preview.textContent = diag ? `보고서 표시 · ${diag}` : '';
+}
+function syncVisitComorbiditiesFromFields(visit, field) {
+  let list = normalizeComorbidities(visit.comorbidities);
+  if (field === 'trPresent' || field === 'trVmax') {
+    const hasTr = Boolean(visit.trPresent) || numOrEmpty(visit.trVmax) !== '';
+    list = hasTr ? [...list, '삼첨판 부전'] : list.filter((x) => x !== '삼첨판 부전');
+  }
+  if (field === 'phGrade') {
+    const high = ['중간', '높음'].includes(visit.phGrade || '');
+    list = high ? [...list, '폐고혈압'] : list.filter((x) => x !== '폐고혈압');
+  }
+  visit.comorbidities = sortComorbidities(list);
+}
+function commitComorbidChange() {
+  state.sample = false;
+  renderVisits();
+  scheduleRender(true);
+  saveState();
+}
+function toggleComorbid(label) {
+  const lv = latestVisit();
+  if (!lv) return;
+  const list = effectiveComorbids(lv);
+  const on = list.includes(label);
+  let note = '';
+  if (on) {
+    if (label === '삼첨판 부전') {
+      if (numOrEmpty(lv.trVmax) !== '') {
+        toast('TR Vmax가 기록되어 있어 삼첨판 부전을 뺄 수 없어요 — 03 심초음파 기록의 TR Vmax를 먼저 지워 주세요');
+        return;
+      }
+      lv.trPresent = false;
+    }
+    if (label === '폐고혈압' && ['중간', '높음'].includes(lv.phGrade || '')) {
+      lv.phGrade = ''; note = ' · PH 가능성은 미평가로 바꿨어요';
+    }
+    lv.comorbidities = sortComorbidities(list.filter((x) => x !== label));
+  } else {
+    if (label === '삼첨판 부전') lv.trPresent = true;
+    if (label === '폐고혈압' && ['없음', '낮음'].includes(lv.phGrade || '')) {
+      lv.phGrade = ''; note = ' · PH 가능성 기록을 미평가로 바꿨어요';
+    }
+    lv.comorbidities = sortComorbidities([...list, label]);
+  }
+  commitComorbidChange();
+  toast(`${on ? '동반 진단에서 뺐습니다' : '동반 진단에 추가했습니다'} · ${label}${note}`);
+}
+function addComorbidFromInput() {
+  const input = $('#comorbidInput');
+  const lv = latestVisit();
+  if (!input || !lv) return;
+  const label = normalizeComorbidityLabel(input.value);
+  if (!label) { toast('동반 진단 이름을 입력해 주세요'); input.focus(); return; }
+  const list = effectiveComorbids(lv);
+  if (list.includes(label)) { toast(`‘${label}’은(는) 이미 동반 진단에 있어요`); input.value = ''; return; }
+  if (list.length >= 8) { toast('동반 진단은 8개까지 넣을 수 있어요'); return; }
+  let note = '';
+  if (label === '삼첨판 부전') lv.trPresent = true;
+  if (label === '폐고혈압' && ['없음', '낮음'].includes(lv.phGrade || '')) {
+    lv.phGrade = ''; note = ' · PH 가능성 기록을 미평가로 바꿨어요';
+  }
+  lv.comorbidities = sortComorbidities([...list, label]);
+  input.value = '';
+  commitComorbidChange();
+  toast(`동반 진단에 추가했습니다 · ${label}${note}`);
+}
+
 function updateAgeCalc(model) {
   const el = $('#ageCalc');
   if (!el) return;
@@ -723,6 +852,7 @@ function renderNow() {
   const model = buildModel();
   syncGuideEditor(model, false);
   syncDueField(model);
+  renderComorbidBox(model);
   // 재진 입력 중에는 이전 수치를 비교 패널에서만 열어 보고, 미완성 회차는 발행하지 않는다.
   const comparison = $('#measurementComparison');
   const dates = state.visits.map(v => v.date).filter(Boolean);
@@ -1204,6 +1334,8 @@ function afterStateReplaced() {
   renderVisits();
   renderImages();
   $('#phiText').value = state.guide.common.text || '';
+  const comorbInput = $('#comorbidInput');
+  if (comorbInput) comorbInput.value = '';
   guideRenderKey = '';
   setOcrStatus('');
   renderNow();
@@ -1254,6 +1386,8 @@ function onVisitEdit(e) {
   if (el.type === 'checkbox') visit[field] = el.checked;
   else visit[field] = el.value;
   state.sample = false;
+  // 03 회차의 TR/PH 기록과 04 동반 진단 칩을 서로 맞춘다(TRPG 로 폐고혈압을 자동 추론하지 않는다).
+  if (['trPresent', 'trVmax', 'phGrade'].includes(field)) syncVisitComorbiditiesFromFields(visit, field);
   if (field === 'date' && e.type === 'change') {
     sortVisits();
     renderVisits();
@@ -1606,7 +1740,14 @@ function bind() {
       saveState();
     }
   });
+  const comorbInput = $('#comorbidInput');
+  if (comorbInput) comorbInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); addComorbidFromInput(); }
+  });
   form.addEventListener('click', (e) => {
+    const comChip = e.target.closest('[data-comorbid]');
+    if (comChip) { toggleComorbid(comChip.dataset.comorbid); return; }
+    if (e.target.closest('#btnComorbidAdd')) { addComorbidFromInput(); return; }
     if (e.target.closest('#visits')) { onVisitsClick(e); return; }
     if (e.target.closest('#guideEditor')) { onGuideEditorClick(e); return; }
     const imgDel = e.target.closest('[data-img-del]');

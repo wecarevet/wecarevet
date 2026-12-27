@@ -1,5 +1,5 @@
 // 플러스벳 환자 정보 캡처. 원본이나 OCR 전문은 보고서·임시저장·웹 요청에 넣지 않는다.
-import { ageFromBirth } from './core.js?v=20261227-2';
+import { ageFromBirth } from './core.js?v=20261227-3';
 const VENDOR = new URL('../../vendor/checkup/', import.meta.url).href;
 const FIELDS = [
   ['name', '환자명'], ['chartNo', '차트번호'], ['ownerName', '보호자'],

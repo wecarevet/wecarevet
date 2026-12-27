@@ -857,6 +857,113 @@ const CAT_ROWS = [
   ok('혼동 글자(mm→mn)도 읽음', noisy.walls.length >= 1 && noisy.walls[0] === 7.42, JSON.stringify(noisy.walls));
 }
 
+// ═══════════════════════════════════════════════════════════════
+// 4.7 동반 진단 — 병기 + 폐고혈압 · 삼첨판 부전 (복합 진단)
+// ═══════════════════════════════════════════════════════════════
+{
+  // 정리 · 별칭 · 순서
+  eq('동반 진단 기본 후보 앞 두 개', C.COMORBID_PRESETS.slice(0, 2), ['폐고혈압', '삼첨판 부전']);
+  eq('동반 진단 PH 별칭', C.normalizeComorbidityLabel('PH'), '폐고혈압');
+  eq('동반 진단 TR 별칭', C.normalizeComorbidityLabel('TR'), '삼첨판 부전');
+  eq('동반 진단 띄어쓰기 없는 표기', C.normalizeComorbidityLabel(' 삼첨판부전 '), '삼첨판 부전');
+  eq('동반 진단 괄호 약어', C.normalizeComorbidityLabel('폐고혈압(PH)'), '폐고혈압');
+  eq('동반 진단 빈 값', C.normalizeComorbidityLabel(' + '), '');
+  eq('동반 진단 중복 제거', C.normalizeComorbidities(['폐고혈압', '폐고혈압', '', '심방세동']), ['폐고혈압', '심방세동']);
+  eq('동반 진단 정렬(기본 후보 먼저)', C.sortComorbidities(['심방세동', '삼첨판 부전', '폐고혈압']), ['폐고혈압', '삼첨판 부전', '심방세동']);
+  eq('동반 진단 8개 제한', C.normalizeComorbidities(['a','b','c','d','e','f','g','h','i']).length, 8);
+
+  // 기록 연동 규칙 — TRPG 수치만으로 폐고혈압을 붙이지 않는다
+  eq('TRPG 수치만으로는 폐고혈압 없음', C.visitComorbidities({ trPresent: true, trVmax: 3.4, trpg: 46.2 }), ['삼첨판 부전']);
+  eq('TR Vmax>0 → 삼첨판 부전', C.visitComorbidities({ trVmax: 2.8 }), ['삼첨판 부전']);
+  eq('trPresent → 삼첨판 부전', C.visitComorbidities({ trPresent: true }), ['삼첨판 부전']);
+  eq('PH 가능성 낮음 → 폐고혈압 없음', C.visitComorbidities({ trVmax: 3.4, phGrade: '낮음' }), ['삼첨판 부전']);
+  eq('PH 가능성 없음 → 폐고혈압 없음', C.visitComorbidities({ phGrade: '없음' }), []);
+  eq('PH 가능성 중간 → 폐고혈압', C.visitComorbidities({ phGrade: '중간' }), ['폐고혈압']);
+  eq('PH 가능성 높음 → 폐고혈압', C.visitComorbidities({ phGrade: '높음' }), ['폐고혈압']);
+  eq('직접 선택 + 연동 합침', C.visitComorbidities({ comorbidities: ['삼첨판 부전'], phGrade: '높음' }), ['폐고혈압', '삼첨판 부전']);
+  eq('phGradeFromTrpg 여전히 미평가', C.phGradeFromTrpg(60), '');
+
+  const withComorb = (extra = {}, base = {}) => C.buildHeartReport({
+    patient,
+    pacs: visits([{ date: '2026-12-12', weight: 7.55, laAo: 2.0, lviddn: 1.74, fs: 68, e: 0.98, mr: '중등도', ...base }])
+      .map((p, i) => (i === 0 ? { ...p, echoMeasure: { ...p.echoMeasure, ...extra } } : p)),
+  }, { today: '2026-12-14' });
+
+  // B2 + 폐고혈압 + 삼첨판 부전 — 제목·배지·판정 카드·카톡 문구·파일명
+  const m = withComorb({ comorbidities: ['삼첨판 부전', '폐고혈압'] });
+  eq('복합 진단 병기 B2', m.stage, 'B2');
+  eq('복합 진단 목록 순서', m.comorbidities, ['폐고혈압', '삼첨판 부전']);
+  eq('복합 진단 문자열', m.diagnosis, 'B2 + 폐고혈압 + 삼첨판 부전');
+  eq('복합 진단 제목', m.title, '테스트 환자의 심장 검사 결과 · 승모판 질환 · B2 + 폐고혈압 + 삼첨판 부전');
+  const html = C.heartReportHtml(m);
+  match('복합 진단 판정 배지', html, /data-testid="heart-stage-chip">\s*B2 \+ 폐고혈압 \+ 삼첨판 부전\s*</);
+  match('복합 진단 문서 제목', html, /<title>테스트 환자의 심장 검사 결과 · 승모판 질환 · B2 \+ 폐고혈압 \+ 삼첨판 부전<\/title>/);
+  match('복합 진단 요약 배지', html, /data-testid="heart-comorbid-summary"[\s\S]*?폐고혈압[\s\S]*?삼첨판 부전/);
+  match('복합 진단 TR 그림', html, /heart-figure-tr/);
+  match('복합 진단 TRPH 카드', html, /data-testid="heart-trph-card"/);
+  match('폐고혈압 동반 설명', m.conclusion.paragraphs.join(' '), /폐고혈압이 동반되어 있습니다/);
+  match('삼첨판 부전 설명', m.conclusion.paragraphs.join(' '), /삼첨판 역류.*삼첨판 부전/);
+  const text = C.heartReportPlainText(m, { today: '2026-12-14' });
+  match('카톡 문구 제목 복합 진단', text, /테스트 환자의 심장 검사 결과 · 승모판 질환 · B2 \+ 폐고혈압 \+ 삼첨판 부전/);
+  match('카톡 문구 단계 줄 복합 진단', text, /\n2026\.12\.12 · B2 \+ 폐고혈압 \+ 삼첨판 부전\n/);
+  eq('파일명 복합 진단', C.heartReportFilename(m), '테스트환자_심장보고서_2026-12-12_B2+폐고혈압+삼첨판부전.html');
+
+  // 선택 해제 — 폐고혈압만/삼첨판 부전만/없음
+  const phOnlyC = withComorb({ comorbidities: ['폐고혈압'] });
+  eq('폐고혈압만', phOnlyC.diagnosis, 'B2 + 폐고혈압');
+  match('폐고혈압만 TRPH 카드 제목', C.heartReportHtml(phOnlyC), /폐고혈압이란 무엇인가요/);
+  const trOnlyC = withComorb({ comorbidities: ['삼첨판 부전'] });
+  eq('삼첨판 부전만', trOnlyC.diagnosis, 'B2 + 삼첨판 부전');
+  noMatch('폐고혈압 없으면 폐고혈압 문구 없음', trOnlyC.title + C.heartReportHtml(trOnlyC), /폐고혈압/);
+  match('삼첨판 부전만 TRPH 카드', C.heartReportHtml(trOnlyC), /오른쪽 판막은 피가 한 방향/);
+  const noneC = withComorb({});
+  eq('동반 진단 없으면 빈 배열', noneC.comorbidities, []);
+  eq('동반 진단 없으면 진단 없음', noneC.diagnosis, '');
+  eq('동반 진단 없으면 기존 제목', noneC.title, '테스트 환자의 심장 검사 결과 · 승모판 질환');
+  eq('동반 진단 없으면 기존 파일명', C.heartReportFilename(noneC), '테스트환자_심장보고서_2026-12-12.html');
+  match('동반 진단 없으면 기존 카톡 단계', C.heartReportPlainText(noneC), /\n2026\.12\.12 · B2단계\n/);
+  noMatch('동반 진단 없으면 요약 배지 없음', C.heartReportHtml(noneC), /heart-comorbid-summary/);
+  eq('동반 진단 없는 회차는 빈 배열', noneC.visits[0].comorbidities, []);
+
+  // 하위 호환 — 필드 없는 옛 기록: trPresent·phGrade 에서 연동
+  const legacyTr = withComorb({ trPresent: true, trVmax: 3.4 });
+  eq('구 기록 TR → 삼첨판 부전', legacyTr.comorbidities, ['삼첨판 부전']);
+  eq('구 기록 TR 진단', legacyTr.diagnosis, 'B2 + 삼첨판 부전');
+  noMatch('구 기록 TRPG 로 폐고혈압 자동 단정 금지', legacyTr.title + ' ' + legacyTr.diagnosis, /폐고혈압/);
+  noMatch('구 기록 TRPG 폐고혈압 동반 설명 없음', legacyTr.conclusion.paragraphs.join(' '), /폐고혈압이 (?:동반|있을 가능성은)/);
+  const legacyPh = withComorb({ phGrade: '중간' });
+  eq('구 기록 PH 중간 → 폐고혈압', legacyPh.comorbidities, ['폐고혈압']);
+  eq('구 기록 PH 중간 진단', legacyPh.diagnosis, 'B2 + 폐고혈압');
+  const legacyLow = withComorb({ trPresent: true, trVmax: 3.4, phGrade: '낮음' });
+  eq('구 기록 PH 낮음은 폐고혈압 미포함', legacyLow.comorbidities, ['삼첨판 부전']);
+  noMatch('PH 낮음에는 폐고혈압 동반 진단 없음', legacyLow.title, /폐고혈압/);
+
+  // 직접 입력 — 어떤 동반 진단이든 자유롭게
+  const custom = withComorb({ comorbidities: ['심방세동'] });
+  eq('직접 입력 동반 진단 진단명', custom.diagnosis, 'B2 + 심방세동');
+  match('직접 입력 판정 카드 배지', C.heartReportHtml(custom), /heart-comorbid-summary[\s\S]*?심방세동/);
+  match('직접 입력 결론 한 줄', custom.conclusion.paragraphs.join(' '), /동반 진단은 심방세동입니다/);
+  eq('직접 입력 파일명', C.heartReportFilename(custom), '테스트환자_심장보고서_2026-12-12_B2+심방세동.html');
+  const multiCustom = withComorb({ comorbidities: ['폐수종', '심방세동', '복수'] });
+  eq('복수 직접 입력 순서', multiCustom.comorbidities, ['심방세동', '폐수종', '복수']);
+  eq('복수 직접 입력 진단', multiCustom.diagnosis, 'B2 + 심방세동 + 폐수종 + 복수');
+
+  // 고양이 HCM — HCM B2 + 폐고혈압
+  const catC = C.buildHeartReport({ patient: catPatient(), pacs: catVisits(CAT_ROWS)
+    .map((p, i) => i === 1 ? { ...p, echoMeasure: { ...p.echoMeasure, phGrade: '높음' } } : p) }, { today: '2026-12-26' });
+  eq('고양이 동반 진단', catC.comorbidities, ['폐고혈압']);
+  eq('고양이 복합 진단', catC.diagnosis, 'HCM B2 + 폐고혈압');
+  match('고양이 복합 제목', catC.title, /고양이 환자의 심장 검사 결과 · 비대성 심근증\(HCM\) · B2 \+ 폐고혈압/);
+  match('고양이 복합 배지', C.heartReportHtml(catC), /data-testid="heart-stage-chip">\s*HCM B2 \+ 폐고혈압\s*</);
+  match('고양이 복합 카톡 줄', C.heartReportPlainText(catC, { today: '2026-12-26' }), /\n2026\.11\.20 · HCM B2 \+ 폐고혈압\n/);
+
+  // 이스케이프 — 직접 입력한 동반 진단도 HTML 에 그대로 넣지 않는다
+  const evilC = withComorb({ comorbidities: ['<b>위험</b>'] });
+  const evilHtml = C.heartReportHtml(evilC);
+  ok('동반 진단 HTML 이스케이프', !evilHtml.includes('<b>위험</b>') && evilHtml.includes('&lt;b&gt;위험&lt;/b&gt;'));
+  eq('동반 진단 파일명 안전 문자', C.heartReportFilename(evilC), '테스트환자_심장보고서_2026-12-12_B2+b위험b.html');
+}
+
 console.log(`\n${fail ? 'FAILED' : 'PASS'} — ${pass} passed, ${fail} failed`);
 try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* ignore */ }
 process.exit(fail ? 1 : 0);

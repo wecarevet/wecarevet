@@ -456,6 +456,267 @@ def check_ui_polish(browser):
     dctx.close()
 
 
+COMORB_SHOTS = Path(os.environ.get('HR_COMORB_SHOT_DIR', '/workspace/downloads'))
+
+
+def check_comorbid(browser):
+    print('15) 동반 진단 — 병기 + 폐고혈압 · 삼첨판 부전 (복합 진단)')
+    COMORB_SHOTS.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix='wc-heart-comorb-'))
+
+    def fill_report(pg):
+        pg.fill('#pName', '복합진단 환자')
+        pg.fill('#pOwner', '복합진단 보호자')
+        pg.fill('#pBreed', '말티즈')
+        pg.select_option('#pSex', 'MN')
+        pg.fill('#pAgeText', '8세')
+        pg.fill('[data-field=date]', '2026-12-12')
+        pg.fill('[data-field=weight]', '7.55')
+        pg.fill('[data-field=la]', '30.0')
+        pg.fill('[data-field=ao]', '15.0')
+        pg.fill('[data-field=lvidd]', '31.5')
+        pg.fill('[data-field=lvids]', '10.1')
+        pg.fill('[data-field=e]', '0.98')
+        pg.fill('[data-field=a]', '0.60')
+        pg.select_option('[data-field=murmurGrade]', '4')
+        pg.select_option('[data-field=mrGrade]', '중등도')
+        wait_settle(pg, 350)
+
+    def chip(pg, label):
+        return pg.locator(f'#comorbidChips [data-comorbid="{label}"]')
+
+    # ── 1440: 작성기 칩 선택 → 미리보기·문구·저장 ──
+    ctx = browser.new_context(viewport={'width': 1440, 'height': 950}, accept_downloads=True)
+    ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE)
+    page = ctx.new_page()
+    page.set_default_timeout(6000)
+    watch = Watch(page)
+    page.goto(BASE + '/heart-report.html', wait_until='networkidle')
+    page.evaluate('() => localStorage.removeItem("wc_heart_report_v1")')
+    page.reload(wait_until='networkidle')
+    wait_settle(page, 400)
+    fill_report(page)
+    page.uncheck('#keepHistory')
+
+    labels = [t.replace('×', '').strip() for t in page.locator('#comorbidChips [data-comorbid]').all_inner_texts()]
+    check('동반 진단 칩 — 핵심 2개가 맨 앞(폐고혈압·삼첨판 부전)', labels[:2] == ['폐고혈압', '삼첨판 부전'], labels)
+    check('동반 진단 칩 — 보조 후보 표시', all(x in labels for x in ('심방세동', '폐수종')), labels)
+    check('동반 진단 박스 — 병기 선택 바로 아래', page.evaluate("""() => {
+        const g = document.querySelector('[data-testid=guide-stage]').getBoundingClientRect();
+        const c = document.querySelector('[data-testid=comorbid-box]').getBoundingClientRect();
+        return c.top >= g.bottom - 1 && c.top - g.bottom < 180; }"""))
+    check('동반 진단 초기 선택 없음', page.locator('#comorbidChips .comorbid-chip.on').count() == 0
+          and page.evaluate('window.__hrApp.getModel().diagnosis') == '')
+
+    chip(page, '폐고혈압').click()
+    chip(page, '삼첨판 부전').click()
+    wait_settle(page, 400)
+    st = page.evaluate('window.__hrApp.getState()')
+    check('동반 진단 선택 → 상태 저장(순서 고정)', st['visits'][0]['comorbidities'] == ['폐고혈압', '삼첨판 부전'], st['visits'][0]['comorbidities'])
+    check('동반 진단 칩 눌림 상태', chip(page, '폐고혈압').get_attribute('aria-pressed') == 'true'
+          and chip(page, '삼첨판 부전').get_attribute('aria-pressed') == 'true')
+    check('동반 진단 칩 × 표시', '×' in chip(page, '폐고혈압').inner_text() and '×' in chip(page, '삼첨판 부전').inner_text())
+    check('작성기 복합 진단 미리보기', page.inner_text('#comorbidPreview') == '보고서 표시 · B2 + 폐고혈압 + 삼첨판 부전', page.inner_text('#comorbidPreview'))
+    check('회차 카드 병기 칩에 동반 진단', page.locator('[data-visit-stage]').inner_text().strip() == 'ACVIM B2 + 폐고혈압 + 삼첨판 부전', page.locator('[data-visit-stage]').inner_text())
+    check('회차 요약에 동반 진단', '동반 진단 폐고혈압 + 삼첨판 부전' in page.locator('[data-visit-summary]').inner_text())
+    check('작성기 배지에 복합 진단', 'ACVIM B2 + 폐고혈압 + 삼첨판 부전' in page.inner_text('#pvBadges'), page.inner_text('#pvBadges'))
+    check('단계 안내 정보에 동반 진단', '동반 진단 폐고혈압 + 삼첨판 부전' in page.inner_text('[data-testid=guide-stage-info]'))
+    fr = frame_of(page)
+    check('보고서 판정 배지 — B2 + 폐고혈압 + 삼첨판 부전', fr.locator('[data-testid=heart-stage-chip]').inner_text().strip() == 'B2 + 폐고혈압 + 삼첨판 부전', fr.locator('[data-testid=heart-stage-chip]').inner_text())
+    check('보고서 제목 — 복합 진단', fr.locator('h1').inner_text() == '복합진단 환자의 심장 검사 결과 · 승모판 질환 · B2 + 폐고혈압 + 삼첨판 부전', fr.locator('h1').inner_text())
+    summary = fr.locator('[data-testid=heart-comorbid-summary]').inner_text()
+    check('보고서 판정 카드 — 동반 진단 배지', '동반 진단' in summary and '폐고혈압' in summary and '삼첨판 부전' in summary, summary)
+    verdict = fr.locator('[data-testid=heart-verdict]').inner_text()
+    check('판정 카드 설명 — 폐고혈압·삼첨판 부전', '폐고혈압이 동반되어 있습니다' in verdict and '삼첨판 역류' in verdict and '삼첨판 부전' in verdict, verdict[:200])
+    check('TR 그림·TRPH 카드 표시', fr.locator('[data-testid=heart-figure-tr]').count() == 1 and fr.locator('[data-testid=heart-trph-card]').count() == 1)
+    check('TRPH 카드 제목 — 폐고혈압', '폐고혈압이란 무엇인가요?' in fr.locator('[data-testid=heart-trph-card]').inner_text())
+    check('TRPH 카드 — 폐고혈압 설명', '폐로 피를 보내는 혈관의 압력이 높은 상태' in fr.locator('[data-testid=heart-trph-card]').inner_text())
+
+    # 스크린샷 — 1440 작성기(동반 진단 칩 선택)
+    page.evaluate("document.querySelector('#comorbidBox').scrollIntoView({block:'center'})")
+    wait_settle(page, 2400)
+    page.screenshot(path=str(COMORB_SHOTS / '심장보고서_동반진단_작성기_1440.png'))
+    # 스크린샷 — 1440 보호자 미리보기(헤더 + 판정 카드)
+    fr.locator('html').evaluate('() => window.scrollTo(0, 0)')
+    wait_settle(page, 300)
+    page.locator('.preview-card').screenshot(path=str(COMORB_SHOTS / '심장보고서_동반진단_미리보기_1440.png'))
+    fr.locator('[data-testid=heart-verdict]').evaluate('el => el.scrollIntoView({block: "start"})')
+    wait_settle(page, 300)
+    page.locator('.preview-card').screenshot(path=str(COMORB_SHOTS / '심장보고서_동반진단_판정카드_1440.png'))
+    fr.locator('html').evaluate('() => window.scrollTo(0, 0)')
+
+    # 카톡·문자 복사 문구
+    page.click('[data-testid=btn-copy]')
+    wait_settle(page, 400)
+    copied = page.evaluate('() => navigator.clipboard.readText()')
+    check('카톡 문구 — 제목에 복합 진단', '복합진단 환자의 심장 검사 결과 · 승모판 질환 · B2 + 폐고혈압 + 삼첨판 부전' in copied, copied[:200])
+    check('카톡 문구 — 단계 줄에 복합 진단', '\n2026.12.12 · B2 + 폐고혈압 + 삼첨판 부전\n' in copied, copied[:200])
+    check('카톡 문구 — 폐고혈압·삼첨판 부전 설명', '폐고혈압이 동반되어 있습니다' in copied and '삼첨판 부전이라고도' in copied)
+
+    # HTML 저장 — 파일명·내용
+    with page.expect_download(timeout=8000) as dl:
+        page.click('[data-testid=btn-save-html]')
+    download = dl.value
+    fname = download.suggested_filename
+    check('복합 진단 HTML 파일명(안전 문자)', fname == '복합진단환자_심장보고서_2026-12-12_B2+폐고혈압+삼첨판부전.html', fname)
+    html = download.path().read_text(encoding='utf-8')
+    check('저장 HTML — 복합 진단 배지·요약', 'heart-stage-chip' in html and 'B2 + 폐고혈압 + 삼첨판 부전' in html
+          and 'heart-comorbid-summary' in html and '<title>복합진단 환자의 심장 검사 결과 · 승모판 질환 · B2 + 폐고혈압 + 삼첨판 부전</title>' in html)
+    check('저장 HTML — 외부 리소스 없음(글꼴 link 제외)', not re.search(r'<script[^>]+src=|<img[^>]+src="(?!data:)', html, re.I)
+          and 'heart-trph-card' in html and 'heart-figure-tr' in html)
+
+    # localStorage 자동저장 → 새로고침 복원
+    page.wait_for_timeout(500)
+    stored = page.evaluate("() => localStorage.getItem('wc_heart_report_v1') || ''")
+    check('localStorage 에 동반 진단 저장', '폐고혈압' in stored and '삼첨판 부전' in stored)
+    page.reload(wait_until='networkidle')
+    wait_settle(page, 500)
+    check('새로고침 후 동반 진단 칩 복원', chip(page, '폐고혈압').get_attribute('aria-pressed') == 'true'
+          and chip(page, '삼첨판 부전').get_attribute('aria-pressed') == 'true'
+          and page.evaluate('window.__hrApp.getModel().diagnosis') == 'B2 + 폐고혈압 + 삼첨판 부전')
+
+    # IndexedDB 임시저장 → 새 환자 → 불러오기
+    page.click('#btnTempSave')
+    page.wait_for_function("document.querySelector('#tempCount').textContent === '1'")
+    page.wait_for_selector('#cloudDialog[open]')
+    close_cloud_login(page)
+    page.once('dialog', lambda d: d.accept())
+    page.click('#btnNew')
+    wait_settle(page, 350)
+    check('새 환자 초기화', page.input_value('#pName') == '' and page.locator('#comorbidChips .comorbid-chip.on').count() == 0)
+    page.click('#btnTempList')
+    page.wait_for_selector('.draft-row')
+    page.once('dialog', lambda d: d.accept())
+    page.locator('.draft-row').first.locator('[data-act=load]').click()
+    page.wait_for_selector('#draftDialog', state='hidden')
+    wait_settle(page, 450)
+    check('임시저장 불러오기 — 동반 진단 복원', chip(page, '폐고혈압').get_attribute('aria-pressed') == 'true'
+          and chip(page, '삼첨판 부전').get_attribute('aria-pressed') == 'true'
+          and page.evaluate('window.__hrApp.getModel().diagnosis') == 'B2 + 폐고혈압 + 삼첨판 부전')
+
+    # JSON 저장 → 새 환자 → JSON 불러오기
+    with page.expect_download(timeout=8000) as dl2:
+        page.click('#extra summary')
+        page.click('#btnJsonSave')
+    jdl = dl2.value
+    jpath = tmp / jdl.suggested_filename
+    jdl.save_as(str(jpath))
+    jdata = json.loads(jpath.read_text(encoding='utf-8'))
+    check('JSON 저장 — 동반 진단 포함', jdata['visits'][0].get('comorbidities') == ['폐고혈압', '삼첨판 부전'], jdata['visits'][0].get('comorbidities'))
+    page.once('dialog', lambda d: d.accept())
+    page.click('#btnNew')
+    wait_settle(page, 350)
+    page.set_input_files('#jsonInput', str(jpath))
+    wait_settle(page, 500)
+    check('JSON 불러오기 — 동반 진단 복원', chip(page, '폐고혈압').get_attribute('aria-pressed') == 'true'
+          and page.evaluate('window.__hrApp.getModel().diagnosis') == 'B2 + 폐고혈압 + 삼첨판 부전')
+
+    # 직접 입력(＋ 추가 · Enter) → × 로 빼기
+    page.fill('#comorbidInput', '복수')
+    page.click('#btnComorbidAdd')
+    wait_settle(page, 400)
+    check('직접 입력 추가', page.evaluate('window.__hrApp.getModel().diagnosis') == 'B2 + 폐고혈압 + 삼첨판 부전 + 복수'
+          and chip(page, '복수').get_attribute('aria-pressed') == 'true')
+    check('직접 입력 칩 — 보조 후보 뒤에 붙음', [t.replace('×', '').strip() for t in page.locator('#comorbidChips [data-comorbid]').all_inner_texts()][-1] == '복수')
+    chip(page, '복수').click()
+    wait_settle(page, 400)
+    check('직접 입력 × 로 빼기', page.evaluate('window.__hrApp.getModel().diagnosis') == 'B2 + 폐고혈압 + 삼첨판 부전'
+          and page.locator('#comorbidChips [data-comorbid="복수"]').count() == 0)
+    page.fill('#comorbidInput', '심방세동')
+    page.press('#comorbidInput', 'Enter')
+    wait_settle(page, 400)
+    check('직접 입력 Enter 추가 — 보조 후보와 같은 항목', page.evaluate('window.__hrApp.getModel().diagnosis') == 'B2 + 폐고혈압 + 삼첨판 부전 + 심방세동'
+          and chip(page, '심방세동').get_attribute('aria-pressed') == 'true')
+    chip(page, '심방세동').click()
+    wait_settle(page, 350)
+    check('직접 입력 칩 제거 후 원복', page.evaluate('window.__hrApp.getModel().diagnosis') == 'B2 + 폐고혈압 + 삼첨판 부전')
+
+    # 칩 해제·재선택
+    chip(page, '폐고혈압').click()
+    wait_settle(page, 400)
+    check('폐고혈압 해제 → B2 + 삼첨판 부전', page.evaluate('window.__hrApp.getModel().diagnosis') == 'B2 + 삼첨판 부전')
+    check('폐고혈압 해제 미리보기', fr.locator('[data-testid=heart-stage-chip]').inner_text().strip() == 'B2 + 삼첨판 부전')
+    chip(page, '폐고혈압').click()
+    wait_settle(page, 400)
+    check('폐고혈압 재선택', page.evaluate('window.__hrApp.getModel().diagnosis') == 'B2 + 폐고혈압 + 삼첨판 부전')
+    chip(page, '삼첨판 부전').click()
+    wait_settle(page, 400)
+    check('삼첨판 부전 해제 → 폐고혈압만', page.evaluate('window.__hrApp.getModel().diagnosis') == 'B2 + 폐고혈압'
+          and chip(page, '삼첨판 부전').get_attribute('aria-pressed') == 'false')
+    check('삼첨판 부전 해제 시 TR 기록도 해제', page.locator('[data-field=trPresent]').is_checked() is False)
+    chip(page, '폐고혈압').click()
+    wait_settle(page, 400)
+    check('모두 해제 → 기존 병기 표시', page.evaluate('window.__hrApp.getModel().diagnosis') == ''
+          and fr.locator('[data-testid=heart-stage-chip]').inner_text().strip() == 'B2단계'
+          and fr.locator('[data-testid=heart-comorbid-summary]').count() == 0)
+
+    # 03 기록과의 연동 — TRPG 수치만으로 폐고혈압은 붙지 않는다
+    page.locator('[data-field=trPresent]').check()
+    wait_settle(page, 400)
+    check('trPresent 체크 → 삼첨판 부전 자동 연동', chip(page, '삼첨판 부전').get_attribute('aria-pressed') == 'true'
+          and page.evaluate('window.__hrApp.getModel().diagnosis') == 'B2 + 삼첨판 부전')
+    check('trPresent 만으로 폐고혈압은 없음', chip(page, '폐고혈압').get_attribute('aria-pressed') == 'false')
+    page.locator('[data-field=trPresent]').uncheck()
+    wait_settle(page, 400)
+    check('trPresent 해제 → 연동 해제', page.evaluate('window.__hrApp.getModel().diagnosis') == '')
+    page.fill('[data-field=trVmax]', '3.4')
+    wait_settle(page, 450)
+    check('TR Vmax → 삼첨판 부전 연동', page.evaluate('window.__hrApp.getModel().diagnosis') == 'B2 + 삼첨판 부전')
+    check('TRPG 46 mmHg 수치만으로 폐고혈압 자동 단정 금지', chip(page, '폐고혈압').get_attribute('aria-pressed') == 'false'
+          and '폐고혈압' not in page.evaluate('window.__hrApp.getModel().diagnosis')
+          and '폐고혈압' not in fr.locator('[data-testid=heart-stage-chip]').inner_text())
+    chip(page, '삼첨판 부전').click()
+    wait_settle(page, 300)
+    check('TR Vmax 있으면 삼첨판 부전 칩 해제 차단', chip(page, '삼첨판 부전').get_attribute('aria-pressed') == 'true'
+          and 'TR Vmax' in page.inner_text('#toast'), page.inner_text('#toast'))
+    page.select_option('[data-field=phGrade]', '중간')
+    wait_settle(page, 450)
+    check('PH 가능성 중간 → 폐고혈압 연동', chip(page, '폐고혈압').get_attribute('aria-pressed') == 'true'
+          and page.evaluate('window.__hrApp.getModel().diagnosis') == 'B2 + 폐고혈압 + 삼첨판 부전')
+    page.select_option('[data-field=phGrade]', '낮음')
+    wait_settle(page, 450)
+    check('PH 가능성 낮음 → 폐고혈압 해제', chip(page, '폐고혈압').get_attribute('aria-pressed') == 'false'
+          and page.evaluate('window.__hrApp.getModel().diagnosis') == 'B2 + 삼첨판 부전')
+    page.select_option('[data-field=phGrade]', '')
+    page.fill('[data-field=trVmax]', '')
+    wait_settle(page, 450)
+    check('기록 모두 비우면 동반 진단 없음', page.evaluate('window.__hrApp.getModel().diagnosis') == ''
+          and page.locator('#comorbidChips .comorbid-chip.on').count() == 0)
+    watch.clean('동반 진단 1440')
+    ctx.close()
+
+    # ── 360: 작성기 칩 · 미리보기 헤더/판정 카드 · 가로 넘침 없음 ──
+    mctx = browser.new_context(viewport={'width': 360, 'height': 800}, has_touch=True, is_mobile=True)
+    mp = mctx.new_page()
+    mp.set_default_timeout(6000)
+    mw = Watch(mp)
+    mp.goto(BASE + '/heart-report.html', wait_until='networkidle')
+    wait_settle(mp, 400)
+    fill_report(mp)
+    chip(mp, '폐고혈압').click()
+    chip(mp, '삼첨판 부전').click()
+    wait_settle(mp, 450)
+    check('360 동반 진단 칩 선택', mp.evaluate('window.__hrApp.getModel().diagnosis') == 'B2 + 폐고혈압 + 삼첨판 부전')
+    check('360 작성 탭 가로 넘침 없음', overflow(mp) == 0, overflow(mp))
+    mp.evaluate("document.querySelector('#comorbidBox').scrollIntoView({block:'center'})")
+    wait_settle(mp, 2400)
+    mp.screenshot(path=str(COMORB_SHOTS / '심장보고서_동반진단_작성기_360.png'))
+    mp.click('#tabPreview')
+    wait_settle(mp, 500)
+    mfr = frame_of(mp)
+    check('360 미리보기 — 복합 진단 배지', mfr.locator('[data-testid=heart-stage-chip]').inner_text().strip() == 'B2 + 폐고혈압 + 삼첨판 부전')
+    check('360 미리보기 가로 넘침 없음', overflow(mp) == 0 and mfr.locator('html').evaluate('el => el.scrollWidth - el.clientWidth') == 0,
+          (overflow(mp), mfr.locator('html').evaluate('el => el.scrollWidth - el.clientWidth')))
+    mfr.locator('html').evaluate('() => window.scrollTo(0, 0)')
+    wait_settle(mp, 300)
+    mp.screenshot(path=str(COMORB_SHOTS / '심장보고서_동반진단_미리보기_360.png'))
+    mfr.locator('[data-testid=heart-verdict]').evaluate('el => el.scrollIntoView({block: "start"})')
+    wait_settle(mp, 300)
+    mp.screenshot(path=str(COMORB_SHOTS / '심장보고서_동반진단_판정카드_360.png'))
+    mw.clean('동반 진단 360')
+    mctx.close()
+
+
 def run():
     SHOT_DIR.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix='wc-heart-report-'))
@@ -618,7 +879,9 @@ def run():
         check('배지: TR/PH', 'TR/PH 기록 있음' in badges, badges)
         check('배지: 회차 2회', '심초음파 2회 · 2026.09.19 ~ 2026.12.12' in badges, badges)
         fr = frame_of(page)
-        check('미리보기 제목 갱신', '테스트 환자의 심장 검사 결과 · 승모판 질환' == fr.locator('h1').inner_text() and 'B2' in fr.locator('[data-testid=heart-stage-chip]').inner_text(), fr.locator('h1').inner_text())
+        check('미리보기 제목 갱신', '테스트 환자의 심장 검사 결과 · 승모판 질환' in fr.locator('h1').inner_text()
+              and fr.locator('h1').inner_text().endswith('B2 + 삼첨판 부전')
+              and fr.locator('[data-testid=heart-stage-chip]').inner_text().strip() == 'B2 + 삼첨판 부전', fr.locator('h1').inner_text())
         check('미리보기: TR 삼첨판 그림', fr.locator('[data-testid=heart-figure-tr]').count() == 1)
         check('미리보기: TRPH 카드 있음', fr.locator('[data-testid=heart-trph-card]').count() == 1)
         check('TRPG 한 번만 측정하면 그래프 생략', not fr.locator('.card.trend[data-metric="trpg"]').count())
@@ -676,7 +939,9 @@ def run():
             check(f'병기 {st}: 첫 Q&A 갱신', q1 == exp['q'], q1)
             check(f'병기 {st}: 미리보기 제목', exp['h1'] in fr.locator('h1').inner_text(), fr.locator('h1').inner_text())
             chip = fr.locator('[data-testid=heart-stage-chip]').inner_text().strip()
-            check(f'병기 {st}: 미리보기 병기 표시', chip == ('HCM' if st == 'HCM' else f'{st}단계'), chip)
+            # 회차2 에 기록한 삼첨판 역류(TR)가 동반 진단으로 연동되어 병기 옆에 ‘+’로 붙는다.
+            want_chip = 'HCM + 삼첨판 부전' if st == 'HCM' else f'{st} + 삼첨판 부전'
+            check(f'병기 {st}: 미리보기 병기 표시', chip == want_chip, chip)
             limit = 30 if st in ('B2', 'C', 'D') else 35
             advice = fr.locator('[data-testid=heart-srr]').inner_text()
             check(f'병기 {st}: 수면호흡수 연락 기준', f'1분에 {limit}회' in advice and '평소보다 5회' in advice
@@ -809,7 +1074,7 @@ def run():
             page.click('[data-testid=btn-save-html]')
         download = dl.value
         fname = download.suggested_filename
-        check('HTML 파일명 규칙', fname == '테스트환자_심장보고서_2026-12-12.html', fname)
+        check('HTML 파일명 규칙', fname == '테스트환자_심장보고서_2026-12-12_B2+삼첨판부전.html', fname)
         html_path = tmp / fname
         download.save_as(str(html_path))
         html = html_path.read_text(encoding='utf-8')
@@ -842,7 +1107,7 @@ def run():
         wait_settle(page, 400)
         copied = page.evaluate('() => navigator.clipboard.readText()')
         check('복사 문구: 병원·이름', '위케어동물의료센터' in copied and '테스트 환자의 심장 검사 결과' in copied, copied[:80])
-        check('복사 문구: 병기·심장 크기 변화·자동 재진일 없음', 'B2단계' in copied and '좌심방' in copied
+        check('복사 문구: 병기·심장 크기 변화·자동 재진일 없음', 'B2 + 삼첨판 부전' in copied and '좌심방' in copied
               and '지난번보다 커졌습니다' in copied and '2027.03.12' not in copied and '재진일' not in copied, copied)
         check('복사 문구: 전문 약어 없이 응급 진료 설명', '응급 진료' in copied and not any(k in copied for k in ('LA/Ao', 'LVIDDn', 'MINE')), copied)
         check('복사 toast', '복사' in page.inner_text('#toast'))
@@ -1193,6 +1458,7 @@ def run():
         check_visit_weight(browser)
         check_clipboard(browser, synth, synth_wall)
         check_ui_polish(browser)
+        check_comorbid(browser)
         browser.close()
     srv.shutdown()
 
