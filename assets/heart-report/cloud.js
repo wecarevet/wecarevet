@@ -1,8 +1,10 @@
-// 건강검진 작성기와 같은 위케어 프로젝트. 클라이언트용 공개 키이며 접근 권한은 DB의 is_staff()로 확인한다.
+// 직원 세션은 기존 is_staff()와 RLS를 사용한다. 기기 승인은 심장보고서 전용 API에서 매번 확인한다.
 const BASE = 'https://jalkyairkabcnkovpgrb.supabase.co';
 const PUBLIC_KEY = 'sb_publishable_00zqXFG2mlFW2sJJBhDxuA_s0l_BQLN';
 const SHARED = 'wecare-checkup-cloud-v1';
 const OWN = 'wecare-heart-cloud-v1';
+const DEVICE = 'wecare-heart-device-v1';
+const MANAGER = 'https://wecare-intelligence.vercel.app';
 const TABLE = '/rest/v1/heart_report_drafts?';
 const validId = id => typeof id === 'string' && /^[0-9a-f-]{12,64}$/.test(id);
 const filter = row => {
@@ -10,13 +12,13 @@ const filter = row => {
   return 'id=eq.' + row.id + '&revision=eq.' + row.revision;
 };
 
-function config() {
+function config(requireUser = true) {
   try {
     const own = localStorage.getItem(OWN);
     if (own === 'off') return null;
     const key = own ? OWN : SHARED;
     const value = JSON.parse(localStorage.getItem(key));
-    if (value?.url?.replace(/\/+$/, '') === BASE && value.session?.access_token && value.session.user?.id) {
+    if (value?.url?.replace(/\/+$/, '') === BASE && value.session?.access_token && (!requireUser || value.session.user?.id)) {
       return { key, value, session: value.session };
     }
   } catch {}
@@ -60,6 +62,67 @@ async function renew(previous) {
   return navigator.locks ? navigator.locks.request(OWN, run) : run();
 }
 
+// The private key never appears in a link, message, account ID or approval screen.
+// A public fingerprint identifies only this browser. The server checks each operation.
+const hex = bytes => Array.from(bytes, x => x.toString(16).padStart(2, '0')).join('');
+function storedKey() {
+  try {
+    const key = localStorage.getItem(DEVICE);
+    return /^[0-9a-f]{64}$/.test(key) ? key : '';
+  } catch { return ''; }
+}
+function disabled() {
+  try { return localStorage.getItem(OWN) === 'off'; } catch { return true; }
+}
+async function deviceInfo(create) {
+  let key = storedKey();
+  if (!key && create) {
+    localStorage.setItem(DEVICE, hex(crypto.getRandomValues(new Uint8Array(32))));
+    key = storedKey();
+  }
+  if (!key) return null;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key));
+  const code = hex(new Uint8Array(digest)).slice(0, 32);
+  return { key, code, id: 'heart-device-' + code };
+}
+async function deviceCall(d, action, data = {}) {
+  const res = await fetch(MANAGER + '/api/auth/heart-device', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + d.key },
+    body: JSON.stringify({ action, data }), cache: 'no-store', redirect: 'error',
+    credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(action === 'status' ? 6000 : 20000),
+  });
+  if (!res.ok) fail(res.status);
+  const rows = await res.json();
+  if (!Array.isArray(rows)) fail(500);
+  return rows;
+}
+
+// Older checkup imports may omit user.id. Resolve identity with the Auth server,
+// never from a locally decoded token. Do not replace another tab's newer session.
+async function restoreCheckup() {
+  const cfg = config(false);
+  if (!cfg || cfg.session.user?.id) return;
+  const restore = async () => {
+    const current = () => {
+      const c = config(false);
+      return c?.key === cfg.key && c.session.access_token === cfg.session.access_token;
+    };
+    if (!current()) return;
+    let session = cfg.session;
+    try {
+      const u = await request('/auth/v1/user', {}, session.access_token);
+      if (!u?.id) fail(401);
+      session = { ...session, user: { id: u.id } };
+    } catch (err) {
+      if (![401,403].includes(err?.code) || !session.refresh_token || !current()) throw err;
+      session = await getToken('refresh_token', { refresh_token: session.refresh_token });
+    }
+    await staff(session.access_token);
+    if (current()) localStorage.setItem(cfg.key, JSON.stringify({ ...cfg.value, session }));
+  };
+  await (navigator.locks ? navigator.locks.request(cfg.key, restore) : restore());
+}
+
 export function hospitalCloud(onChange) {
   const badge = document.querySelector('#cloudBadge');
   const modal = document.querySelector('#cloudDialog');
@@ -67,33 +130,27 @@ export function hospitalCloud(onChange) {
   const note = modal.querySelector('p');
   const off = modal.querySelector('[data-stop]');
   const reuse = modal.querySelector('[data-reuse]');
-  const user = () => config()?.session.user.id || '';
-  let status = '', authorized = '', attempt = 0;
+  const panel = modal.querySelector('[data-device]');
+  const manual = modal.querySelector('[data-staff]');
+  const approve = modal.querySelector('[data-approve]');
+  const copy = modal.querySelector('[data-copy]');
+  const check = modal.querySelector('[data-check]');
+  const code = modal.querySelector('[data-code]');
+  let device = null, candidate = null, popup = null, timer = 0, checking = false;
+  let status = '', authorized = '', attempt = 0, generation = 0;
+  const activeDevice = () => device && !disabled() && device.key === storedKey() ? device : null;
+  const user = () => activeDevice()?.id || config()?.session.user?.id || '';
   function paint(text = '') {
     status = text;
     badge.textContent = text || (user() ? '연동 확인 중' : '병원 연동');
     badge.dataset.ok = String(text === '병원 연동됨');
-    badge.title = user() ? '연동 상태 및 계정 설정' : '건강검진 보고서와 같은 직원 계정으로 로그인';
+    badge.title = user() ? '기기 연동 상태 확인' : '병원 기기로 한 번 승인하면 자동 연결됩니다.';
   }
   function error(err) {
     const auth = [400, 401, 403].includes(err?.code);
-    paint(auth ? '연동 재로그인' : '연동 확인 필요');
-    return err?.code === 403 ? '활성 직원 계정으로 로그인해 주세요.'
-      : auth ? '병원 연동에서 다시 로그인해 주세요.' : '병원에 연결하지 못했습니다. 연결 후 다시 시도해 주세요.';
-  }
-  function open() {
-    const cfg = config();
-    attempt++;
-    form.reset();
-    form.querySelector('button').disabled = false;
-    note.textContent = cfg
-      ? [status, cfg.key === SHARED ? '건강검진 계정' : '심장보고서 계정', cfg.session.user.email].filter(Boolean).join(' · ')
-      : '건강검진 보고서와 같은 위케어 직원 계정으로 로그인하세요.';
-    off.hidden = !cfg;
-    reuse.hidden = true;
-    try { reuse.hidden = !(localStorage.getItem(OWN) && localStorage.getItem(SHARED)); } catch {}
-    form.hidden = !!cfg && status === '병원 연동됨';
-    modal.showModal();
+    paint(auth ? '기기 승인 확인' : '연동 확인 필요');
+    return auth ? '병원 연동에서 기기 승인을 확인해 주세요.'
+      : '병원에 연결하지 못했습니다. 연결 후 다시 시도해 주세요.';
   }
   function changed() {
     authorized = '';
@@ -101,11 +158,105 @@ export function hospitalCloud(onChange) {
     modal.close();
     onChange(true);
   }
+  async function checkApproval(manualCheck = false) {
+    const d = candidate, seq = attempt;
+    if (!d || checking || !modal.open || d.key !== storedKey()) return;
+    checking = true;
+    try {
+      const answer = await deviceCall(d, 'status');
+      if (!answer[0]?.ok) fail(403);
+      if (!modal.open || seq !== attempt || d.key !== storedKey()) return;
+      if (disabled() && !manualCheck && !popup) return;
+      if (disabled()) localStorage.removeItem(OWN);
+      generation++;
+      device = d;
+      changed();
+    } catch (err) {
+      if (seq === attempt && modal.open && manualCheck) note.textContent = err.code === 403
+        ? '아직 승인되지 않았습니다. 원장 화면에서 기기 코드를 확인해 주세요.'
+        : '승인을 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.';
+    } finally { checking = false; }
+  }
+  async function open() {
+    const cfg = config(), d = activeDevice(), seq = ++attempt;
+    const linked = !!user() && (status === '병원 연동됨' || status.startsWith('연동 대기'));
+    form.reset();
+    form.querySelector('button').disabled = false;
+    manual.open = false;
+    manual.hidden = panel.hidden = linked;
+    approve.disabled = copy.disabled = check.disabled = true;
+    code.textContent = '';
+    candidate = null;
+    copy.textContent = '코드 복사';
+    check.textContent = disabled() ? '이 기기 다시 연결' : '승인 상태 확인';
+    note.textContent = linked
+      ? (d ? '병원 연동됨 · ' + d.code.slice(0,8) + '…' + d.code.slice(-8)
+           : cfg?.key === SHARED ? '건강검진 계정으로 연결됐습니다.' : '직원 계정으로 연결됐습니다.')
+      : '심장보고서 전용 기기 승인이 필요합니다.';
+    off.hidden = !cfg && !d;
+    reuse.hidden = true;
+    try { reuse.hidden = !(localStorage.getItem(OWN) && localStorage.getItem(SHARED)); } catch {}
+    modal.showModal();
+    clearInterval(timer);
+    if (linked) return;
+    try {
+      const info = await deviceInfo(true);
+      if (!info || info.key !== storedKey()) fail(400);
+      if (!modal.open || seq !== attempt) return;
+      candidate = info;
+      code.textContent = info.code;
+      approve.disabled = copy.disabled = check.disabled = false;
+      const end = Date.now() + 5 * 60 * 1000;
+      timer = setInterval(() => {
+        if (!modal.open || Date.now() > end) return clearInterval(timer);
+        if (!document.hidden && (!disabled() || popup)) checkApproval();
+      }, 4000);
+    } catch {
+      if (seq === attempt) note.textContent = '기기 등록을 위해 브라우저에서 사이트 데이터 저장을 허용해 주세요.';
+    }
+  }
   badge.onclick = open;
   modal.querySelector('[data-close]').onclick = () => modal.close();
-  off.onclick = () => { localStorage.setItem(OWN, 'off'); changed(); };
-  reuse.onclick = () => { localStorage.removeItem(OWN); changed(); };
-  modal.onclose = () => { if (!modal.open) { attempt++; form.reset(); } };
+  off.onclick = () => {
+    generation++;
+    device = null;
+    localStorage.setItem(OWN, 'off');
+    localStorage.removeItem(DEVICE);
+    changed();
+  };
+  reuse.onclick = () => {
+    generation++;
+    device = null;
+    localStorage.removeItem(OWN);
+    restoreCheckup().catch(() => {}).finally(changed);
+  };
+  approve.onclick = () => {
+    if (!candidate) return;
+    popup = window.open(MANAGER + '/owner/heart-devices', '_blank', 'popup,width=540,height=770');
+    if (!popup) note.textContent = '기기 승인 창이 차단되었습니다. 팝업을 허용하거나 코드를 복사해 주세요.';
+  };
+  window.addEventListener('message', e => {
+    if (!modal.open || !candidate || !popup || e.origin !== MANAGER || e.source !== popup) return;
+    if (e.data?.type === 'wecare-heart-ready') {
+      popup.postMessage({ type: 'wecare-heart-device', code: candidate.code }, MANAGER);
+    } else if (e.data?.type === 'wecare-heart-approved' && e.data.code === candidate.code) {
+      checkApproval(true);
+    }
+  });
+  copy.onclick = async () => {
+    if (!candidate) return;
+    try { await navigator.clipboard.writeText(candidate.code); copy.textContent = '복사됨'; }
+    catch { window.getSelection()?.selectAllChildren(code); note.textContent = '선택된 코드를 복사해 주세요.'; }
+  };
+  check.onclick = () => checkApproval(true);
+  modal.onclose = () => {
+    if (!modal.open) {
+      clearInterval(timer);
+      candidate = popup = null;
+      attempt++;
+      form.reset();
+    }
+  };
   form.onsubmit = async e => {
     e.preventDefault();
     const id = ++attempt;
@@ -117,6 +268,8 @@ export function hospitalCloud(onChange) {
         password: form.querySelector('[type=password]').value });
       await staff(session.access_token);
       if (!modal.open || attempt !== id) return;
+      generation++;
+      device = null;
       localStorage.setItem(OWN, JSON.stringify({ url: BASE, session }));
       changed();
     } catch (e) {
@@ -126,14 +279,55 @@ export function hospitalCloud(onChange) {
       if (attempt === id) { button.disabled = false; form.querySelector('[type=password]').value = ''; }
     }
   };
+  async function boot() {
+    const seq = ++generation;
+    if (disabled()) return;
+    if (storedKey()) {
+      paint('연동 확인 중');
+      try {
+        const d = await deviceInfo(false);
+        if (d && (await deviceCall(d, 'status'))[0]?.ok && seq === generation && !disabled() && d.key === storedKey()) {
+          device = d;
+          return;
+        }
+      } catch { /* 다른 계정의 로그인 유무도 확인한다. */ }
+    }
+    if (seq === generation) await restoreCheckup().catch(() => {});
+  }
   window.addEventListener('storage', event => {
-    if (!event.key || [OWN, SHARED].includes(event.key)) {
+    if (!event.key || [OWN, SHARED, DEVICE].includes(event.key)) {
       attempt++;
       if (modal.open) modal.close();
-      authorized = ''; paint(); onChange(false);
+      authorized = '';
+      device = null;
+      paint();
+      boot().then(() => onChange(false));
     }
   });
   paint();
+  const ready = boot();
+  // Recover a previously approved browser after it opened without a network.
+  window.addEventListener('online', () => {
+    if (!disabled() && !user() && (storedKey() || config(false))) {
+      boot().then(() => { if (user()) onChange(false); });
+    }
+  });
+
+  async function deviceRequest(action, data, account) {
+    const d = activeDevice();
+    if (!d || account !== d.id) fail(401);
+    try {
+      const result = await deviceCall(d, action, data);
+      if (account !== user()) fail(401);
+      return result;
+    } catch (err) {
+      if ([401,403].includes(err?.code) && device === d) {
+        device = null;
+        queueMicrotask(() => onChange(false));
+      }
+      throw err;
+    }
+  }
 
   async function call(query, options, account = user()) {
     let session = config()?.session;
@@ -163,31 +357,41 @@ export function hospitalCloud(onChange) {
     const query = 'select=id,revision,summary&order=id.asc&limit=200';
     let cursor = '';
     for (;;) {
-      const rows = await call(query + cursor, undefined, account);
+      const byDevice = account.startsWith('heart-device-');
+      const rows = byDevice ? await deviceRequest('list', { after: cursor }, account)
+        : await call(query + cursor, undefined, account);
       for (const { id, revision, summary } of rows) {
         if (validId(id) && validId(revision) && Array.isArray(summary?.visitIds)) {
           result.set(id, { ...summary, id, revision, remote: true });
         }
       }
-      if (rows.length < 200) break;
+      if (rows.length < (byDevice ? 40 : 200)) break;
       const last = rows.at(-1).id;
-      if (!validId(last) || cursor === '&id=gt.' + last) fail(500);
-      cursor = '&id=gt.' + last;
+      const next = byDevice ? last : '&id=gt.' + last;
+      if (!validId(last) || cursor === next) fail(500);
+      cursor = next;
     }
     return [...result.values()];
   }
   async function access(row, remove = false) {
-    const result = await call(filter(row) + '&select=' + (remove ? 'id' : 'payload'),
+    const result = activeDevice()
+      ? await deviceRequest(remove ? 'delete' : 'get', { id: row.id, revision: row.revision }, user())
+      : await call(filter(row) + '&select=' + (remove ? 'id' : 'payload'),
       remove ? { method: 'DELETE' } : undefined);
     return remove ? result[0]?.id === row.id : result[0]?.payload;
   }
   async function write(row, payload, previous, account) {
     const { id, revision, target, pending, ...summary } = row;
     const body = { revision, summary, payload };
+    if (account.startsWith('heart-device-')) {
+      const result = await deviceRequest(previous ? 'update' : 'insert',
+        { ...body, id: previous?.id || id, previous: previous?.revision }, account);
+      return result[0]?.id;
+    }
     const result = previous
       ? await call(filter(previous) + '&select=id', { method: 'PATCH', body }, account)
       : await call('select=id', { method: 'POST', body: { ...body, id } }, account);
     return result[0]?.id;
   }
-  return { user, paint, error, open, list, access, write };
+  return { ready, user, paint, error, open, list, access, write };
 }

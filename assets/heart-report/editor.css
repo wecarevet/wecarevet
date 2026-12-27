@@ -312,3 +312,17 @@ dialog::backdrop{background:#09244170;backdrop-filter:blur(3px)}
 .draft-row[data-source=cloud] .draft-info small:last-child{color:var(--green)}
 @media(max-width:720px){#cloudBadge{margin-left:0;font-size:11px;padding:5px 6px}}
 @media(max-width:535px){#saveState{display:none}#cloudBadge{margin-left:auto}.draft-head h2{font-size:16px}}
+
+#cloudDialog{width:min(440px,94vw);max-height:92dvh;overflow:auto;word-break:keep-all}
+#cloudDialog[open]{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+#cloudDialog p{margin:0;color:var(--navy);font-weight:650}
+#cloudDialog .device-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;background:#f2f6fb;border:1px solid #dae5f2;border-radius:14px;padding:16px}
+#cloudDialog .device-panel b{font-size:16px;color:var(--navy)}
+#cloudDialog .device-panel button.abtn{justify-content:center;min-height:38px}
+#cloudDialog .device-code{display:grid;align-items:center;grid-template-columns:1fr auto;gap:5px;background:white;border:1px solid #dae5f2;border-radius:9px;padding:10px 12px;font-size:13px}
+#cloudDialog [data-code]{user-select:all;grid-column:1/-1;overflow-wrap:anywhere;font:600 clamp(11px,3vw,15px)/1.6 ui-monospace,Consolas,monospace;color:var(--navy)}
+#cloudDialog summary{display:flex;width:100%;height:auto;min-height:28px;white-space:normal;font-size:13px;color:var(--muted);cursor:pointer}
+#cloudDialog summary::after{content:'';width:7px;height:7px;transform:rotate(45deg);border:solid currentColor;border-width:0 1px 1px 0;margin:-4px 0 0 4px}
+#cloudDialog details[open] summary::after{transform:rotate(225deg);margin-top:4px}
+#cloudDialog form{margin-top:12px}
+#cloudDialog :is(button,input){min-width:0}
