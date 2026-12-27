@@ -163,15 +163,15 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
   eq('TR 없음', m.hasTrPh, false);
   eq('TR 없으면 TRPG 추이 없음', m.trends.length, 4);
   ok('LA/Ao 상승 delta', m.trends.some((t) => t.key === 'laAo' && t.delta && t.delta.dir === 'up'));
-  match('제목 B2', m.title, /이첨판 폐쇄부전 MMVD, ACVIM B2/);
-  match('결론 headline', m.conclusion.headline, /B2 단계로 판정되었습니다/);
-  match('결론 3개월', m.conclusion.headline, /3개월/);
-  match('결론 문단 LA/Ao', m.conclusion.paragraphs.join(' '), /좌심방 크기\(LA\/Ao\)/);
-  match('결론 문단 MINE 6점', m.conclusion.paragraphs.join(' '), /MINE score 2로 계산하면 6점/);
+  match('제목 승모판 질환', m.title, /심장 검사 결과.*승모판/);
+  match('B2 심장 크기와 증상', m.conclusion.headline, /심장이 커졌.*심부전 증상은 없/);
+  match('다음 초음파 3개월', C.defaultGuide(m.stage, m).bullets.join(' '), /초음파.*3개월/);
+  match('좌심방 크기 변화를 쉬운 말로 설명', m.conclusion.paragraphs.join(' '), /피를 받는 좌심방은 지난번보다 커졌/);
+  noMatch('결론에 계산식·약어 나열 없음', m.conclusion.paragraphs.join(' '), /LA\/Ao|LVIDDn|MINE score|TRPG/);
 
   const hcm = C.buildHeartReport({ patient, pacs: visits([{ date: '2026-01-05', weight: 4, laAo: 1.2, lviddn: 1.2, stage: 'HCM' }]) });
   eq('수동 HCM', hcm.stage, 'HCM');
-  match('HCM 제목', hcm.title, /HCM/);
+  match('HCM 제목', hcm.title, /비대성 심근증/);
   const cstage = C.buildHeartReport({ patient, pacs: visits([{ date: '2026-01-05', weight: 4, laAo: 1.9, lviddn: 1.9, signs: true }]) });
   eq('임상 증상 C', cstage.stage, 'C');
   eq('C 3개월', cstage.meta.months, 3);
@@ -185,13 +185,37 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
   eq('PH 등급 미입력', withTr.trph.phGrade, '');
   ok('TRPG 추이', withTr.trends.some((t) => t.key === 'trpg'));
   const htmlTr = C.heartReportHtml(withTr);
-  match('TR 카드 출력', htmlTr, /삼첨판 역류\(TR\) · 폐고혈압\(PH\) 참고 평가/);
+  match('TR 카드 출력', htmlTr, /data-testid="heart-trph-card"/);
+  match('오른쪽 판막 설명', htmlTr, /오른쪽 판막.*거꾸로 새/);
   match('TR 그림 출력', htmlTr, /heart-figure-tr/);
-  match('TRPG 안내 문구', htmlTr, /TRPG = 4 × TR Vmax²는 우심실과 우심방 사이의 압력차/);
-  match('TRPG 46 mmHg 표기', htmlTr, /46 mmHg/);
+  match('TRPG 한 항목으로 폐고혈압 판정 금지', htmlTr, /압력 차이만으로는 폐고혈압 여부를 알 수 없습니다/);
+  match('TRPG 46.2 mmHg 측정값 보존', htmlTr, /data-row="trpg".*46\.2<span class="mini"> mmHg/);
+  noMatch('PH 미평가 시 가능성 행 없음', htmlTr, /data-row="ph"/);
+
+  // 병기와 폐고혈압 가능성만 기록해도 두 의미를 구분하고 측정하지 않은 값을 보충하지 않는다.
+  for (const [grade, explanation] of [
+    ['없음', /의심할 만한 소견은 보이지 않/],
+    ['낮음', /가능성이 낮/],
+    ['중간', /가능성은 중간/],
+    ['높음', /가능성이 (?:높|큽)/],
+  ]) {
+    const phOnly = C.buildHeartReport({
+      patient: { ...patient, weight: '' },
+      pacs: [{ ...SEVEN[0], requestedAt: '2026-12-26', echoMeasure: { stageOverride: 'C', phGrade: grade } }],
+    });
+    const html = C.heartReportHtml(phOnly);
+    match('C단계 현재 또는 과거 심부전', phOnly.conclusion.headline, /심부전.*(?:적이 있|전에).*지금/);
+    match('폐고혈압 명칭', phOnly.conclusion.paragraphs.join(' '), /폐고혈압/);
+    match('폐고혈압 가능성 ' + grade, phOnly.conclusion.paragraphs.join(' '), explanation);
+    match('폐로 가는 혈관에 대한 설명', html, /폐로 피를 보내는 혈관.*압력/);
+    noMatch('PH 단독 시 TR 소견·측정값 생성 금지', html, /heart-figure-tr|data-row="(?:trpg|trVmax|trPresent)"/);
+    eq('C와 PH만 기록하면 결과표 행도 두 개', [...html.matchAll(/data-row="([^"]+)"/g)].map(x => x[1]), ['stage', 'ph']);
+    noMatch('기존 약어 제목·검사실 문구 없음', html, /PH 평가|PH 가능성|기록이 있는 회차/);
+    if (grade === '높음') match('가능성과 중증도를 구별', html, /병이 얼마나 심한지.*(?:아닙니다|알 수 없)/);
+  }
 
   const plainHtml = C.heartReportHtml(m);
-  noMatch('TR 없으면 TR 카드 없음', plainHtml, /삼첨판 역류\(TR\) · 폐고혈압\(PH\) 참고 평가/);
+  noMatch('TR 없으면 TR 카드 없음', plainHtml, /data-testid="heart-trph-card"/);
   noMatch('TR 없으면 TR 그림 없음', plainHtml, /heart-figure-tr/);
   noMatch('TR 없으면 비교표 TR 행 없음', plainHtml, /data-row="trVmax"/);
 
@@ -227,8 +251,9 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
   // 단일 HTML 문서 — 외부 요청 없음
   match('DOCTYPE', plainHtml, /^<!DOCTYPE html>/);
   match('lang ko', plainHtml, /<html lang="ko">/);
-  match('제목', plainHtml, /테스트 환자의 심장 관리평가/);
-  match('ACVIM B2', plainHtml, /ACVIM B2/);
+  match('제목', plainHtml, /테스트 환자의 심장 검사 결과/);
+  match('B2 단계 표시', plainHtml, /data-testid="heart-stage-chip">[^<]*B2/);
+  match('상세표에 MINE 6점', plainHtml, /data-row="mine".*>6<span class="mini"> 점/);
   noMatch('외부 script 없음', plainHtml, /<script[^>]+src=/i);
   noMatch('외부 link 없음', plainHtml, /<link[^>]+href=/i);
   noMatch('외부 img 없음', plainHtml, /<img[^>]+src="(?!data:)/i);
@@ -264,9 +289,10 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
   eq('파일 이름 공백·기호 제거', C.heartReportFilename(C.buildHeartReport({ patient: { ...patient, name: '테 스 트/환' }, pacs: SEVEN })), '테스트환_심장보고서_2026-12-12.html');
 
   const text = C.heartReportPlainText(m, { today: '2026-12-14' });
-  match('문자 요약 제목', text, /테스트 환자 심장 검사 결과 안내/);
-  match('문자 요약 LA/Ao', text, /LA\/Ao 2\.00/);
-  match('문자 요약 MINE', text, /MINE score 2: 6점/);
+  match('문자 요약 제목', text, /테스트 환자의 심장 검사 결과/);
+  match('문자 요약 좌심방 변화', text, /좌심방은 지난번보다 커졌/);
+  match('문자 요약 현재 단계', text, /B2단계/);
+  noMatch('문자에 약어 나열 없음', text, /LA\/Ao|LVIDDn|MINE score|TRPG/);
   match('문자 요약 다음 검사', text, /2027\.03\.12/);
 
   const empty = C.buildHeartReport({ patient, pacs: [] });
@@ -276,13 +302,15 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
   const noMeas = C.buildHeartReport({ patient, pacs: visits([{ date: '2026-12-01', weight: 5.6 }]) });
   eq('측정값 없으면 MINE null', noMeas.mine, null);
   eq('측정값 없으면 추이 없음', noMeas.trends.length, 0);
-  noMatch('측정값 없으면 추이 섹션 없음', C.heartReportHtml(noMeas), /수치 변화 한눈에 보기/);
+  noMatch('측정값 없으면 추이 섹션 없음', C.heartReportHtml(noMeas), /class="trends"/);
 
   const hcmCat = C.buildHeartReport({ patient: { ...patient, species: 'cat', name: '고양이 환자', chronic: 'HCM (경계)' }, pacs: visits([{ date: '2026-11-11', weight: 5.6 }]) });
   eq('진단 텍스트 HCM 반영', hcmCat.stage, 'HCM');
-  match('HCM 제목 문구', hcmCat.title, /비대성 심근증 HCM/);
+  match('HCM 제목 문구', hcmCat.title, /비대성 심근증/);
   const htmlHcm = C.heartReportHtml(hcmCat);
-  match('HCM 참고 기준 카드', htmlHcm, /heart-hcm-criteria/);
+  noMatch('HCM 계측값이 없으면 참고 기준 생략', htmlHcm, /heart-hcm-criteria/);
+  const measuredCat = C.buildHeartReport({ patient: hcmCat.patient, pacs: visits([{ date: '2026-11-11', weight: 5.6, laAo: 1.7, stage: 'HCM' }]) });
+  match('HCM 계측값이 있으면 참고 기준 표시', C.heartReportHtml(measuredCat), /heart-hcm-criteria/);
   noMatch('HCM MINE 표 없음', htmlHcm, /heart-mine-table/);
   noMatch('HCM B2 기준 없음', htmlHcm, /heart-b2-criteria/);
   noMatch('HCM MMVD 그림 없음', htmlHcm, /heart-figure-mmvd/);
@@ -317,51 +345,56 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
 
   const mB2 = C.buildHeartReport({ patient, pacs: SEVEN }, { today: '2026-12-14' });
   // 단계별 재검 주기 (안내용)
-  const recheck = { A: '6~12개월', B1: '3~6개월', B2: '3개월', C: '1~2개월', D: '수일~수주 (밀착 추적)', HCM: '6개월' };
+  const recheck = { A: '6~12개월', B1: '3~6개월', B2: '3개월', C: '1~2개월', D: '수일~수주', HCM: '6개월' };
   for (const [st, want] of Object.entries(recheck)) {
     const g = C.defaultGuide(st, mB2);
     ok(`기본 멘트 ${st} 있음`, Boolean(g));
     eq(`재검 주기 ${st}`, g.recheck, want);
-    ok(`${st} 안내 멘트 3줄 이상`, g.bullets.length >= 3);
+    ok(`${st} 각 안내가 비어 있지 않음`, g.bullets.length >= (st === 'D' ? 2 : 3) && g.bullets.every(line => line.trim()));
     ok(`${st} Q&A 3개`, g.qa.length === 3);
     ok(`${st} 질문마다 답변`, g.qa.every((x) => x.q && x.a.length >= 1));
   }
   // 동적 값 치환
   const b2 = C.defaultGuide('B2', mB2);
   ok('B2 이름 치환', b2.bullets[0].includes('테스트 환자'));
-  ok('B2 LA·Ao·LA/Ao 치환', b2.bullets[2].includes('LA 30 mm · Ao 15 mm (LA/Ao 2.00)'));
-  ok('B2 LVIDDn·FS·심잡음 치환', b2.bullets[2].includes('LVIDDn 1.74') && b2.bullets[2].includes('FS 68%') && b2.bullets[2].includes('심잡음 4/6'));
-  ok('B2 판막 토큰', b2.bullets[2].includes('정상(유의한 역류 없음)'));
-  ok('B2 기준 문구(심장초음파 측정)', b2.bullets[1].includes('LVIDDn 1.7 이상(심장초음파 측정)') && b2.bullets[1].includes('VHS 10.5 초과(흉부 X-ray)'));
-  ok('B2 피모벤단 안내', b2.bullets.join(' ').includes('피모벤단'));
-  ok('B2 Q&A 약 이유', b2.qa[0].q.includes('왜 약을 먹여야') && b2.qa[0].a.join(' ').includes('LVIDDn 1.7 이상, 심장초음파 측정'));
-  ok('B2 Q&A 재검 3개월', b2.qa[2].a.join(' ').includes('3개월 간격'));
+
+  const ctx = C.guidanceContext(mB2);
+  eq('B2 맞춤 안내 호흡수 토큰', ctx.srr, '30');
+  eq('B2 LA·Ao·LA/Ao', [ctx.la, ctx.ao, ctx.laAo], ['30', '15', '2.00']);
+  eq('B2 LVIDDn·FS·심잡음', [ctx.lviddn, ctx.fs, ctx.murmur], ['1.74', '68', '4/6']);
+  eq('B2 판막 기록 없음', ctx.valves, '');
+  noMatch('미입력 판막을 정상으로 표현하지 않음', b2.bullets.join(' '), /정상|유의한 역류 없음/);
+  eq('B2 측정값이 있는 기준만', mB2.criteria.map(c => c.limit), ['3/6 이상', '1.6 이상', '1.7 이상']);
+  match('B2 피모벤단 안내', b2.qa[0].a.join(' '), /피모벤단.*심부전.*늦추/);
+  match('B2 Q&A 약 이유', b2.qa[0].q, /왜 약/);
+  match('B2 Q&A 재검 3개월', b2.qa[2].a.join(' '), /3개월 뒤/);
   const b1 = C.defaultGuide('B1', mB2);
-  ok('B1 예방적 심장약 미투여 안내', b1.bullets.join(' ').includes('예방적 심장약') && b1.qa[0].a.join(' ').includes('미리 시작하지 않습니다'));
-  ok('B1 3~6개월 재검 안내', b1.bullets.join(' ').includes('3~6개월 간격'));
-  ok('B1 Q&A 재검 3~6개월', b1.qa[2].a.join(' ').includes('3~6개월 간격'));
+  match('B1 예방적 심장약 미투여 안내', b1.qa[0].a.join(' '), /미리 약.*근거가 부족.*정기 검사/);
+  match('B1 3~6개월 재검 안내', b1.bullets.join(' '), /3~6개월/);
+  match('B1 Q&A 재검 3~6개월', b1.qa[2].a.join(' '), /3~6개월/);
   const cc = C.defaultGuide('C', mB2);
-  ok('C 이뇨제 포함 다제 치료', cc.bullets.join(' ').includes('이뇨제를 포함한 다제'));
-  ok('C 1~2개월 재진', cc.bullets.join(' ').includes('1~2개월 간격'));
-  ok('C 악화 신호 즉시 내원', cc.bullets.join(' ').includes('즉시 내원'));
-  ok('C Q&A 다제 복용', cc.qa[0].q.includes('여러 약'));
+  match('C 이뇨제 임의 변경 금지', cc.bullets.join(' '), /이뇨제.*임의로 줄이거나 끊지/);
+  match('C 초음파와 1~2개월 재진 구분', cc.bullets.join(' '), /초음파 검사와 별도로.*1~2개월마다 진료/);
+  match('C 악화 신호 즉시 내원', cc.qa[1].a.join(' '), /쓰러지면 즉시 응급 진료/);
+  match('C Q&A 다제 복용', cc.qa[0].a.join(' '), /피를 내보내도록 돕는 약.*물을 빼는 약/);
   const dd = C.defaultGuide('D', mB2);
-  ok('D 난치성 안내', dd.bullets.join(' ').includes('난치성') && dd.bullets.join(' ').includes('지체 없이 내원'));
-  ok('D 짧은 간격 밀착', dd.bullets.join(' ').includes('밀착 추적'));
+  match('D 기존 약으로 증상 조절 어려움', dd.title, /기존 약.*증상을 조절하기 어려운/);
+  match('D 응급 진료', dd.qa[0].a.join(' '), /숨쉬기 힘들.*즉시 응급 진료/);
+  match('D 짧은 간격 진료', dd.qa[2].a.join(' '), /며칠에서 몇 주 간격/);
   const aa = C.defaultGuide('A', mB2);
-  ok('A 심잡음·구조 변화 없음', aa.bullets.join(' ').includes('심잡음이나 심장 크기 변화가 확인되지 않는'));
-  ok('A 약물 불필요 안내', aa.bullets.join(' ').includes('심장약은 일반적으로 필요하지 않습니다'));
-  ok('A 6~12개월', aa.bullets.join(' ').includes('6~12개월'));
-  // 철학·1%/98%·35회 문구
-  ok('철학 문구', C.PHILOSOPHY.quote.includes('심장병은 완치라는 것보다는 관리'));
-  ok('1%·98% 문구', C.PHILOSOPHY.notes[0].includes('약 1%') && C.PHILOSOPHY.notes[0].includes('98%'));
-  ok('수면호흡수 35회 문구', C.PHILOSOPHY.notes[1].includes('35회'));
+  match('A 심잡음·구조 변화 없음', aa.bullets.join(' '), /잡음이 없고.*모양과 크기도 정상/);
+  match('A 약물 불필요 안내', aa.qa[0].a.join(' '), /보통은 필요하지 않/);
+  match('A 6~12개월', aa.bullets.join(' '), /6~12개월/);
+  // 공통 문구에는 획일적인 예후나 단계별 안내와 충돌하는 호흡 기준을 넣지 않는다.
+  match('치료 목표', C.PHILOSOPHY.quote, /편하게 숨.*평소처럼/);
+  match('상태별 치료 안내', C.PHILOSOPHY.notes.join(' '), /아이마다 다릅니다/);
+  noMatch('공통 치료 안내에 단정적인 비율·호흡 기준 없음', C.PHILOSOPHY.notes.join(' '), /1%|98%|35회/);
 
   // 토큰 치환 규칙
   eq('토큰 치환 기본', C.applyGuideTokens('{name}의 LA/Ao {laAo} ({la}·{ao})', { name: '환자', laAo: '2.00', la: '30', ao: '15' }), '환자의 LA/Ao 2.00 (30·15)');
   eq('없는 토큰은 —', C.applyGuideTokens('LVIDDn {lviddn}', { lviddn: '' }), 'LVIDDn —');
 
-  // 판막 토큰 — 이첨판만 / 삼첨판만 / 둘 다 / 정상
+  // 판막 토큰 — 이첨판만 / 삼첨판만 / 둘 다 / 미기록
   const valvesOf = (row) => {
     const m = C.buildHeartReport({ patient, pacs: visits([row]) });
     return C.guidanceContext(m).valves;
@@ -369,13 +402,13 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
   eq('판막 토큰 MR만', valvesOf({ date: '2026-12-12', weight: 7.5, laAo: 1.5, lviddn: 1.5, mr: '경도', murmur: 2 }), '이첨판(승모판) 역류');
   eq('판막 토큰 TR만', valvesOf({ date: '2026-12-12', weight: 7.5, laAo: 1.5, lviddn: 1.5, murmur: 0, tr: true }), '삼첨판 역류');
   eq('판막 토큰 둘 다', valvesOf({ date: '2026-12-12', weight: 7.5, laAo: 1.5, lviddn: 1.5, mr: '중등도', tr: true, trVmax: 3.0 }), '이첨판(승모판)·삼첨판 역류');
-  eq('판막 토큰 정상', valvesOf({ date: '2026-12-12', weight: 7.5, laAo: 1.5, lviddn: 1.5, murmur: 0 }), '정상(유의한 역류 없음)');
+  eq('판막 토큰 미기록', valvesOf({ date: '2026-12-12', weight: 7.5, laAo: 1.5, lviddn: 1.5, murmur: 0 }), '');
 
   // ACVIM A 모델
   const mA = C.buildHeartReport({ patient, pacs: visits([{ date: '2026-12-12', weight: 7.5, laAo: 1.05, lviddn: 1.3, murmur: 0, stage: 'A' }]) });
   eq('A 병기', mA.stage, 'A');
-  match('A 제목', mA.title, /ACVIM A · 위험군/);
-  match('A 결론', mA.conclusion.headline, /심잡음이나 심장 크기 변화가 없습니다\(ACVIM A · 위험군\)/);
+  match('A 제목', mA.title, /테스트 환자의 심장 검사 결과/);
+  match('A 결론', mA.conclusion.headline, /심장병의 뚜렷한 징후는 없.*정기적으로 확인/);
   eq('A MINE 없음', mA.mine, null);
   eq('A hasMmvd false', mA.hasMmvd, false);
   eq('A 녹색 톤', mA.conclusion.tone, 'green');
@@ -385,9 +418,11 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
   match('병기 기본 안내 자동 포함', htmlAuto, /data-testid="heart-guide" data-stage="B2"/);
   eq('자동 Q&A 3장', (htmlAuto.match(/data-testid="heart-qa"/g) || []).length, 3);
   match('철학 카드', htmlAuto, /data-testid="heart-philosophy"/);
-  match('치료 목적 문구', htmlAuto, /심장병은 완치라는 것보다는 관리/);
-  match('98% 문구', htmlAuto, /98%/);
-  match('35회 문구', htmlAuto, /35회/);
+  ok('치료 목적 문구', htmlAuto.includes(C.PHILOSOPHY.quote));
+  noMatch('획일적인 예후 없음', htmlAuto, /나머지 98%/);
+  match('B2 수면호흡수 연락 기준 30회', htmlAuto, /data-testid="heart-srr">1분에 30회를 넘거나 평소보다 5회 이상/);
+  noMatch('B2 35회 혼용 방지', htmlAuto, /35회/);
+  match('A 수면호흡수 연락 기준 35회', C.heartReportHtml(mA), /data-testid="heart-srr">1분에 35회를 넘거나 평소보다 5회 이상/);
   const htmlOff = C.heartReportHtml(mB2, { guide: null });
   noMatch('guide null → 단계 안내 없음', htmlOff, /data-testid="heart-guide"/);
   noMatch('guide null → Q&A 없음', htmlOff, /data-testid="heart-qa"/);
@@ -396,7 +431,7 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
   const htmlCustom = C.heartReportHtml(mB2, { guide: gCustom });
   match('직접 고친 안내 렌더', htmlCustom, /직접 고친 안내/);
   match('직접 고친 Q&A 렌더', htmlCustom, /Q\. 직접 질문/);
-  ok('직접 안내면 기본 B2 문구 없음', !htmlCustom.includes('내복약(피모벤단 등) 투여를 시작하는'));
+  ok('직접 안내면 기본 B2 문구 없음', !htmlCustom.includes(b2.bullets[0]));
   // 이미지(데이터 URL) 내장
   const img = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBD';
   const htmlImg = C.heartReportHtml(mB2, { images: [{ dataUrl: img, caption: '좌심방·대동맥 단면' }] });
@@ -601,44 +636,54 @@ const CAT_ROWS = [
   eq('고양이: 최대 심벽 두께', mCat.latest.wallMax, 8.4);
   eq('고양이: 측정 두께 목록', mCat.latest.walls, [7.4, 5.8, 8.4]);
   eq('고양이: B2 다음 검사 3개월', mCat.meta.nextDue, '2027-02-20');
-  eq('고양이: 제목', mCat.title, '고양이 환자의 심장 관리평가 (비대성 심근증 HCM, B2)');
-  match('고양이: 결론 headline', mCat.conclusion.headline, /비대성 심근증\(HCM\) B2 단계입니다/);
-  match('고양이: 심벽 두께 문장', mCat.conclusion.paragraphs[0], /심장 근육\(심벽\) 두께는 최대 8\.4 mm/);
-  match('고양이: 고위험군 표시', mCat.conclusion.paragraphs[0], /고위험군\(> 8\.0 mm\)/);
-  match('고양이: LA/Ao 문장', mCat.conclusion.paragraphs[0], /LA\/Ao\)은 1\.75로 좌심방 확장 기준\(1\.6\)을 넘은 상태입니다/);
-  noMatch('고양이: MINE 문단 없음', mCat.conclusion.paragraphs.join(' '), /MINE score 2로 계산/);
-  ok('고양이: SRR 30회 안내', mCat.conclusion.points.some((p) => p.includes('1분 30회')), mCat.conclusion.points.join(' | '));
+  eq('고양이: 제목', mCat.title, '고양이 환자의 심장 검사 결과 · 비대성 심근증(HCM)');
+  match('고양이: 결론에서 B2 위험과 증상 구분', mCat.conclusion.headline, /합병증.*위험.*아직 심부전 증상은 없습니다/);
+  const catSummary = mCat.conclusion.paragraphs.join(' ');
+  match('고양이: 실제 측정한 최대 두께', catSummary, /심장 근육이 가장 두꺼운 곳은 8\.4 mm/);
+  match('고양이: 고위험 두께이면 주의 안내', catSummary, /많이 두꺼워져 더 자주 살펴/);
+  eq('고양이: LA/Ao 측정값 유지', mCat.latest.laAo, 1.75);
+  match('고양이: 좌심방이 더 커져 기준에 해당', catSummary, /좌심방은 지난번보다 커졌습니다\. 이번 검사에서는 커진 것으로 판단/);
+  noMatch('고양이: MINE 문단 없음', catSummary, /MINE/);
+  match('고양이: 수면 중 호흡 확인과 연락', mCat.conclusion.points.join(' '), /잠들었을 때 1분 동안.*숨.*1분에 30회.*병원에 연락/);
   ok('고양이: 35회 안내 없음', !mCat.conclusion.points.some((p) => p.includes('35회')));
   ok('고양이: 추이에 LVIDDn 없음', !mCat.trends.some((t) => t.key === 'lviddn'));
-  ok('고양이: 추이에 LA/Ao · 심벽 두께 없음(추이 4개)', mCat.trends.length >= 3, mCat.trends.map((t) => t.key).join(','));
+  ok('고양이: 좌심방 크기, 수축과 혈류 추이', ['laAo', 'fs', 'e'].every(k => mCat.trends.some(t => t.key === k)), mCat.trends.map((t) => t.key).join(','));
 
   // 단계별 안내 멘트 — 고양이 HCM
   const gB2 = C.defaultGuide('B2', mCat);
   eq('고양이 안내 라벨', gB2.label, 'HCM B2');
   eq('고양이 B2 재검', gB2.recheck, '3개월');
-  ok('고양이 B2 질환 설명 첫 줄', gB2.bullets[0].includes('비대성 심근증(HCM)은 심장 근육(심벽)이 두꺼워지는 질환입니다'));
-  ok('고양이 B2 좌심방 문구', gB2.bullets[1].includes('LA/Ao ≥ 1.6 — 1.5~1.6은 경계로 주의'));
-  ok('고양이 B2 수치 토큰', gB2.bullets[2].includes('LA 21 mm · Ao 12 mm (LA/Ao 1.75)') && gB2.bullets[2].includes('최대 심벽 두께 8.4 mm (> 8.0 mm 고위험군)') && gB2.bullets[2].includes('FS 44%'), gB2.bullets[2]);
-  ok('고양이 B2 항혈전제 문구', gB2.bullets.join(' ').includes('내복약(항혈전제 등)'));
-  ok('고양이 B2 Q1', gB2.qa[0].q.includes('왜 약을 먹여야') && gB2.qa[0].a.join(' ').includes('항혈전제'));
-  ok('고양이 Q&A 수면호흡수 30회', gB2.qa[1].a.join(' ').includes('분당 30회를 넘는 상태'));
-  ok('고양이 Q&A 응급 신호(개구호흡·뒷다리·발 차가움)', gB2.qa[1].a.join(' ').includes('개구호흡') && gB2.qa[1].a.join(' ').includes('뒷다리') && gB2.qa[1].a.join(' ').includes('발이 차가워짐'));
-  ok('고양이 Q&A 동맥혈전색전증', gB2.qa[1].a.join(' ').includes('동맥혈전색전증'));
-  const gB1 = C.defaultGuide('B1', mCat);
-  ok('고양이 B1 LA 정상 기준', gB1.bullets[1].includes('좌심방 크기는 정상 범위(LA/Ao ≤ 1.5)'));
-  ok('고양이 B1 예방적 심장약 미투여', gB1.bullets.join(' ').includes('예방적 심장약은 투여하지 않으며'));
-  ok('고양이 B1 3~6개월 재검', gB1.recheck === '3~6개월' && gB1.bullets.join(' ').includes('3~6개월 간격'));
-  ok('고양이 B1 Q&A 개별 평가', gB1.qa[0].a.join(' ').includes('개별적으로 평가'));
+  const guideB2 = gB2.bullets.join(' ');
+  match('고양이 B2 질환 설명', guideB2, /비대성 심근증.*심장 근육.*두꺼워/);
+  match('고양이 B2 좌심방 문구', guideB2, /왼쪽 윗방.*좌심방이 커진/);
+  noMatch('고양이 B2 설명에 계측 약어나 미입력 토큰 없음', guideB2, /LA\/Ao|LVIDD[nN]|FS |[{][a-zA-Z]+[}]/);
+  match('고양이 B2 혈전 예방약 고려', guideB2, /혈전을 예방하는 약이 필요할 수/);
+  match('고양이 B2 약을 고려하는 이유', gB2.qa[0].a.join(' '), /좌심방이 커지면.*혈전.*예방약이 필요한지/);
+  const emergency = gB2.qa[1].a.join(' ');
+  match('고양이 Q&A 수면호흡수 30회', emergency, /잠들었을 때.*1분.*30회.*병원에 연락/);
+  match('고양이 Q&A 응급 신호(개구호흡·뒷다리·발 차가움)', emergency, /입을 벌리고 숨.*즉시 병원.*뒷다리를 못 쓰거나 발이 차가워.*응급/);
+  match('고양이 Q&A 혈전이 혈관을 막을 때', gB2.qa[0].a.join(' '), /혈전이 혈관을 막으면.*다리를 못 쓰/);
+  // B1 안내에는 실제 좌심방 측정값이 정상 범위인 경우에만 정상 안내가 있어야 한다.
+  const mCatB1 = C.buildHeartReport({ patient: catPatient(), pacs: catVisits([CAT_ROWS[0]]) });
+  const gB1 = C.defaultGuide('B1', mCatB1);
+  eq('고양이 B1 측정값', mCatB1.latest.laAo, 1.3);
+  match('고양이 B1 LA 정상 기준', gB1.title, /좌심방.*정상/);
+  const missingLA = C.buildHeartReport({ patient: catPatient(), pacs: catVisits([{date:'2026-11-20', wall1:6.1}]) });
+  noMatch('좌심방 미측정 시 정상 단정 금지', C.defaultGuide('B1', missingLA).title, /정상/);
+  noMatch('좌심방 확대 시 정상 단정 금지', C.defaultGuide('B1', mCat).title, /정상/);
+  match('고양이 B1 예방적 심장약 미투여', gB1.bullets.join(' '), /보통은 바로 약을 시작하지 않/);
+  ok('고양이 B1 3~6개월 재검', gB1.recheck === '3~6개월' && gB1.bullets.join(' ').includes('3~6개월'));
+  match('고양이 B1 Q&A 개별 평가', gB1.qa[0].a.join(' '), /심장 근육.*다른 검사 결과.*약이 필요한지/);
   const gA = C.defaultGuide('A', mCat);
-  ok('고양이 A 위험군', gA.title.includes('위험군(소인)') && gA.recheck === '6~12개월' && gA.bullets.join(' ').includes('정기적인 청진'));
+  ok('고양이 A 정기검사', gA.title.includes('정기검사') && gA.recheck === '6~12개월' && gA.bullets.join(' ').includes('심장 소리'));
   const gC = C.defaultGuide('C', mCat);
-  ok('고양이 C 울혈성 심부전 문구', gC.bullets[1].includes('울혈성 심부전을 겪은 상태') && gC.bullets.join(' ').includes('이뇨제를 포함한 다제'));
-  ok('고양이 C 1~2개월 재진', gC.recheck === '1~2개월' && gC.bullets.join(' ').includes('1~2개월 간격'));
-  ok('고양이 C 수면호흡수 30회 관리', gC.bullets.join(' ').includes('수면호흡수(30회/분)'));
-  ok('고양이 C Q1 다제', gC.qa[0].q.includes('여러 약'));
+  match('고양이 C 울혈성 심부전 문구', gC.bullets.join(' '), /폐 안이나 폐 주변에 물이 차서.*이뇨제.*임의로 줄이거나 끊지/);
+  ok('고양이 C 1~2개월 재진', gC.recheck === '1~2개월' && gC.bullets.join(' ').includes('1~2개월'));
+  match('고양이 C 수면호흡수 30회 관리', gC.qa[1].a.join(' '), /잘 때.*1분에 30회.*바로 병원에 연락/);
+  match('고양이 C Q1 여러 약의 역할', gC.qa[0].a.join(' '), /약마다.*이뇨제를 줄이거나 끊으면.*다시 물이/);
   const gD = C.defaultGuide('D', mCat);
-  ok('고양이 D 난치성 문구', gD.bullets[1].includes('난치성 심부전') && gD.recheck.includes('수일~수주'));
-  ok('고양이 D 응급 시 지체 없이', gD.bullets.join(' ').includes('지체 없이 내원'));
+  ok('고양이 D 난치성 문구', gD.title.includes('증상을 조절하기 어려워') && gD.recheck.includes('수일~수주'));
+  match('고양이 D 응급 시 지체 없이', gD.bullets.join(' '), /입을 벌리고 숨.*쓰러지는.*뒷다리를 못 쓰는.*지체 없이 병원/);
   eq('고양이 단계별 재검 서로 다름', new Set(['A', 'B1', 'B2', 'C', 'D'].map((s) => C.defaultGuide(s, mCat).recheck)).size, 5);
   eq('고양이 단계별 첫 질문 서로 다름', new Set(['B1', 'B2', 'C', 'D'].map((s) => C.defaultGuide(s, mCat).qa[0].q)).size, 4);
 
@@ -647,8 +692,8 @@ const CAT_ROWS = [
   const mDog = C.buildHeartReport({ patient, pacs: SEVEN }, { today: '2026-12-14' });
   const dogHtml = C.heartReportHtml(mDog, { today: '2026-12-14' });
   eq('guideTemplateInfo 개 B2', C.guideTemplateInfo('B2', mDog), { label: 'ACVIM B2', recheck: '3개월', useCat: false });
-  ok('개 치료 목적 문구 35회', C.PHILOSOPHY.notes.join(' ').includes('35회'));
-  ok('고양이 치료 목적 문구 30회', C.CAT_PHILOSOPHY.notes.join(' ').includes('30회') && !C.CAT_PHILOSOPHY.notes.join(' ').includes('35회'));
+  noMatch('개 공통 안내에서 단계별 기준과 겹치는 숫자 없음', C.PHILOSOPHY.notes.join(' '), /(?:30|35)(?:회|번)/);
+  match('고양이 안내 30회와 응급 증상', C.CAT_PHILOSOPHY.notes.join(' '), /1분에 30번.*병원에 연락.*입을 벌리고 숨.*뒷다리.*응급/);
 
   // 고양이 보고서 HTML
   const htmlCat = C.heartReportHtml(mCat, { today: '2026-12-26' });
@@ -656,15 +701,23 @@ const CAT_ROWS = [
   match('고양이: 인용구 작가', htmlCat, /Charles Dickens \(찰스 디킨스\)/);
   match('고양이: 인용구 영문', htmlCat, /“What greater gift than the love of a cat\./);
   match('고양이: 인용구 한글', htmlCat, /“고양이의 사랑보다 더 큰 선물이 있을까\./);
-  match('고양이: SRR 30회 카드', htmlCat, /data-testid="heart-srr">30<small>회\/분 이하/);
-  noMatch('고양이: SRR 35회 없음', htmlCat, /data-testid="heart-srr">35</);
-  match('고양이: 고양이 응급 증상(동맥혈전색전증)', htmlCat, /발이 차가워짐\(동맥혈전색전증\)/);
+  match('고양이: SRR 30회 카드', htmlCat, /data-testid="heart-srr">1분에 30회를 넘거나 평소보다 5회 이상 늘면 병원에 연락/);
+  noMatch('고양이: SRR 35회 없음', htmlCat, /35회/);
+  match('고양이: 고양이 응급 증상(동맥혈전색전증)', htmlCat, /data-testid="heart-monitoring".*뒷다리를 못 쓰거나.*발이 차가워/s);
   match('고양이: HCM 참고 기준 제목', htmlCat, /비대성 심근증\(HCM\) 참고 기준/);
   match('고양이: 심벽 두께 기준 행', htmlCat, /비대 의심 ≥ 6\.0 · 고위험 &gt; 8\.0 mm/);
   match('고양이: 측정 심벽 두께 요약', htmlCat, /측정된 심벽 두께: 7\.4 · 5\.8 · 8\.4 mm — 최대 <b>8\.4 mm<\/b> \(고위험군\)/);
-  match('고양이: 질환 설명 카드', htmlCat, /비대성 심근증\(HCM\)은 심장 근육\(심벽\)이 두꺼워지는 질환입니다/);
+  match('고양이: 질환 설명 카드', htmlCat, /비대성 심근증은 심장 근육이 두꺼워지는 병입니다/);
   match('고양이: 병기 칩 HCM B2', htmlCat, /data-testid="heart-stage-chip">\s*HCM B2/);
-  match('고양이: 판독 기준 문구', htmlCat, /비대성 심근증\(HCM\) 참고 기준으로 평가/);
+  match('고양이: 좌심방 정상, 경계, 확대 기준', htmlCat, /정상 ≤ 1\.5 · 1\.5~1\.6 경계 · ≥ 1\.6 확장/);
+  match('고양이: 수치 하나만으로 심한 정도를 단정하지 않음', htmlCat, /숫자 하나로 병이 얼마나 심한지 알 수는 없습니다/);
+  // 측정값은 설명과 중복하지 않고 표에서 원래 단위와 함께 확인한다.
+  const catRow = key => htmlCat.split('data-row="' + key + '"')[1]?.split('</tr>')[0].replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ');
+  match('고양이: 좌심방 측정값', catRow('la'), /좌심방.*15\.6 mm 21\.0 mm/);
+  match('고양이: 대동맥 측정값', catRow('ao'), /대동맥.*12\.0 mm 12\.0 mm/);
+  match('고양이: 비율 변화', catRow('laAo'), /LA\/Ao.*1\.30 1\.75/);
+  match('고양이: 근육 두께 변화', catRow('wallMax'), /심장 근육 두께.*6\.1 mm 8\.4 mm/);
+  match('고양이: 수축 정도', catRow('fs'), /FS.*44 % 44 %/);
   match('고양이: 비교표 심벽 두께 행', htmlCat, /data-row="wallMax"/);
   noMatch('고양이: 비교표 LVIDDn 없음', htmlCat, /data-row="lviddn"/);
   noMatch('고양이: MINE 표 없음', htmlCat, /data-testid="heart-mine-table"/);
@@ -689,46 +742,50 @@ const CAT_ROWS = [
   match('예후 토글 ON → 카드 있음', C.heartReportHtml(mCat, { guide: { ...gWithProg, prognosis: true } }), /data-testid="heart-prognosis"/);
   noMatch('개 보고서에는 예후 카드 없음', dogHtml, /data-testid="heart-prognosis"/);
   noMatch('개 보고서에는 고양이 인용구 없음', dogHtml, /heart-cat-quote/);
-  match('개 보고서 SRR 35회 유지', dogHtml, /data-testid="heart-srr">35</);
-  match('개 결론 SRR 35회', dogHtml, /1분 35회/);
+  const dogB1 = C.buildHeartReport({ patient, pacs: visits([{ date: '2026-12-12', weight: 7.55, stage: 'B1', laAo: 1.30, lviddn: 1.45 }]) });
+  match('개 B1 보고서 35회 유지', C.heartReportHtml(dogB1), /data-testid="heart-srr">1분에 35회를 넘거나 평소보다 5회 이상 늘면 병원에 연락/);
+  match('개 B1 결론 35회 유지', dogB1.conclusion.points.join(' '), /1분에 35회를 넘거나/);
+  match('개 B2 안내에 별도 기준이 있으면 30회 적용', dogHtml, /1분에 30회를 넘거나 평소보다 빨라지면 연락/);
+  match('개 B2 카드에서도 30회 적용', dogHtml, /data-testid="heart-srr">1분에 30회를 넘거나/);
+  noMatch('개 B2 호흡 기준 중복 금지', dogHtml, /35회/);
 
   // DCM · RCM
   const mDcm = C.buildHeartReport({ patient: catPatient({ heartDisease: 'DCM' }), pacs: catVisits(CAT_ROWS) }, { today: '2026-12-26' });
   eq('DCM 질환', mDcm.disease, 'DCM');
-  eq('DCM 제목', mDcm.title, '고양이 환자의 심장 관리평가 (확장형 심근병증 DCM, B2)');
-  ok('DCM 설명 문단', C.defaultGuide('B2', mDcm).bullets[0].includes('확장형 심근병증(DCM)') && C.defaultGuide('B2', mDcm).bullets[0].includes('고무풍선'));
+  eq('DCM 제목', mDcm.title, '고양이 환자의 심장 검사 결과 · 확장형 심근병증(DCM)');
+  match('DCM 설명 문단', C.defaultGuide('B2', mDcm).bullets.join(' '), /확장형 심근병증\(DCM\).*심장이 수축하는 힘이 약해.*피를 보내기 어려워/);
   eq('DCM 안내 라벨', C.defaultGuide('B2', mDcm).label, 'DCM B2');
   const htmlDcm = C.heartReportHtml(mDcm);
   match('DCM 참고 기준 제목', htmlDcm, /확장형 심근병증\(DCM\) 참고 기준/);
   noMatch('DCM 은 HCM 예후 카드 없음', htmlDcm, /data-testid="heart-prognosis"/);
   const mRcm = C.buildHeartReport({ patient: catPatient({ heartDisease: 'RCM' }), pacs: catVisits(CAT_ROWS) }, { today: '2026-12-26' });
-  eq('RCM 제목', mRcm.title, '고양이 환자의 심장 관리평가 (제한형 심근병증 RCM, B2)');
-  ok('RCM 설명 문단', C.defaultGuide('B2', mRcm).bullets[0].includes('제한형 심근병증(RCM)') && C.defaultGuide('B2', mRcm).bullets[0].includes('딱딱하고 굳어져서'));
+  eq('RCM 제목', mRcm.title, '고양이 환자의 심장 검사 결과 · 제한형 심근병증(RCM)');
+  match('RCM 설명 문단', C.defaultGuide('B2', mRcm).bullets.join(' '), /제한형 심근병증\(RCM\).*심장.*받아들이/);
   match('RCM 병기 칩', C.heartReportHtml(mRcm), /data-testid="heart-stage-chip">\s*RCM B2/);
 
   // 고양이 A · C · D 모델과 재검 간격
   const mCatA = C.buildHeartReport({ patient: catPatient(), pacs: catVisits([{ date: '2026-11-20', la: 14.4, ao: 12.0, lvidd: 15.0, lvids: 9.0, wall1: 5.1, stage: 'A' }]) }, { today: '2026-12-26' });
   eq('고양이 A 병기', mCatA.stage, 'A');
-  match('고양이 A headline', mCatA.conclusion.headline, /아직 심근 비대나 좌심방 확장이 없는 단계\(ACVIM A · 위험군\)/);
+  match('고양이 A headline', mCatA.conclusion.headline, /심장병의 뚜렷한 징후는 없습니다.*정기적으로 확인/);
   eq('고양이 A 다음 검사 6개월', mCatA.meta.nextDue, '2027-05-20');
   eq('고양이 A 안내 라벨', C.defaultGuide('A', mCatA).label, 'HCM A');
   const mCatC = C.buildHeartReport({ patient: catPatient(), pacs: catVisits([{ date: '2026-11-20', la: 21.0, ao: 12.0, wall1: 7.4, signs: true }]) }, { today: '2026-12-26' });
   eq('고양이 C 병기', mCatC.stage, 'C');
   eq('고양이 C 다음 검사 2개월', mCatC.meta.nextDue, '2027-01-20');
-  match('고양이 C headline', mCatC.conclusion.headline, /비대성 심근증\(HCM\) C 단계/);
+  match('고양이 C headline', mCatC.conclusion.headline, /숨이 차거나.*혈관을 막는.*지금 있거나 전에 있었습니다/);
   const mCatD = C.buildHeartReport({ patient: catPatient(), pacs: catVisits([{ date: '2026-11-20', la: 21.0, ao: 12.0, wall1: 7.4, signs: true, refractory: true }]) }, { today: '2026-12-26' });
   eq('고양이 D 병기', mCatD.stage, 'D');
   eq('고양이 D 다음 검사 1개월', mCatD.meta.nextDue, '2026-12-20');
   // 수동 병기(HCM)는 고양이에서도 예전처럼 HCM 카드 경로를 탄다
   const mCatHcm = C.buildHeartReport({ patient: catPatient(), pacs: catVisits([{ date: '2026-11-20', la: 21.0, ao: 12.0, wall1: 7.4, stage: 'HCM' }]) }, { today: '2026-12-26' });
   eq('고양이 수동 HCM 병기', mCatHcm.stage, 'HCM');
-  eq('고양이 수동 HCM 제목', mCatHcm.title, '고양이 환자의 심장 관리평가 (비대성 심근증 HCM)');
+  eq('고양이 수동 HCM 제목', mCatHcm.title, '고양이 환자의 심장 검사 결과 · 비대성 심근증(HCM)');
   match('고양이 수동 HCM 병기 칩', C.heartReportHtml(mCatHcm), /data-testid="heart-stage-chip">\s*HCM\s*</);
 
   // 평문·파일 이름(고양이)
   const txtCat = C.heartReportPlainText(mCat, { today: '2026-12-26' });
-  match('고양이 문자 요약 제목', txtCat, /비대성 심근증 HCM, B2/);
-  match('고양이 문자 요약 심벽 두께', txtCat, /심벽 두께 최대 8\.4 mm/);
+  match('고양이 문자 요약 제목과 단계', txtCat, /심장 검사 결과 · 비대성 심근증\(HCM\)\n2026\.11\.20 · B2단계/);
+  match('고양이 문자 요약 심벽 두께', txtCat, /심장 근육이 가장 두꺼운 곳은 8\.4 mm/);
   noMatch('고양이 문자 요약 MINE 없음', txtCat, /MINE score 2/);
   eq('고양이 파일 이름', C.heartReportFilename(mCat), '고양이환자_심장보고서_2026-11-20.html');
 }

@@ -101,6 +101,11 @@ def frame_of(page):
     return page.frame_locator('#preview')
 
 
+def second_exam(frame, key):
+    """두 회차 비교표에서 지난번과 차이 열을 제외하고 두 번째 검사값을 읽는다."""
+    return frame.locator(f'[data-testid=heart-comparison] tr[data-row="{key}"] td').nth(1).inner_text().strip()
+
+
 def overflow(page):
     return page.evaluate('() => document.documentElement.scrollWidth - document.documentElement.clientWidth')
 
@@ -209,7 +214,7 @@ def check_followup(browser):
     current.locator('[data-field=la]').fill('22')
     current.locator('[data-field=ao]').fill('10')
     html = export_html()
-    check('재진 HTML에 두 회차 및 수치 변화 포함', '심초음파 2회 기록' in html and '2.30' in html and '2.20' in html and '직전 대비' in html)
+    check('재진 HTML에 두 회차 및 수치 변화 포함', '심초음파 2회 기록' in html and '2.30' in html and '2.20' in html and '지난번과 차이' in html)
     check('이전 안내·사진·메모·차트번호 노출 없음', not any(k in html for k in ('직전 검사 전용 안내', '이전 사진', '이전 처방', '원내 전용 메모', '0001199')))
     check('재진을 별도 보관', page.inner_text('#tempCount') == '2')
     page.reload(wait_until='networkidle')
@@ -234,7 +239,7 @@ def check_followup(browser):
     page.add_init_script("Object.defineProperty(window, 'indexedDB', { value: undefined })")
     page.goto(BASE + '/heart-report.html', wait_until='networkidle')
     page.select_option('[data-field=stageOverride]', 'B2')
-    check('로컬 저장 차단 시에도 HTML 다운로드 가능', 'ACVIM B2' in export_html() and '보관하지 못했습니다' in page.inner_text('#toast'))
+    check('로컬 저장 차단 시에도 HTML 다운로드 가능', 'B2단계' in export_html() and '보관하지 못했습니다' in page.inner_text('#toast'))
     page.close()
 
 
@@ -419,11 +424,14 @@ def run():
         check('예시: Q&A 3장', page.locator('#qaList .qa-edit').count() == 3)
         check('1440 가로 넘침 없음', overflow(page) == 0, overflow(page))
         fr = frame_of(page)
-        check('미리보기 제목', '테스트' not in fr.locator('h1').inner_text() and '예시 환자의 심장 관리평가' in fr.locator('h1').inner_text(), fr.locator('h1').inner_text())
+        check('미리보기 제목', '테스트' not in fr.locator('h1').inner_text() and '예시 환자의 심장 검사 결과' in fr.locator('h1').inner_text(), fr.locator('h1').inner_text())
         check('미리보기: 단계 안내 카드', fr.locator('[data-testid=heart-guide]').count() == 1)
         check('미리보기: 철학 카드', fr.locator('[data-testid=heart-philosophy]').count() == 1)
         check('미리보기: Q&A 카드 3장', fr.locator('[data-testid=heart-qa]').count() == 3)
-        check('미리보기: 철학 문구 98%·35회', '98%' in fr.locator('[data-testid=heart-philosophy]').inner_text() and '35회' in fr.locator('[data-testid=heart-philosophy]').inner_text())
+        philosophy = fr.locator('[data-testid=heart-philosophy]').inner_text()
+        check('미리보기: 치료 목표와 개인차 안내', '편하게 숨 쉬고' in philosophy and '아이마다' in philosophy and '98%' not in philosophy, philosophy)
+        check('미리보기: 개 B2 응급 진료 안내', '잇몸이 파랗게' in fr.locator('[data-testid=heart-monitoring]').inner_text()
+              and '기다리지 말고' in fr.locator('[data-testid=heart-monitoring]').inner_text())
         check('미리보기: TRPH 카드', fr.locator('[data-testid=heart-trph-card]').count() == 1)
         check('미리보기: 심장 그림 3종', fr.locator('[data-testid=heart-figure-normal]').count() == 1 and fr.locator('[data-testid=heart-figure-mmvd]').count() == 1 and fr.locator('[data-testid=heart-figure-tr]').count() == 1)
         check('미리보기: 움직이는 혈액(SMIL)', fr.locator('svg.heart-svg animateMotion').count() > 0)
@@ -500,7 +508,7 @@ def run():
         check('배지: TR/PH', 'TR/PH 기록 있음' in badges, badges)
         check('배지: 회차 2회', '심초음파 2회 · 2026.09.19 ~ 2026.12.12' in badges, badges)
         fr = frame_of(page)
-        check('미리보기 제목 갱신', '테스트 환자의 심장 관리평가 (이첨판 폐쇄부전 MMVD, ACVIM B2)' == fr.locator('h1').inner_text(), fr.locator('h1').inner_text())
+        check('미리보기 제목 갱신', '테스트 환자의 심장 검사 결과 · 승모판 질환' == fr.locator('h1').inner_text() and 'B2' in fr.locator('[data-testid=heart-stage-chip]').inner_text(), fr.locator('h1').inner_text())
         check('미리보기: TR 삼첨판 그림', fr.locator('[data-testid=heart-figure-tr]').count() == 1)
         check('미리보기: TRPH 카드 있음', fr.locator('[data-testid=heart-trph-card]').count() == 1)
         check('미리보기: TRPG 추이 그래프', fr.locator('.card.trend[data-metric="trpg"]').count() == 1)
@@ -508,29 +516,34 @@ def run():
         check('미리보기: 비교표 열 2개', fr.locator('[data-testid=heart-comparison] thead th').count() == 4, fr.locator('[data-testid=heart-comparison] thead th').count())
         check('미리보기: LA/Ao 그래프 점 2개', fr.locator('.card.trend[data-metric="laAo"] svg circle').count() == 2)
         gtext = page.input_value('[data-testid=guide-text]')
-        check('B2 안내 멘트 자동 채움', '내복약(피모벤단 등) 투여를 시작하는 단계' in gtext, gtext[:80])
-        check('B2 안내 멘트 토큰 치환(이름·LA/Ao)', '테스트 환자' in gtext and 'LA 30 mm · Ao 15 mm (LA/Ao 2.00)' in gtext, gtext)
-        check('B2 안내 멘트 LVIDDn·심잡음', 'LVIDDn 1.74' in gtext and '심잡음 4/6' in gtext)
-        check('B2 안내 멘트 판막 토큰', '이첨판(승모판)·삼첨판 역류' in gtext, gtext)
-        # 값 바로 바꾸면 미리보기·안내 문구 즉시 갱신
+        check('B2 안내 멘트 자동 채움', '피가 일부 거꾸로 흐릅니다' in gtext and '임의로 끊지 마세요' in gtext, gtext)
+        answer = fr.locator('[data-testid=heart-qa]').first.inner_text()
+        check('B2 약을 쓰는 이유와 복약 주의', '피모벤단' in answer and '늦추' in answer and '병원에 연락' in answer, answer)
+        check('B2 안내에는 환자명과 설명만 표시', '테스트 환자' in gtext and not any(k in gtext for k in ('LA/Ao', 'LVIDDn', 'MINE', '{name}')), gtext)
+        check('B2 비교표 LA·Ao·비율', [second_exam(fr, k) for k in ('la', 'ao', 'laAo')] == ['30.0 mm', '15.0 mm', '2.00'])
+        check('B2 비교표 LVIDDn·심잡음', second_exam(fr, 'lviddn') == '1.74' and second_exam(fr, 'murmurGrade') == '4/6')
+        check('B2 양쪽 판막 소견', '승모판' in gtext and '삼첨판 역류' in fr.locator('[data-testid=heart-verdict]').inner_text()
+              and second_exam(fr, 'mrGrade') == '중등도' and second_exam(fr, 'trPresent') == '있음')
+        # 수치 변경은 비교표와 상단 카드에 반영하고 기본 안내에는 중복하지 않는다.
         v2.locator('[data-field=la]').fill('33.0')
         wait_settle(page, 300)
-        check('LA 변경 → 미리보기 제목 유지·LA/Ao 2.20', '2.20' in frame_of(page).locator('[data-testid=heart-verdict]').inner_text())
-        check('LA 변경 → 안내 멘트 토큰 갱신', 'LA 33 mm · Ao 15 mm (LA/Ao 2.20)' in page.input_value('[data-testid=guide-text]'))
+        check('LA 변경 → 미리보기 제목 유지·LA/Ao 2.20', '승모판 질환' in fr.locator('h1').inner_text()
+              and '2.20' in fr.locator('.metrics').inner_text())
+        check('LA 변경 → 비교표 갱신', second_exam(fr, 'la') == '33.0 mm' and second_exam(fr, 'laAo') == '2.20')
         v2.locator('[data-field=la]').fill('30.0')
         wait_settle(page, 300)
-        check('LA 되돌림 → 안내 멘트 2.00', 'LA/Ao 2.00' in page.input_value('[data-testid=guide-text]'))
+        check('LA 되돌림 → 비교표 2.00', second_exam(fr, 'laAo') == '2.00' and '2.00' in fr.locator('.metrics').inner_text())
         w2.clean('입력·갱신')
 
         # ─────────────────────────────────────────────────────
         print('4) 병기 전환 B1 → B2 → C → D → A → HCM')
         expect = {
-            'A': dict(recheck='6~12개월', phrase='심장약은 일반적으로 필요하지 않습니다', q='지금 심장약을 먹이지 않아도 괜찮나요?', h1='ACVIM A · 위험군'),
-            'B1': dict(recheck='3~6개월', phrase='예방적 심장약', q='지금 심장약을 먹이지 않아도 괜찮나요?', h1='MMVD, ACVIM B1'),
-            'B2': dict(recheck='3개월', phrase='피모벤단', q='지금은 증상이 없는데 왜 약을 먹여야 하나요?', h1='MMVD, ACVIM B2'),
-            'C': dict(recheck='1~2개월', phrase='이뇨제를 포함한 다제', q='여러 약을 꼭 다 먹여야 하나요?', h1='심부전 관리평가 (이첨판 폐쇄부전 MMVD, ACVIM C)'),
-            'D': dict(recheck='수일~수주', phrase='난치성', q='약을 더 추가하거나 용량을 늘려야 하나요?', h1='심부전 관리평가 (이첨판 폐쇄부전 MMVD, ACVIM D)'),
-            'HCM': dict(recheck='6개월', phrase='비대성 심근증(HCM)', q='지금 심장약을 먹이지 않아도 괜찮나요?', h1='비대성 심근증 HCM'),
+            'A': dict(recheck='6~12개월', phrase='심장 소리를 확인', q='미리 심장약을 먹여야 하나요?', h1='테스트 환자의 심장 검사 결과'),
+            'B1': dict(recheck='3~6개월', phrase='승모판이 꼭 닫히지 않아', q='피가 새는데 약을 먹이지 않아도 되나요?', h1='승모판 질환'),
+            'B2': dict(recheck='3개월', phrase='임의로 끊지 마세요', q='지금 잘 지내는데 왜 약이 필요한가요?', h1='승모판 질환'),
+            'C': dict(recheck='1~2개월', phrase='이뇨제', q='숨이 편해졌는데 약을 다 먹여야 하나요?', h1='승모판 질환'),
+            'D': dict(recheck='수일~수주', phrase='병원과 상의한 뒤에만', q='숨이 가빠지면 집에서 약을 더 먹여도 되나요?', h1='승모판 질환'),
+            'HCM': dict(recheck='6개월', phrase='심장 근육이 얼마나 두꺼워졌는지', q='심장약은 언제 필요한가요?', h1='비대성 심근증'),
         }
         seen_texts = set()
         for st in ['B1', 'B2', 'C', 'D', 'A', 'HCM']:
@@ -545,6 +558,12 @@ def run():
             check(f'병기 {st}: 안내 멘트 갱신', exp['phrase'] in text, text[:100])
             check(f'병기 {st}: 첫 Q&A 갱신', q1 == exp['q'], q1)
             check(f'병기 {st}: 미리보기 제목', exp['h1'] in fr.locator('h1').inner_text(), fr.locator('h1').inner_text())
+            chip = fr.locator('[data-testid=heart-stage-chip]').inner_text().strip()
+            check(f'병기 {st}: 미리보기 병기 표시', chip == ('HCM' if st == 'HCM' else f'{st}단계'), chip)
+            limit = 30 if st in ('B2', 'C', 'D') else 35
+            advice = fr.locator('[data-testid=heart-srr]').inner_text()
+            check(f'병기 {st}: 수면호흡수 연락 기준', f'1분에 {limit}회' in advice and '평소보다 5회' in advice
+                  and advice in fr.locator('[data-testid=heart-verdict]').inner_text(), advice)
             check(f'병기 {st}: 미리보기 단계 카드', fr.locator('[data-testid=heart-guide]').get_attribute('data-stage') == st)
             check(f'병기 {st}: 미리보기 Q&A 첫 질문', exp['q'] in fr.locator('[data-testid=heart-qa]').first.inner_text())
             check(f'병기 {st}: 미리보기 안내 문구', exp['phrase'] in fr.locator('[data-testid=heart-guide]').inner_text())
@@ -579,8 +598,9 @@ def run():
         page.click('[data-testid=btn-guide-reset]')
         wait_settle(page, 350)
         t_reset = page.input_value('[data-testid=guide-text]')
-        check('다시 채우기 → 기본 멘트', '예방적 심장약' in t_reset and '3~6개월' in t_reset, t_reset[:80])
-        check('다시 채우기 → 현재 값으로 토큰 갱신', 'LA 34 mm · Ao 15 mm (LA/Ao 2.27)' in t_reset, t_reset[:200])
+        check('다시 채우기 → 기본 멘트', '승모판이 꼭 닫히지 않아' in t_reset and '3~6개월' in t_reset, t_reset[:80])
+        check('다시 채우기 → 환자명과 현재 검사값 유지', '테스트 환자' in t_reset and second_exam(fr, 'la') == '34.0 mm'
+              and second_exam(fr, 'ao') == '15.0 mm' and second_exam(fr, 'laAo') == '2.27', t_reset[:200])
         check('다시 채우기 → 기본 채움 표시', '기본 멘트 자동 채움' in page.inner_text('[data-testid=guide-stage-info]'))
         # Q&A 추가·수정·삭제
         page.click('[data-testid=btn-qa-add]')
@@ -683,8 +703,10 @@ def run():
         page.click('[data-testid=btn-copy]')
         wait_settle(page, 400)
         copied = page.evaluate('() => navigator.clipboard.readText()')
-        check('복사 문구: 병원·이름', '위케어동물의료센터' in copied and '테스트 환자 심장 검사 결과 안내' in copied, copied[:80])
-        check('복사 문구: LA/Ao·MINE·다음 검사', 'LA/Ao 2.00' in copied and 'MINE score 2: 6점' in copied and '2027.03.12' in copied, copied)
+        check('복사 문구: 병원·이름', '위케어동물의료센터' in copied and '테스트 환자의 심장 검사 결과' in copied, copied[:80])
+        check('복사 문구: 병기·심장 크기 변화·다음 검사', 'B2단계' in copied and '좌심방' in copied
+              and '지난번보다 커졌습니다' in copied and '2027.03.12' in copied, copied)
+        check('복사 문구: 전문 약어 없이 응급 진료 설명', '응급 진료' in copied and not any(k in copied for k in ('LA/Ao', 'LVIDDn', 'MINE')), copied)
         check('복사 toast', '복사' in page.inner_text('#toast'))
         # 임시저장 → 새로고침 후 유지
         page.wait_for_timeout(500)
@@ -737,7 +759,7 @@ def run():
             check(f'{width}: 미리보기 탭 전환', mp.locator('#panePreview').is_visible() and not mp.locator('#paneForm').is_visible())
             check(f'{width}: 미리보기 iframe 보임', mp.locator('#preview').is_visible())
             fr = frame_of(mp)
-            check(f'{width}: 미리보기 제목', '예시 환자의 심장 관리평가' in fr.locator('h1').inner_text())
+            check(f'{width}: 미리보기 제목', '예시 환자의 심장 검사 결과' in fr.locator('h1').inner_text())
             check(f'{width}: 가로 넘침 없음(미리보기 탭)', overflow(mp) == 0, overflow(mp))
             if width == 360:
                 mp.screenshot(path=str(SHOT_DIR / 'heart-report-preview-360.png'))
@@ -802,7 +824,7 @@ def run():
         cs1 = cp.locator('[data-testid=visit-summary]').nth(0).inner_text()
         check('고양이 회차1: LA/Ao 1.30', 'LA/Ao 1.30' in cs1, cs1)
         check('고양이 회차1: 심벽 최대 6.1 mm 비대 의심', '심벽 최대 6.1 mm' in cs1 and '비대 의심' in cs1, cs1)
-        check('고양이 회차1: 정상 범위 비율에 해당하는 B1 안내', '심근 변화는 있으나 좌심방은 정상' in cp.locator('[data-testid=guide-title]').inner_text())
+        check('고양이 회차1: 정상 범위 비율에 해당하는 B1 안내', '좌심방 크기는 정상 범위' in cp.locator('[data-testid=guide-title]').inner_text())
         check('고양이 회차1: HCM B1 자동', '병기 B1 (자동)' in cs1 and 'HCM B1' in cp.locator('[data-testid=visit-card]').nth(0).inner_text(), cs1)
         check('고양이 회차1: LVIDDn·MINE 없음', 'LVIDDn' not in cs1 and 'MINE' not in cs1, cs1)
         check('고양이 회차1: 배지 HCM B1', 'HCM B1' in cp.inner_text('#pvBadges') and 'MINE' not in cp.inner_text('#pvBadges'), cp.inner_text('#pvBadges'))
@@ -831,21 +853,25 @@ def run():
         cb = cp.inner_text('#pvBadges')
         check('고양이 배지: HCM B2 · 2회 · MINE 없음', 'HCM B2' in cb and '심초음파 2회 · 2026.08.10 ~ 2026.11.20' in cb and 'MINE' not in cb, cb)
         cfr = frame_of(cp)
-        check('고양이 제목', cfr.locator('h1').inner_text() == '고양이 환자의 심장 관리평가 (비대성 심근증 HCM, B2)', cfr.locator('h1').inner_text())
+        check('고양이 제목', cfr.locator('h1').inner_text() == '고양이 환자의 심장 검사 결과 · 비대성 심근증(HCM)', cfr.locator('h1').inner_text())
         check('고양이: 첫머리 인용구 카드', cfr.locator('[data-testid=heart-cat-quote]').count() == 1 and 'Charles Dickens' in cfr.locator('[data-testid=heart-cat-quote]').inner_text() and 'What greater gift than the love of a cat' in cfr.locator('[data-testid=heart-cat-quote]').inner_text() and '고양이의 사랑보다 더 큰 선물이 있을까' in cfr.locator('[data-testid=heart-cat-quote]').inner_text())
-        check('고양이: 수면호흡수 30회', cfr.locator('[data-testid=heart-srr]').inner_text().strip().startswith('30'), cfr.locator('[data-testid=heart-srr]').inner_text())
+        check('고양이: 수면호흡수 30회', '1분에 30회' in cfr.locator('[data-testid=heart-srr]').inner_text(), cfr.locator('[data-testid=heart-srr]').inner_text())
         cmon = cfr.locator('[data-testid=heart-monitoring]').inner_text()
-        check('고양이: 응급 증상(개구호흡·뒷다리·발 차가움·동맥혈전색전증)', '개구호흡' in cmon and '뒷다리' in cmon and '발이 차가워짐' in cmon and '동맥혈전색전증' in cmon, cmon[:100])
-        check('고양이: 개 응급 문구 없음(잇몸)', '잇몸이 파래짐' not in cmon)
-        check('고양이: 단계 안내 카드 HCM B2', cfr.locator('[data-testid=heart-guide]').get_attribute('data-stage') == 'B2' and '항혈전제' in cfr.locator('[data-testid=heart-guide]').inner_text() and '좌심방 확장' in cfr.locator('[data-testid=heart-guide]').inner_text())
-        check('고양이: 안내 편집기 제목 HCM B2', cp.locator('[data-testid=guide-title]').inner_text().startswith('HCM B2') and '좌심방 확장' in cp.locator('[data-testid=guide-title]').inner_text(), cp.locator('[data-testid=guide-title]').inner_text())
+        check('고양이: 개구호흡·뒷다리 마비·찬 발은 응급', all(k in cmon for k in ('입을 벌리고', '뒷다리를 못 쓰', '발이 차가워', '바로 응급 진료')), cmon)
+        check('고양이: 개 응급 문구 없음(잇몸)', '잇몸' not in cmon)
+        cguide = cfr.locator('[data-testid=heart-guide]')
+        check('고양이: 단계 안내 카드 HCM B2', cguide.get_attribute('data-stage') == 'B2'
+              and '혈전을 예방하는 약이 필요할 수 있습니다' in cguide.inner_text() and '좌심방이 커진' in cguide.inner_text())
+        check('고양이: 안내 편집기 제목 HCM B2', cp.locator('[data-testid=guide-title]').inner_text().startswith('HCM B2') and '좌심방이 커졌습니다' in cp.locator('[data-testid=guide-title]').inner_text(), cp.locator('[data-testid=guide-title]').inner_text())
         check('고양이: 안내 정보 재검 3개월', '재검 권장 3개월' in cp.inner_text('[data-testid=guide-stage-info]'), cp.inner_text('[data-testid=guide-stage-info]'))
         cg = cp.input_value('[data-testid=guide-text]')
-        check('고양이: 안내 멘트 HCM 설명', '비대성 심근증(HCM)은 심장 근육(심벽)이 두꺼워지는 질환입니다' in cg, cg[:80])
-        check('고양이: 안내 멘트 수치 토큰', 'LA 21 mm · Ao 12 mm (LA/Ao 1.75)' in cg and '최대 심벽 두께 8.4 mm (> 8.0 mm 고위험군)' in cg, cg)
-        check('고양이: Q&A 첫 질문', cp.locator('[data-qa-q]').first.input_value() == '지금은 증상이 없는데 왜 약을 먹여야 하나요?')
+        check('고양이: 안내 멘트 HCM 설명', '비대성 심근증은 심장 근육이 두꺼워지는 병입니다' in cg, cg[:80])
+        check('고양이: 안내에 수치 중복 없음', '고양이 환자' in cg and 'LA/Ao' not in cg and '8.4 mm' not in cg, cg)
+        check('고양이: 비교표 LA·Ao·비율·최대 심벽 두께', [second_exam(cfr, k) for k in ('la', 'ao', 'laAo', 'wallMax')]
+              == ['21.0 mm', '12.0 mm', '1.75', '8.4 mm'])
+        check('고양이: Q&A 첫 질문', cp.locator('[data-qa-q]').first.input_value() == '잘 먹고 잘 노는데 왜 약을 쓰나요?')
         cq = cp.locator('[data-qa-a]').nth(1).input_value()
-        check('고양이: Q&A 수면호흡수 30회·동맥혈전색전증', '분당 30회를 넘는 상태' in cq and '동맥혈전색전증' in cq, cq[:80])
+        check('고양이: Q&A 수면호흡수 30회·혈전 의심 시 응급', all(k in cq for k in ('30회를 넘는 일이 반복', '뒷다리를 못 쓰', '발이 차가워', '응급')), cq)
         chcm = cfr.locator('[data-testid=heart-hcm-criteria]').inner_text()
         check('고양이: 참고 기준 카드 제목', '비대성 심근증(HCM) 참고 기준' in cfr.locator('html').inner_text())
         check('고양이: 최대 심벽 두께·판정·측정값', '최대 심벽 두께' in chcm and '8.4 mm' in chcm and '고위험군' in chcm and '7.4 · 5.8 · 8.4 mm' in chcm, chcm[:160])
@@ -867,11 +893,11 @@ def run():
         check('예후 카드 토글 ON → 다시 표시', frame_of(cp).locator('[data-testid=heart-prognosis]').count() == 1)
         # 고양이 단계 전환 B1 → C → D → A → B2
         cexp = {
-            'A': ('6~12개월', '위험군(소인)', '위험군(소인)', '비대성 심근증 HCM, A'),
-            'B1': ('3~6개월', 'HCM B1', '비대성 심근증(HCM) B1', '비대성 심근증 HCM, B1'),
-            'B2': ('3개월', 'HCM B2', '좌심방 확장', '비대성 심근증 HCM, B2'),
-            'C': ('1~2개월', 'HCM C', '울혈성 심부전을 경험한 단계', '비대성 심근증 HCM, C'),
-            'D': ('수일~수주', 'HCM D', '난치성(말기) 심부전', '비대성 심근증 HCM, D'),
+            'A': ('6~12개월', '정기검사로 심장에 변화'),
+            'B1': ('3~6개월', '심장에 변화가 있지만'),
+            'B2': ('3개월', '증상이 없어도 주의'),
+            'C': ('1~2개월', '이전에 증상을 겪었습니다'),
+            'D': ('수일~수주', '증상을 조절하기 어려워'),
         }
         for st in ['B1', 'C', 'D', 'A', 'B2']:
             cp.select_option('#guideStage', st)
@@ -880,12 +906,14 @@ def run():
             info = cp.inner_text('[data-testid=guide-stage-info]')
             gtitle = cp.locator('[data-testid=guide-title]').inner_text()
             if st == 'B1':
-                check('고양이 회차2: 수동 B1 선택 시 LA/Ao 1.75를 정상으로 표기하지 않음', '좌심방은 정상' not in gtitle)
+                check('고양이 회차2: 수동 B1 선택 시 LA/Ao 1.75를 정상으로 표기하지 않음', '정상' not in gtitle)
             check(f'고양이 {st}: 재검 {cexp[st][0]}', cexp[st][0] in info, info)
-            check(f'고양이 {st}: 편집기 제목', cexp[st][1] in gtitle and cexp[st][2] in gtitle, gtitle)
-            check(f'고양이 {st}: 미리보기 제목', cexp[st][3] in cfr.locator('h1').inner_text(), cfr.locator('h1').inner_text())
+            check(f'고양이 {st}: 편집기 제목', gtitle.startswith(f'HCM {st}') and cexp[st][1] in gtitle, gtitle)
+            expected_title = '고양이 환자의 심장 검사 결과' + ('' if st == 'A' else ' · 비대성 심근증(HCM)')
+            check(f'고양이 {st}: 미리보기 제목', expected_title == cfr.locator('h1').inner_text(), cfr.locator('h1').inner_text())
+            check(f'고양이 {st}: 미리보기 병기 표시', cfr.locator('[data-testid=heart-stage-chip]').inner_text().strip() == f'HCM {st}단계')
             check(f'고양이 {st}: 미리보기 단계 카드', cfr.locator('[data-testid=heart-guide]').get_attribute('data-stage') == st)
-            check(f'고양이 {st}: 수면호흡수 30회 유지', cfr.locator('[data-testid=heart-srr]').inner_text().strip().startswith('30'))
+            check(f'고양이 {st}: 수면호흡수 30회 유지', '1분에 30회' in cfr.locator('[data-testid=heart-srr]').inner_text())
             if st == 'B2':
                 cp.locator('#guidePanel').scroll_into_view_if_needed()
                 wait_settle(cp, 250)
@@ -894,15 +922,15 @@ def run():
         cp.select_option('[data-testid=p-disease]', 'DCM')
         wait_settle(cp, 450)
         cfr = frame_of(cp)
-        check('DCM: 제목', '확장형 심근병증 DCM, B2' in cfr.locator('h1').inner_text(), cfr.locator('h1').inner_text())
-        check('DCM: 안내 멘트 설명', '고무풍선' in cp.input_value('[data-testid=guide-text]') and cp.locator('[data-testid=guide-title]').inner_text().startswith('DCM B2'))
+        check('DCM: 제목', '확장형 심근병증(DCM)' in cfr.locator('h1').inner_text() and 'B2' in cfr.locator('[data-testid=heart-stage-chip]').inner_text(), cfr.locator('h1').inner_text())
+        check('DCM: 안내 멘트 설명', '심장이 수축하는 힘이 약해지는' in cp.input_value('[data-testid=guide-text]') and cp.locator('[data-testid=guide-title]').inner_text().startswith('DCM B2'))
         check('DCM: 참고 기준 제목', '확장형 심근병증(DCM) 참고 기준' in cfr.locator('html').inner_text())
         check('DCM: HCM 예후 카드 없음 · 토글 숨김', cfr.locator('[data-testid=heart-prognosis]').count() == 0 and cp.locator('#prognosisRow').is_hidden())
         cp.select_option('[data-testid=p-disease]', 'RCM')
         wait_settle(cp, 450)
         cfr = frame_of(cp)
-        check('RCM: 제목', '제한형 심근병증 RCM, B2' in cfr.locator('h1').inner_text(), cfr.locator('h1').inner_text())
-        check('RCM: 안내 멘트 설명', '딱딱하고 굳어져서' in cp.input_value('[data-testid=guide-text]') and cp.locator('[data-testid=guide-title]').inner_text().startswith('RCM B2'))
+        check('RCM: 제목', '제한형 심근병증(RCM)' in cfr.locator('h1').inner_text() and 'B2' in cfr.locator('[data-testid=heart-stage-chip]').inner_text(), cfr.locator('h1').inner_text())
+        check('RCM: 안내 멘트 설명', '심장 근육이 잘 늘어나지 않아' in cp.input_value('[data-testid=guide-text]') and cp.locator('[data-testid=guide-title]').inner_text().startswith('RCM B2'))
         cp.select_option('[data-testid=p-disease]', 'HCM')
         wait_settle(cp, 450)
         check('HCM 복귀 → 예후 카드·토글 복귀', frame_of(cp).locator('[data-testid=heart-prognosis]').count() == 1 and cp.locator('#prognosisRow').is_visible())
@@ -928,7 +956,7 @@ def run():
         cp.click('#tabPreview')
         wait_settle(cp, 500)
         check('고양이 360: 가로 넘침 없음', overflow(cp) == 0, overflow(cp))
-        check('고양이 360: 미리보기 제목', '비대성 심근증 HCM, B2' in frame_of(cp).locator('h1').inner_text())
+        check('고양이 360: 미리보기 제목', '비대성 심근증(HCM)' in frame_of(cp).locator('h1').inner_text() and 'B2' in frame_of(cp).locator('[data-testid=heart-stage-chip]').inner_text())
         cp.screenshot(path=str(SHOT_DIR / 'cat-hcm-preview-360.png'))
         inner_over = frame_of(cp).locator('html').evaluate('el => el.scrollWidth - el.clientWidth')
         check('고양이 360: 보고서 내부 가로 넘침 없음', inner_over == 0, inner_over)

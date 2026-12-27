@@ -8,7 +8,7 @@ import {
   parseEchoOverlayText, parseEchoDate, describeOcrResult, ocrVisitPatch,
   echoAssessment, mineScore2, trpgFromVmax, fmtDate, todayISO, escapeHtml, ageFromBirth,
   ECHO_LIMITS, PH_GRADES,
-} from './core.js?v=20261226-4';
+} from './core.js?v=20261227-1';
 import { initPatientCapture } from './patient-capture.js?v=20261226-5';
 import { initDrafts } from './drafts.js?v=20261226-6';
 

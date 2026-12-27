@@ -594,7 +594,7 @@ function valves({ kind = 'normal' } = {}) {
     ? `${txt(238, 152, '판막', { size: 9.5, anchor: 'start', fill: '#8A5F58' })}
        <path d="M236,150 L224,148" stroke="#C9A79E" stroke-width="1" />`
     : (mmvd
-      ? `${txt(238, 156, '이첨판 역류', { size: 9, anchor: 'start', fill: '#B07716', weight: 800 })}
+      ? `${txt(238, 156, '승모판 역류', { size: 9, anchor: 'start', fill: '#B07716', weight: 800 })}
          <path d="M234,154 L222,150" stroke="#C9A79E" stroke-width="1" />`
       : (tr
         ? `${txt(112, 156, '삼첨판 역류', { size: 8.5, anchor: 'end', fill: '#B07716', weight: 800 })}
@@ -664,8 +664,8 @@ function heartFigureSvg(kind = 'normal') {
   const tr = kind !== 'tr' ? '' : `
     <path d="M157,170 C154,160 153,152 155,144 C156,138 150,134 146,132" fill="none" stroke="${BLOOD.leak}" stroke-width="2" stroke-dasharray="4 3" opacity=".85" />
     ${drops('M157,170 C154,160 153,152 155,144 C156,140 150,136 146,132', BLOOD.leak, { n: 2, dur: 2, r: 2.9 })}`;
-  const caption = kind === 'normal' ? '정상 심장 — 혈액이 한 방향으로 흐릅니다'
-    : (kind === 'tr' ? '삼첨판 역류 — 우심실에서 우심방으로 거꾸로' : 'MMVD 심장 — 이첨판 사이로 거꾸로 새는 혈액');
+  const caption = kind === 'normal' ? '판막이 잘 닫히면 피가 한 방향으로만 흐릅니다.'
+    : (kind === 'tr' ? '삼첨판 역류 — 우심실에서 우심방으로 거꾸로' : '승모판이 잘 닫히지 않아 거꾸로 새는 피');
   return `<svg class="heart-svg" viewBox="0 0 360 280" role="img" aria-label="${caption}">
       ${defs()}
       ${lungs({ congested })}
@@ -700,6 +700,31 @@ const HEART_FIGURE_CSS = `
 `;
   return { heartFigureSvg, HEART_FIGURE_CSS };
 })();
+
+// 수의사가 입력한 가능성만 설명한다. 역류 수치로 폐고혈압을 추론하지 않는다.
+function rightHeartText(t) {
+  const lines = [];
+  if (t.trPresent) lines.push('심장 오른쪽 판막이 닫힐 때 피가 일부 거꾸로 샙니다. 이를 삼첨판 역류라고 합니다.');
+  const ph = {
+    '없음': '이번 검사에서 폐고혈압을 의심할 만한 소견은 보이지 않았습니다.',
+    '낮음': '이번 검사에서는 폐고혈압이 있을 가능성이 낮습니다.',
+    '중간': '폐고혈압이 있을 가능성은 중간 정도입니다. 다른 검사 결과도 함께 살펴야 합니다.',
+    '높음': '심장에서 폐로 피를 보내는 혈관의 압력이 높아졌을 가능성이 큽니다. 이런 상태를 폐고혈압이라고 합니다.',
+  };
+  if (t.phGrade) lines.push(Object.hasOwn(ph, t.phGrade) ? ph[t.phGrade] : '폐고혈압 가능성에 대한 평가 · ' + t.phGrade);
+  return lines;
+}
+
+// 개 B2·C·D 안내의 연락 기준을 우선한다. 그 외에는 기존 종별 공통 기준을 쓴다.
+function sleepLimit(model) {
+  const specific = !model?.isCM && ['B2', 'C', 'D'].includes(model?.stage);
+  return model?.patient?.species === 'cat' || specific ? 30 : 35;
+}
+
+function sleepAdvice(model) {
+  const limit = sleepLimit(model);
+  return `1분에 ${limit}회를 넘거나 평소보다 5회 이상 늘면 병원에 연락해 주세요.`;
+}
 
 const HRReport = (() => {
   const { localDate, todayISO, fmtDate, escapeHtml: h, ageFromBirth } = HRUtil;
@@ -809,16 +834,16 @@ const HEART_TRENDS = [
     up: '커짐', down: '작아짐', worseUp: true, limitText: '기준 1.7',
   },
   {
-    key: 'fs', title: '심장 수축력', label: 'FS', limit: null, digits: 0, unit: '%',
+    key: 'fs', title: '좌심실이 줄어드는 정도', label: 'FS', limit: null, digits: 0, unit: '%',
     up: '증가', down: '감소', worseUp: false, limitText: '참고 25% 이상',
   },
   {
-    key: 'e', title: '좌심실 충만 지표', label: 'E파', limit: 1.2, digits: 2, unit: 'm/s',
+    key: 'e', title: '심장으로 피가 들어오는 속도', label: 'E파', limit: 1.2, digits: 2, unit: 'm/s',
     up: '증가', down: '감소', worseUp: true, limitText: '기준 1.2',
   },
   {
-    key: 'trpg', title: '우심실–우심방 압력차 (TRPG)', label: 'TRPG', limit: null, digits: 0, unit: 'mmHg',
-    up: '상승', down: '하강', worseUp: true, limitText: '4 × TR Vmax²', onlyTr: true,
+    key: 'trpg', title: '오른쪽 심장 안의 압력 차이', label: 'TRPG', limit: null, digits: 0, unit: 'mmHg',
+    up: '상승', down: '하강', worseUp: true, limitText: '', onlyTr: true,
   },
 ];
 
@@ -1104,170 +1129,73 @@ function buildHeartReport({ patient = {}, pacs = [], soaps = [] } = {}, { today 
   return model;
 }
 
-/** 문서 제목 — "테스트 환자의 심부전 관리평가 (이첨판 폐쇄부전 MMVD, ACVIM B2)"·"… (비대성 심근증 HCM, B2)" */
+/** 보호자에게는 검사명과 현재 단계를 먼저 알린다. */
 function heartTitle({ patient = {}, stage = '-', latest = null, disease = '' } = {}) {
-  const name = patient.name || '환자';
-  if (disease && CM_DISEASES[disease]) {
-    const d = CM_DISEASES[disease];
-    if (!latest || stage === '-' || stage === 'HCM') return `${name}의 심장 관리평가 (${d.title})`;
-    const cnt2 = ['C','D'].includes(stage) ? '심부전 관리평가' : '심장 관리평가';
-    return `${name}의 ${cnt2} (${d.title}, ${stage})`;
-  }
-  if (stage === 'HCM') return `${name}의 심장 관리평가 (비대성 심근증 HCM)`;
-  if (stage === 'A') return `${name}의 심장 관리평가 (ACVIM A · 위험군)`;
-  if (stage === '-' || !latest) return `${name}의 심장 초음파 관리평가`;
-  const cnt = ['C','D'].includes(stage) ? '심부전 관리평가' : '심장 관리평가';
-  return `${name}의 ${cnt} (이첨판 폐쇄부전 MMVD, ACVIM ${stage})`;
+  const title = (patient.name ? patient.name + '의 ' : '') + '심장 검사 결과';
+  if (!latest || stage === '-' || stage === 'A') return title;
+  if (disease && CM_DISEASES[disease]) return title + ' · ' + CM_DISEASES[disease].name;
+  if (stage === 'HCM') return title + ' · 비대성 심근증';
+  return title + ' · 승모판 질환';
 }
 
-/** 결론 요약 — 제목 한 줄 + 보호자 말로 푼 문단 + 관리 포인트 */
 function conclusionOf(model) {
-  const { latest, previous, meta, trends, criteria } = model;
-  if (!latest) {
-    return {
-      headline: '아직 심초음파 기록이 없습니다. 심초음파 판독을 저장하면 이 보고서가 만들어집니다.',
-      paragraphs: [],
-      points: [],
-      tone: 'none',
-    };
-  }
+  const { latest, meta, trends, isCM } = model;
+  if (!latest) return { headline: '아직 심장초음파 검사 기록이 없습니다.', paragraphs: [], points: [], tone: 'none' };
   const stage = meta.stage;
-  const highRiskB2 = meta.highRiskB2 ?? meta.advancedB2;
-  const isCM = Boolean(model.isCM);
-  const cmD = isCM ? (CM_DISEASES[model.disease] || CM_DISEASES.HCM) : null;
-  const srr = model.patient && model.patient.species === 'cat' ? 30 : 35;
-  const sign = Boolean(latest.clinicalSigns);
-  const la = trends.find((t) => t.key === 'laAo');
-  const lv = trends.find((t) => t.key === 'lviddn');
-  const fs = trends.find((t) => t.key === 'fs');
-  const e = trends.find((t) => t.key === 'e');
-  const worseKeys = [la, lv, fs].filter((t) => t && t.delta && t.delta.worse);
-  const betterKeys = [la, lv, fs].filter((t) => t && t.delta && !t.delta.worse && t.delta.dir !== 'flat');
-
-  const nextTxt = `약 ${meta.months}개월 뒤(${fmtDate(meta.nextDue)})에 다시 심장 검사를 합니다.`;
-  let headline = '';
-  if (stage === 'C' || stage === 'D') {
-    headline = isCM
-      ? `심부전 증상이 동반된 ${cmD.name} ${stage} 단계입니다. 약물 치료와 함께 ${meta.months}개월마다 심장 검사로 상태를 확인합니다.`
-      : `심부전 증상이 동반된 ${stage} 단계입니다. 약물 치료와 함께 ${meta.months}개월마다 심장 검사로 상태를 확인합니다.`;
-  } else if (isCM) {
-    if (stage === 'B2') headline = `${cmD.name} B2 단계입니다. 좌심방이 확장된 상태로, 약물 치료와 함께 상태를 확인합니다. ${nextTxt}`;
-    else if (stage === 'B1') headline = `${cmD.name} B1 단계입니다. 심근 변화는 있으나 아직 심부전 증상은 없습니다. ${nextTxt}`;
-    else if (stage === 'A') headline = `ACVIM A 단계(위험군)입니다. 정기 청진과 심장 검사로 변화를 지켜봅니다. ${nextTxt}`;
-    else headline = `${cmD.name}으로 관리 중입니다. ${nextTxt}`;
-  } else if (stage === 'B2') {
-    headline = previous && worseKeys.length
-      ? `지난 검사와 비교해 일부 지표가 변했습니다. B2 단계로 판정되었습니다. ${nextTxt}`
-      : `심장이 커진 B2 단계이며, 아직 임상 증상은 없습니다. ${nextTxt}`;
-    if (highRiskB2) headline += ' MINE score 2는 고위험 범위입니다.';
-  } else if (stage === 'B1') {
-    headline = previous && worseKeys.length
-      ? `아직 심장이 커지지는 않았지만(B1), 지난 검사보다 조금씩 변하고 있습니다. ${nextTxt}`
-      : `심잡음은 있지만 심장이 커진 단계는 아닙니다(B1). ${nextTxt}`;
-  } else if (stage === 'HCM') {
-    headline = `비대성 심근증(HCM)으로 관리 중입니다. ${nextTxt}`;
-  } else if (stage === 'A') {
-    headline = `아직 심잡음이나 심장 크기 변화가 없습니다(ACVIM A · 위험군). 정기 청진과 심장 검사로 변화를 지켜봅니다. ${nextTxt}`;
-  } else {
-    headline = `현재 기록만으로 병기를 확정하기 어렵습니다. 담당 수의사의 판독을 확인해 주세요. ${nextTxt}`;
-  }
-
+  const cat = model.patient.species === 'cat';
+  const descriptions = {
+    A: '현재 심장병의 뚜렷한 징후는 없습니다. 앞으로 변화가 생기는지 정기적으로 확인합니다.',
+    B1: isCM
+      ? '심장에 변화가 있지만 아직 심부전 증상은 없습니다. 정기 검사로 변화를 살펴봅니다.'
+      : '판막에 변화가 있지만 아직 심부전 증상은 없습니다. 심장이 더 커지는지 지켜봅니다.',
+    B2: isCM
+      ? '심장병이 진행해 합병증이 생길 위험이 커졌습니다. 아직 심부전 증상은 없습니다.'
+      : '판막 사이로 피가 새면서 심장이 커졌습니다. 아직 심부전 증상은 없습니다.',
+    C: cat && isCM
+      ? '심장병으로 숨이 차거나 피떡이 혈관을 막는 문제가 지금 있거나 전에 있었습니다. 증상이 가라앉아도 꾸준히 관리해야 합니다.'
+      : '심장병으로 숨이 차는 등 심부전 증상을 겪은 적이 있거나 지금도 겪고 있습니다. 증상이 좋아져도 꾸준한 관리가 필요합니다.',
+    D: '기존 치료만으로는 심부전 증상을 조절하기 어렵습니다. 자주 상태를 확인하며 치료를 조정합니다.',
+    HCM: '심장 근육이 두꺼워지는 병입니다. 심장이 피를 잘 받아들이는지 살펴봅니다.',
+  };
+  const headline = descriptions[stage] || '지금 기록만으로는 심장병이 어느 단계인지 알기 어렵습니다. 진료 때 검사 결과를 함께 확인해 주세요.';
   const paragraphs = [];
-  // ① 크기 변화 — 보호자가 읽는 문장이라 '넘었다/정상'을 함께 적는다
-  const sizeParts = [];
-  if (isCM) {
-    if (latest.wallMax) {
-      const wg = wallGradeOf(latest.wallMax);
-      const wtag = wg && wg.key === 'high' ? ' — 이번 검사는 고위험군(> 8.0 mm) 범위입니다' : (wg && wg.key === 'suspect' ? ' — 이번 검사는 비대 의심(≥ 6.0 mm) 범위입니다' : (wg && wg.key === 'border' ? ' — 6.0 mm 경계 범위로 주의해 지켜봅니다' : ''));
-      sizeParts.push(`심장 근육(심벽) 두께는 최대 ${fx(latest.wallMax, 1)} mm로 측정되었습니다(비대 의심 ≥ 6.0 mm, 고위험군 > 8.0 mm)${wtag}`);
-    }
-    if (latest.laAo) {
-      const cmCat = model.patient && model.patient.species === 'cat';
-      const laTxt = cmCat
-        ? (latest.laAo >= 1.6 ? `좌심방 확장 기준(1.6)을 넘은 상태입니다` : (latest.laAo > 1.5 ? `경계 범위(1.5~1.6)로 주의가 필요합니다` : `정상 범위(LA/Ao ≤ 1.5)입니다`))
-        : (latest.laAo >= ECHO_LIMITS.laAo ? `확대 기준(${ECHO_LIMITS.laAo})을 넘은 상태입니다` : `정상 기준(${ECHO_LIMITS.laAo}) 아래입니다`);
-      sizeParts.push(`이번 좌심방과 대동맥의 크기 비율(LA/Ao)은 ${fx(latest.laAo, 2)}로 ${laTxt}`);
-    }
-  } else if (la && la.last && latest.laAo) {
-    const over = la.last.value >= ECHO_LIMITS.laAo;
-    const changed = la.delta && la.delta.dir !== 'flat';
-    sizeParts.push(changed
-      ? `좌심방 크기(LA/Ao)는 지난 검사보다 ${la.delta.dir === 'up' ? '커졌습니다' : '작아졌습니다'}(${fx(la.delta.from, 2)} → ${fx(la.delta.to, 2)}) — ${over ? `확대 기준(${ECHO_LIMITS.laAo})을 넘었습니다` : `정상 기준(${ECHO_LIMITS.laAo}) 아래입니다`}`
-      : `좌심방 크기(LA/Ao)는 ${fx(la.last.value, 2)}로 ${la.delta ? '지난 검사와 비슷하고,' : '측정되었고,'} ${over ? `확대 기준(${ECHO_LIMITS.laAo})을 넘었습니다` : `정상 기준(${ECHO_LIMITS.laAo}) 아래입니다`}`);
+  const addSize = (metric, name, threshold) => {
+    const t = trends.find(x => x.key === metric);
+    if (!t || !t.last) return;
+    const change = t.delta && ({ up: '지난번보다 커졌습니다.', down: '지난번보다 작아졌습니다.', flat: '지난번과 비슷합니다.' })[t.delta.dir];
+    const over = t.last.value >= threshold;
+    const meaning = over ? '커져 있습니다.' : '크기가 커졌다는 징후가 보이지 않습니다.';
+    paragraphs.push(name + (change ? change + (over ? ' 이번 검사에서는 커진 것으로 판단합니다.' : ' 이번 크기는 기준보다 작습니다.') : meaning));
+  };
+  if (isCM && latest.wallMax) {
+    const messages = { high: '많이 두꺼워져 더 자주 살펴봐야 합니다.', suspect: '근육이 두꺼워졌을 가능성이 있습니다.', border: '다음 검사에서 두께가 변하는지 확인합니다.' };
+    const note = cat ? messages[wallGradeOf(latest.wallMax).key] : '';
+    paragraphs.push('심장 근육이 가장 두꺼운 곳은 ' + fx(latest.wallMax, 1) + ' mm입니다.' + (note ? ' ' + note : ''));
   }
-  if (!isCM && lv && lv.last && latest.lviddn) {
-    const over = lv.last.value >= ECHO_LIMITS.lviddn;
-    const changed = lv.delta && lv.delta.dir !== 'flat';
-    sizeParts.push(changed
-      ? `좌심실 크기(LVIDDn)는 지난 검사보다 ${lv.delta.dir === 'up' ? '커졌습니다' : '작아졌습니다'}(${fx(lv.delta.from, 2)} → ${fx(lv.delta.to, 2)}) — ${over ? `확대 기준(${ECHO_LIMITS.lviddn})을 넘었습니다` : `정상 기준(${ECHO_LIMITS.lviddn}) 아래입니다`}`
-      : `좌심실 크기(LVIDDn)는 ${fx(lv.last.value, 2)}로 ${lv.delta ? '지난 검사와 비슷하고,' : '측정되었고,'} ${over ? `확대 기준(${ECHO_LIMITS.lviddn})을 넘었습니다` : `정상 기준(${ECHO_LIMITS.lviddn}) 아래입니다`}`);
+  if (isCM && cat && latest.laAo > 1.5 && latest.laAo < 1.6) {
+    paragraphs.push('폐에서 돌아온 피를 받는 곳인 좌심방의 크기가 경계 범위에 있습니다. 다음 검사에서 다시 살펴봅니다.');
+  } else if (latest.laAo) {
+    addSize('laAo', '폐에서 돌아온 피를 받는 좌심방은 ', ECHO_LIMITS.laAo);
   }
-  if (sizeParts.length) {
-    let line = `${sizeParts.join('. ')}.`;
-    if (stage === 'B2' && !isCM) {
-      line += ' 병기 평가는 심잡음, 흉부 영상과 임상 병력을 함께 고려합니다.';
-    }
-    paragraphs.push(line);
-  }
-  // ② 수축력·충만
-  const fnParts = [];
-  if (fs && fs.last && latest.fs) {
-    const low = model.patient.species === 'cat' ? 30 : 25;
-    fnParts.push(fs.last.value >= low
-      ? `심장이 수축하는 힘(FS ${fx(fs.last.value, 0)}%)은 충분히 유지되고 있습니다`
-      : `심장이 수축하는 힘(FS ${fx(fs.last.value, 0)}%)이 기준(${low}%)보다 낮습니다`);
-  }
-  if (!isCM && e && e.last && latest.e) {
-    const over = e.last.value > 1.5;
-    fnParts.push(over
-      ? `좌심실로 혈액이 들어오는 속도(E파 ${fx(e.last.value, 2)} m/s)는 기준(1.5)을 넘어 올라 있습니다`
-      : `좌심실로 혈액이 들어오는 속도(E파 ${fx(e.last.value, 2)} m/s)는 아직 기준 아래입니다`);
-  }
-  if (fnParts.length) paragraphs.push(`${fnParts.join(', ')}.`);
-  // ③ MINE score
-  if (model.hasMmvd && model.mine && model.mine.total !== null) {
-    const p = model.mine.points;
-    paragraphs.push(`MINE score 2로 계산하면 ${model.mine.total}점(${model.mine.label})입니다 — 좌심방 ${p.laAo}점, 좌심실 ${p.lviddn}점, 충만 속도 ${p.e}점. 7점 이상은 2025년 연구에서 고위험 점수 범위로 분류되었습니다.`);
-  }
-  // ④ TR / PH
-  if (model.hasTrPh) {
-    const t = model.trph;
-    const parts = [];
-    if (t.trPresent) parts.push('삼첨판 역류(TR)가 함께 있습니다');
-    if (t.trpg) parts.push(`TRPG ${fx(t.trpg, 0)} mmHg의 우심실–우심방 압력차가 측정되었습니다`);
-    if (t.phGrade && t.phGrade !== '없음') parts.push(`수의사 평가상 PH 가능성은 ${t.phGrade}입니다`);
-    if (parts.length) paragraphs.push(`${parts.join(', ')}.${t.trpg ? ' TRPG만으로 폐동맥압이나 PH 가능성을 확정하지 않으며, 관련 심장 구조와 임상 소견을 함께 평가합니다.' : ''}`);
-  }
-  // ⑤ 좋아진 점
-  if (betterKeys.length) {
-    paragraphs.push(`${betterKeys.map((t) => t.title).join(', ')} 항목은 지난 검사보다 좋아졌습니다.`);
-  }
+  if (!isCM && latest.lviddn) addSize('lviddn', '온몸으로 피를 보내는 좌심실은 ', ECHO_LIMITS.lviddn);
+  if (latest.fs) paragraphs.push(latest.fs < (cat ? 30 : 25)
+    ? '심장이 수축할 때 좌심실이 줄어드는 정도가 기준보다 작습니다.'
+    : '심장이 수축할 때 좌심실이 줄어드는 정도는 기준 이상입니다.');
+  if (!isCM && latest.e > 1.5) paragraphs.push('좌심실로 피가 들어오는 속도가 빠릅니다. 다른 검사 결과와 함께 살펴봅니다.');
+  if (model.highRiskB2) paragraphs.push('초음파 점수가 높은 범위여서 심장 상태가 변하는지 주의 깊게 살펴야 합니다.');
+  if (model.trph) paragraphs.push(...rightHeartText(model.trph));
 
   const points = [];
-  if (stage === 'C' || stage === 'D' || sign) {
-    points.push('처방약은 정해진 시간에 빠짐없이 먹이고, 이뇨제는 보호자가 임의로 끊지 않습니다.');
+  if (['C','D'].includes(stage) || latest.clinicalSigns || latest.meds) {
+    points.push('처방받은 약은 정해진 시간에 먹여 주세요. 약을 줄이거나 끊기 전에 꼭 병원과 상의해 주세요.');
   } else if (stage === 'B2') {
-    points.push(highRiskB2
-      ? '심장이 커지는 속도를 줄이기 위해 진료에서 상담한 처방을 꾸준히 이어갑니다.'
-      : '아직 증상은 없지만 심장이 커진 단계라, 진료에서 정한 처방과 재검 주기를 지킵니다.');
-  } else {
-    points.push('심잡음·심장 크기 변화를 놓치지 않도록 정해진 시기에 재검합니다.');
+    points.push('진료 때 정한 치료와 검사 일정을 지켜 주세요.');
   }
-  if (model.hasTrPh || stage === 'C' || stage === 'D') {
-    points.push(`자는 동안의 호흡수(SRR)를 재어 1분에 ${srr}회를 넘으면 병원에 연락합니다.`);
-  } else {
-    points.push(`자는 동안 호흡수(SRR)가 평소보다 빨라지면(1분 ${srr}회 초과) 병원에 알려 주세요.`);
-  }
-  if (latest.meds) points.push(`현재 처방: ${latest.meds}`);
-  else points.push('처방·복약은 진료 기록을 따릅니다 — 임의로 약을 줄이거나 끊지 않습니다.');
-  points.push(`다음 심초음파: ${fmtDate(meta.nextDue)} (${meta.months}개월 뒤)`);
-
-  return {
-    headline,
-    paragraphs,
-    points,
-    tone: stage === 'C' || stage === 'D' ? 'red' : (stage === 'B2' ? 'amber' : (stage === 'B1' ? 'blue' : 'green')),
-  };
+  if (latest.meds) points.push('처방받은 약 · ' + latest.meds);
+  points.push('아이가 깊이 잠들었을 때 1분 동안 숨 쉬는 횟수를 세어 보세요. ' + sleepAdvice(model));
+  if (model.hasTrPh || stage === 'C' || stage === 'D') points.push('가만히 있어도 숨쉬기 힘들어하거나 쓰러지면 바로 응급 진료를 받으세요.');
+  return { headline, paragraphs, points,
+    tone: stage === 'C' || stage === 'D' ? 'red' : (stage === 'B2' ? 'amber' : (stage === 'B1' ? 'blue' : 'green')) };
 }
 
 /** 파일 이름 — {환자명}_심장보고서_{검사일}.html */
@@ -1280,34 +1208,15 @@ function heartReportFilename(model, { today = todayISO() } = {}) {
 /** 문자·카톡에 붙일 요약 */
 function heartReportPlainText(model, { clinic = DEFAULT_CLINIC.name, today = todayISO() } = {}) {
   if (!model || model.empty) return '';
-  const v = model.latest;
-  const lines = [];
-  lines.push(`[${clinic}] ${model.patient.name} 심장 검사 결과 안내`);
-  lines.push(`${fmtDate(v.date)} 기준 · 심초음파 ${model.meta.count}회 기록`);
-  lines.push(`판정: ${model.title.replace(`${model.patient.name}의 `, '')}`);
-  if (model.hasMmvd && model.mine && model.mine.total !== null) lines.push(`MINE score 2: ${model.mine.total}점 (${model.mine.label})`);
-  const parts = [];
-  if (v.laAo) parts.push(`LA/Ao ${fx(v.laAo, 2)}`);
-  else if (v.la) parts.push(`LA ${fmt(v.la, 2)} mm`);
-  else if (v.ao) parts.push(`Ao ${fmt(v.ao, 2)} mm`);
-  if (model.isCM && v.wallMax) parts.push(`심벽 두께 최대 ${fx(v.wallMax, 1)} mm`);
-  if (!model.isCM && v.lviddn) parts.push(`LVIDDn ${fx(v.lviddn, 2)}`);
-  if (v.fs) parts.push(`FS ${fx(v.fs, 0)}%`);
-  if (v.e) parts.push(`E파 ${fx(v.e, 2)} m/s`);
-  if (parts.length) lines.push(parts.join(' · '));
-  if (model.hasTrPh) {
-    const t = model.trph;
-    lines.push([
-      t.trPresent && '삼첨판 역류',
-      t.trVmax && `TR Vmax ${fx(t.trVmax, 1)} m/s`,
-      t.trpg && `TRPG ${fx(t.trpg, 0)} mmHg (우심실–우심방 압력차)`,
-      t.phGrade && `PH 수의사 평가 ${t.phGrade}`,
-    ].filter(Boolean).join(' · '));
-  }
-  lines.push(model.conclusion.headline);
-  lines.push(`다음 검사: ${fmtDate(model.meta.nextDue)}`);
-  lines.push(`- ${fmtDate(today)} ${clinic}`);
-  return lines.join('\n');
+  const c = model.conclusion;
+  const lines = [
+    '[' + clinic + '] ' + model.title,
+    fmtDate(model.latest.date) + (['A','B1','B2','C','D'].includes(model.stage) ? ' · ' + model.stage + '단계' : ''),
+    c.headline, ...c.paragraphs,
+    '', ...c.points.map(p => '• ' + p),
+    model.meta.nextDue && '다음 심장초음파 권장일은 ' + fmtDate(model.meta.nextDue) + '입니다.',
+  ];
+  return lines.filter(v => typeof v === 'string').join('\n');
 }
   return { shortDate, xLabelIndices, trendGeometry, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, conclusionOf, heartReportFilename, heartReportPlainText, HEART_TRENDS };
 })();
@@ -1418,7 +1327,8 @@ h2.sec-title::after { content: ""; height: 1px; flex: 1; background: linear-grad
 .tblwrap { overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
 table.cmp { border-collapse: collapse; width: 100%; font-size: 12px; }
 table.cmp th, table.cmp td { padding: 7px 8px; border-bottom: 1px solid var(--line-2); text-align: right; white-space: nowrap; }
-table.cmp th:first-child, table.cmp td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); font-weight: 700; color: var(--ink-2); width: 84px; }
+table.cmp th:first-child, table.cmp td:first-child { text-align: left; position: sticky; left: 0; background: var(--card); font-weight: 700; color: var(--ink-2); width: 160px; white-space: normal; }
+@media screen { table.cmp tbody th:first-child { min-width: 110px; max-width: 172px; } }
 table.cmp thead th { font-size: 11px; color: var(--ink-3); font-weight: 700; background: #f0f5fa; min-width: 52px; }
 table.cmp thead th:first-child { z-index: 2; }
 table.cmp.with-delta tbody td:nth-last-child(2), table.cmp:not(.with-delta) tbody td:last-child { background: var(--soft); font-weight: 700; }
@@ -1514,8 +1424,8 @@ ${HEART_FIGURE_CSS}
   table.cmp { table-layout: fixed; }
   table.cmp th, table.cmp td, table.cmp thead th { min-width: 0; padding: 3px 4px; white-space: normal; overflow-wrap: anywhere; font-size: 11px; line-height: 1.5; }
   table.cmp.compact th, table.cmp.compact td { padding: 4px 1px; font-size: 8.5px; }
-  table.cmp th:first-child { width: 88px; }
-  table.cmp.compact th:first-child { width: 68px; }
+  table.cmp th:first-child { width: 132px; }
+  table.cmp.compact th:first-child { width: 95px; }
   table.cmp th:first-child, table.cmp td:first-child { position: static; }
   .figures .heart-figure { break-inside: avoid; }
   .heart-svg .beat, .heart-svg .congest, .heart-svg .press, .heart-svg .leak-arrow { animation: none; }
@@ -1597,27 +1507,27 @@ function comparisonTable(model) {
   const visits = model.visits;
   // 한 번이라도 측정한 항목만 남기고, 측정하지 않은 날짜의 칸은 비운다.
   const rows = [
-    { key: 'stage', label: '병기', text: true, get: v => v.stage !== '-' && v.stage !== 'HCM' ? v.stage : '' },
-    { key: 'mine', label: 'MINE score 2', digits: 0, unit: '점', get: v => ['B1','B2'].includes(v.stage) ? v.mine?.total : null },
-    { key: 'murmurGrade', label: '심잡음', text: true, get: v => v.murmurGrade ? `${v.murmurGrade}/6` : '' },
-    { key: 'mrGrade', label: '승모판 역류', text: true },
-    { key: 'la', label: 'LA', digits: 1, unit: 'mm' },
-    { key: 'ao', label: 'Ao', digits: 1, unit: 'mm' },
-    { key: 'laAo', label: 'LA/Ao', digits: 2 },
-    { key: 'lvidd', label: 'LVIDd', digits: 1, unit: 'mm' },
-    { key: 'lvids', label: 'LVIDs', digits: 1, unit: 'mm' },
-    model.isCM ? { key: 'wallMax', label: '심벽 두께(최대)', digits: 1, unit: 'mm' }
-      : { key: 'lviddn', label: 'LVIDDn', digits: 2 },
-    { key: 'fs', label: 'FS', digits: 0, unit: '%' },
-    { key: 'e', label: 'E파', digits: 2, unit: 'm/s' },
-    { key: 'a', label: 'A파', digits: 2, unit: 'm/s' },
-    { key: 'ePrime', label: 'E′', digits: 3, unit: 'm/s' },
-    { key: 'trPresent', label: '삼첨판 역류', text: true, get: v => v.trPresent ? '있음' : '' },
-    { key: 'trVmax', label: 'TR Vmax', digits: 1, unit: 'm/s' },
-    { key: 'trpg', label: 'TRPG', digits: 1, unit: 'mmHg' },
-    { key: 'ph', label: 'PH 평가', text: true, get: v => v.phGrade },
-    { key: 'vhs', label: 'VHS', digits: 1 },
-    { key: 'ntProBnp', label: 'NT-proBNP', digits: 0, unit: 'pmol/L' },
+    { key: 'stage', label: '심장병 단계', text: true, get: v => v.stage !== '-' && v.stage !== 'HCM' ? v.stage : '' },
+    { key: 'mine', label: '초음파 점수 (MINE 2)', digits: 0, unit: '점', get: v => ['B1','B2'].includes(v.stage) ? v.mine?.total : null },
+    { key: 'murmurGrade', label: '심장 잡음 크기', text: true, get: v => v.murmurGrade ? `${v.murmurGrade}/6` : '' },
+    { key: 'mrGrade', label: '왼쪽 판막 역류', text: true },
+    { key: 'la', label: '좌심방 크기 (LA)', digits: 1, unit: 'mm' },
+    { key: 'ao', label: '대동맥 크기 (Ao)', digits: 1, unit: 'mm' },
+    { key: 'laAo', label: '좌심방 크기 비율 (LA/Ao)', digits: 2 },
+    { key: 'lvidd', label: '이완할 때 좌심실 폭 (LVIDd)', digits: 1, unit: 'mm' },
+    { key: 'lvids', label: '수축할 때 좌심실 폭 (LVIDs)', digits: 1, unit: 'mm' },
+    model.isCM ? { key: 'wallMax', label: '심장 근육 두께 (최대)', digits: 1, unit: 'mm' }
+      : { key: 'lviddn', label: '체격에 맞춘 좌심실 크기 (LVIDDn)', digits: 2 },
+    { key: 'fs', label: '좌심실 수축 정도 (FS)', digits: 0, unit: '%' },
+    { key: 'e', label: '피가 들어오는 속도 (E파)', digits: 2, unit: 'm/s' },
+    { key: 'a', label: '심방이 밀어낼 때 속도 (A파)', digits: 2, unit: 'm/s' },
+    { key: 'ePrime', label: '심장 근육이 늘어나는 속도 (E′)', digits: 3, unit: 'm/s' },
+    { key: 'trPresent', label: '오른쪽 판막 역류', text: true, get: v => v.trPresent ? '있음' : '' },
+    { key: 'trVmax', label: '오른쪽 판막 역류 속도 (TR Vmax)', digits: 1, unit: 'm/s' },
+    { key: 'trpg', label: '오른쪽 심장 안의 압력 차이 (TRPG)', digits: 1, unit: 'mmHg' },
+    { key: 'ph', label: '폐고혈압 가능성', text: true, get: v => v.phGrade },
+    { key: 'vhs', label: '엑스레이상 심장 크기 (VHS)', digits: 1 },
+    { key: 'ntProBnp', label: '심장 부담 혈액검사 (NT-proBNP)', digits: 0, unit: 'pmol/L' },
     { key: 'weight', label: '체중', digits: 2, unit: 'kg' },
   ].map(row => {
     const values = visits.map(row.get || (v => v[row.key]));
@@ -1628,12 +1538,13 @@ function comparisonTable(model) {
   }).filter(row => row.values.some(value => value != null && value !== ''));
   if (!rows.length) return '';
   const compare = rows.some(row => row.delta !== null);
-  const head = `<tr><th>항목</th>${visits.map((v) => `<th title="${h(fmtDate(v.date))}">${h(v.dateLabel)}</th>`).join('')}${compare ? '<th class="delta">직전 대비</th>' : ''}</tr>`;
+  const head = `<tr><th>항목</th>${visits.map((v) => `<th title="${h(fmtDate(v.date))}">${h(v.dateLabel)}</th>`).join('')}${compare ? '<th class="delta">지난번과 차이</th>' : ''}</tr>`;
   const body = rows.map(row => {
     const cells = row.values.map(raw => {
       if (row.text) {
         const tone = /^[CD]$/.test(raw) ? 't-red' : (/B2|높음|중간/.test(raw) ? 't-amber' : '');
-        return `<td class="${tone}">${h(raw || '')}</td>`;
+        const text = row.key === 'stage' && raw ? `${raw}단계` : raw;
+        return `<td class="${tone}">${h(text || '')}</td>`;
       }
       const tone = row.key === 'mine' && raw >= 7 ? 't-red' : (model.isCM ? '' : cmpTone(row.key, raw, model.patient.species));
       return cell(raw, row.digits, { tone, unit: row.unit });
@@ -1650,7 +1561,7 @@ function comparisonTable(model) {
     }
     return `<tr data-row="${h(row.key)}"><th>${h(row.label)}</th>${cells}${delta}</tr>`;
   }).join('');
-  const omitted = model.omitted ? `<div class="sec-sub">이전 ${model.omitted}회는 지면 관계로 생략하고 최근 ${visits.length}회를 보여 줍니다.</div>` : '';
+  const omitted = model.omitted ? `<div class="sec-sub">최근 ${visits.length}번의 검사 결과입니다. 그 전 ${model.omitted}번의 검사는 표에서 생략했습니다.</div>` : '';
   return `${omitted}<div class="tblwrap"><table class="cmp${compare ? ' with-delta' : ''}${visits.length > 6 ? ' compact' : ''}" data-testid="heart-comparison">
       <thead>${head}</thead><tbody>${body}</tbody>
     </table></div>`;
@@ -1668,8 +1579,9 @@ function criteriaCard(model) {
         <thead><tr><th>항목</th><th>기준</th><th>${h(fmtDate(latest.date))}</th></tr></thead>
         <tbody>${items.map(c => `<tr><td>${h(c.label)}</td><td>${h(c.limit)}</td><td class="${c.met ? 't-red' : ''}">${h(c.value)}</td></tr>`).join('')}</tbody>
       </table>`;
-  const tables = table(model.criteria, 'B2 기준', 'heart-b2-criteria')
-    + table(advanced, '고위험 참고 항목', 'heart-advanced-criteria');
+  const criteriaNames = { 'LA/Ao': '좌심방 크기 비율', 'LVIDDn': '체격에 맞춘 좌심실 크기', VHS: '엑스레이상 심장 크기' };
+  const tables = table(model.criteria.map(c => ({ ...c, label: criteriaNames[c.label] || c.label })), 'B2단계를 판단할 때 함께 보는 항목', 'heart-b2-criteria')
+    + table(advanced, '더 자주 검사할지 판단할 때 보는 항목', 'heart-advanced-criteria');
   return tables ? `<div class="card">${tables}</div>` : '';
 }
 
@@ -1686,8 +1598,8 @@ function hcmCard(model) {
     { label: '최대 심벽 두께', ref: '비대 의심 ≥ 6.0 · 고위험 > 8.0 mm', value: v.wallMax, tone: wg && wg.key === 'high' ? 't-red' : (wg && (wg.key === 'suspect' || wg.key === 'border') ? 't-amber' : ''), digits: 1, unit: ' mm' },
     { label: '좌심방 (LA/Ao)', ref: cat ? '정상 ≤ 1.5 · 1.5~1.6 경계 · ≥ 1.6 확장' : `참고 < ${laLimit}`, value: v.laAo, tone: laTone, digits: 2 },
     { label: '수축력 (FS)', ref: `참고 ${fsLow}% 이상`, value: v.fs, tone: v.fs && v.fs < fsLow ? 't-red' : '', digits: 0, unit: '%' },
-    { label: '이완 (E/A)', ref: '참고 0.8–2.0', value: v.ea, tone: v.ea && (v.ea > 2 || v.ea < 0.8) ? 't-amber' : '', digits: 2 },
-    { label: '충만압 (E/E′)', ref: '참고 < 12', value: v.eePrime, tone: v.eePrime > 12 ? 't-amber' : '', digits: 2 },
+    { label: '피가 들어오는 속도 비율 (E/A)', ref: '참고 0.8–2.0', value: v.ea, tone: v.ea && (v.ea > 2 || v.ea < 0.8) ? 't-amber' : '', digits: 2 },
+    { label: '피가 들어올 때 압력 지표 (E/E′)', ref: '참고 < 12', value: v.eePrime, tone: v.eePrime > 12 ? 't-amber' : '', digits: 2 },
   ].filter(r => r.value != null);
   if (!rows.length) return '';
   const wallsNote = (v.walls && v.walls.length)
@@ -1701,7 +1613,7 @@ function hcmCard(model) {
           <td class="${r.tone}">${fx(r.value, r.digits)}${r.unit || ''}</td></tr>`).join('')}</tbody>
       </table>
       ${wallsNote ? `<p class="note" style="text-align:left;margin:10px 0 0">${wallsNote}</p>` : ''}
-      <p class="note" style="text-align:left;margin:6px 0 0">벽 두께·유출로 폐쇄·혈류 상태는 심장초음파 판독지와 함께 설명드립니다. 수치 하나만으로 중증도나 수명을 판단하지 않습니다.</p>
+      <p class="note" style="text-align:left;margin:6px 0 0">심장 근육의 두께와 피가 흐르는 모습을 함께 확인합니다. 숫자 하나로 병이 얼마나 심한지 알 수는 없습니다.</p>
     </div>`;
 }
 
@@ -1713,19 +1625,20 @@ function mineCard(model) {
   const rows = MINE2_CUTS.map((c) => {
     const pt = points[c.key];
     const bands = c.bands.map((band, i) => `<td class="${pt === i + 1 ? 'on' : ''}">${h(band)}</td>`).join('');
-    return `<tr><td>${h(c.label)}</td>${bands}${c.bands.length === 3 ? '<td style="color:#8aa2bc">–</td>' : ''}<td class="pt">${pt ? `${pt}점` : '–'}</td></tr>`;
+    return `<tr><td>${h(c.key === 'e' ? '피가 들어오는 속도' : c.title)}</td>${bands}${c.bands.length === 3 ? '<td style="color:#8aa2bc">–</td>' : ''}<td class="pt">${pt ? `${pt}점` : '–'}</td></tr>`;
   }).join('');
   const grades = MINE2_GRADES.map((g) => `<div class="${mine.grade === g.key ? 'on' : ''}"><b>${h(g.label)}</b>${h(g.range)}</div>`).join('');
   const classic = mineScoreClassic({ laAo: model.latest && model.latest.laAo, lviddn: model.latest && model.latest.lviddn, fs: model.latest && model.latest.fs, e: model.latest && model.latest.e });
   return `<div class="card">
       <div class="tblwrap" style="border:0;background:transparent">
+      <p class="sec-sub" style="margin:0 0 8px">심장 크기와 피가 들어오는 속도를 점수로 나타낸 표입니다. 색이 칠해진 칸이 이번 검사에 해당합니다.</p>
       <table class="mine-tbl" data-testid="heart-mine-table">
         <thead><tr><th>항목</th><th>1점</th><th>2점</th><th>3점</th><th>4점</th><th>이번</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
       </div>
       <div class="grade-strip">${grades}</div>
-      <p class="note" style="text-align:left;margin:10px 0 0">합계 <b>${mine.total}점 · ${h(mine.label)}</b>${classic.total !== null ? ` · 참고로 FS를 넣은 원본 MINE score는 ${classic.total}점(${h(classic.label)})입니다` : ''}.</p>
+      <p class="note" style="text-align:left;margin:10px 0 0">합계 <b>${mine.total}점 · ${h(mine.label)}</b>${classic.total !== null ? ` · 심장 수축 정도까지 포함한 기존 방식으로는 ${classic.total}점(${h(classic.label)})입니다` : ''}.</p>
     </div>`;
 }
 
@@ -1742,59 +1655,52 @@ function figuresSection(model) {
   if (model.isCM) {
     return `<div class="figures">
       ${legend}
-      ${fig('normal', '정상 심장 — 혈액이 한 방향으로 흐릅니다', 'heart-figure-normal')}
-      ${model.latest && model.latest.trPresent ? fig('tr', '삼첨판 역류 — 우심실의 혈액이 우심방으로 거꾸로 샙니다', 'heart-figure-tr') : ''}
+      ${fig('normal', '판막이 잘 닫히면 피가 한 방향으로만 흐릅니다.', 'heart-figure-normal')}
+      ${model.latest && model.latest.trPresent ? fig('tr', '심장 오른쪽 판막(삼첨판) 사이로 피가 일부 거꾸로 샙니다.', 'heart-figure-tr') : ''}
     </div>`;
   }
   return `<div class="figures">
       ${legend}
-      ${fig('normal', '정상 심장 — 혈액이 한 방향으로 흐릅니다', 'heart-figure-normal')}
-      ${model.hasMmvd ? fig('mmvd', 'MMVD 심장 — 이첨판이 제대로 닫히지 않아 좌심실의 혈액이 좌심방으로 거꾸로 샙니다', 'heart-figure-mmvd') : ''}
-      ${model.latest && model.latest.trPresent ? fig('tr', '삼첨판 역류 — 우심실의 혈액이 우심방으로 거꾸로 샙니다', 'heart-figure-tr') : ''}
+      ${fig('normal', '판막이 잘 닫히면 피가 한 방향으로만 흐릅니다.', 'heart-figure-normal')}
+      ${model.hasMmvd ? fig('mmvd', '심장 왼쪽 판막(승모판)이 잘 닫히지 않아 피가 일부 거꾸로 샙니다.', 'heart-figure-mmvd') : ''}
+      ${model.latest && model.latest.trPresent ? fig('tr', '심장 오른쪽 판막(삼첨판) 사이로 피가 일부 거꾸로 샙니다.', 'heart-figure-tr') : ''}
     </div>`;
 }
 
 function trphCard(model) {
   if (!model.hasTrPh) return '';
   const t = model.trph;
-  const phTone = /높음/.test(t.phGrade) ? 't-red' : (/중간|낮음/.test(t.phGrade) ? 't-amber' : '');
+  const heading = t.phGrade ? '폐고혈압이란 무엇인가요?' : '심장 오른쪽 판막은 어떤가요?';
   return `<div class="card" data-testid="heart-trph-card">
-      <div class="sec-title" style="margin:0 0 4px">삼첨판 역류(TR) · 폐고혈압(PH) 참고 평가</div>
-      <p class="sec-sub" style="margin:0 0 8px">오른쪽 심장(우심방·우심실)에 부담이 걸리는지 보는 항목입니다. 기록이 있는 회차에만 표시됩니다.</p>
-      <table class="crit">
-        <tbody>
-          ${t.trPresent ? '<tr><td>삼첨판 역류(TR)</td><td>유무</td><td class="t-amber">있음</td></tr>' : ''}
-          ${t.trVmax ? `<tr><td>TR Vmax</td><td>속도</td><td>${fx(t.trVmax, 1)} m/s</td></tr>` : ''}
-          ${t.trpg ? `<tr><td>TRPG</td><td>압력차</td><td>${fx(t.trpg, 0)} mmHg</td></tr>` : ''}
-          ${t.phGrade ? `<tr><td>PH 가능성</td><td>수의사 평가</td><td class="${phTone}">${h(t.phGrade)}</td></tr>` : ''}
-        </tbody>
-      </table>
-      ${t.trpg ? `<p style="margin:10px 0 0;font-size:13.5px;color:#344962">TRPG = 4 × TR Vmax²는 우심실과 우심방 사이의 압력차입니다. 이 값 하나만으로 폐동맥압이나 PH를 판정하지 않으며, 삼첨판 역류 속도와 심실·폐동맥·우심방/후대정맥의 구조적 소견을 함께 평가합니다.</p>` : ''}
+      <div class="sec-title" style="margin:0 0 6px">${heading}</div>
+      ${t.phGrade ? '<p style="margin:0">심장에서 폐로 피를 보내는 혈관의 압력이 높은 상태입니다. 이 압력이 높아지면 심장 오른쪽이 더 힘껏 피를 보내야 합니다.</p>' : ''}
+      ${t.phGrade && ['중간','높음'].includes(t.phGrade) ? '<p style="margin:6px 0 0">아래 표에서 ‘' + h(t.phGrade) + '’은 폐고혈압이 있을 가능성을 뜻합니다. 이 결과만으로 병이 얼마나 심한지는 알 수 없습니다.</p>' : ''}
+      ${!t.phGrade && t.trPresent ? '<p style="margin:0">오른쪽 판막은 피가 한 방향으로 흐르도록 도와줍니다. 이 판막 사이로 피가 거꾸로 새는 것을 삼첨판 역류라고 합니다.</p>' : ''}
+      ${t.trpg || t.trVmax ? '<p class="sec-sub" style="margin:8px 0 0">피가 새는 속도나 심장 안의 압력 차이만으로는 폐고혈압 여부를 알 수 없습니다. 심장 모양과 증상도 함께 봅니다.</p>' : ''}
     </div>`;
 }
 
 function monitorCard(model) {
   const urgent = ['C', 'D'].includes(model.stage);
   const cat = model.patient.species === 'cat';
-  const srr = cat ? 30 : 35;
   const signs = cat
-    ? '입을 벌리고 숨 쉬기(개구호흡) · 갑자기 뒷다리를 못 쓰거나 심한 통증 · 발이 차가워짐(동맥혈전색전증) · 가만히 있어도 숨이 참 · 기절(실신) · 배가 불러오는 복수/흉수'
-    : '입을 벌리고 헐떡이는 호흡 · 가만히 있어도 숨이 참 · 기절(실신) · 배가 불러오는 복수 · 잇몸이 파래짐 · 밤새 앉아서 자려 함';
+    ? '입을 벌리고 숨을 쉬거나, 갑자기 뒷다리를 못 쓰거나 아파하며 발이 차가워질 때'
+    : '숨이 차서 눕지 못하거나 잇몸이 파랗게 변할 때';
   const home = cat
-    ? '매일 같은 시간의 체중 · 식욕과 물 섭취 · 숨쉬는 모습과 숨는 행동 · 활동량 변화(고양이는 증상을 잘 드러내지 않습니다)'
-    : '매일 같은 시간의 체중(1주에 0.2kg 이상 늘면 확인) · 식욕과 물 섭취 · 산책 중 숨참 여부 · 기침 횟수';
+    ? '몸무게, 밥과 물을 먹는 양, 움직이는 시간과 숨는 행동이 달라졌는지 적어 주세요.'
+    : '몸무게, 밥과 물을 먹는 양, 산책할 때 숨이 차는지, 기침을 얼마나 하는지 적어 주세요. 일주일에 0.2kg 이상 늘면 병원에 알려 주세요.';
   return `<div class="card monitor" data-testid="heart-monitoring" data-species="${cat ? 'cat' : 'dog'}">
       <div class="box">
-        <b>자는 동안 호흡수(SRR)</b>
-        <p><span class="srr" data-testid="heart-srr">${srr}<small>회/분 이하</small></span></p>
-        <p>잠든 지 5분 뒤 30초 동안 숨 쉬는 횟수를 세어 두 배로 계산합니다. 평소보다 ${srr}회를 넘거나 5회 이상 늘면 병원에 연락하세요.</p>
+        <b>잠잘 때 숨 쉬는 횟수를 세어 주세요</b>
+        <p>아이가 깊이 잠들면 가슴이 올라갔다 내려오는 것을 한 번으로 세세요. 30초 동안 센 횟수에 2를 곱하면 1분 동안의 호흡수입니다.</p>
+        <p data-testid="heart-srr">${h(sleepAdvice(model))}</p>
       </div>
       <div class="box ${urgent ? 'alert' : ''}">
-        <b>바로 병원에 와야 하는 증상</b>
-        <p>${signs}</p>
+        <b>이럴 때는 바로 응급 진료를 받으세요</b>
+        <p>가만히 있어도 숨을 힘들게 쉬거나 쓰러지면 횟수를 세느라 기다리지 말고 바로 병원으로 오세요. ${signs}도 마찬가지입니다. 배가 갑자기 불러오면 곧바로 진료를 받으세요.</p>
       </div>
       <div class="box">
-        <b>집에서 기록하면 좋은 것</b>
+        <b>집에서 기록해 주세요</b>
         <p>${home}</p>
       </div>
     </div>`;
@@ -1893,8 +1799,8 @@ function reportHeader(model, clinic, date) {
   const v = model?.latest || {};
   const metrics = [
     ['LA/Ao', '좌심방 크기', v.laAo, 2, ''],
-    model?.isCM ? ['Wall', '최대 심벽 두께', v.wallMax, 1, 'mm'] : ['LVIDDn', '좌심실 크기', v.lviddn, 2, ''],
-    ['FS', '심장 수축력', v.fs, 0, '%'],
+    model?.isCM ? ['가장 두꺼운 곳', '심장 근육 두께', v.wallMax, 1, 'mm'] : ['LVIDDn', '좌심실 크기', v.lviddn, 2, ''],
+    ['FS', '좌심실 수축 정도', v.fs, 0, '%'],
   ].filter(([, , value]) => value != null);
   return `<header class="band">
     <svg class="ecg" viewBox="0 0 600 120" fill="none" preserveAspectRatio="none" aria-hidden="true">
@@ -1910,11 +1816,11 @@ function reportHeader(model, clinic, date) {
   <section class="patient-grid" data-testid="heart-patient" aria-label="환자 정보">
     ${rows.filter(([, val]) => val).map(([k, val]) => `<div><span>${h(k)}</span><b>${h(val)}</b></div>`).join('')}
   </section>
-  ${metrics.length ? `<h2 class="sec-title">주요 측정값 <small>Echocardiography</small></h2>
+  ${metrics.length ? `<h2 class="sec-title">심장 크기와 움직임</h2>
   <div class="metrics" style="--count:${metrics.length}">
     ${metrics.map(([key, label, value, digits, unit]) => `<div class="measure">
-      <b>${key}</b><strong>${fx(value, digits)}${unit ? `<small>${unit}</small>` : ''}</strong>
-      <span>${label}</span>
+      <b>${label}</b><strong>${fx(value, digits)}${unit ? `<small>${unit}</small>` : ''}</strong>
+      <span>${key}</span>
     </div>`).join('')}
   </div>` : ''}`;
 }
@@ -1932,7 +1838,7 @@ function emptyReport(model, clinic, date, images) {
   <h2 class="sec-title">심장과 혈액의 흐름 <small>Blood flow</small></h2>
   <figure class="example">
     ${heartFigureSvg('normal')}
-    <figcaption><b>정상 심장의 혈류 모식도</b>
+    <figcaption><b>정상 심장에서 피가 흐르는 모습</b>
       <p>혈액이 심장을 거쳐 폐와 온몸을 순환하는 모습입니다.</p>
       <div class="legend">
         <span><i class="dot" style="background:#5D8FC4"></i>산소가 적은 혈액 (몸 → 폐)</span>
@@ -1979,11 +1885,11 @@ function heartReportHtml(model, opts = {}) {
     weightTxt,
   ].filter(Boolean);
   const stageChip = `<span class="stage-chip chip-${model.conclusion.tone === 'none' ? 'blue' : model.conclusion.tone}" data-testid="heart-stage-chip">
-      ${model.highRiskB2 ? 'B2 · MINE 고위험' : h(model.isCM ? (model.stage === 'HCM' ? 'HCM' : (model.stage === '-' ? '병기 확인 필요' : `${model.disease} ${model.stage}`)) : (model.stage === '-' ? '병기 확인 필요' : `ACVIM ${model.stage}`))}
+      ${model.highRiskB2 ? 'B2단계 · 초음파 점수 높음' : h(model.isCM ? (model.stage === 'HCM' ? 'HCM' : (model.stage === '-' ? '단계 확인 필요' : `${model.disease} ${model.stage}단계`)) : (model.stage === '-' ? '단계 확인 필요' : `${model.stage}단계`))}
     </span>`;
   const mineTxt = model.isCM
-    ? `${model.diseaseName || 'HCM'} 참고 기준으로 평가`
-    : (model.hasMmvd && model.mine && model.mine.total !== null ? `MINE score 2 ${model.mine.total}점 (${model.mine.label})` : '');
+    ? ''
+    : (model.hasMmvd && model.mine && model.mine.total !== null ? `초음파 점수 ${model.mine.total}점 (${model.mine.label})` : '');
   const points = model.conclusion.points.map((t) => `<li>${h(t)}</li>`).join('');
   const paragraphs = model.conclusion.paragraphs.map((t) => `<p>${h(t)}</p>`).join('');
 
@@ -1999,7 +1905,7 @@ function heartReportHtml(model, opts = {}) {
 <body>
 <main class="wrap" data-testid="heart-report-doc">
   ${reportHeader(model, c, v.date)}
-  <h2 class="sec-title">종합 소견 <small>Summary</small></h2>
+  <h2 class="sec-title">이번 검사에서 확인한 점</h2>
   <section class="card verdict" data-testid="heart-verdict">
     ${stageChip}
     <h1 data-testid="heart-report-title">${h(model.title)}</h1>
@@ -2007,7 +1913,7 @@ function heartReportHtml(model, opts = {}) {
     <p class="lead">${h(model.conclusion.headline)}</p>
     ${paragraphs}
     <ul class="points">${points}</ul>
-    <div class="next"><span>다음 심초음파</span><b>${h(fmtDate(m.nextDue))}</b><span>${h(mineTxt)}</span></div>
+    <div class="next"><span>다음 심장초음파 권장일</span><b>${h(fmtDate(m.nextDue))}</b><span>${h(mineTxt)}</span></div>
   </section>
 
   ${epigraphHtml}
@@ -2016,28 +1922,28 @@ function heartReportHtml(model, opts = {}) {
   ${philosophyHtml}
 
   <section class="flow">
-  <h2 class="sec-title">${hcm ? '정상 심장의 혈액 흐름' : (model.hasMmvd ? '정상 심장과 MMVD 심장' : '심장 혈류와 검사 기록')}</h2>
-  <p class="sec-sub">${hcm || !model.hasMmvd ? '심장 안에서 혈액이 흐르는 방향을 움직이는 그림으로 보여 드립니다.' : '혈액이 흐르는 방향과, 판막이 닫히지 않아 새는 혈액을 움직이는 그림으로 보여 드립니다.'}</p>
+  <h2 class="sec-title">${hcm ? '정상 심장의 혈액 흐름' : (model.hasMmvd ? '판막 사이로 피가 왜 새나요?' : '심장에서 피가 흐르는 모습')}</h2>
+  <p class="sec-sub">${hcm || !model.hasMmvd ? '심장 안에서 혈액이 흐르는 방향을 움직이는 그림으로 보여 드립니다.' : '판막은 피가 한 방향으로 흐르도록 여닫히는 문입니다. 노란색은 거꾸로 새는 피를 보여 줍니다.'}</p>
   ${figuresSection(model)}
   </section>
   ${trphCard(model)}
 
   ${trends.length ? `<h2 class="sec-title">수치 변화 한눈에 보기</h2>
-  <p class="sec-sub">${h(trends.map((t) => t.label).join(' · '))}${trends.some(t => t.geo.limitY !== null) ? ' · 점선은 참고 기준입니다.' : ''}</p>
+  ${trends.some(t => t.geo.limitY !== null) ? '<p class="sec-sub">점선은 각 항목을 비교할 때 참고하는 기준입니다.</p>' : ''}
   <div class="trends">${trends.map(trendCard).join('')}</div>` : ''}
 
-  ${comparison ? `<h2 class="sec-title">${model.visits.length > 1 ? '검사 항목별 비교' : '검사 항목별 결과'}</h2>
+  ${comparison ? `<h2 class="sec-title">${model.visits.length > 1 ? '지난 검사와 비교하기' : '이번 검사 결과표'}</h2>
   ${model.visits.length > 3 ? '<p class="sec-sub">표를 옆으로 넘겨 이전 검사 결과를 볼 수 있습니다.</p>' : ''}
   ${comparison}` : ''}
 
-  ${criteria ? `<h2 class="sec-title">${hcm ? `${h(model.diseaseName || 'HCM')} 참고 기준` : (model.mine ? '병기 · MINE score 기준' : '병기 참고 기준')}</h2>
+  ${criteria ? `<h2 class="sec-title">${hcm ? `${h(model.diseaseName || 'HCM')} 참고 기준` : (model.mine ? '심장병 단계와 초음파 점수를 보는 방법' : '심장이 커졌는지 보는 기준')}</h2>
   ${criteria}` : ''}
 
   ${qaHtml}
   ${prognosisHtml}
 
   <section class="home-section">
-  <h2 class="sec-title">가정 내 모니터링</h2>
+  <h2 class="sec-title">집에서 이렇게 돌봐 주세요</h2>
   ${monitorCard(model)}
 
   <div class="clinic" data-testid="heart-clinic-footer">
@@ -2045,7 +1951,7 @@ function heartReportHtml(model, opts = {}) {
     ${h(c.address || '')}<br />
     ${c.phone ? `Tel. ${h(c.phone)}` : ''}${c.phone && c.email ? ' · ' : ''}${c.email ? `E-mail ${h(c.email)}` : ''}<br />
     ${h(directorLine)}
-    <div class="note">이 보고서는 ${h(c.name)}의 심초음파 기록 ${m.count}회를 바탕으로 작성되었습니다 (${h(fmtDate(today))}). 수치 해석과 치료 방향은 진료실에서 함께 설명드립니다.</div>
+    <div class="note">검사 결과나 약에 대해 궁금한 점이 있으면 병원으로 연락해 주세요. · 작성일 ${h(fmtDate(today))}</div>
     <div class="note">${hcm ? '심근병증은 심장초음파 판독지를 함께 확인해 주세요.' : !model.hasMmvd ? '' : `ACVIM MMVD consensus (2019)${model.mine ? ' · MINE score 2 (Vezzosi et al., 2025)' : ''}`}${model.hasTrPh ? ' · ACVIM PH (2020)' : ''}</div>
   </div>
   </section>
@@ -2065,19 +1971,16 @@ function heartReportHtml(model, opts = {}) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 const PHILOSOPHY = {
-  quote: '“심장병은 완치라는 것보다는 관리라는 말이 어울리는 질환입니다. 계속 진행하는 질환일 수 있지만, 적절한 상황에서의 적절한 약물의 처방 및 제외를 통해 올바른 약물 처방을 추구하며 아이를 항상 편안하게 만드는 것이 목적입니다.”',
+  quote: '아이가 편하게 숨 쉬고 평소처럼 지낼 수 있도록 돕는 것이 치료의 목표입니다.',
   notes: [
-    '전체 심장병 환자의 약 1% 정도는 빠르게 병이 진행되기도 하고, 반대로 약 1%는 호전되기도 합니다. 하지만 나머지 98%는 비교적 예측 가능한 경과를 보입니다.',
-    '심장병 환자는 항상 응급 상황의 가능성을 염두에 두어야 합니다. 특히 아이가 잠자는 동안 분당 호흡수가 35회를 초과하는지 주의 깊게 관찰하시길 권장드립니다. 이는 응급 상황을 조기에 발견하고 대처하는 데 매우 중요한 지표가 됩니다.',
+    '심장병이 진행하는 속도는 아이마다 다릅니다. 집에서 보신 변화와 검사 결과를 함께 살펴보며 치료를 조절하겠습니다.',
   ],
 };
-
-/** 고양이 심장병(심근병증) — 위케어 고양이 보고서와 같은 일반적인 치료 목적 문구 (수면호흡수 30회) */
 const CAT_PHILOSOPHY = {
-  quote: '“심장병은 완치라는 것보다는 관리라는 말이 어울리는 질환입니다. 계속 진행하는 질환일 수 있지만, 적절한 상황에서의 적절한 약물의 처방 및 제외를 통해 올바른 약물 처방을 추구하며 아이를 항상 편안하게 만드는 것이 목적입니다.”',
+  quote: PHILOSOPHY.quote,
   notes: [
-    '고양이 심장병은 갑자기 증상이 나타나고 빠르게 악화될 수 있습니다. 고양이는 증상을 잘 드러내지 않으므로, 평소 생활 모습의 작은 변화를 관찰하는 것이 중요합니다.',
-    '심장병 환자는 항상 응급 상황의 가능성을 염두에 두어야 합니다. 잠자는 동안 분당 호흡수가 30회를 초과하거나, 입을 벌리고 숨 쉬거나 갑자기 뒷다리를 못 쓰는 증상이 보이면 즉시 내원해 주세요.',
+    '고양이는 아파도 티를 잘 내지 않습니다. 평소보다 자주 숨거나 밥을 덜 먹는다면 알려 주세요.',
+    '잠잘 때 숨을 1분에 30번 넘게 쉬면 병원에 연락해 주세요. 입을 벌리고 숨 쉬거나 갑자기 뒷다리를 못 쓰면 바로 응급 진료를 받으세요.',
   ],
 };
 
@@ -2087,19 +1990,19 @@ const CM_DISEASES = {
     short: 'HCM',
     name: '비대성 심근증(HCM)',
     title: '비대성 심근증 HCM',
-    intro: '고양이 심장병 중 가장 흔한 질환인 비대성 심근증(HCM)은 심장 근육(심벽)이 두꺼워지는 질환입니다. 근육이 두꺼워지면서 심장이 충분히 이완해 혈액을 받아들이기 어려워지고, 진행하면 좌심방과 폐혈관의 압력이 높아져 폐수종이나 혈전 같은 합병증이 생길 수 있습니다. 초기에는 증상이 없어 겉으로는 정상처럼 보일 수 있습니다.',
+    intro: '비대성 심근증은 심장 근육이 두꺼워지는 병입니다. 근육이 두꺼워지면 심장이 충분히 늘어나지 못해 피를 받아들이기 어려워집니다.',
   },
   DCM: {
     short: 'DCM',
     name: '확장형 심근병증(DCM)',
     title: '확장형 심근병증 DCM',
-    intro: '확장형 심근병증(DCM)은 심장 근육이 얇아지고 심장 안 공간이 넓어지면서 수축력이 떨어지는 질환입니다. “힘이 빠진 고무풍선”처럼 심장이 혈액을 온몸으로 충분히 펌프질하지 못하게 됩니다. 대부분 특별한 원인을 찾을 수 없는 특발성이며, 드물게 유전적 소인이나 타우린 결핍 등이 관련될 수 있습니다.',
+    intro: '확장형 심근병증은 심장 안의 공간이 넓어지고 심장이 수축하는 힘이 약해지는 병입니다. 온몸으로 충분한 피를 보내기 어려워질 수 있습니다.',
   },
   RCM: {
     short: 'RCM',
     name: '제한형 심근병증(RCM)',
     title: '제한형 심근병증 RCM',
-    intro: '제한형 심근병증(RCM)은 심장 벽의 이완 기능이 떨어져 심장이 혈액을 제대로 받아들이지 못하는 질환입니다. 쉽게 말해 심장이 “딱딱하고 굳어져서” 펌프질은 되지만 혈액을 받아들이는 기능이 저하된 상태로, 수축력은 비교적 정상처럼 보일 수 있으나 심방이 점점 늘어나는 것이 특징입니다. 대부분 특발성이며, 드물게 심근 섬유화·침습성 질환·심근염·아밀로이드증 등이 원인이 될 수 있습니다.',
+    intro: '제한형 심근병증은 심장 근육이 잘 늘어나지 않아 피를 충분히 받아들이기 어려운 병입니다. 그 결과 피가 먼저 들어오는 심방이 커질 수 있습니다.',
   },
 };
 
@@ -2157,260 +2060,238 @@ const STAGE_LIST = [
 
 const STAGE_GUIDE = {
   A: {
-    label: 'ACVIM A', title: '심장병 위험군(소인) — 아직 심잡음·구조 변화 없음', recheck: '6~12개월',
+    label: 'ACVIM A', title: '지금은 심장병이 보이지 않습니다', recheck: '6~12개월',
     bullets: [
-      '{name} 아이는 현재 심잡음이나 심장 크기 변화가 확인되지 않는 단계(ACVIM A · 위험군/소인)입니다.',
-      '아직 심장 구조의 변화가 확인되지 않아 심장약은 일반적으로 필요하지 않습니다. 정기적인 청진과 건강검진으로 변화를 지켜봅니다.',
-      '6~12개월 간격의 정기 진찰(청진)을 권장하며, 심잡음이나 활동량·호흡의 변화가 보이면 더 일찍 심장초음파를 시행합니다.',
-      '적정 체중 유지, 정기 예방접종과 심장사상충 예방, 구강 관리를 꾸준히 해 주세요.',
+      '{name}의 심장 소리를 들어 보니 잡음이 없고, 심장 모양과 크기도 정상 범위입니다.',
+      '앞으로 판막에 변화가 생길 수 있어 6~12개월마다 심장 소리를 확인하는 것이 좋습니다.',
+      '적정 체중을 유지하고 양치질, 예방접종, 심장사상충 예방을 꾸준히 해 주세요.',
     ],
     questions: [
-      { q: '지금 심장약을 먹이지 않아도 괜찮나요?', a: [
-        '아직 심잡음이나 심장 구조의 변화가 없어 심장약이 필요한 단계는 아닙니다. 이 단계에서는 약을 먼저 시작하기보다 정기적인 청진과 검진으로 변화를 조기에 확인하는 것이 중요합니다.',
-        '추후 심잡음이나 심장 크기 변화가 생기면 그 시점에 맞춰 약물 치료 필요성을 다시 평가합니다.',
+      { q: '미리 심장약을 먹여야 하나요?', a: [
+        '보통은 필요하지 않습니다. 심장 소리나 크기에 변화가 생기면 그때 약이 필요한지 확인합니다.',
       ] },
-      { q: '집에서는 어떤 변화를 살펴봐야 하나요?', a: [
-        '평소 아이의 호흡 양상을 알아두시면 도움이 됩니다. 잠들었을 때 가슴이 오르내리는 횟수를 1분 동안 세거나, 30초 동안 센 횟수에 2를 곱해 기록해 주세요. 운동 직후, 더워서 헐떡일 때, 꿈을 꾸며 몸을 움직일 때의 측정은 피해 주세요.',
-        '기침이 잦아지거나 활동량이 줄고 쉽게 지치는 경우에는 병원에 알려 주세요. 숨쉬기 힘들어하거나 갑자기 쓰러지는 경우에는 예정된 검사일을 기다리지 말고 바로 진료받아 주세요.',
+      { q: '집에서 무엇을 살펴보면 될까요?', a: [
+        '잘 때 숨을 얼마나 자주 쉬는지 평소에 세어 두세요. 기침이 잦아지거나 산책 중 쉽게 지치면 병원에 알려 주세요.',
+        '숨쉬기 힘들어하거나 갑자기 쓰러지면 바로 응급 진료를 받으세요.',
       ] },
-      { q: '재검은 언제 필요한가요?', a: [
-        '6~12개월 간격의 정기 청진·검진을 권장합니다. 심잡음이나 호흡 관련 증상이 새로 생기면 예정된 검사일을 기다리지 말고 내원해 주세요.',
+      { q: '언제 다시 검사하나요?', a: [
+        '6~12개월마다 정기 검진을 권합니다. 새로운 잡음이 들리거나 호흡이 달라지면 심장초음파 검사를 앞당길 수 있습니다.',
       ] },
     ],
   },
   B1: {
-    label: 'ACVIM B1', title: '심잡음은 있으나 심장 크기는 아직 정상 범위', recheck: '3~6개월',
+    label: 'ACVIM B1', title: '판막에서 피가 새지만 아직은 정기 검사로 지켜봅니다', recheck: '3~6개월',
     bullets: [
-      '{name} 아이는 현재 ACVIM B1 단계의 이첨판 폐쇄부전(MMVD)으로 평가됩니다. 심잡음은 있지만 아직 심장이 커진 증거(심비대)는 없습니다.',
-      '{measurements}', '{valveNote}',
-      '현재는 심부전 증상이 없고 약물치료가 필요한 정도의 심장 확장도 나타나지 않은 단계입니다. 지금은 예방적 심장약을 시작하기보다, 변화가 생기는지 정기적으로 확인하는 것이 중요합니다.',
-      '3~6개월 간격으로 심장초음파와 흉부 X-ray(VHS) 재검을 권장합니다. 강아지의 경우 B1에서 B2로 진행되는 데 평균적으로 2~3년이 걸리는 것으로 알려져 있습니다.',
+      '{name}의 심장 왼쪽에는 피가 거꾸로 흐르지 않도록 막는 문이 있습니다. 이 문을 승모판이라고 합니다.',
+      '승모판이 꼭 닫히지 않아 피가 일부 거꾸로 흐릅니다. 이때 들리는 소리가 심잡음입니다.',
+      '심장이 많이 커지지 않았고 심부전 증상도 없습니다. 3~6개월마다 심장초음파와 가슴 엑스레이로 변화를 확인합니다.',
     ],
     questions: [
-      { q: '지금 심장약을 먹이지 않아도 괜찮나요?', a: [
-        '다른 치료 사유가 없다면, 일반적으로 B1 단계에서는 심장약을 미리 시작하지 않습니다. 이 단계에서 예방적으로 심장약을 투여하는 것이 질병의 진행을 늦춘다는 효과가 충분히 입증되어 있지 않기 때문입니다.',
-        '약을 먹이지 않고 지켜본다는 것은 치료를 놓치는 것이 아니라, 현재 단계에 맞춰 정기적으로 상태를 확인하고 필요한 시점에 치료를 시작한다는 의미입니다. 추후 심장 크기나 다른 검사 지표에 변화가 생기면 약물치료 필요성을 다시 평가하게 됩니다.',
+      { q: '피가 새는데 약을 먹이지 않아도 되나요?', a: [
+        '이 단계에서는 미리 약을 먹여도 병이 더 천천히 진행된다는 근거가 부족합니다. 다른 이유로 약이 필요한 경우가 아니라면 정기 검사로 지켜봅니다.',
       ] },
-      { q: '집에서는 어떤 변화를 살펴봐야 하나요?', a: [
-        '아이가 편안하게 잠들었을 때의 호흡 양상을 평소에 알아두시면 도움이 됩니다. 가슴이 올라갔다 내려오는 것을 한 번으로 세어 1분 동안 관찰하거나, 30초간 센 횟수에 2를 곱해 기록해 주세요. 운동 직후나 더워서 헐떡일 때, 꿈을 꾸며 몸을 움직일 때는 측정을 피해주세요.',
-        '한 번의 수치보다는 평소와 비교한 변화가 중요합니다. 잠잘 때 호흡이 지속적으로 빨라지거나, 산책 중 쉽게 지치고 기침이 반복되는 경우에는 병원에 알려주세요. 기침이 생겼다고 반드시 심장병이 악화된 것은 아니므로, 호흡기 질환 등 다른 원인도 함께 확인해야 합니다. 숨쉬기 힘들어하거나 갑자기 쓰러지는 경우에는 예정된 검사일까지 기다리지 말고 바로 진료받아 주세요.',
+      { q: '기침하면 심장이 나빠진 건가요?', a: [
+        '기침은 기관지 문제로도 생깁니다. 기침이 반복되거나 자는 동안 계속 숨이 빨라지거나 산책 중 쉽게 지치면 병원에 알려 주세요.',
+        '숨쉬기 힘들어하거나 갑자기 쓰러지면 바로 응급 진료를 받으세요.',
       ] },
-      { q: '재검은 언제 필요한가요?', a: [
-        '안정적인 B1 단계에서는 일반적으로 3~6개월 간격으로 심장 재검을 진행하며, 판막 변화와 다른 검사 결과에 따라 더 짧은 간격으로 확인할 수 있습니다. 재검에서는 심장 크기가 유지되는지, 역류나 다른 지표에 변화가 있는지를 비교합니다.',
-        'B1 단계라고 해서 반드시 빠르게 악화되는 것은 아니며, 오랫동안 안정적으로 지내는 아이들도 있습니다. 평소처럼 생활하면서 정기적인 검사를 통해 변화를 확인해 주시면 됩니다.',
+      { q: '다음 검사에서는 무엇을 확인하나요?', a: [
+        '3~6개월 뒤에 심장 크기와 피가 새는 정도를 비교합니다. 오랫동안 같은 상태를 유지하는 경우도 있습니다. 변화가 크면 검사 일정을 앞당길 수 있습니다.',
       ] },
     ],
   },
   B2: {
-    label: 'ACVIM B2', title: '심잡음과 심비대가 확인된 단계 — 내복약 시작', recheck: '3개월',
+    label: 'ACVIM B2', title: '아직 증상은 없지만 심장이 커져 약을 시작할 단계입니다', recheck: '3개월',
     bullets: [
-      '{name} 아이는 현재 ACVIM B2 단계의 이첨판 폐쇄부전(MMVD)으로 평가됩니다. 심잡음과 함께 심장 크기 증가 기준을 충족한 단계이며, 아직 심부전 증상은 없습니다.',
-      '병기 평가는 청진, 심장초음파, 흉부 영상과 임상 병력을 함께 고려합니다.',
-      '{measurements}', '{valveNote}',
-      '이 단계부터는 내복약(피모벤단 등) 투여를 시작하는 단계입니다. 심장이 커진 상태에서 약을 일찍 시작하면 심부전으로 진행되는 것을 늦출 수 있다는 연구 결과가 있습니다.',
-      '약물 복용 이유를 이해하고 꾸준히 먹이는 것이 가장 중요합니다. 증상이 없어 보여도 임의로 중단하지 마세요.',
-      '다음 심초음파는 {recheck} 뒤로 안내드립니다.',
+      '{name}의 심장 왼쪽 판막(승모판)이 꼭 닫히지 않아 피가 일부 거꾸로 흐릅니다. 그만큼 심장이 더 많은 피를 처리하면서 커졌습니다.',
+      '처방받은 약은 매일 정해진 시간에 먹여 주세요. 잘 먹고 잘 놀아도 임의로 끊지 마세요.',
+      '다음 심장초음파 검사는 {recheck} 뒤에 받으세요.',
     ],
     questions: [
-      { q: '지금은 증상이 없는데 왜 약을 먹여야 하나요?', a: [
-        'B2는 심잡음 3/6 이상과 함께 심장 크기 증가{sizeCriteria}가 확인된 단계입니다. 이 단계에서 피모벤단 같은 심장약을 시작하면 심장 크기의 추가 확장과 심부전 증상 발현을 늦추는 데 도움이 된다는 근거가 충분합니다.',
-        '증상이 없을 때 시작하는 것이 가장 효과적입니다. 처방된 약은 꾸준히, 정해진 시간에 먹여 주세요. 구토·식욕 저하 같은 부작용이 보이면 임의로 중단하지 말고 병원에 알려 주세요.',
+      { q: '지금 잘 지내는데 왜 약이 필요한가요?', a: [
+        '지금처럼 심장이 커진 단계에서 피모벤단 같은 심장약을 쓰면 심부전으로 숨이 차는 시기를 늦추는 데 도움이 됩니다.',
+        '약을 먹은 뒤 토하거나 밥을 잘 먹지 않으면 약을 바꾸거나 끊기 전에 병원에 연락해 주세요.',
       ] },
-      { q: '집에서는 어떤 변화를 살펴봐야 하나요?', a: [
-        '아이가 편안하게 잠들었을 때의 호흡 양상을 평소에 알아두시면 도움이 됩니다. 가슴이 올라갔다 내려오는 것을 한 번으로 세어 1분 동안 관찰하거나, 30초간 센 횟수에 2를 곱해 기록해 주세요. 운동 직후나 더워서 헐떡일 때, 꿈을 꾸며 몸을 움직일 때는 측정을 피해주세요.',
-        '잠잘 때 호흡수가 평소보다 지속적으로 빨라지거나(1분에 30회 초과), 기침·헐떡임·기력 저하·실신이 나타나면 예정된 검사일까지 기다리지 말고 병원에 알려 주세요.',
+      { q: '어떨 때 병원에 연락해야 하나요?', a: [
+        '편하게 잘 때 숨 쉬는 횟수가 계속 1분에 30회를 넘거나 평소보다 빨라지면 연락해 주세요. 기침이나 헐떡임이 늘거나 기운이 없을 때도 알려 주세요.',
+        '숨쉬기 힘들어하거나 갑자기 쓰러지면 바로 응급 진료를 받으세요.',
       ] },
-      { q: '재검은 언제 필요한가요?', a: [
-        '다음 심초음파는 {recheck} 뒤로 안내드립니다. 재검에서는 심장 크기{scoreFollowUp}, 약물 반응을 확인합니다.',
-        '검사 결과가 악화되었거나 {riskScore}에 해당하면 더 짧은 간격으로 경과를 볼 수 있습니다.',
+      { q: '다음 검사에서는 무엇을 확인하나요?', a: [
+        '{recheck} 뒤에 심장 크기{scoreFollowUp}, 약을 먹은 뒤 어떻게 지냈는지 확인합니다.',
+        '검사 결과나 증상에 따라 더 일찍 확인할 수 있습니다.',
       ] },
     ],
   },
   C: {
-    label: 'ACVIM C', title: '울혈성 심부전(폐수종 등)을 경험한 단계 — 다제 치료', recheck: '1~2개월',
+    label: 'ACVIM C', title: '숨이 편해져도 약을 꾸준히 먹여 주세요', recheck: '1~2개월',
     bullets: [
-      '{name} 아이는 현재 ACVIM C 단계입니다. 과거 또는 현재 폐수종 같은 울혈성 심부전 증상을 경험한 상태로, 이뇨제를 포함한 다제 심부전 치료가 필요한 단계입니다.',
-      '이 단계부터는 심장약과 이뇨제를 함께 쓰며, 처방된 약을 정해진 시간에 빠짐없이 먹이는 것이 가장 중요합니다. 이뇨제는 보호자가 임의로 줄이거나 끊지 마세요.',
-      '1~2개월 간격으로 재진을 권장하며, 상태에 따라 더 짧은 간격으로 확인합니다.',
-      '수면호흡수(SRR)를 매일 기록하고, 호흡수 상승·기침·기력 저하·실신 같은 악화 신호가 보이면 즉시 내원해 주세요.',
-      '{measurements}', '{valveNote}',
+      '심장이 제 역할을 하기 어려워지면 폐에 물이 차서 숨이 가빠질 수 있습니다. 치료 후 편안해져도 C단계에 해당합니다.',
+      '처방받은 약은 정해진 시간에 먹여 주세요. 특히 몸에 쌓인 물을 빼는 약(이뇨제)은 임의로 줄이거나 끊지 마세요.',
+      '매일 {name}의 수면 중 호흡수를 기록해 주세요.',
+      '심장초음파 검사와 별도로 보통 1~2개월마다 진료를 받습니다. 약을 바꾸거나 증상이 달라지면 더 일찍 확인합니다.',
     ],
     questions: [
-      { q: '여러 약을 꼭 다 먹여야 하나요?', a: [
-        'C 단계는 폐수종 같은 울혈성 심부전이 나타난 단계로, 강심제(피모벤단)와 이뇨제, 필요에 따라 다른 심장약을 함께 사용하는 다제 심부전 치료가 필요합니다. 각 약은 서로 다른 역할을 하므로 하나라도 빠지면 증상이 다시 악화될 수 있습니다.',
-        '특히 이뇨제는 보호자가 임의로 용량을 줄이거나 끊으면 폐수종이 재발할 수 있습니다. 약물과 관련한 변화(식욕·기력·소변량 등)는 병원과 상의해 조절합니다.',
+      { q: '숨이 편해졌는데 약을 다 먹여야 하나요?', a: [
+        '네. 심장이 피를 내보내도록 돕는 약과 몸에 쌓인 물을 빼는 약은 역할이 다릅니다. 이뇨제를 갑자기 줄이거나 끊으면 폐에 다시 물이 찰 수 있습니다.',
+        '먹는 양이나 소변량, 기운에 변화가 있으면 병원에 알려 주세요.',
       ] },
-      { q: '집에서는 어떤 변화를 살펴봐야 하나요?', a: [
-        '잠잘 때 호흡수를 매일 같은 상황에서 측정해 기록해 주세요. 잠든 지 5분 뒤 30초 동안 숨 쉬는 횟수를 세어 두 배로 계산하거나 1분 동안 세면 됩니다. 운동 직후, 더워서 헐떡일 때, 꿈을 꾸며 몸을 움직일 때는 측정을 피해 주세요.',
-        '수면호흡수가 평소보다 5회 이상 늘거나 1분에 30회를 넘으면 병원에 연락해 주세요. 입을 벌리고 헐떡이는 호흡, 가만히 있어도 숨이 참, 기력 저하, 기침 증가, 실신, 배가 불러오는 복수 같은 증상이 나타나면 즉시 내원해 주세요.',
+      { q: '어떤 변화가 있으면 바로 진료를 받아야 하나요?', a: [
+        '잘 때 1분 동안 숨 쉬는 횟수가 평소보다 5회 이상 늘거나 30회를 넘으면 병원에 바로 연락해 주세요.',
+        '가만히 있어도 숨이 차거나 심하게 헐떡이거나 쓰러지면 즉시 응급 진료를 받으세요. 기침이 늘거나 기운이 떨어지거나 배가 불러오면 바로 병원에 오세요.',
       ] },
-      { q: '재검은 언제 필요한가요?', a: [
-        '1~2개월 간격으로 재진을 권장하며, 약물 조절이나 상태 변화에 따라 더 자주 확인할 수 있습니다. 재검에서는 폐수종 재발 여부와 심장 크기, 신장·전해질 상태를 함께 확인합니다.',
+      { q: '다음 진료에서는 무엇을 확인하나요?', a: [
+        '폐에 다시 물이 차는지, 심장 크기가 달라졌는지 봅니다. 신장이 제 기능을 하는지, 혈액 속 나트륨과 칼륨 수치가 괜찮은지도 확인합니다.',
       ] },
     ],
   },
   D: {
-    label: 'ACVIM D', title: '난치성(말기) 심부전 — 고용량·복합 약물 조절 단계', recheck: '수일~수주 (밀착 추적)',
+    label: 'ACVIM D', title: '기존 약으로는 심부전 증상을 조절하기 어려운 단계입니다', recheck: '수일~수주',
     bullets: [
-      '{name} 아이는 현재 ACVIM D 단계입니다. 고용량·복합 약물 조절에도 폐수종이 반복되는 난치성 심부전 단계이며, 말기 관리가 필요한 상태입니다.',
-      '짧은 간격으로 밀착 추적하며, 약물 용량과 조합을 지속적으로 조절합니다.',
-      '응급 상황(호흡 곤란·헐떡임·실신·복수 등)이 발생하면 지체 없이 내원해 주세요.',
-      '{measurements}', '{valveNote}',
+      '약을 써도 폐에 다시 물이 차거나 숨이 가빠질 수 있습니다. {name}의 상태를 자주 확인하며 약의 종류와 양을 조절합니다.',
+      '매일 잘 때 숨 쉬는 횟수와 먹는 양, 기운을 기록해 주세요. 약은 병원과 상의한 뒤에만 조절해 주세요.',
     ],
     questions: [
-      { q: '약을 더 추가하거나 용량을 늘려야 하나요?', a: [
-        'D 단계는 표준 치료(강심제·이뇨제 등)에 잘 반응하지 않아 폐수종이 반복되는 단계입니다. 고용량·복합 약물 요법으로 증상을 조절하며, 상태에 따라 추가 약물이나 용량 조절이 필요합니다.',
-        '약물 조절은 보호자가 임의로 하지 말고, 식욕·기력·호흡수 변화를 병원과 자주 공유해 주세요.',
+      { q: '숨이 가빠지면 집에서 약을 더 먹여도 되나요?', a: [
+        '임의로 약을 추가하거나 양을 늘리지 마세요. 숨쉬기 힘들어하면 약의 효과를 기다리지 말고 즉시 응급 진료를 받으세요.',
       ] },
-      { q: '집에서는 어떤 변화를 살펴봐야 하나요?', a: [
-        '수면호흡수를 매일 측정해 기록하고, 평소보다 5회 이상 늘거나 1분에 30회를 넘으면 바로 병원에 연락해 주세요. 잠을 못 자고 앉아 있으려 하거나 입을 벌리고 헐떡이는 호흡, 기력이 크게 떨어지는 경우, 실신, 복수가 불어나는 경우는 응급 상황입니다.',
-        '예정된 재진 간격과 상관없이 응급 신호가 보이면 지체 없이 내원해 주세요.',
+      { q: '어떤 변화가 있으면 바로 진료를 받아야 하나요?', a: [
+        '잘 때 1분 동안 숨 쉬는 횟수가 평소보다 5회 이상 늘거나 30회를 넘으면 바로 병원에 연락해 주세요.',
+        '숨이 차서 눕지 못하거나 입을 벌리고 심하게 헐떡이면 즉시 응급 진료를 받으세요. 갑자기 기운이 크게 떨어지거나 쓰러지거나 배가 불러올 때도 마찬가지입니다.',
       ] },
-      { q: '재검은 언제 필요한가요?', a: [
-        '상태에 따라 짧은 간격(수일~수주)으로 밀착 추적합니다. 퇴원 후 약물 조절 시기, 폐수종 재발 여부에 따라 담당 수의사가 다음 재진 날짜를 정합니다.',
+      { q: '언제 다시 진료를 받나요?', a: [
+        '심장초음파 검사와 별도로 며칠에서 몇 주 간격으로 진료를 받습니다. 퇴원 후 호흡이 어떤지, 약을 바꾼 뒤 잘 지내는지에 따라 다음 진료일을 정합니다.',
       ] },
     ],
   },
   HCM: {
-    label: 'HCM', title: '비대성 심근증 — 벽두께·좌심방·이완을 보는 단계', recheck: '6개월',
+    label: 'HCM', title: '심장 근육이 두꺼워지는 병입니다', recheck: '6개월',
     bullets: [
-      '{name} 아이는 비대성 심근증(HCM)으로 관리 중입니다. 심실 벽이 두꺼워지는 질환으로, ACVIM MMVD 병기 대신 HCM 기준으로 평가합니다.',
-      'HCM은 좌심방 확장{laLabel}, 수축력, 이완 기능과 폐수종 여부로 평가하며, 벽 두께와 유출로 폐쇄는 심초음파 판독지와 함께 설명드립니다.',
-      '{measurements}', '{valveNote}',
-      '6개월 간격으로 재검을 권장하며, 상태에 따라 더 자주 확인합니다.',
+      '{name}의 심장 근육이 얼마나 두꺼워졌는지, 심장이 잘 늘어나고 수축하는지 살펴봅니다.',
+      '심장 왼쪽 윗방인 좌심방이 커졌는지 확인합니다. 피가 나가는 길이 좁아졌는지, 폐에 물이 찼는지도 살펴봅니다.',
+      '보통 6개월마다 심장초음파 검사를 권합니다. 상태가 달라지면 더 일찍 확인합니다.',
     ],
     questions: [
-      { q: '지금 심장약을 먹이지 않아도 괜찮나요?', a: [
-        'HCM에서는 좌심방 확장과 이완 기능, 폐수종 위험도에 따라 약물 사용 여부를 정합니다. 현재 측정값과 판독 소견을 바탕으로 담당 수의사가 약물 필요성을 판단합니다.',
-        '약을 먹이고 있거나 새로 처방받았다면 임의로 중단하지 말고 병원에 알려 주세요.',
+      { q: '심장약은 언제 필요한가요?', a: [
+        '심장에 피가 잘 채워지는지, 좌심방이 커졌는지, 폐에 물이 찰 위험이 있는지를 보고 약이 필요한지 결정합니다. 처방받은 약은 임의로 끊지 마세요.',
       ] },
-      { q: '집에서는 어떤 변화를 살펴봐야 하나요?', a: [
-        '잠잘 때 호흡수를 평소처럼 알아두고, 갑자기 빠른 호흡·호흡 곤란·기력 저하·갑자기 다리를 쓰지 못하는 증상(혈전)이 보이면 즉시 내원해 주세요.',
+      { q: '집에서 무엇을 살펴보면 될까요?', a: [
+        '평소 잘 때 숨 쉬는 횟수를 기록하세요. 숨이 갑자기 빨라지거나 힘들어 보이면 바로 진료를 받으세요. 기운이 뚝 떨어지거나 갑자기 다리를 쓰지 못할 때도 바로 병원에 오세요.',
       ] },
-      { q: '재검은 언제 필요한가요?', a: [
-        '6개월 간격의 심장초음파 재검을 권장하며, 상태 변화에 따라 더 짧은 간격으로 확인할 수 있습니다.',
+      { q: '다음 검사에서는 무엇을 확인하나요?', a: [
+        '6개월 뒤에 심장초음파로 심장 근육의 두께와 좌심방 크기가 달라졌는지 비교합니다.',
       ] },
     ],
   },
 };
 
-/** 고양이 심근병증(HCM·DCM·RCM) 단계별 안내 멘트 · Q&A — {diseaseShort} {diseaseLabel} {diseaseIntro} {wallMax} {wallGrade} 토큰 사용 */
 const CAT_STAGE_GUIDE = {
   A: {
-    label: '{diseaseShort} A', title: '{diseaseLabel} 위험군(소인)', recheck: '6~12개월',
+    label: '{diseaseShort} A', title: '정기검사로 심장에 변화가 생기는지 살펴봅니다', recheck: '6~12개월',
     bullets: [
+      '{name}의 심장 검사 결과는 A단계입니다. 앞으로 {diseaseLabel}이 생기는지 정기적으로 확인합니다.',
       '{diseaseIntro}',
-      '{name} 아이는 현재 위험군(소인) 단계입니다.',
-      '{measurements}',
-      '현재는 심장약이 필요한 단계는 아닙니다. 정기적인 청진과 심장 검사로 변화를 지켜봅니다.',
-      '6~12개월 간격의 정기 검진을 권장하며, 품종·가족력상 위험이 있으면 수의사와 상담해 간격을 정합니다.',
-      '고양이는 증상을 잘 드러내지 않으므로, 잠잘 때의 호흡수와 평소 활동량을 꾸준히 관찰해 주세요.',
+      '보통은 심장약을 시작하지 않습니다. 6~12개월마다 심장 소리를 듣고 필요한 검사를 합니다.',
+      '집에서는 잘 때 숨 쉬는 횟수와 평소 얼마나 잘 먹고 움직이는지 살펴봐 주세요.',
     ],
     questions: [
-      { q: '지금 심장약을 먹이지 않아도 괜찮나요?', a: [
-        '위험군 단계에서는 일반적으로 심장약이 필요하지 않습니다. 정기적인 청진과 심장초음파로 변화를 조기에 확인하는 것이 중요합니다.',
-        '추후 심근 비대나 좌심방 확장이 생기면 그 시점에 맞춰 약물 치료 필요성을 다시 평가합니다.',
+      { q: '아직 약을 먹이지 않아도 괜찮나요?', a: [
+        '네. 보통 이 단계에서는 정기검사로 충분합니다. 심장 근육이나 크기에 변화가 생기면 약이 필요한지 다시 판단합니다.',
       ] },
-      { q: '집에서는 어떤 변화를 살펴봐야 하나요?', a: [
-        '잠잘 때의 호흡수를 평소처럼 알아두세요. 30초 동안 숨 쉬는 횟수를 세어 두 배로 계산하거나 1분 동안 세면 됩니다. 분당 30회를 넘는 상태가 반복되거나 평소보다 지속적으로 증가하면 병원에 연락해 주세요.',
-        '입을 벌리고 숨 쉬거나(개구호흡) 호흡이 힘들어 보일 때, 갑자기 뒷다리를 못 쓰거나 심한 통증을 보일 때는 즉시 진료가 필요합니다. 고양이는 증상을 잘 드러내지 않으므로 숨는 행동·활동량·식욕 변화도 함께 살펴 주세요.',
+      { q: '집에서는 언제 병원에 연락해야 하나요?', a: [
+        '깊이 잠들었을 때 1분 동안 숨을 몇 번 쉬는지 세어 보세요. 30회를 넘는 일이 반복되거나 평소보다 계속 빨라지면 병원에 연락해 주세요.',
+        '입을 벌리고 숨 쉬거나 숨쉬기 힘들어하면 즉시 병원으로 오세요. 갑자기 뒷다리를 못 쓰거나 심하게 아파할 때도 응급입니다.',
       ] },
-      { q: '재검은 언제 필요한가요?', a: [
-        '6~12개월 간격의 정기 청진·심장 검사를 권장합니다. 품종이나 가족력상 위험이 있거나 변화가 보이면 더 일찍 심장초음파를 시행합니다.',
+      { q: '다음 검사는 언제 받나요?', a: [
+        '보통 6~12개월 뒤에 받습니다. 심장병이 흔한 품종이거나 부모나 형제에게 심장병이 있으면 더 일찍 검사할 수 있습니다.',
       ] },
     ],
   },
   B1: {
-    label: '{diseaseShort} B1', title: '{diseaseLabel} B1{laB1}', recheck: '3~6개월',
+    label: '{diseaseShort} B1', title: '심장에 변화가 있지만 아직 심부전 증상은 없습니다{laB1}', recheck: '3~6개월',
     bullets: [
+      '{name}의 심장 검사 결과는 {diseaseLabel} B1단계입니다.',
       '{diseaseIntro}',
-      '{name} 아이는 현재 {diseaseLabel} B1 단계입니다. 심근 변화 소견이 있으나 아직 심부전 증상은 없습니다.',
-      '{measurements}',
-      '현재는 약물치료가 필요한 정도의 심장 확장이나 울혈이 없는 단계입니다. 일반적으로 예방적 심장약은 투여하지 않으며, 아이의 위험도에 따라 개별적으로 평가합니다.',
-      '3~6개월 간격으로 심장초음파와 흉부 X-ray 재검을 권장합니다.',
+      '보통은 바로 약을 시작하지 않습니다. 심장 모양과 기능이 달라지는지 정기적으로 확인합니다.',
+      '3~6개월마다 심장초음파와 가슴 엑스레이 검사를 권합니다.',
     ],
     questions: [
-      { q: '지금 심장약을 먹이지 않아도 괜찮나요?', a: [
-        '다른 치료 사유가 없다면, 일반적으로 B1 단계에서는 심장약을 바로 시작하지 않습니다. 이 단계에서 약물 치료가 진행을 늦춘다는 근거가 충분하지 않기 때문입니다. 다만 심벽 두께가 두껍거나(> 8 mm) 위험도가 높은 경우에는 항혈전제 등 약물을 고려할 수 있어, 담당 수의사가 개별적으로 평가합니다.',
-        '약을 먹이지 않고 지켜본다는 것은 현재 단계에 맞춰 정기적으로 상태를 확인하고, 필요한 시점에 치료를 시작한다는 의미입니다.',
+      { q: '미리 약을 먹이면 병이 더 천천히 진행되나요?', a: [
+        '이 단계에서 미리 약을 먹이면 병이 더디게 진행된다는 근거는 아직 부족합니다.',
+        '심장 근육이나 피가 흐르는 모습에 주의가 필요한 변화가 있으면 다른 검사 결과까지 살펴 약이 필요한지 판단합니다.',
       ] },
-      { q: '집에서는 어떤 변화를 살펴봐야 하나요?', a: [
-        '잠잘 때의 호흡수를 평소처럼 알아두세요. 30초 동안 숨 쉬는 횟수를 세어 두 배로 계산하거나 1분 동안 세면 됩니다. 분당 30회를 넘는 상태가 반복되거나 평소보다 지속적으로 증가하면 병원에 연락해 주세요.',
-        '입을 벌리고 숨 쉬는 모습(개구호흡), 갑자기 뒷다리를 못 쓰거나 심한 통증·발이 차가워짐(동맥혈전색전증), 가만히 있어도 숨이 참이 보이면 즉시 내원해 주세요. 고양이는 증상을 잘 드러내지 않으므로 숨는 행동·활동량·식욕 변화도 함께 살펴 주세요.',
+      { q: '집에서는 무엇을 살펴봐야 하나요?', a: [
+        '평소보다 자주 숨거나 잘 먹지 않는지 살펴보세요. 자는 동안 숨을 1분에 30번 넘게 쉬는 일이 반복되거나 평소보다 계속 빨라지면 병원에 연락해 주세요.',
+        '입을 벌리고 숨 쉬거나 가만히 있어도 숨이 차면 바로 병원으로 오세요. 갑자기 뒷다리를 못 쓰거나 발이 차가워지고 심하게 아파할 때도 응급입니다.',
       ] },
-      { q: '재검은 언제 필요한가요?', a: [
-        '일반적으로 3~6개월 간격으로 심장 재검을 진행합니다. 재검에서는 심근 두께와 좌심방 크기{laLabel}, 심장 기능 변화를 비교합니다.',
-        'B1 단계에 머무는 기간은 고양이마다 달라, 몇 년 이상 안정적으로 유지되는 아이도 있고, 심벽이 두껍거나 유전적 소인(MYBPC3 변이 등)이 있으면 1~2년 내 B2로 진행하기도 합니다.',
+      { q: '다음 검사에서는 무엇을 확인하나요?', a: [
+        '3~6개월 뒤에 심장 근육의 두께, 심장의 왼쪽 윗방(좌심방) 크기, 심장이 혈액을 내보내는 힘을 이번 결과와 비교합니다.',
+        '수년간 변화가 거의 없는 고양이도 있고 더 빨리 진행하는 고양이도 있어 정기적으로 확인합니다.',
       ] },
     ],
   },
   B2: {
-    label: '{diseaseShort} B2', title: '{diseaseLabel} B2{laB2}', recheck: '3개월',
+    label: '{diseaseShort} B2', title: '증상이 없어도 주의가 필요합니다{laB2}', recheck: '3개월',
     bullets: [
+      '{name}의 심장 검사 결과는 {diseaseLabel} B2단계입니다. 심장의 왼쪽 윗방인 좌심방이 커진 상태입니다.',
       '{diseaseIntro}',
-      '{name} 아이는 현재 {diseaseLabel} B2 단계입니다. 심초음파에서 좌심방이 확장된 상태입니다.',
-      '{measurements}',
-      '좌심방이 커진 B2 단계부터는 내복약(항혈전제 등) 투여를 시작하거나 고려하는 단계입니다. 좌심방 확장은 폐수종과 혈전(동맥혈전색전증) 위험을 높이기 때문입니다.',
-      '3개월 간격으로 재검을 권장하며, 폐수종·혈전 예방을 위해 호흡수와 활동 변화를 관찰합니다.',
+      '폐에 물이 차거나 심장 안에 피떡(혈전)이 생길 위험이 커집니다. 검사 결과에 따라 혈전을 예방하는 약이 필요할 수 있습니다.',
+      '잠잘 때 숨 쉬는 횟수와 활동량을 매일 기록해 주세요. 심장초음파는 {recheck}마다 권합니다.',
     ],
     questions: [
-      { q: '지금은 증상이 없는데 왜 약을 먹여야 하나요?', a: [
-        'B2는 좌심방이 확장된 단계로, 겉으로는 괜찮아 보여도 폐수종이나 혈전(동맥혈전색전증) 위험이 높아진 상태입니다. 이 단계부터는 항혈전제 등 내복약을 시작하거나 고려하며, 좌심방 확장과 혈류 정체가 있는지에 따라 약물을 선택합니다.',
-        '고양이는 증상을 잘 드러내지 않기 때문에, 증상이 없을 때 관리하는 것이 중요합니다. 처방된 약은 꾸준히 먹여 주세요.',
+      { q: '잘 먹고 잘 노는데 왜 약을 쓰나요?', a: [
+        '좌심방이 커지면 그 안에서 피가 느리게 흐르면서 혈전이 생길 수 있습니다. 혈전이 혈관을 막으면 갑자기 다리를 못 쓰기도 합니다.',
+        '좌심방 크기와 피가 흐르는 모습을 보고 예방약이 필요한지 결정합니다. 처방받은 약은 안내한 대로 꾸준히 먹여 주세요.',
       ] },
-      { q: '집에서는 어떤 변화를 살펴봐야 하나요?', a: [
-        '잠잘 때의 호흡수를 매일 같은 상황에서 측정해 기록해 주세요. 잠든 지 5분 뒤 30초 동안 숨 쉬는 횟수를 세어 두 배로 계산하거나 1분 동안 세면 됩니다. 분당 30회를 넘는 상태가 반복되거나 평소보다 지속적으로 증가하면 병원에 연락해 주세요.',
-        '입을 벌리고 숨 쉬는 모습(개구호흡), 갑자기 뒷다리를 못 쓰거나 심한 통증·발이 차가워짐(동맥혈전색전증), 가만히 있어도 숨이 참, 기력 저하가 보이면 예정된 검사일을 기다리지 말고 즉시 내원해 주세요.',
+      { q: '언제 바로 병원에 가야 하나요?', a: [
+        '입을 벌리고 숨 쉬거나 가만히 있어도 숨이 차면 즉시 병원으로 오세요. 갑자기 뒷다리를 못 쓰거나 발이 차가워지고 심하게 아파할 때도 응급입니다.',
+        '편하게 잠들었을 때는 1분 동안 숨을 몇 번 쉬는지 세어 보세요. 30회를 넘는 일이 반복되거나 평소보다 계속 빨라지면 병원에 연락해 주세요.',
       ] },
-      { q: '재검은 언제 필요한가요?', a: [
-        'B2 단계에서는 3개월 간격으로 심장초음파 재검을 권장합니다. 재검에서는 좌심방 크기{laLabel}, 심근 두께, 혈류 정체·혈전 여부를 확인합니다.',
-        '상태 변화가 빠르거나 약물 조절이 필요하면 더 짧은 간격으로 경과를 볼 수 있습니다.',
+      { q: '다음 검사는 언제 받나요?', a: [
+        '{recheck}마다 초음파로 좌심방 크기와 심장 근육 두께를 비교하고, 피가 잘 흐르는지와 혈전이 있는지 확인합니다.',
+        '상태가 빨리 변하거나 약을 조절할 때는 더 일찍 검사할 수 있습니다.',
       ] },
     ],
   },
   C: {
-    label: '{diseaseShort} C', title: '{diseaseLabel} — 폐수종·흉수 등 울혈성 심부전을 경험한 단계', recheck: '1~2개월',
+    label: '{diseaseShort} C', title: '심장병으로 증상이 나타났거나 이전에 증상을 겪었습니다', recheck: '1~2개월',
     bullets: [
+      '{name}의 심장 검사 결과는 {diseaseLabel} C단계입니다. 심장이 혈액을 제대로 보내기 어려워지면 폐 안이나 폐 주변에 물이 차서 숨이 찰 수 있습니다.',
       '{diseaseIntro}',
-      '{name} 아이는 현재 {diseaseLabel} C 단계입니다. 폐수종(폐에 물이 차는 질환)이나 흉수 등 울혈성 심부전을 겪은 상태로, 이뇨제를 포함한 다제 심부전 치료가 필요한 단계입니다.',
-      '{measurements}', '{valveNote}',
-      '처방된 약은 정해진 시간에 빠짐없이 먹이고, 이뇨제는 보호자가 임의로 줄이거나 끊지 마세요.',
-      '1~2개월 간격으로 재진을 권장하며, 수면호흡수(30회/분)를 매일 기록하고 악화 신호가 보이면 즉시 내원해 주세요.',
+      '처방받은 약은 정해진 시간에 먹여 주세요. 숨쉬기가 편해져도 몸에 고인 물을 빼는 약(이뇨제)을 임의로 줄이거나 끊지 마세요.',
+      '잠잘 때 숨 쉬는 횟수를 매일 기록해 주세요. 상태가 안정적이면 1~2개월마다 진료를 권합니다.',
     ],
     questions: [
-      { q: '여러 약을 꼭 다 먹여야 하나요?', a: [
-        'C 단계는 폐수종·흉수 같은 울혈성 심부전이 나타난 단계로, 이뇨제와 심장약 등 다제 심부전 치료가 필요합니다. 각 약은 서로 다른 역할을 하므로 하나라도 빠지면 증상이 다시 악화될 수 있습니다.',
-        '특히 이뇨제는 보호자가 임의로 용량을 줄이거나 끊으면 폐수종이 재발할 수 있습니다. 약물과 관련한 변화(식욕·기력·호흡)는 병원과 상의해 조절합니다.',
+      { q: '숨쉬기가 편해졌는데 약을 계속 먹여야 하나요?', a: [
+        '네. 약마다 하는 일이 다릅니다. 특히 이뇨제를 줄이거나 끊으면 폐에 다시 물이 찰 수 있습니다.',
+        '약을 먹은 뒤 잘 먹지 않거나 기운이 떨어지면 약을 바꾸기 전에 병원에 연락해 주세요.',
       ] },
-      { q: '집에서는 어떤 변화를 살펴봐야 하나요?', a: [
-        '잠잘 때 호흡수를 매일 같은 상황에서 측정해 기록해 주세요. 잠든 지 5분 뒤 30초 동안 숨 쉬는 횟수를 세어 두 배로 계산하거나 1분 동안 세면 됩니다. 분당 30회를 넘는 상태가 반복되거나 평소보다 지속적으로 증가하면 병원에 연락해 주세요.',
-        '입을 벌리고 숨 쉬는 모습(개구호흡), 가만히 있어도 숨이 참, 갑자기 뒷다리를 못 쓰거나 심한 통증·발이 차가워짐(동맥혈전색전증), 기력 저하가 보이면 즉시 내원해 주세요.',
+      { q: '어떤 증상이 응급인가요?', a: [
+        '입을 벌리고 숨 쉬거나 가만히 있어도 숨이 차면 숨 쉬는 횟수를 세느라 기다리지 말고 바로 병원으로 오세요. 갑자기 뒷다리를 못 쓰거나 발이 차가워지고 심하게 아파할 때도 응급입니다.',
+        '편하게 잘 때 숨 쉬는 횟수가 1분에 30회를 반복해서 넘거나 평소보다 계속 빨라지면 바로 병원에 연락해 주세요.',
       ] },
-      { q: '재검은 언제 필요한가요?', a: [
-        '1~2개월 간격으로 재진을 권장하며, 약물 조절이나 상태 변화에 따라 더 자주 확인할 수 있습니다. 재검에서는 폐수종·흉수 재발 여부와 좌심방·심근 상태, 신장·전해질을 함께 확인합니다.',
+      { q: '다음 검사에서는 무엇을 확인하나요?', a: [
+        '보통 1~2개월마다 폐 안이나 주변에 다시 물이 차는지, 심장과 신장이 잘 작동하는지 확인합니다. 혈액검사로 나트륨과 칼륨 수치도 살펴봅니다.',
+        '약을 바꾸거나 상태가 달라지면 더 일찍 확인합니다.',
       ] },
     ],
   },
   D: {
-    label: '{diseaseShort} D', title: '{diseaseLabel} — 난치성(말기) 심부전', recheck: '수일~수주 (밀착 추적)',
+    label: '{diseaseShort} D', title: '현재 치료로 증상을 조절하기 어려워 자주 확인해야 합니다', recheck: '수일~수주 (밀착 추적)',
     bullets: [
+      '{name}의 심장 검사 결과는 {diseaseLabel} D단계입니다. 약을 먹어도 폐 안이나 폐 주변에 다시 물이 차고 숨이 찰 수 있습니다.',
       '{diseaseIntro}',
-      '{name} 아이는 현재 {diseaseLabel} D 단계입니다. 약을 처방해도 폐수종이나 흉수가 자주 재발하는 난치성 심부전 단계로, 말기 관리가 필요한 상태입니다.',
-      '짧은 간격으로 밀착 추적하며, 약물 용량과 조합을 지속적으로 조절합니다.',
-      '응급 상황(개구호흡·호흡 곤란·실신·갑자기 뒷다리를 못 씀·복수/흉수 등)이 발생하면 지체 없이 내원해 주세요.',
-      '{measurements}', '{valveNote}',
+      '숨을 편하게 쉴 수 있도록 병원에서 상태를 자주 확인하며 약의 종류와 양을 조절합니다.',
+      '입을 벌리고 숨 쉬거나 갑자기 쓰러지는 경우, 뒷다리를 못 쓰는 경우에는 지체 없이 병원으로 오세요.',
     ],
     questions: [
-      { q: '약을 더 추가하거나 용량을 늘려야 하나요?', a: [
-        'D 단계는 약을 처방해도 폐수종·흉수가 자주 재발하는 단계로, 고용량·복합 약물 요법으로 증상을 조절하며 상태에 따라 추가 약물이나 용량 조절이 필요합니다.',
-        '약물 조절은 보호자가 임의로 하지 말고, 호흡수·식욕·기력 변화를 병원과 자주 공유해 주세요.',
+      { q: '약을 더 먹여야 하나요?', a: [
+        '상태에 따라 약을 추가하거나 양을 바꿀 수 있습니다. 약은 임의로 조절하지 마시고, 숨 쉬는 모습과 식욕, 기운이 어떻게 달라졌는지 병원에 알려 주세요.',
       ] },
-      { q: '집에서는 어떤 변화를 살펴봐야 하나요?', a: [
-        '수면호흡수를 매일 측정해 기록하고, 분당 30회를 넘는 상태가 반복되거나 평소보다 지속적으로 증가하면 바로 병원에 연락해 주세요. 입을 벌리고 숨 쉬는 모습(개구호흡), 잠을 못 자고 앉아 있으려 함, 갑자기 뒷다리를 못 쓰거나 심한 통증·발이 차가워짐(동맥혈전색전증), 복수·흉수가 불어나는 경우는 응급 상황입니다.',
-        '예정된 재진 간격과 상관없이 응급 신호가 보이면 지체 없이 내원해 주세요.',
+      { q: '어떤 증상이 응급인가요?', a: [
+        '숨이 차서 눕지 못하거나 입을 벌리고 숨 쉬면 바로 병원으로 오세요. 배가 갑자기 불러오거나 뒷다리를 못 쓸 때도 응급입니다. 발이 차가워지고 심하게 아파할 때도 기다리지 마세요.',
+        '매일 잠잘 때 숨 쉬는 횟수를 기록해 주세요. 1분에 30회를 반복해서 넘거나 평소보다 계속 빨라지면 바로 병원에 연락해 주세요.',
       ] },
-      { q: '재검은 언제 필요한가요?', a: [
-        '상태에 따라 짧은 간격(수일~수주)으로 밀착 추적합니다. 폐수종·흉수 재발 여부와 약물 조절 시기에 따라 담당 수의사가 다음 재진 날짜를 정합니다.',
+      { q: '다음 진료는 언제 받나요?', a: [
+        '며칠에서 몇 주 간격으로 자주 확인합니다. 폐 안이나 주변에 물이 다시 차는지, 약을 바꾼 뒤 호흡이 편해졌는지에 따라 다음 진료일을 정합니다.',
       ] },
     ],
   },
@@ -2499,7 +2380,7 @@ function guidanceContext(model) {
     walls: latest && latest.walls && latest.walls.length ? latest.walls.map((w) => String(Number(w))).join(' · ') : '',
     wallMax: latest && latest.wallMax ? f1(latest.wallMax) : '',
     wallGrade: wg && wg.text ? wg.text : '',
-    srr: p.species === 'cat' ? '30' : '35',
+    srr: String(sleepLimit(model)),
     weight: latest && latest.weight ? f2(latest.weight) : (p.weight ? f2(p.weight) : ''),
     // B2 재검 문구는 종합 소견의 기존 날짜 계산과 같은 간격을 사용한다.
     recheck: stage === 'B2' && model?.meta?.months ? `${model.meta.months}개월` : (def ? def.recheck : ''),
@@ -2526,26 +2407,14 @@ function defaultGuide(stage, modelOrCtx) {
   const useCat = Boolean(ctx.feline && ctx.diseaseCode && ctx.diseaseCode !== 'MMVD');
   const tpl = (useCat ? CAT_STAGE_GUIDE : STAGE_GUIDE)[stage];
   if (!tpl) return null;
-  // 수치를 넣은 항목만 단위와 함께 조합한다. 직접 편집한 문구에는 적용하지 않는다.
-  const measured = [
-    ctx.la && `LA ${ctx.la} mm`,
-    ctx.ao && `Ao ${ctx.ao} mm${ctx.laAo ? ` (LA/Ao ${ctx.laAo})` : ''}`,
-    ctx.lviddn && `LVIDDn ${ctx.lviddn}`,
-    ctx.wallMax && `최대 심벽 두께 ${ctx.wallMax} mm${ctx.wallGrade ? ` (${ctx.wallGrade})` : ''}`,
-    ctx.fs && `FS ${ctx.fs}%`,
-    ctx.murmur && `심잡음 ${ctx.murmur}`,
-  ].filter(Boolean);
+  // 실제 수치는 아래 검사표에 모아 보여 준다. 안내에서는 의미만 설명한다.
   const tokens = {
     ...ctx,
+    name: ctx.name || '아이',
     recheck: stage === ctx.stage && ctx.recheck || tpl.recheck,
-    measurements: measured.length ? `이번 검사 수치 · ${measured.join(' · ')}` : '',
-    valveNote: ctx.valves ? `이번 검사에서 판막 소견은 ${ctx.valves}입니다.` : '',
-    sizeCriteria: ctx.laAo && ctx.lviddn ? '(LA/Ao 1.6 이상, LVIDDn 1.7 이상)' : '',
-    laLabel: ctx.laAo ? '(LA/Ao)' : '',
-    laB1: ctx.laAo && Number(ctx.laAo) <= 1.5 ? ' — 심근 변화는 있으나 좌심방은 정상 범위 (LA/Ao ≤ 1.5)' : '',
-    laB2: ctx.laAo && Number(ctx.laAo) >= 1.6 ? ' — 좌심방 확장 (LA/Ao ≥ 1.6)' : '',
-    scoreFollowUp: ctx.laAo && ctx.lviddn && ctx.e ? '와 MINE score 변화' : ' 변화',
-    riskScore: ctx.laAo && ctx.lviddn && ctx.e ? 'MINE score 2가 7점 이상인 고위험군' : '고위험군',
+    laB1: ctx.laAo && Number(ctx.laAo) <= 1.5 ? ' · 좌심방 크기는 정상 범위입니다' : '',
+    laB2: ctx.laAo && Number(ctx.laAo) >= 1.6 ? ' · 좌심방이 커졌습니다' : '',
+    scoreFollowUp: ctx.laAo && ctx.lviddn && ctx.e ? '와 초음파 점수의 변화' : ' 변화',
   };
   const sub = s => applyGuideTokens(s, tokens, '').trim();
   return {
@@ -2578,10 +2447,9 @@ function hrResolveGuide(guide, model) {
 function hrGuideSectionHtml(guide) {
   const bullets = (guide.bullets || []).filter((b) => String(b || '').trim());
   if (!bullets.length) return '';
-  return `<h2 class="sec-title">단계별 안내</h2>
-  <p class="sec-sub">${escapeHtml(guide.label || guide.stage || '')} 단계에서 보호자님께 드리는 안내입니다.</p>
+  return `<h2 class="sec-title">앞으로 어떻게 관리하나요?</h2>
   <section class="card guide" data-testid="heart-guide" data-stage="${escapeHtml(guide.stage || '')}">
-    <div class="guide-head"><span class="stage-chip chip-blue">${escapeHtml(guide.label || guide.stage || '')}</span><b>${escapeHtml(guide.title || '')}</b></div>
+    <div class="guide-head"><span class="stage-chip chip-blue">${escapeHtml((guide.label || guide.stage || '').replace(/^ACVIM ([ABCD][12]?)$/, '$1단계'))}</span><b>${escapeHtml(guide.title || '')}</b></div>
     <ul class="guide-list">${bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}</ul>
   </section>`;
 }
@@ -2606,7 +2474,6 @@ function hrQaSectionHtml(guide) {
       <ul>${(item.a || []).filter((l) => String(l || '').trim()).map((line) => `<li>${escapeHtml(line)}</li>`).join('')}</ul>
     </section>`).join('');
   return `<h2 class="sec-title">자주 묻는 질문</h2>
-  <p class="sec-sub">진료실에서 자주 여쭤보시는 질문을 정리했습니다.</p>
   <div class="qa-list">${cards}</div>`;
 }
 
@@ -2617,8 +2484,7 @@ function hrEchoImagesHtml(images, laAo) {
       <img src="${escapeHtml(img.dataUrl)}" alt="${escapeHtml(img.caption || `심장초음파 영상 ${i + 1}`)}" />
       ${img.caption ? `<figcaption>${escapeHtml(img.caption)}</figcaption>` : ''}
     </figure>`).join('');
-  return `<h2 class="sec-title">심장초음파 · 영상</h2>
-  <p class="sec-sub">이번 검사에서 촬영한 영상입니다.${laAo ? ' 좌심방(LA)·대동맥(Ao) 크기와 그 비율(LA/Ao)은 수치 설명과 함께 봐 주세요.' : ''}</p>
+  return `<h2 class="sec-title">심장초음파 사진</h2>
   <div class="echo-imgs${list.length === 1 ? ' one' : ''}" data-testid="heart-echo-images">${figs}</div>`;
 }
 
