@@ -1,5 +1,5 @@
 // 플러스벳 환자 정보 캡처. 원본이나 OCR 전문은 보고서·임시저장·웹 요청에 넣지 않는다.
-import { ageFromBirth } from './core.js?v=20261227-trend1';
+import { ageFromBirth } from './core.js?v=20261227-vis2';
 const VENDOR = new URL('../../vendor/checkup/', import.meta.url).href;
 const FIELDS = [
   ['name', '환자명'], ['chartNo', '차트번호'], ['ownerName', '보호자'],
@@ -526,7 +526,7 @@ export function initPatientCapture({ onApply, getPatient, getTarget, onEchoPaste
       <svg class="capture-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3"/><circle cx="12" cy="9" r="2.5"/><path d="M7 17a5.5 5.5 0 0 1 10 0"/>
       </svg>
-      <div class="capture-desc"><strong>플러스벳 환자 정보</strong><small>플러스벳 상단 바를 캡처해 <kbd>Ctrl+V</kbd></small></div>
+      <div class="capture-desc"><strong>플러스벳 환자 정보</strong><small><span class="desk-hint">플러스벳 상단 바를 캡처해 <kbd>Ctrl+V</kbd></span><span class="touch-hint">플러스벳 상단 바를 캡처해 <b>이미지 선택</b></span></small></div>
       <div class="capture-actions">
         <input type="file" hidden id="captureFile" accept="image/png,image/jpeg,image/webp,image/bmp,image/gif">
         <button type="button" class="abtn sm" id="captureChoose">이미지 선택</button>
