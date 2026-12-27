@@ -136,7 +136,7 @@ export function hospitalCloud(onChange) {
   const copy = modal.querySelector('[data-copy]');
   const check = modal.querySelector('[data-check]');
   const code = modal.querySelector('[data-code]');
-  let device = null, candidate = null, popup = null, timer = 0, checking = false;
+  let device = null, candidate = null, popup = null, timer = 0, checking = null;
   let status = '', authorized = '', attempt = 0, generation = 0;
   const activeDevice = () => device && !disabled() && device.key === storedKey() ? device : null;
   const user = () => activeDevice()?.id || config()?.session.user?.id || '';
@@ -160,10 +160,12 @@ export function hospitalCloud(onChange) {
   }
   async function checkApproval(manualCheck = false) {
     const d = candidate, seq = attempt;
-    if (!d || checking || !modal.open || d.key !== storedKey()) return;
-    checking = true;
+    if (!d || !modal.open || d.key !== storedKey()) return;
+    // A click during the background poll must still show the outcome.
+    if (checking?.key !== d.key) checking = { key: d.key, result: deviceCall(d, 'status') };
+    const probe = checking;
     try {
-      const answer = await deviceCall(d, 'status');
+      const answer = await probe.result;
       if (!answer[0]?.ok) fail(403);
       if (!modal.open || seq !== attempt || d.key !== storedKey()) return;
       if (disabled() && !manualCheck && !popup) return;
@@ -175,7 +177,7 @@ export function hospitalCloud(onChange) {
       if (seq === attempt && modal.open && manualCheck) note.textContent = err.code === 403
         ? '아직 승인되지 않았습니다. 원장 화면에서 기기 코드를 확인해 주세요.'
         : '승인을 확인할 수 없습니다. 잠시 후 다시 시도해 주세요.';
-    } finally { checking = false; }
+    } finally { if (checking === probe) checking = null; }
   }
   async function open() {
     const cfg = config(), d = activeDevice(), seq = ++attempt;
@@ -193,6 +195,9 @@ export function hospitalCloud(onChange) {
       ? (d ? '병원 연동됨 · ' + d.code.slice(0,8) + '…' + d.code.slice(-8)
            : cfg?.key === SHARED ? '건강검진 계정으로 연결됐습니다.' : '직원 계정으로 연결됐습니다.')
       : '심장보고서 전용 기기 승인이 필요합니다.';
+    if (linked && status.startsWith('연동 대기')) {
+      note.textContent = status + ' · 아직 병원에 저장되지 않은 기록이 있습니다. 저장 목록에서 연동 재시도를 눌러 주세요.';
+    }
     off.hidden = !cfg && !d;
     reuse.hidden = true;
     try { reuse.hidden = !(localStorage.getItem(OWN) && localStorage.getItem(SHARED)); } catch {}
@@ -306,12 +311,15 @@ export function hospitalCloud(onChange) {
   });
   paint();
   const ready = boot();
-  // Recover a previously approved browser after it opened without a network.
-  window.addEventListener('online', () => {
-    if (!disabled() && !user() && (storedKey() || config(false))) {
-      boot().then(() => { if (user()) onChange(false); });
-    }
-  });
+  // Approval can arrive from the owner's PC after the local dialog closed.
+  // Recheck the existing key only. Never enroll a device or clear an opt-out here.
+  let reconnecting = null;
+  async function ensureConnection() {
+    await ready;
+    if (user() || disabled() || modal.open || !(storedKey() || config(false))) return;
+    if (!reconnecting) reconnecting = boot().finally(() => { reconnecting = null; });
+    await reconnecting;
+  }
 
   async function deviceRequest(action, data, account) {
     const d = activeDevice();
@@ -393,5 +401,5 @@ export function hospitalCloud(onChange) {
       : await call('select=id', { method: 'POST', body: { ...body, id } }, account);
     return result[0]?.id;
   }
-  return { ready, user, paint, error, open, list, access, write };
+  return { ready, ensureConnection, user, paint, error, open, list, access, write };
 }

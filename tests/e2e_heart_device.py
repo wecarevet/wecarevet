@@ -254,6 +254,46 @@ def check(browser, hospital):
     assert ("first", "delete", first_id) in hospital.calls and not hospital.rows
     print("PASS · first device sees updates and deletes matching revision in test data")
 
+    # An owner can approve on a different PC after the original dialog was closed.
+    # Keep the first PC's list open and verify that a new shared row appears there.
+    late = hospital.opened(browser, "late")
+    late_code = approval_id(late)
+    close_cloud(late)
+    hospital.approved.add(late_code)
+    late.fill("#pName", PATIENT)
+    late.fill("#pChart", CHART)
+    late.click("#btnTempSave")
+    expect(late.locator("#btnTempSave")).to_be_enabled()
+    assert ("late", "insert", late_code) in hospital.calls
+    assert len(hospital.rows) == 1
+    connected(late)
+    print("PASS · late device approval recovered before saving without reload")
+    first.bring_to_front()
+    expect(first.locator(".draft-row[data-source=cloud]")).to_contain_text(PATIENT, timeout=12000)
+    expect(first.locator(".draft-note")).to_contain_text("병원 공유 1건")
+    expect(first.locator('[data-act="delete"]')).to_have_text("병원에서 삭제")
+    late.fill("#pAgeText", "7세")
+    late.click("#btnTempSave")
+    expect(late.locator("#btnTempSave")).to_be_enabled()
+    expect(first.locator(".draft-row[data-source=cloud]")).to_contain_text("7세", timeout=13000)
+    expect(first.locator("#pAgeText")).not_to_have_value("7세")
+    print("PASS · open list updates automatically without changing editor content")
+
+    isolated = hospital.opened(browser, "isolated")
+    isolated_code = approval_id(isolated)
+    close_cloud(isolated)
+    isolated.fill("#pName", PATIENT)
+    isolated.click("#btnTempSave")
+    expect(isolated.locator("#btnTempSave")).to_be_enabled()
+    assert "insert" not in hospital.actions("isolated")
+    hospital.approved.add(isolated_code)
+    isolated.click("#btnTempList")
+    expect(isolated.locator(".draft-note")).to_contain_text("이 기기에만 1건")
+    expect(isolated.locator(".draft-row[data-source=cloud]")).to_have_count(1)
+    expect(isolated.locator(".draft-row[data-source=local]")).to_have_count(1)
+    assert "insert" not in hospital.actions("isolated")
+    print("PASS · late approval on list open keeps earlier local-only records private")
+
 
 def main():
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietFiles, directory=str(SITE))) as server:
