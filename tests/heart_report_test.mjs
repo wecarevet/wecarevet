@@ -1292,8 +1292,8 @@ const CAT_ROWS = [
   match('상태 — normalizeState 옛 초안 호환', appSrc, /const ve = \(raw && raw\.verdictEdit && typeof raw\.verdictEdit === 'object'\) \? raw\.verdictEdit : \{\}/);
   match('모델 — buildModel 이 verdictEdit 전달', appSrc, /verdictEdit: state\.verdictEdit/);
   match('저장 — 기본 문구 복원 시 verdictEdit 초기화', appSrc, /state\.verdictEdit = \{ lead: '', body: '', bullets: '' \}/);
-  match('캐시 버스터 20261228-5', pageSrc, /app\.js\?v=20261228-5/);
-  noMatch('캐시 버스터 20261228-4 잔존 없음', pageSrc, /\?v=20261228-4/);
+  match('캐시 버스터 20261228-6', pageSrc, /app\.js\?v=20261228-6/);
+  noMatch('캐시 버스터 20261228-5 잔존 없음', pageSrc, /\?v=20261228-5/);
 }
 
 // ══════════════════════════════════════════════════════════════

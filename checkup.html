@@ -16,7 +16,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261228-1';
+window.CHECKUP_BUILD_VERSION = '20261228-2';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -1877,7 +1877,7 @@ body.doc-fit-avail #docFitBtn{display:inline-flex}
   <span class="appx-how" id="appendixHow">자동 · 품종·검사지 연동</span>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText" role="status">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19a5 5 0 0 1-1-9.9A7 7 0 0 1 19.5 11a4 4 0 0 1-1 8H7Z"/><path class="cloud-check" d="m9.5 13 2 2 4-4"/></svg><span id="cloudBarText">클라우드 미연결</span></button>
-    <button type="button" class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261228-1</button></div>
+    <button type="button" class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261228-2</button></div>
   <details class="tb-help" id="checkupHelp">
     <summary title="작성 방법"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 1 1 4.2 2.6c-1.2.7-1.5 1.2-1.5 2M12 17h.01"/></svg><span>사용법</span></summary>
     <div class="tb-tips">
@@ -3611,10 +3611,11 @@ function retainAuto(){
     }
     if(list.some(function(r){return r.payload && identityOf(r)===identityOf(rec) && same(r.payload,p);}))return done();
     return idbDo('readwrite', function(s){return s.put(rec);}).then(function(result){
-      if(result!==undefined)return done();
+      if(result!==undefined){ tempMetaSync(rec); return done(); }
       try{
         var records=tempLSAll().filter(function(r){return r.id!==rec.id;});
         localStorage.setItem(TEMP_LS,JSON.stringify([rec].concat(records)));
+        tempMetaSync(rec);
         done();
       }catch(e){status('이전 자동저장 보관 공간이 부족합니다. 임시저장 목록을 확인하세요.',true);}
     });
@@ -7691,6 +7692,12 @@ if(tmpAutoBox) tmpAutoBox.addEventListener('toggle', function(){
   if(!tmpAutoBox.hidden && !$('#ckDraftSearch').value.trim()) tmpAutoUserOpen = tmpAutoBox.open;
 });
 var ckDraftFilter = 'all';   /* 저장 목록 완료 상태 필터 — all | done | open */
+/* 저장 목록 초고속 표시 — 사진·본문을 뺀 경량 메타만 메모리와 localStorage 에 둔다.
+   목록을 열거나 검색·필터를 바꿀 때 IndexedDB 전체(수십 MB)를 다시 읽지 않고 이 캐시로 즉시 그린다.
+   사진(src)·본문(fields 전체)·memo 는 절대 넣지 않는다. */
+var TEMP_META_LS = 'wecare-ck-local-meta-cache-v1';    /* 이 기기 임시저장 목록의 경량 메타 캐시 */
+var CLOUD_META_LS = 'wecare-ck-cloud-meta-cache-v1';   /* ☁️ 클라우드 목록의 경량 메타 캐시 */
+var tempMetaCache = null, tempMetaAt = 0, tempWarmPromise = null;
 
 function tempAtLabel(ts){
   var d = new Date(ts || Date.now()), p = function(n){ return (n < 10 ? '0' : '') + n; };
@@ -7752,34 +7759,131 @@ function tempLSWrite(list){
     try{ localStorage.setItem(TEMP_LS, JSON.stringify(slim)); return true; }catch(e2){ return false; }
   }
 }
+/* 임시저장 레코드(또는 경량 메타)에서 목록 표시·병합에 필요한 메타만 꺼낸다 — 사진·본문 없음 */
+function tempMetaOf(rec){
+  var p = (rec && rec.payload) || {}, f = p.fields || {};
+  var rawDay = ckCompareDate(f.pt_date);
+  var chart = String(f.pt_chart != null ? f.pt_chart : (p.chartNo || '')).trim();
+  var fieldName = String(f.pt_name != null ? f.pt_name : (p.name || (rec && rec.name) || '')).trim();
+  var draftId = '';
+  try{ draftId = cloudDraftIdSync(rec); }catch(e){}
+  return { id:String((rec && rec.id) || ''), name:String((rec && rec.name) || fieldName).trim(), age:String((rec && rec.age) || '').trim(),
+           dateKey:String((rec && rec.dateKey) || p.dateKey || rawDay || ''), at:Number((rec && rec.at) || 0) || 0,
+           auto:!!(rec && rec.auto), cloudId:String((rec && rec.cloudId) || ''),
+           done:!!(rec && rec.done === true), doneAt:Number((rec && rec.doneAt) || 0) || 0,
+           sent:!!(rec && rec.done === true && rec.sent === true), sentAt:Number((rec && rec.sentAt) || 0) || 0,
+           chartNo:chart, draftKey:String(p.draftKey || ''), draftId:draftId,
+           photoCount:Array.isArray(p.photos) ? p.photos.length : null,
+           photosSkipped:!!((rec && rec.photosSkipped) || p.photosSkipped),
+           fields:{ pt_name:fieldName, pt_chart:chart, pt_date:rawDay } };
+}
+function tempMetaSaveLS(list){
+  try{
+    /* 로그인(클라우드 연결) 중에만 localStorage 에 둔다 — 연결 해제·로그아웃 뒤에는 남기지 않는다 */
+    if(!cloudReady() || !list || !list.length){ localStorage.removeItem(TEMP_META_LS); return; }
+    localStorage.setItem(TEMP_META_LS, JSON.stringify({ v:1, at:Date.now(), rows:list.slice(0, 400) }));
+  }catch(e){ try{ localStorage.removeItem(TEMP_META_LS); }catch(_e){} }
+}
+function tempMetaClearLS(){ try{ localStorage.removeItem(TEMP_META_LS); }catch(e){} }
+function tempMetaLoadLS(){
+  try{
+    var o = JSON.parse(localStorage.getItem(TEMP_META_LS) || 'null');
+    if(!o || o.v !== 1 || !Array.isArray(o.rows)) return null;
+    var out = o.rows.filter(function(m){ return m && typeof m.id === 'string'; }).map(function(m){
+      var f = m.fields || {};
+      return { id:m.id, name:String(m.name || ''), age:String(m.age || ''), dateKey:String(m.dateKey || ''),
+               at:Number(m.at || 0) || 0, auto:!!m.auto, cloudId:String(m.cloudId || ''),
+               done:m.done === true, doneAt:Number(m.doneAt || 0) || 0,
+               sent:m.done === true && m.sent === true, sentAt:Number(m.sentAt || 0) || 0,
+               chartNo:String(m.chartNo || ''), draftKey:String(m.draftKey || ''), draftId:String(m.draftId || ''),
+               photoCount:(m.photoCount == null ? null : (Number(m.photoCount) || 0)),
+               photosSkipped:!!m.photosSkipped,
+               fields:{ pt_name:String(f.pt_name || m.name || ''), pt_chart:String(f.pt_chart || m.chartNo || ''), pt_date:String(f.pt_date || '') } };
+    });
+    return out.length ? out : null;
+  }catch(e){ return null; }
+}
+function tempMetaList(){
+  if(tempMetaCache) return tempMetaCache;
+  var ls = tempMetaLoadLS();
+  if(ls){ tempMetaCache = ls; tempMetaAt = 0; return tempMetaCache; }
+  return [];
+}
+/* 레코드 하나를 경량 메타 캐시에 바로 반영 — 저장·완료·발송 뒤 목록을 다시 읽지 않는다 */
+function tempMetaSync(rec){
+  var m = tempMetaOf(rec);
+  if(!m.id) return;
+  if(!tempMetaCache) tempMetaCache = [];
+  var hit = false;
+  for(var i = 0; i < tempMetaCache.length; i++){ if(tempMetaCache[i] && tempMetaCache[i].id === m.id){ tempMetaCache[i] = m; hit = true; break; } }
+  if(!hit) tempMetaCache.push(m);
+  tempMetaAt = Date.now();
+  tempMetaSaveLS(tempMetaCache);
+}
+function tempMetaDrop(id){
+  if(!tempMetaCache || !id) return;
+  tempMetaCache = tempMetaCache.filter(function(m){ return m && m.id !== id; });
+  tempMetaAt = Date.now();
+  tempMetaSaveLS(tempMetaCache);
+}
+/* 완료·발송 표시를 경량 메타 캐시에도 바로 반영 */
+function tempMetaFlag(rec, cid){
+  if(!tempMetaCache || !rec) return;
+  tempMetaCache.forEach(function(m){
+    if(!m || m.auto) return;
+    if(m.id === rec.id || (cid && (m.cloudId === cid || m.id === ('c:' + cid)))){
+      m.done = rec.done === true; m.doneAt = Number(rec.doneAt || 0) || 0;
+      m.sent = rec.done === true && rec.sent === true; m.sentAt = Number(rec.sentAt || 0) || 0;
+    }
+  });
+  tempMetaAt = Date.now();
+  tempMetaSaveLS(tempMetaCache);
+}
 function tempAll(){
-  return idbDo('readonly', function(s){ return s.getAll(); }).then(function(rows){
-    if(rows && rows.length !== undefined){ tempCache = rows.slice(); return tempCache; }
-    tempCache = tempLSAll();
+  function take(list){
+    tempCache = list.slice ? list.slice() : list;
+    tempMetaCache = tempCache.map(tempMetaOf); tempMetaAt = Date.now(); tempMetaSaveLS(tempMetaCache);
     return tempCache;
-  }, function(){ tempCache = tempLSAll(); return tempCache; });
+  }
+  return idbDo('readonly', function(s){ return s.getAll(); }).then(function(rows){
+    if(rows && rows.length !== undefined) return take(rows);
+    return take(tempLSAll());
+  }, function(){ return take(tempLSAll()); });
+}
+/* 백그라운드 예열 — 15초 안에 읽어 둔 메타가 있으면 IndexedDB 를 다시 읽지 않는다 */
+function tempWarm(force){
+  if(tempWarmPromise) return tempWarmPromise;
+  if(!force && tempMetaCache && Date.now() - tempMetaAt < 15000) return Promise.resolve(tempMetaCache);
+  tempWarmPromise = tempAll().then(function(){ tempWarmPromise = null; return tempMetaCache || []; },
+                                   function(){ tempWarmPromise = null; return tempMetaCache || []; });
+  return tempWarmPromise;
 }
 function tempPut(rec){
   return idbDo('readwrite', function(s){ return s.put(rec); }).then(function(ok){
-    if(ok !== undefined) return 'idb';
+    if(ok !== undefined){ tempMetaSync(rec); return 'idb'; }
     var list = tempLSAll().filter(function(r){ return r.id !== rec.id; });
     list.unshift(rec);
+    tempMetaSync(rec);
     return tempLSWrite(list) ? 'ls' : '';
   }, function(){
     var list = tempLSAll().filter(function(r){ return r.id !== rec.id; });
     list.unshift(rec);
+    tempMetaSync(rec);
     return tempLSWrite(list) ? 'ls' : '';
   });
 }
 function tempDel(id){
   return idbDo('readwrite', function(s){ return s.delete(id); }).then(function(ok){
     if(ok !== undefined){
+      tempMetaDrop(id);
       if(!tempLSAll().length) return true;
     }
     tempLSWrite(tempLSAll().filter(function(r){ return r.id !== id; }));
+    tempMetaDrop(id);
     return true;
   }, function(){
     tempLSWrite(tempLSAll().filter(function(r){ return r.id !== id; }));
+    tempMetaDrop(id);
     return true;
   });
 }
@@ -7792,7 +7896,10 @@ function ckDraftSent(rec){ return !!(rec && rec.done === true && rec.sent === tr
 function tempRefreshCount(){
   var el = $('#tempCount');
   if(!el) return;
-  tempAll().then(function(list){ el.textContent = String(tempSavedCount(list)); });
+  if(tempMetaCache) el.textContent = String(tempSavedCount(tempMetaCache));
+  if(!tempMetaCache || Date.now() - tempMetaAt > 15000){
+    tempWarm().then(function(m){ if(m) el.textContent = String(tempSavedCount(m)); });
+  }
 }
 
 function tempExport(rec){
@@ -7844,7 +7951,7 @@ function cloudPatchMemo(id, doc){
     body: JSON.stringify({ memo: JSON.stringify(doc) })
   });
 }
-function tempSetFlag(rec, kind, on){
+function tempSetFlag(rec, kind, on, list){
   if(!rec || rec.auto) return;
   var at = Date.now(), cid = rec.cloudId || (String(rec.id || '').indexOf('c:') === 0 ? String(rec.id).slice(2) : '');
   if(kind === 'sent'){
@@ -7861,8 +7968,10 @@ function tempSetFlag(rec, kind, on){
   var shortMsg = kind === 'sent'
     ? (on ? '📨 이 기기에는 발송 완료로 표시' : '이 기기에서만 발송 취소')
     : (on ? '✅ 이 기기에는 완료로 표시' : '이 기기에서만 완료 취소');
+  /* 0) 경량 메타 캐시에도 바로 반영 — 목록을 다시 그릴 때 IndexedDB 를 기다리지 않는다 */
+  tempMetaFlag(rec, cid);
   /* 1) 이 기기에 같은 초안의 레코드가 있으면 함께 갱신 */
-  var localJob = tempAll().then(function(list){
+  var localJob = (list ? Promise.resolve(list) : tempAll()).then(function(list){
     var hit = (list || []).filter(function(r){
       if(!r || r.auto) return false;
       if(r.id === rec.id) return true;
@@ -7886,6 +7995,7 @@ function tempSetFlag(rec, kind, on){
         cr.sent = rec.sent === true; cr.sentAt = Number(rec.sentAt || 0) || 0;
       }
     });
+    cloudMetaSave();
   }
   markCache();
   tempRefreshCount();
@@ -8075,6 +8185,88 @@ function tempSectionNode(kind, title, items, emptyText){
   sec.appendChild(head); sec.appendChild(body);
   return sec;
 }
+/* 목록 그리기 — 경량 메타 배열(사진·본문 없음)과 cloudRows 만으로 동기 실행.
+   화면을 먼저 비우지 않고 조각(fragment)에 만들어 한 번에 갈아 끼운다 — 깜빡임 없음 */
+function tempDraw(list, seq){
+  if(seq !== ckRenderSeq) return;
+  var box = $('#tmpList');
+  if(!box) return;
+  var scrollTop = tempPanel ? tempPanel.scrollTop : 0;
+  var frag = doc.createDocumentFragment();
+  /* 실제 임시저장(직접 저장·클라우드)을 완료(발송 대기→발송 완료 순) · 작성 중으로 나누고, 이 기기 자동저장 백업은 맨 아래 접힌 영역으로 둔다 */
+  var all = tempMerged(list);
+  var savedAll = all.filter(function(it){ return !it.rec.auto; });
+  var autoAll = all.filter(function(it){ return !!it.rec.auto; });
+  var doneAll = savedAll.filter(function(it){ return ckDraftDone(it.rec); });
+  var sentAll = doneAll.filter(function(it){ return ckDraftSent(it.rec); });
+  var pendingAll = doneAll.filter(function(it){ return !ckDraftSent(it.rec); });
+  var openAll = savedAll.filter(function(it){ return !ckDraftDone(it.rec); });
+  var el = $('#tempCount');
+  if(el) el.textContent = String(savedAll.length);
+  /* 상단 필터 칩 — 전체 N / 발송 대기 N / 발송 완료 N / 작성 중 N (개수는 검색어와 무관한 전체 기준) */
+  [['all', savedAll.length], ['pending', pendingAll.length], ['sent', sentAll.length], ['open', openAll.length]].forEach(function(pair){
+    var btn = tempPanel.querySelector('.ck-filter[data-filter="' + pair[0] + '"]');
+    if(!btn) return;
+    var bb = btn.querySelector('b'); if(bb) bb.textContent = String(pair[1]);
+    btn.setAttribute('aria-pressed', String(ckDraftFilter === pair[0]));
+  });
+  var searchRaw = $('#ckDraftSearch').value;
+  var query = searchRaw.trim().toLowerCase();
+  function hits(it){
+    var chart=ckNumber(it.rec).toLowerCase();
+    return ckExact ? ckNumber(it.rec)===searchRaw : chart.includes(query) || String(it.rec.name||'').toLowerCase().includes(query);
+  }
+  var matched = query ? savedAll.filter(hits) : savedAll;
+  var mDone = matched.filter(function(it){ return ckDraftDone(it.rec); });
+  var mSent = mDone.filter(function(it){ return ckDraftSent(it.rec); });
+  var mPending = mDone.filter(function(it){ return !ckDraftSent(it.rec); });
+  var sOpen = matched.filter(function(it){ return !ckDraftDone(it.rec); });
+  var autos = query ? autoAll.filter(hits) : autoAll;
+  /* 완료 칸은 발송 대기(미발송)가 항상 위, 발송 완료가 아래. 필터를 고르면 그 상태만 보인다 */
+  var doneView = ckDraftFilter === 'sent' ? mSent : ckDraftFilter === 'pending' ? mPending : mPending.concat(mSent);
+  var showDone = ckDraftFilter !== 'open' && (doneView.length > 0 || ckDraftFilter === 'pending' || ckDraftFilter === 'sent');
+  var showOpen = (ckDraftFilter === 'all' || ckDraftFilter === 'open') && (sOpen.length > 0 || ckDraftFilter === 'open');
+  var emptyMsg = query
+    ? (autos.length ? '임시저장한 검진서 중에는 일치하는 기록이 없습니다. 아래 이 기기 자동저장에서 ' + autos.length + '건을 찾았습니다.'
+                    : '일치하는 기록이 없습니다. 검색어를 지우면 전체 목록이 열립니다.')
+    : !savedAll.length ? '아직 임시저장한 검진서가 없습니다.'
+    : ckDraftFilter === 'pending' ? '발송 대기 중인 검진서가 없습니다.'
+    : ckDraftFilter === 'sent' ? '발송 완료한 검진서가 없습니다.'
+    : ckDraftFilter === 'open' ? '작성 중인 검진서가 없습니다.'
+    : '일치하는 기록이 없습니다.';
+  if(!showDone && !showOpen){
+    var e = doc.createElement('div');
+    e.className = 'arc-empty';
+    e.textContent = emptyMsg;
+    frag.appendChild(e);
+  }else{
+    if(showDone){
+      var doneEmpty = query ? emptyMsg
+        : ckDraftFilter === 'sent' ? '발송 완료한 검진서가 없습니다.'
+        : ckDraftFilter === 'pending' ? '발송 대기 중인 검진서가 없습니다.'
+        : '완료로 표시한 검진서가 없습니다.';
+      frag.appendChild(tempSectionNode('done', '✅ 완료 · 발송 가능', doneView, doneEmpty));
+    }
+    if(showOpen) frag.appendChild(tempSectionNode('open', '📝 임시저장 (작성 중)', sOpen, query ? emptyMsg : '작성 중인 검진서가 없습니다.'));
+  }
+  if(box.replaceChildren) box.replaceChildren(frag); else { box.textContent = ''; box.appendChild(frag); }
+  if(tempPanel) tempPanel.scrollTop = scrollTop;
+  if(!tmpAutoBox || !tmpAutoList || !tmpAutoSum) return;
+  var afrag = doc.createDocumentFragment();
+  if(!autos.length){
+    if(tmpAutoList.replaceChildren) tmpAutoList.replaceChildren(afrag); else tmpAutoList.textContent = '';
+    tmpAutoBox.hidden = true;
+    tmpAutoBox.open = false;
+    return;
+  }
+  tmpAutoBox.hidden = false;
+  tmpAutoSum.textContent = '이 기기 자동저장 (' + autos.length + '건)' +
+    (query && autos.length !== autoAll.length ? ' · 전체 ' + autoAll.length + '건' : '') + ' · 이 브라우저 백업';
+  autos.forEach(function(it){ afrag.appendChild(tempRowNode(it)); });
+  if(tmpAutoList.replaceChildren) tmpAutoList.replaceChildren(afrag); else { tmpAutoList.textContent = ''; tmpAutoList.appendChild(afrag); }
+  /* 평소에는 접힘 — 검색어가 자동저장 항목과 맞으면 펼쳐서 보여 준다 */
+  tmpAutoBox.open = !!query || tmpAutoUserOpen;
+}
 function tempRender(){
   if(!tempPanel) return;
   var cur = $('#tmpCur');
@@ -8086,81 +8278,15 @@ function tempRender(){
   cur.appendChild(l); cur.appendChild(n);
   if(ckChart())n.textContent += ' · #' + ckChart();
   var seq=++ckRenderSeq;
-  var box = $('#tmpList');
-  box.textContent = '';
-  tempAll().then(function(list){
-    if(seq!==ckRenderSeq)return;
-    box.textContent = '';
-    if(tmpAutoList) tmpAutoList.textContent = '';
-    /* 실제 임시저장(직접 저장·클라우드)을 완료(발송 대기→발송 완료 순) · 작성 중으로 나누고, 이 기기 자동저장 백업은 맨 아래 접힌 영역으로 둔다 */
-    var all = tempMerged(list);
-    var savedAll = all.filter(function(it){ return !it.rec.auto; });
-    var autoAll = all.filter(function(it){ return !!it.rec.auto; });
-    var doneAll = savedAll.filter(function(it){ return ckDraftDone(it.rec); });
-    var sentAll = doneAll.filter(function(it){ return ckDraftSent(it.rec); });
-    var pendingAll = doneAll.filter(function(it){ return !ckDraftSent(it.rec); });
-    var openAll = savedAll.filter(function(it){ return !ckDraftDone(it.rec); });
-    var el = $('#tempCount');
-    if(el) el.textContent = String(savedAll.length);
-    /* 상단 필터 칩 — 전체 N / 발송 대기 N / 발송 완료 N / 작성 중 N (개수는 검색어와 무관한 전체 기준) */
-    [['all', savedAll.length], ['pending', pendingAll.length], ['sent', sentAll.length], ['open', openAll.length]].forEach(function(pair){
-      var btn = tempPanel.querySelector('.ck-filter[data-filter="' + pair[0] + '"]');
-      if(!btn) return;
-      var bb = btn.querySelector('b'); if(bb) bb.textContent = String(pair[1]);
-      btn.setAttribute('aria-pressed', String(ckDraftFilter === pair[0]));
+  /* 1) 캐시된 경량 메타로 즉시(0ms) 그린다 — IndexedDB 전체를 기다리지 않는다 */
+  tempDraw(tempMetaList(), seq);
+  /* 2) 캐시가 없거나 15초 넘게 묵었을 때만 백그라운드로 예열해 조용히 다시 그린다 */
+  if(!tempMetaCache || Date.now() - tempMetaAt > 15000){
+    tempWarm().then(function(m){
+      if(seq !== ckRenderSeq) return;
+      tempDraw(m || tempMetaCache || [], ++ckRenderSeq);
     });
-    var searchRaw = $('#ckDraftSearch').value;
-    var query = searchRaw.trim().toLowerCase();
-    function hits(it){
-      var chart=ckNumber(it.rec).toLowerCase();
-      return ckExact ? ckNumber(it.rec)===searchRaw : chart.includes(query) || String(it.rec.name||'').toLowerCase().includes(query);
-    }
-    var matched = query ? savedAll.filter(hits) : savedAll;
-    var mDone = matched.filter(function(it){ return ckDraftDone(it.rec); });
-    var mSent = mDone.filter(function(it){ return ckDraftSent(it.rec); });
-    var mPending = mDone.filter(function(it){ return !ckDraftSent(it.rec); });
-    var sOpen = matched.filter(function(it){ return !ckDraftDone(it.rec); });
-    var autos = query ? autoAll.filter(hits) : autoAll;
-    /* 완료 칸은 발송 대기(미발송)가 항상 위, 발송 완료가 아래. 필터를 고르면 그 상태만 보인다 */
-    var doneView = ckDraftFilter === 'sent' ? mSent : ckDraftFilter === 'pending' ? mPending : mPending.concat(mSent);
-    var showDone = ckDraftFilter !== 'open' && (doneView.length > 0 || ckDraftFilter === 'pending' || ckDraftFilter === 'sent');
-    var showOpen = (ckDraftFilter === 'all' || ckDraftFilter === 'open') && (sOpen.length > 0 || ckDraftFilter === 'open');
-    var emptyMsg = query
-      ? (autos.length ? '임시저장한 검진서 중에는 일치하는 기록이 없습니다. 아래 이 기기 자동저장에서 ' + autos.length + '건을 찾았습니다.'
-                      : '일치하는 기록이 없습니다. 검색어를 지우면 전체 목록이 열립니다.')
-      : !savedAll.length ? '아직 임시저장한 검진서가 없습니다.'
-      : ckDraftFilter === 'pending' ? '발송 대기 중인 검진서가 없습니다.'
-      : ckDraftFilter === 'sent' ? '발송 완료한 검진서가 없습니다.'
-      : ckDraftFilter === 'open' ? '작성 중인 검진서가 없습니다.'
-      : '일치하는 기록이 없습니다.';
-    if(!showDone && !showOpen){
-      var e = doc.createElement('div');
-      e.className = 'arc-empty';
-      e.textContent = emptyMsg;
-      box.appendChild(e);
-    }else{
-      if(showDone){
-        var doneEmpty = query ? emptyMsg
-          : ckDraftFilter === 'sent' ? '발송 완료한 검진서가 없습니다.'
-          : ckDraftFilter === 'pending' ? '발송 대기 중인 검진서가 없습니다.'
-          : '완료로 표시한 검진서가 없습니다.';
-        box.appendChild(tempSectionNode('done', '✅ 완료 · 발송 가능', doneView, doneEmpty));
-      }
-      if(showOpen) box.appendChild(tempSectionNode('open', '📝 임시저장 (작성 중)', sOpen, query ? emptyMsg : '작성 중인 검진서가 없습니다.'));
-    }
-    if(!tmpAutoBox || !tmpAutoList || !tmpAutoSum) return;
-    if(!autos.length){
-      tmpAutoBox.hidden = true;
-      tmpAutoBox.open = false;
-      return;
-    }
-    tmpAutoBox.hidden = false;
-    tmpAutoSum.textContent = '이 기기 자동저장 (' + autos.length + '건)' +
-      (query && autos.length !== autoAll.length ? ' · 전체 ' + autoAll.length + '건' : '') + ' · 이 브라우저 백업';
-    autos.forEach(function(it){ tmpAutoList.appendChild(tempRowNode(it)); });
-    /* 평소에는 접힘 — 검색어가 자동저장 항목과 맞으면 펼쳐서 보여 준다 */
-    tmpAutoBox.open = !!query || tmpAutoUserOpen;
-  });
+  }
 }
 function tempToggle(force){
   if(!tempPanel) return;
@@ -8172,7 +8298,10 @@ function tempToggle(force){
     if(arcPanel && arcPanel.classList.contains('open')) toggleArchive(false);
     if(moreIsOpen()) moreOpen(false);
     tempRender();
-    cloudSync(false);            /* 목록을 열 때마다 클라우드와 맞추어 본다 */
+    /* 캐시로 이미 보이므로, 목록을 아직 모를 때나 15초 이상 지났을 때만 클라우드와 맞춰 본다 */
+    if(cloudReady()){
+      if(!cloudListOk || Date.now() - cloudSyncAt > 15000) cloudSync(false);
+    }else cloudPaint();
     tempPanel.style.left = '';
     var r = tempPanel.getBoundingClientRect();
     var vw = doc.documentElement.clientWidth, pad = 8, shift = 0;
@@ -8234,8 +8363,8 @@ if(tempPanel){
       tempMerged(list).forEach(function(it){ if(it.rec.id === id) rec = it.rec; });
       if(!rec) return;
       if(act === 'delete'){ tempRemove(rec); return; }
-      if(act === 'done' || act === 'undone'){ tempSetFlag(rec, 'done', act === 'done'); return; }
-      if(act === 'sent' || act === 'unsent'){ tempSetFlag(rec, 'sent', act === 'sent'); return; }
+      if(act === 'done' || act === 'undone'){ tempSetFlag(rec, 'done', act === 'done', list); return; }
+      if(act === 'sent' || act === 'unsent'){ tempSetFlag(rec, 'sent', act === 'sent', list); return; }
       /* 목록의 경량 항목은 불러오기·재검진·파일 저장을 누를 때 해당 1건만 내려받는다 */
       cloudNeedPayload(rec).then(function(full){
         if(!full) return;
@@ -8255,7 +8384,7 @@ doc.addEventListener('click', function(e){
   if(e.target.closest('#tmpPanel') || e.target.closest('#btnTempList')) return;
   tempToggle(false);
 });
-function tempBootSoon(){ setTimeout(tempRefreshCount, 60); cloudBootSoon(); }
+function tempBootSoon(){ cloudMetaRestore(); setTimeout(tempRefreshCount, 60); cloudBootSoon(); }
 if(doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', tempBootSoon);
 else tempBootSoon();
 
@@ -8305,6 +8434,7 @@ var cloudCfg = cloudLoadCfg();
 var cloudRows = [];                     /* 마지막으로 받아 둔 클라우드 목록 (경량 메타만 — 본문은 누를 때 1건만) */
 var cloudListOk = false;                /* 목록을 실제로 받아 온 뒤에만 true — 모르는 채로 자동 업로드하지 않는다 */
 var cloudSyncAt = 0, cloudSyncing = false, cloudSyncErr = '';
+var cloudMetaDirty = false;             /* 이번 동기화에서 목록이 바뀌었나 — 바뀌었을 때만 조용히 다시 그린다 */
 
 /* 저장된 로그인 칸 하나를 해석한다 — https 주소와 살아 있는 세션이 있어야 연결된 것으로 본다 */
 function cloudCfgFrom(o, needKey){
@@ -8519,6 +8649,62 @@ function cloudParseMeta(row){
            payload:null, metaOnly:true,
            fields:{ pt_name:name, pt_chart:chart, pt_date:ckCompareDate(day) || '' } };
 }
+/* ---------- ☁️ 목록 경량 메타 localStorage 캐시 — 사진·본문은 절대 넣지 않는다 ----------
+   새로고침 직후 목록을 0ms 에 먼저 그리고, 뒤에서 cloudList() 로 최신 목록을 받는다.
+   로그아웃·연결 해제·계정 변경 때 반드시 지운다. */
+function cloudCacheAccount(){
+  var s = (cloudCfg && cloudCfg.session) || {}, u = s.user || {};
+  return String(u.id || u.email || '');
+}
+function cloudMetaSafe(cr){
+  return { id:String(cr.id || ''), name:String(cr.name || ''), age:String(cr.age || ''), dateKey:String(cr.dateKey || ''),
+           chartNo:String(cr.chartNo || ''), at:Number(cr.at || 0) || 0,
+           photoCount:(cr.photoCount == null ? null : (Number(cr.photoCount) || 0)), photosSkipped:!!cr.photosSkipped,
+           done:(cr.done === null || cr.done === undefined) ? null : (cr.done === true),
+           doneAt:Number(cr.doneAt || 0) || 0,
+           sent:(cr.sent === null || cr.sent === undefined) ? null : (cr.sent === true),
+           sentAt:Number(cr.sentAt || 0) || 0,
+           updatedAt:String(cr.updatedAt || ''), takenAt:String(cr.takenAt || '') };
+}
+function cloudMetaSigOf(rows){
+  return (rows || []).map(function(r){
+    return [r.id, r.at, r.name, r.age, r.dateKey, r.chartNo, r.photoCount, r.photosSkipped ? 1 : 0,
+            r.done === null || r.done === undefined ? '' : (r.done ? 1 : 0), r.doneAt,
+            r.sent === null || r.sent === undefined ? '' : (r.sent ? 1 : 0), r.sentAt].join('|');
+  }).join('\n');
+}
+function cloudMetaClear(){ try{ localStorage.removeItem(CLOUD_META_LS); }catch(e){} }
+function cloudMetaSave(){
+  try{
+    if(!cloudReady() || !cloudListOk){ return; }
+    var acct = cloudCacheAccount();
+    if(!acct){ localStorage.removeItem(CLOUD_META_LS); return; }
+    var rows = (cloudRows || []).map(cloudMetaSafe);
+    if(!rows.length){ localStorage.removeItem(CLOUD_META_LS); return; }
+    localStorage.setItem(CLOUD_META_LS, JSON.stringify({ v:1, account:acct, at:Date.now(), rows:rows }));
+  }catch(e){ try{ localStorage.removeItem(CLOUD_META_LS); }catch(_e){} }
+}
+function cloudMetaRestore(){
+  try{
+    if(!cloudReady()) return false;
+    var raw = localStorage.getItem(CLOUD_META_LS); if(!raw) return false;
+    var o = JSON.parse(raw);
+    var acct = cloudCacheAccount();
+    if(!o || o.v !== 1 || !Array.isArray(o.rows)) return false;
+    if(!acct || o.account !== acct){ localStorage.removeItem(CLOUD_META_LS); return false; }
+    if(cloudRows && cloudRows.length) return false;
+    var list = o.rows.filter(function(r){ return r && r.id; }).map(function(r){
+      return cloudParseMeta({ id:r.id, draft_name:r.name, age:r.age, date_key:r.dateKey, chart_no:r.chartNo,
+        at_ms:r.at, photo_count:r.photoCount, photos_skipped:r.photosSkipped,
+        done:r.done, done_at:r.doneAt, sent:r.sent, sent_at:r.sentAt,
+        updated_at:r.updatedAt, taken_at:r.takenAt });
+    }).filter(function(r){ return !!r; });
+    if(!list.length) return false;
+    cloudRows = list;
+    cloudMetaDirty = true;
+    return true;
+  }catch(e){ return false; }
+}
 /* 목록 조회 — Supabase RPC checkup_draft_list 로 메타 정보만 받는다(예전: 46MB 통째, 지금: 7.5KB).
    본문(memo·사진)은 내려받지 않는다. RPC 가 없는 예전 서버(404)에서만 옛 조회로 내려간다.
    실패하면 cloudListOk = false — 목록을 모르는 채로 기기 초안을 자동 업로드하지 않는다(중복 재업로드 차단). */
@@ -8527,7 +8713,7 @@ function cloudList(){
     method:'POST', body: JSON.stringify({ p_limit: 200 })
   }).then(function(rows){
     var list = Array.isArray(rows) ? rows : [];
-    var prev = {};
+    var prev = {}, beforeSig = cloudMetaSigOf(cloudRows || []);
     (cloudRows || []).forEach(function(r){ if(r && r.id) prev[r.id] = r; });
     cloudRows = list.map(cloudParseMeta).filter(function(r){ return !!r; });
     /* 옛 RPC(done·sent 컬럼 없음) 응답이면 이 기기가 알고 있던 완료·발송 표시를 유지한다 */
@@ -8538,6 +8724,8 @@ function cloudList(){
     });
     cloudListOk = true;
     cloudSyncAt = Date.now(); cloudSyncErr = '';
+    cloudMetaDirty = beforeSig !== cloudMetaSigOf(cloudRows);
+    cloudMetaSave();
     return cloudRows;
   }, function(err){
     if(err && err.status === 404){
@@ -8548,6 +8736,8 @@ function cloudList(){
         cloudRows = list.map(cloudParseRow).filter(function(r){ return !!r; });
         cloudListOk = true;
         cloudSyncAt = Date.now(); cloudSyncErr = '';
+        cloudMetaDirty = true;
+        cloudMetaSave();
         return cloudRows;
       }, function(err2){
         cloudListOk = false;
@@ -8615,6 +8805,8 @@ function cloudSameRecord(rec, cr){
   if(cr.metaOnly && rec.payload){
     try{ if(cloudDraftIdSync(rec) === cr.id) return true; }catch(e){}
   }
+  /* 경량 메타(본문 없음)의 로컬 레코드 — 저장 때 계산해 둔 결정적 행 id 로 같은 초안인지 본다 */
+  if(cr.metaOnly && !rec.payload && rec.draftId && rec.draftId === cr.id) return true;
   return false;
 }
 /* 차트번호가 없는(번호 없음) 기록 — 같은 이름·검진일이고 저장 시각이 같으면 같은 초안으로 본다.
@@ -8698,7 +8890,8 @@ function cloudSync(loud){
   return cloudList().then(function(rows){
     cloudSyncing = false; cloudPaint();
     tempRefreshCount();
-    if(tempPanel && tempPanel.classList.contains('open')) tempRender();
+    /* 목록이 실제로 바뀌었을 때만 조용히 다시 그린다 — 캐시로 이미 보인 목록은 건드리지 않는다 */
+    if(cloudMetaDirty && tempPanel && tempPanel.classList.contains('open')) tempRender();
     /* 받아 온 목록에 없는 기기 보관 초안이 있으면 로그인 상태이므로 바로 올린다 */
     return cloudAutoUploadLocal().then(function(n){
       if(n > 0) return cloudRows;          /* 업로드 결과는 cloudAutoUploadLocal 토스트가 알린다 */
@@ -8947,6 +9140,7 @@ async function cloudPush(rec){
                           payload:rec.payload, metaOnly:false, photosSkipped:slim, updatedAt:new Date().toISOString() });
     }
     cloudSyncAt = Date.now(); cloudSyncErr = '';
+    cloudMetaSave();
     return { id:id, slim:slim, stage:used };
   });
 }
@@ -8958,6 +9152,7 @@ function cloudRemoveRow(rec){
     return cloudCall('/rest/v1/attachments?id=eq.' + encodeURIComponent(x), { method:'DELETE' });
   })).then(function(){
     cloudRows = (cloudRows || []).filter(function(r){ return ids.indexOf(r.id) < 0; });
+    cloudMetaDirty = true; cloudMetaSave();
     cloudPaint();
     return true;
   });
@@ -8999,7 +9194,8 @@ function ckMergeDone(hit, cr){
 function tempMerged(list){
   var out = [], locals = [];
   (list || []).forEach(function(r){
-    var it = { rec:r, cloud:false, newer:false };
+    /* 캐시된 경량 메타를 병합하며 바꿔도 원본 캐시가 오염되지 않게 얕은 복사본으로 다룬다 */
+    var it = { rec:Object.assign({}, r), cloud:false, newer:false };
     out.push(it); if(!r.auto) locals.push(it);
   });
   function findLocal(cr, loose){
@@ -9171,6 +9367,7 @@ function cloudDisconnect(){
   cloudWriteCfg();
   cloudClearHeartLegacy();            /* 예전 심장 보고서 단독 세션도 함께 정리 */
   cloudRows = []; cloudListOk = false; cloudSyncAt = 0; cloudSyncErr = '';
+  cloudMetaClear(); tempMetaClearLS();       /* 로그아웃 — localStorage 목록 캐시 제거(보안) */
   cloudPaint();
   cloudNote('연결을 끊었습니다 (URL·키는 다음 연결을 위해 남겨 두었습니다)');
   toast('☁️ 클라우드 연결을 끊었습니다');
@@ -9192,25 +9389,35 @@ function cloudBootSoon(){
 /* 다른 탭(심장 보고서·작성기 다른 창)에서 로그인·토큰 갱신·해제한 것을 이어 받는다 */
 window.addEventListener('storage', function(e){
   if(e.key && e.key !== CLOUD_LS && e.key !== CLOUD_HEART_LS) return;
-  var was = cloudReady(), beforeToken = (cloudCfg.session || {}).access_token || '';
+  var was = cloudReady(), beforeToken = (cloudCfg.session || {}).access_token || '', beforeAcct = cloudCacheAccount();
   cloudLoadCfg();
-  var nowToken = (cloudCfg.session || {}).access_token || '';
+  var nowToken = (cloudCfg.session || {}).access_token || '', nowAcct = cloudCacheAccount();
   cloudPaint();
   if(cloudReady()){
     if(!was){
       toast('☁️ 클라우드 로그인을 이어받았습니다 — ' + (cloudEmail() || '직원 계정'));
+      cloudMetaClear(); tempMetaClearLS(); cloudRows = []; cloudListOk = false;
+      cloudMetaRestore();
       cloudSync(false);               /* 새로 로그인했으니 목록을 맞추고 기기 보관 초안도 올린다 */
     }else if(nowToken !== beforeToken){
+      if(nowAcct !== beforeAcct){ cloudMetaClear(); tempMetaClearLS(); cloudRows = []; cloudListOk = false; cloudMetaRestore(); }
       cloudSync(false);
     }
     tempRefreshCount();
   }else if(was){
     cloudRows = []; cloudListOk = false; cloudSyncAt = 0; cloudSyncErr = '';
+    cloudMetaClear(); tempMetaClearLS();
     cloudPaint();
     tempRefreshCount();
     toast('☁️ 클라우드 연결이 해제되었습니다');
   }
   if(tempPanel && tempPanel.classList.contains('open')) tempRender();
+});
+/* 다른 탭에서 목록을 바꿨을 수 있으니 창으로 돌아오면 동기화 메타를 조용히 다시 예열한다 */
+window.addEventListener('focus', function(){
+  if(tempPanel && tempPanel.classList.contains('open') && (!tempMetaCache || Date.now() - tempMetaAt > 15000)){
+    tempWarm().then(function(){ if(tempPanel && tempPanel.classList.contains('open')) tempRender(); });
+  }
 });
 
 $('#tmpCloud').addEventListener('click', function(e){ e.stopPropagation(); cloudOpen(true); });

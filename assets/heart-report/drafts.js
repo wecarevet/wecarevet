@@ -1,5 +1,5 @@
-import { ageFromBirth } from './core.js?v=20261228-5';
-import { hospitalCloud } from './cloud.js?v=20261228-5';
+import { ageFromBirth } from './core.js?v=20261228-6';
+import { hospitalCloud } from './cloud.js?v=20261228-6';
 
 // 임시저장 목록은 현재 편집본의 자동저장과 독립적이다.
 // 목록을 열 때 초음파 사진까지 모두 읽지 않도록 색인과 본문을 같은 트랜잭션에 저장한다.
@@ -8,6 +8,36 @@ const POINTER = 'wecare-heart-draft-active-v1';
 const clean = value => String(value ?? '').trim();
 const uuid = () => crypto.randomUUID?.() ?? crypto.getRandomValues(new Uint32Array(4)).join('-');
 let dbPromise;
+
+// 저장 목록 초고속 표시 — ☁️ 목록 경량 메타(summary)만 localStorage 에 캐시한다(payload·사진 절대 금지).
+// 대화상자를 열면 캐시로 0ms 먼저 그리고 뒤에서 refresh() 로 최신 목록을 받는다.
+// 로그아웃·계정 변경·기기 해제 때 반드시 지운다.
+const META_CACHE = 'wecare-heart-drafts-meta-cache-v1';
+const META_CACHE_FIELDS = ['id', 'revision', 'name', 'chartNo', 'owner', 'birth', 'age', 'sex', 'species', 'breed',
+  'date', 'visitIds', 'historyCount', 'photos', 'at', 'done', 'sent', 'sentAt'];
+const validId = id => typeof id === 'string' && /^[0-9a-f-]{12,64}$/.test(id);
+function readMetaCache(account) {
+  try {
+    if (!account) return [];
+    const saved = JSON.parse(localStorage.getItem(META_CACHE) || 'null');
+    if (!saved || saved.v !== 1 || saved.account !== account || !Array.isArray(saved.rows)) return [];
+    return saved.rows.filter(r => r && validId(r.id) && validId(r.revision) && Array.isArray(r.visitIds))
+      .map(r => ({ ...r, remote: true }));
+  } catch { return []; }
+}
+function writeMetaCache(account, rows) {
+  try {
+    if (!account) { localStorage.removeItem(META_CACHE); return; }
+    const out = (rows || []).filter(r => r && validId(r.id) && validId(r.revision) && Array.isArray(r.visitIds)).map(r => {
+      const o = {};
+      for (const k of META_CACHE_FIELDS) if (r[k] !== undefined) o[k] = r[k];
+      return o;
+    });
+    if (!out.length) { localStorage.removeItem(META_CACHE); return; }
+    localStorage.setItem(META_CACHE, JSON.stringify({ v: 1, account, at: Date.now(), rows: out }));
+  } catch { /* 저장소 차단·용량 부족 시 캐시 없이 그대로 동작 */ }
+}
+function clearMetaCache() { try { localStorage.removeItem(META_CACHE); } catch {} }
 
 function openDatabase() {
   if (dbPromise) return dbPromise;
@@ -224,6 +254,7 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
   const cloud = hospitalCloud(async signedIn => {
     rows = [];
     generation++;
+    clearMetaCache();
     suggestHistory();
     if (dialog.open) list.replaceChildren();
     const row = requested;
@@ -374,6 +405,16 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
       req.onsuccess = () => done(req.result);
     });
   }
+  // 캐시된 경량 메타로 목록을 즉시 채운다 — 대화상자를 여는 순간 0ms 표시용
+  function seedCache() {
+    const account = cloud.user();
+    if (rows.length || !account) return false;
+    const cached = readMetaCache(account);
+    if (!cached.length) return false;
+    rows = cached.sort((a, b) => b.at - a.at);
+    count.textContent = String(rows.length);
+    return true;
+  }
   async function refresh(background = false) {
     const seq = ++generation;
     const account = cloud.user();
@@ -381,7 +422,10 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     const [local, remote] = await Promise.allSettled([localList(), account ? cloud.list() : []]);
     if (seq !== generation || account !== cloud.user()) return;
     lastSync = Date.now();
-    const synced = remote.value || [];
+    // 서버 목록을 실제로 받았을 때만 캐시를 새로 쓴다(실패 시 마지막 캐시 유지). payload·사진은 절대 넣지 않는다.
+    const serverRows = account && remote.status === 'fulfilled' ? (remote.value || []) : null;
+    if (serverRows) writeMetaCache(account, serverRows);
+    const synced = serverRows || (account ? readMetaCache(account) : []);
     const byRevision = new Map(synced.map(r => [r.revision, r]));
     const next = [...synced, ...(local.value || []).filter(r => !byRevision.has(r.revision))];
     next.sort((a, b) => b.at - a.at);
@@ -403,9 +447,9 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
       const fresh = next.find(r => r.id === active.id && r.revision === active.revision && !!r.remote === !!active.remote);
       if (fresh) activeRow = fresh;
     }
-    // 이 계정에 저장을 요청한 사본만 서버에서 같은 버전이 확인되면 정리한다.
+    // 이 계정에 저장을 요청한 사본만 서버에서 같은 버전이 확인되면 정리한다(캐시만 보고는 지우지 않는다).
     for (const row of local.value || []) {
-      if (account && row.pending === account && byRevision.has(row.revision)) await accessDraft(row, true).catch(() => {});
+      if (account && serverRows && row.pending === account && serverRows.some(r => r.revision === row.revision)) await accessDraft(row, true).catch(() => {});
     }
     if (seq !== generation || account !== cloud.user()) return;
     const warning = remote.status === 'rejected' ? cloud.error(remote.reason) : '';
@@ -538,25 +582,39 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     const account = cloud.user();
     const scope = row.remote ? '클라우드에 저장된 공유 기록' : '이 기기의 임시저장본';
     if (action === 'delete' && !confirm(`${title}\n\n${scope}을 삭제할까요? ${row.remote ? '다른 PC의 클라우드 목록에서도 사라집니다. ' : ''}삭제 후에는 복구할 수 없습니다.`)) return;
-    let payload;
-    try { payload = await (row.remote ? cloud.access : accessDraft)(row, action === 'delete'); }
-    catch (err) { if (row.remote) return message(cloud.error(err)); throw err; }
-    if (!payload) {
-      await refresh();
-      return message('다른 창에서 변경되었거나 삭제된 항목입니다. 새 목록을 확인하세요.');
+    const flagAction = action === 'done' || action === 'undone' || action === 'sent' || action === 'unsent';
+    // 완료 → 발송 완료 → 발송 취소 → 완료 취소. 발송 상태는 완료된 보고서에만 붙는다.
+    if ((action === 'sent' || action === 'unsent') && !draftIsDone(row)) return;
+    const now = Date.now();
+    const flagState = action === 'done' ? { done: true, sent: false, sentAt: 0 }
+      : action === 'undone' ? { done: false, sent: false, sentAt: 0 }
+      : action === 'sent' ? { done: true, sent: true, sentAt: now }
+      : flagAction ? { done: true, sent: false, sentAt: 0 } : null;
+    // 클라우드 행은 서버 왕복(GET payload → PATCH)을 기다리지 않고 누른 순간 화면에 먼저 반영한다(실패하면 되돌림).
+    let optimistic = null;
+    if (flagAction && row.remote && account) {
+      optimistic = { done: row.done, sent: row.sent, sentAt: row.sentAt };
+      Object.assign(row, flagState);
+      render();
+    }
+    const restore = () => { if (optimistic) { Object.assign(row, optimistic); optimistic = null; if (dialog.open) render(); } };
+    let payload = null;
+    // 이 기기 행의 완료·발송 표시는 본문(payload)을 읽지 않고 색인 행만 바꿔 빠르게 처리한다.
+    if (!(flagAction && !row.remote)) {
+      try { payload = await (row.remote ? cloud.access : accessDraft)(row, action === 'delete'); }
+      catch (err) { restore(); if (row.remote) return message(cloud.error(err)); throw err; }
+      if (!payload) {
+        restore();
+        await refresh();
+        return message('다른 창에서 변경되었거나 삭제된 항목입니다. 새 목록을 확인하세요.');
+      }
     }
     if (action === 'delete') {
       if (active?.id === row.id) select(null);
       await refresh();
       message('임시저장본을 삭제했습니다. 현재 편집 화면은 유지됩니다.');
-    } else if (action === 'done' || action === 'undone' || action === 'sent' || action === 'unsent') {
-      // 완료 → 발송 완료 → 발송 취소 → 완료 취소. 발송 상태는 완료된 보고서에만 붙는다.
-      if ((action === 'sent' || action === 'unsent') && !draftIsDone(row)) return;
-      const now = Date.now();
-      const state = action === 'done' ? { done: true, sent: false, sentAt: 0 }
-        : action === 'undone' ? { done: false, sent: false, sentAt: 0 }
-        : action === 'sent' ? { done: true, sent: true, sentAt: now }
-        : { done: true, sent: false, sentAt: 0 };
+    } else if (flagAction) {
+      const state = flagState;
       const stateMsg = action === 'done' ? '✅ 완료로 표시했습니다'
         : action === 'undone' ? '완료 표시를 취소했습니다'
         : action === 'sent' ? '📨 발송 완료로 표시했습니다' : '📨 발송 완료를 취소했습니다';
@@ -567,14 +625,14 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
         await refresh();
         message(`${stateMsg} · ${label(row)}`);
       } else {
-        const account = cloud.user();
-        if (!account) return message(cloud.error({ code: 401 }));
+        const acct = cloud.user();
+        if (!acct) { restore(); return message(cloud.error({ code: 401 })); }
         const nextRevision = uuid();
         let written;
         try {
-          written = await cloud.write({ ...row, revision: nextRevision, ...state }, payload, { id: row.id, revision: row.revision }, account);
-        } catch (err) { return message(cloud.error(err)); }
-        if (!written) return message(failMsg);
+          written = await cloud.write({ ...row, revision: nextRevision, ...state }, payload, { id: row.id, revision: row.revision }, acct);
+        } catch (err) { restore(); return message(cloud.error(err)); }
+        if (!written) { restore(); return message(failMsg); }
         if (active?.id === row.id && active.revision === row.revision) select({ id: row.id, revision: nextRevision, remote: true });
         await refresh();
         message(`${stateMsg} · ${label(row)} — 다른 기기에도 반영됩니다`);
@@ -617,9 +675,10 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     note.textContent = help;
     search.value = query;
     filter = 'all';
-    list.replaceChildren();
+    seedCache();               /* 캐시된 경량 메타로 즉시 그린다 — 빈 화면 깜빡임 없음 */
+    render();
     dialog.showModal();
-    if (busy) refresh(); else reconnect();
+    if (busy) refresh(); else reconnect();   /* 최신 목록은 뒤에서 조용히 맞춘다 */
     search.focus();
   }
   listBtn.addEventListener('click', () => openList());
@@ -663,6 +722,8 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     } finally { polling = false; }
   }, 5000);
   cloud.ready.then(async () => {
+    seedCache();               /* 새로고침 직후에도 마지막 목록을 바로 보여 준다 */
+    if (dialog.open) render();
     await reconnect(true);
     if (new URLSearchParams(location.search).get('connect') === '1' && !cloud.user() && !dialog.open) cloud.open();
   });

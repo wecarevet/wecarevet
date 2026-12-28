@@ -17,6 +17,7 @@
     python3 tests/e2e_checkup_legacy_cp.py    # 🧹 05 옛 자동 5줄 자동 정리 · 플러스벳 검사지 날짜 반영 (33항목)
     python3 tests/e2e_checkup_toolbar.py      # 상단 툴바 한 줄·▾ 도구 메뉴·☁️ 배지회 (1440/1280/673/360px · 43항목)
     python3 tests/e2e_checkup_docfit.py       # 📱 모바일·폴드 A4 결과서 화면 폭 맞춤(zoom)·100% 원본 토글·인쇄 100%·#tmpPanel/#arcPanel 글자 잘림 (69항목)
+    python3 tests/e2e_checkup_list_speed.py [루트]  # ⚡ 저장 목록 초고속 로딩 벤치마크 — 사진 큰 초안 23건(약 37MB) 목록 열기·필터·검색 ms 측정 (개선 전/후 비교)
     python3 tests/e2e_checkup_appendix.py     # 📎 보호자 안내서 부록(강아지 5장·고양이 4장) 자동 감지·견종 강조·BCS 선택/소견 파싱/카드·체크표·체중관리 강조·인쇄 PDF·내용/오타·저장 (110항목)
     node tests/checkup_logic_test.mjs        # 체중 파서 · 소견 자동작성 회귀
     node tests/checkup_lab_test.mjs          # 혈액검사 사전(설명·높음/낮음)·망상적혈구/감별 % 읽기·안내문·프롬프트·다음 검진일 규칙 (60항목)

@@ -357,6 +357,8 @@ def check(browser, hospital):
     expect(late.locator(".draft-row[data-source=cloud] [data-testid=draft-sent]")).to_have_text("발송 완료")
     expect(late.locator(".draft-filter[data-filter=pending]")).to_contain_text("발송 대기 1")
     expect(late.locator(".draft-filter[data-filter=sent]")).to_contain_text("발송 완료 0")
+    # 화면은 누른 순간 먼저 바뀌고, 서버 저장(update)이 끝나면 저장 버튼이 다시 풀린다
+    expect(late.locator("#btnTempSave")).to_be_enabled()
     assert sum(1 for pc, op, _ in hospital.calls if pc == "late" and op == "update") == unsent_updates + 1, hospital.calls
     stored = next(iter(hospital.rows.values()))
     assert stored["summary"].get("done") is True and stored["summary"].get("sent") is False, stored["summary"]
