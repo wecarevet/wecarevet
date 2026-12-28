@@ -9,11 +9,11 @@ import {
   echoAssessment, mineScore2, trpgFromVmax, fmtDate, todayISO, escapeHtml, ageFromBirth,
   ECHO_LIMITS, PH_GRADES, validNextDue,
   COMORBID_PRESETS, normalizeComorbidityLabel, normalizeComorbidities, sortComorbidities, visitComorbidities,
-} from './core.js?v=20261227-3';
-import { renderComparison, reportTrends } from './comparison.js?v=20261227-3';
-import { wecareGuide, WECARE_PURPOSE, WECARE_CAT_PURPOSE } from './wecare-guide.js?v=20261227-3';
-import { initPatientCapture } from './patient-capture.js?v=20261227-3';
-import { initDrafts } from './drafts.js?v=20261227-3';
+} from './core.js?v=20261228-1';
+import { renderComparison, reportTrends } from './comparison.js?v=20261228-1';
+import { wecareGuide, WECARE_PURPOSE, WECARE_CAT_PURPOSE } from './wecare-guide.js?v=20261228-1';
+import { initPatientCapture } from './patient-capture.js?v=20261228-1';
+import { initDrafts } from './drafts.js?v=20261228-1';
 
 const STORAGE_KEY = 'wc_heart_report_v1';
 const MAX_IMAGES = 2;

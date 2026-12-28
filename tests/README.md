@@ -1,7 +1,7 @@
 # tests — 검진서 작성기 자동 검사
 
-    python3 tests/e2e_heart_report.py        # 🫀 심장 보고서 독립 페이지 — 개 MMVD·고양이 HCM/DCM/RCM·동반 진단 칩·사진 OCR·HTML/PDF·모바일 1440/673/360 (499항목)
-    node tests/heart_report_test.mjs         # 🫀 심장 보고서 계산(TRPG·MINE·ACVIM·고양이 병기·심벽 두께)·동반 진단·문서·단계별 멘트·OCR 파서 (667항목)
+    python3 tests/e2e_heart_report.py        # 🫀 심장 보고서 독립 페이지 — 개 MMVD·고양이 HCM/DCM/RCM·동반 진단 칩·사진 OCR·HTML/PDF·모바일 1440/673/360 (517항목)
+    node tests/heart_report_test.mjs         # 🫀 심장 보고서 계산(TRPG·MINE·ACVIM·고양이 병기·심벽 두께)·동반 진단·문서·단계별 멘트·OCR 파서 (676항목)
     python3 tests/e2e_stocks_rebalance.py     # stocks 리밸런싱·배당 캘린더 · PC/모바일 (144항목)
     python3 tests/e2e_checkup_version.py     # 접속 시 자동 최신버전 갱신 (19항목)
     python3 tests/e2e_checkup_inline_buttons.py
@@ -34,6 +34,18 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 4. `downloads/위케어_건강검진결과서_편집기.html` 사본도 같이 복사한다.
 
 버전을 올리지 않으면 브라우저·CDN 캐시(최대 10분)에 남은 옛 화면을 원장님이 계속 보게 된다.
+
+## 🫀 심장초음파 사진 카드 검정 틈 제거 · 서명 '심장진료팀' 제거 (2026-12-28 · heart-report ?v=20261228-1)
+
+- **검정 틈 원인**: CSS Grid 기본 `align-items: stretch` 로 비율이 다른 두 사진(16:9 · 4:3)의 짧은 쪽 `.echo-img` 가 늘어나고,
+  카드 배경 `#111` 이 `figcaption` 아래에 검은 띠로 드러났다.
+- **수정**: `.echo-img` 배경 `#f3f8fd` + `display:flex; flex-direction:column`, `figcaption` `flex:1` 가운데 정렬.
+  두 장일 때는 사진 상자를 `aspect-ratio: 4 / 3` · `object-fit: contain`(잘림 금지, cover 금지)으로 맞춰
+  `figcaption` 경계선과 카드 하단이 두 장 모두 나란히 맞는다(16:9 는 상·하 검은 여백 안에 전체가 들어온다).
+  한 장(`.echo-imgs.one`)과 420px 이하 1열(화면)에서는 원본 비율 유지 — 인쇄(`@media print`)는 두 장일 때 4:3 상자 그대로, 한 장은 `max-height: 95mm` + contain 유지.
+- **서명**: `.phi-sign` 을 `— 위케어동물의료센터` 로 바꿔 `심장진료팀` 문구 제거.
+- **테스트**: `heart_report_test.mjs` 9항목 추가(676 통과) · `e2e_heart_report.py` 16절 `check_echo_layout` 18항목(517 통과, 16:9 + 4:3 카드 높이·틈 0px·contain·한 장 원본 비율·서명 확인).
+  검증 캡처는 `/workspace/downloads/heart-echo-gap-fixed.png`(1440 미리보기 폭 기준 보고서 화면).
 
 ## 🫀 심장 보고서 동반 진단 — 병기 + 폐고혈압 · 삼첨판 부전 (2026-12-27 · heart-report ?v=20261227-3)
 

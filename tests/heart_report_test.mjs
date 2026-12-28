@@ -434,6 +434,16 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
   eq('자동 Q&A 3장', (htmlAuto.match(/data-testid="heart-qa"/g) || []).length, 3);
   match('철학 카드', htmlAuto, /data-testid="heart-philosophy"/);
   ok('치료 목적 문구', htmlAuto.includes(C.PHILOSOPHY.quote));
+  match('철학 카드 서명 — 병원명만', htmlAuto, /<div class="phi-sign">— 위케어동물의료센터<\/div>/);
+  noMatch('철학 카드 서명에 심장진료팀 없음', htmlAuto, /심장진료팀/);
+  // 초음파 사진 카드 — 짧은 쪽 카드 아래 검정 틈 방지(카드 배경은 캡션색, 사진은 contain 으로 잘림 금지)
+  ok('초음파 카드 배경 = 캡션색(검정 틈 없음)', /\.echo-img \{[^}]*background: #f3f8fd;/.test(htmlAuto));
+  ok('초음파 카드 세로 flex(캡션 하단 정렬)', /\.echo-img \{[^}]*display: flex;[^}]*flex-direction: column;/.test(htmlAuto));
+  ok('초음파 사진 contain(잘림 금지)', /\.echo-img img \{[^}]*object-fit: contain;/.test(htmlAuto));
+  noMatch('초음파 사진 cover 사용 안 함', htmlAuto, /\.echo-img img \{[^}]*object-fit: cover/);
+  ok('두 장일 때 사진 상자 4:3 고정', htmlAuto.includes('.echo-imgs:not(.one) .echo-img img { aspect-ratio: 4 / 3; }'));
+  ok('캡션 flex:1 가운데 정렬', /\.echo-img figcaption \{[^}]*flex: 1;[^}]*display: flex;[^}]*align-items: center;[^}]*justify-content: center;/.test(htmlAuto));
+  ok('모바일 1열은 원본 비율', htmlAuto.includes('@media screen and (max-width: 420px) { .echo-imgs { grid-template-columns: minmax(0, 1fr); } .echo-imgs:not(.one) .echo-img img { aspect-ratio: auto; } }'));
   noMatch('획일적인 예후 없음', htmlAuto, /나머지 98%/);
   match('B2 수면호흡수 연락 기준 30회', htmlAuto, /data-testid="heart-srr">1분에 30회를 넘거나 평소보다 5회 이상/);
   noMatch('B2 35회 혼용 방지', htmlAuto, /35회/);

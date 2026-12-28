@@ -1969,12 +1969,13 @@ const HR_GUIDE_CSS = `
 .qa ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
 .qa li { position: relative; padding-left: 17px; font-size: 14.2px; color: var(--ink-2); line-height: 1.62; }
 .qa li::before { content: "•"; position: absolute; left: 2px; color: var(--accent); font-weight: 800; }
-.echo-imgs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.echo-imgs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: stretch; }
 .echo-imgs.one { grid-template-columns: minmax(0, 1fr); }
-.echo-img { margin: 0; background: #111; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 3px 12px #0a224018; }
-.echo-img img { display: block; width: 100%; height: auto; }
-.echo-img figcaption { background: #f3f8fd; color: var(--ink-2); font-size: 13.5px; font-weight: 600; line-height: 1.45; padding: 10px 12px; text-align: center; border-top: 1px solid var(--line); }
-@media (max-width: 420px) { .echo-imgs { grid-template-columns: minmax(0, 1fr); } }
+.echo-img { margin: 0; display: flex; flex-direction: column; background: #f3f8fd; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); box-shadow: 0 3px 12px #0a224018; }
+.echo-img img { display: block; width: 100%; height: auto; object-fit: contain; background: #111; }
+.echo-imgs:not(.one) .echo-img img { aspect-ratio: 4 / 3; }
+.echo-img figcaption { flex: 1; display: flex; align-items: center; justify-content: center; background: #f3f8fd; color: var(--ink-2); font-size: 13.5px; font-weight: 600; line-height: 1.45; padding: 10px 12px; text-align: center; border-top: 1px solid var(--line); }
+@media screen and (max-width: 420px) { .echo-imgs { grid-template-columns: minmax(0, 1fr); } .echo-imgs:not(.one) .echo-img img { aspect-ratio: auto; } }
 .epigraph { text-align: center; background: var(--soft); border: 0; }
 .epigraph .epi-src { font-size: 12.5px; color: var(--ink-3); font-weight: 700; letter-spacing: .02em; }
 .epigraph .epi-en { font-size: 18px; font-weight: 800; color: var(--navy); margin: 6px 0 2px; line-height: 1.45; }
@@ -2792,7 +2793,7 @@ function hrPhilosophyHtml(guide) {
     <div class="phi-kicker">심장병 치료의 목적</div>
     <blockquote>${escapeHtml(quote)}</blockquote>
     ${notes.map((n) => `<p>${escapeHtml(n)}</p>`).join('')}
-    <div class="phi-sign">— ${escapeHtml(DEFAULT_CLINIC.name)} 심장진료팀</div>
+    <div class="phi-sign">— ${escapeHtml(DEFAULT_CLINIC.name)}</div>
   </section>`;
 }
 

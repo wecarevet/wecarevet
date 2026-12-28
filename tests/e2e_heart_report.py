@@ -717,6 +717,99 @@ def check_comorbid(browser):
     mctx.close()
 
 
+def check_echo_layout(browser):
+    print('16) 심장초음파 사진 카드 — 검정 틈 없음 · 병원 서명')
+    ECHO_SHOTS = Path(os.environ.get('HR_ECHO_SHOT_DIR', '/workspace/browser/heart-report-standalone'))
+    ECHO_SHOTS.mkdir(parents=True, exist_ok=True)
+    ctx = browser.new_context(viewport={'width': 1440, 'height': 950})
+    page = ctx.new_page()
+    page.set_default_timeout(6000)
+    watch = Watch(page)
+    page.goto(BASE + '/heart-report.html', wait_until='networkidle')
+    page.evaluate('() => localStorage.removeItem("wc_heart_report_v1")')
+    page.reload(wait_until='networkidle')
+    wait_settle(page, 300)
+    page.click('#openExample')
+    wait_settle(page, 400)
+    # 비율이 다른 두 사진(16:9 · 4:3)을 심는다. 실제 환자 영상이 아니다.
+    page.evaluate("""() => {
+        const state = window.__hrApp.getState();
+        const mk = (w, h, label) => {
+            const c = document.createElement('canvas'); c.width = w; c.height = h;
+            const x = c.getContext('2d');
+            x.fillStyle = '#08080a'; x.fillRect(0, 0, w, h);
+            x.fillStyle = '#ffe83c'; x.font = 'bold 30px monospace';
+            x.fillText('AO=15.00 mm', 30, 90); x.fillText(label, 30, 140);
+            x.fillStyle = '#ff3c3c'; x.fillRect(0, 0, 44, 44);
+            x.fillStyle = '#3cc8ff'; x.fillRect(w - 44, 0, 44, 44);
+            return c.toDataURL('image/png');
+        };
+        state.sample = false;
+        state.images = [
+            { id: 'ratio-16-9', dataUrl: mk(1280, 720, '1280x720 16:9'), caption: '좌심방·대동맥 단면' },
+            { id: 'ratio-4-3', dataUrl: mk(960, 720, '960x720 4:3'), caption: '좌심실 M-mode 단축 단면' },
+        ];
+        localStorage.setItem('wc_heart_report_v1', JSON.stringify(state));
+    }""")
+    page.reload(wait_until='networkidle')
+    fr = frame_of(page)
+    fr.locator('[data-testid=heart-echo-image]').nth(1).wait_for()
+    wait_settle(page, 400)
+    figs = fr.locator('[data-testid=heart-echo-image]')
+    imgs = fr.locator('[data-testid=heart-echo-image] img')
+    caps = fr.locator('[data-testid=heart-echo-image] figcaption')
+    check('비율 다른 사진 2장 표시', figs.count() == 2 and imgs.count() == 2 and caps.count() == 2)
+    fb = [figs.nth(i).bounding_box() for i in range(2)]
+    ib = [imgs.nth(i).bounding_box() for i in range(2)]
+    cb = [caps.nth(i).bounding_box() for i in range(2)]
+    check('두 사진 카드 높이 같음(캡션 하단선 정렬)', abs(fb[0]['height'] - fb[1]['height']) <= 1,
+          (fb[0]['height'], fb[1]['height']))
+    check('사진 상자 높이 같음(16:9 → 4:3 상자, 잘림 없음)', abs(ib[0]['height'] - ib[1]['height']) <= 1,
+          (ib[0]['height'], ib[1]['height']))
+    check('사진 하단 → 캡션 상단 틈 0px', all(abs(cb[i]['y'] - (ib[i]['y'] + ib[i]['height'])) <= 0.6 for i in range(2)),
+          [round(cb[i]['y'] - (ib[i]['y'] + ib[i]['height']), 2) for i in range(2)])
+    check('캡션 하단 → 카드 하단 틈 ≤ 1.5px(검정 꼬리 없음)',
+          all(abs((fb[i]['y'] + fb[i]['height']) - (cb[i]['y'] + cb[i]['height'])) <= 1.6 for i in range(2)),
+          [round((fb[i]['y'] + fb[i]['height']) - (cb[i]['y'] + cb[i]['height']), 2) for i in range(2)])
+    check('캡션 경계선 높이 같음', abs(cb[0]['y'] - cb[1]['y']) <= 1, (cb[0]['y'], cb[1]['y']))
+    check('카드 배경은 캡션색(검정 아님)', all(figs.nth(i).evaluate('el => getComputedStyle(el).backgroundColor') == 'rgb(243, 248, 253)' for i in range(2)))
+    check('사진은 contain(잘림 금지 · cover 아님)', all(imgs.nth(i).evaluate('el => getComputedStyle(el).objectFit') == 'contain' for i in range(2)))
+    check('두 장일 때 사진 상자 4:3', abs(ib[0]['width'] / ib[0]['height'] - 4 / 3) < 0.02, round(ib[0]['width'] / ib[0]['height'], 3))
+    check('카드 안 검정 틈 없음(픽셀 검사)', page.evaluate("""() => {
+        const doc = document.querySelector('#preview').contentDocument;
+        const bad = [];
+        doc.querySelectorAll('.echo-img').forEach((fig) => {
+            const img = fig.querySelector('img').getBoundingClientRect();
+            const cap = fig.querySelector('figcaption').getBoundingClientRect();
+            const fr = fig.getBoundingClientRect();
+            const gap = cap.top - img.bottom, tail = fr.bottom - cap.bottom;
+            if (gap > 0.6) bad.push('gap ' + gap);
+            if (tail > 1.6) bad.push('tail ' + tail);
+        });
+        return bad;
+    }""") == [])
+    check('철학 카드 서명 — 병원명만(심장진료팀 없음)',
+          fr.locator('[data-testid=heart-philosophy] .phi-sign').inner_text().strip() == '— 위케어동물의료센터',
+          fr.locator('[data-testid=heart-philosophy] .phi-sign').inner_text())
+    check('미리보기 전체에 심장진료팀 없음', '심장진료팀' not in fr.locator('body').inner_text())
+    fr.locator('.echo-imgs').screenshot(path=str(ECHO_SHOTS / 'heart-echo-gap-pair-1440.png'))
+    fr.locator('[data-testid=heart-philosophy]').screenshot(path=str(ECHO_SHOTS / 'heart-phi-sign-1440.png'))
+    # 한 장만 남은 경우 — .echo-imgs.one, 원본 비율 유지 (16:9 사진이 남도록 4:3 쪽을 지운다)
+    page.locator('[data-img-del]').nth(1).click()
+    wait_settle(page, 450)
+    check('한 장이면 .echo-imgs.one', fr.locator('.echo-imgs.one [data-testid=heart-echo-image]').count() == 1
+          and fr.locator('[data-testid=heart-echo-image]').count() == 1)
+    one_img = fr.locator('[data-testid=heart-echo-image] img')
+    ob = one_img.bounding_box()
+    check('한 장은 원본 비율(4:3 강제 안 함)', ob and abs(ob['width'] / ob['height'] - 16 / 9) < 0.03, ob and round(ob['width'] / ob['height'], 3))
+    check('한 장도 사진 → 캡션 틈 0px', fr.locator('.echo-imgs.one').evaluate("""el => {
+        const img = el.querySelector('img').getBoundingClientRect();
+        const cap = el.querySelector('figcaption').getBoundingClientRect();
+        return cap.top - img.bottom; }""") <= 0.6)
+    watch.clean('심장초음파 사진 카드')
+    ctx.close()
+
+
 def run():
     SHOT_DIR.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix='wc-heart-report-'))
@@ -1459,6 +1552,7 @@ def run():
         check_clipboard(browser, synth, synth_wall)
         check_ui_polish(browser)
         check_comorbid(browser)
+        check_echo_layout(browser)
         browser.close()
     srv.shutdown()
 
