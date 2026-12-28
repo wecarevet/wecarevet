@@ -21,6 +21,17 @@ nav b{margin-right:auto}nav span{font-size:13px}
 .toolbar select{margin-right:auto;max-width:100%}.toolbar button:hover{border-color:var(--accent);background:#edf8f7}
 .toolbar button.primary{background:var(--accent);color:white;border-color:var(--accent)}
 .toolbar button.primary:hover{background:#064f52}#warn{color:var(--danger);font-weight:bold}
+.qfill{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;flex-basis:100%;border-top:1px dashed #c8d8e4;padding-top:10px;font-size:13px;color:#36536b}
+.qfill>b{font-size:12px;color:var(--blue)}
+.qfill label{display:flex;align-items:center;gap:6px;font-weight:bold;white-space:nowrap}
+.qfill input{width:94px;min-height:36px;padding:5px 9px;border:1px dashed #97bfdb;border-radius:8px;background:#f1f9ff;font-size:13px;font-weight:bold;color:#123049}
+.qfill #qPhone{width:126px}
+.qfill input[type=date]{width:134px}
+.qfill input::placeholder{color:#8aa6bd;font-weight:400}
+.qfill .qnote{flex-basis:100%;font-size:12px;color:#5f7a92}
+.qfill .qx{margin-left:auto;border:1px solid #c8d6e0;border-radius:8px;padding:6px 10px;font-size:12px;font-weight:bold;background:#fff;min-height:0}
+#edit[aria-pressed=true]{background:var(--blue);color:#fff;border-color:var(--blue)}
+@media(max-width:740px){.qfill label{flex:1 1 40%}.qfill label input,.qfill #qPhone{flex:1;width:auto;min-width:0}.qfill input[type=date]{width:auto}}
 #stage{margin:12px auto 28px;position:relative}#paper{transform-origin:top left;display:flex;align-items:flex-start;justify-content:center}
 @scope (.sheet.check){:scope{width:147.6mm;height:209mm;flex:none;background:white;padding:9mm 10mm 8.5mm;display:flex;flex-direction:column;letter-spacing:-.035em;color:#1e3245;font-size:11.55pt;line-height:1.55;box-shadow:0 2px 24px #10335e20;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 header,footer{display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
@@ -190,8 +201,11 @@ h3 small{font-size:8.5pt;color:#435c74;font-weight:400}
 .sheet{print-color-adjust:exact;-webkit-print-color-adjust:exact}
 @media screen{
  .sheet{box-shadow:0 2px 22px #16375715;margin-bottom:15px}
- #paper .sheet [contenteditable]{background-color:#fff8d9;cursor:text;outline-offset:0}
- #paper .sheet [contenteditable]:focus{outline:.35mm solid #307889;background-color:white}
+ #paper .sheet [contenteditable]:not([data-be]){background-color:#e3f2fd;background-image:repeating-linear-gradient(to right,#6ea9d6 0 4px,transparent 4px 7px);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1px;border-radius:3px;cursor:text;outline-offset:0}
+ #paper .sheet [contenteditable]:not([data-be]):focus{outline:.35mm solid #2f7fb8;background-color:white}
+ #paper .sheet [data-be]{cursor:text;border-radius:2px}
+ #paper .sheet [data-be]:hover{background-color:#eef8ff;box-shadow:inset 0 -1px 0 #9ac6e6}
+ #paper .sheet [data-be]:focus{outline:.3mm solid #2f7fb8;background-color:#f7fcff}
  .sheet .cTick:focus{outline:1px solid #307889}
  #paper .sheet .tooLong{outline:2px solid #b6301a}
  .copy{display:none!important}
@@ -658,9 +672,17 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <div class="toolbar">
 <select id="choose" aria-label="인쇄할 서류"></select>
 <button id="empty" type="button">초기화</button>
+<button id="edit" type="button" aria-pressed="false">✏️ 본문 수정</button>
 <button id="double" type="button">A4에 같은 서류 2부</button>
 <button class="primary" type="button" id="print">A5 인쇄</button>
-<p>빈칸에 직접 입력하거나 비워 두고 인쇄하세요. 용지는 선택한 크기, 배율은 100%로 맞추고 머리글과 바닥글은 꺼주세요. 진료가 끝나면 초기화하세요.</p>
+<div class="qfill" aria-label="환자 정보 빠른 채우기"><b>빠른 입력</b>
+<label>보호자명<input id="qOwner" autocomplete="off" spellcheck="false" placeholder="성명"></label>
+<label>연락처<input id="qPhone" autocomplete="off" spellcheck="false" inputmode="tel" placeholder="010-0000-0000"></label>
+<label>반려동물<input id="qPet" autocomplete="off" spellcheck="false" placeholder="이름"></label>
+<label>날짜<input id="qDate" type="date"></label>
+<button type="button" class="qx" id="qClear">지우기</button>
+<span class="qnote">한 번 입력하면 같은 빈칸이 모두 채워집니다 · 직접 고친 칸은 덮어쓰지 않습니다 · 이 화면에서만 쓰고 저장·전송하지 않습니다.</span></div>
+<p>빈칸에 직접 입력하거나 비워 두고 인쇄하세요. 문구를 고치려면 ✏️ 본문 수정을 누르세요. 용지는 선택한 크기, 배율은 100%로 맞추고 머리글과 바닥글은 꺼주세요. 진료가 끝나면 초기화하세요.</p>
 <div id="pe-help" hidden><p>검사 항목이나 점수를 누르면 선택됩니다. 치아와 신체 그림은 원하는 위치를 누르면 표시되고, 표시를 다시 누르면 지워집니다.</p><details><summary>치아 그림 크게 보기</summary><div class="pe-zoom"><figure><figcaption>개</figcaption><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 346" stroke="#34556a" stroke-width="1.85" fill="white" stroke-linecap="round" stroke-linejoin="round">
  <g transform="translate(0 -70)">
   <path d="M10 142 Q15 88 123 86 C202 83 251 112 377 95 L380 153 Q257 201 10 142" stroke="none" fill="#edf2f5"/>
@@ -900,6 +922,8 @@ function choose(key,reset=false){
  paper.replaceChildren(forms[i].content.cloneNode(true));
  paper.querySelectorAll('[contenteditable]').forEach((e,j)=>{e.setAttribute('contenteditable','plaintext-only');e.spellcheck=false;if(!e.hasAttribute('aria-label'))e.setAttribute('aria-label','입력란 '+(j+1))});
  if(consent)split(compact);else{size();adjust()}
+ if(editMode)markBody(true);
+ if(!reset)applyQuick();
  document.fonts.ready.then(adjust);
  paper.querySelectorAll('img').forEach(el=>el.addEventListener('load',adjust,{once:true}));
 }
@@ -940,6 +964,108 @@ async function doPrint(pair=false){
  }catch(e){err.textContent='인쇄용 이미지를 읽지 못했습니다. 새로고침 후 다시 시도해 주세요.';err.hidden=false}
  finally{busy=false}
 }
+
+/* ── 빠른 입력: 화면 메모리에서만 쓰고 저장·전송하지 않는다 ── */
+const qOwner=$('qOwner'),qPhone=$('qPhone'),qPet=$('qPet'),qDate=$('qDate');
+function setBlank(el,val,key){
+ const v=(val||'').trim();
+ if(!v){if(el.dataset.qf===key){el.textContent='';delete el.dataset.qf}return}
+ if(el.dataset.manual==='1'&&el.textContent.trim()&&el.dataset.qf!==key)return;
+ el.textContent=v;el.dataset.qf=key;
+}
+function a5Field(el){
+ const al=el.getAttribute('aria-label')||'';
+ if(al==='환자명')return 'pet';
+ if(al==='검사 연도')return 'date:연도';
+ if(al==='검사 월')return 'date:월';
+ if(al==='검사 일')return 'date:일';
+ const dateBox=el.closest('.a5-date');
+ if(dateBox){const all=[...dateBox.querySelectorAll('[contenteditable]:not([data-be])')];return all[0]===el?'date:월':all[1]===el?'date:일':''}
+ const lab=el.parentElement&&el.parentElement.querySelector('.a5-label');
+ if(!lab)return '';
+ const name=lab.textContent.replace(/\s+/g,'').replace(/\|.*/,'');
+ if(name==='연락처')return 'phone';
+ if(name==='이름'){
+  const heads=[...paper.querySelectorAll('.a5-head')].filter(h=>h.compareDocumentPosition(el)&Node.DOCUMENT_POSITION_FOLLOWING);
+  const h=heads.length?heads[heads.length-1].textContent.replace(/\s+/g,''):'';
+  if(/보호자/.test(h))return 'owner';
+  if(/반려동물/.test(h))return 'pet';
+ }
+ return '';
+}
+function applyQuick(key){
+ for(const el of paper.querySelectorAll('[contenteditable]:not([data-be])')){
+  const f=a5Field(el);if(!f)continue;
+  if(f==='owner'||f==='phone'||f==='pet'){
+   if(key&&key!==f)continue;
+   const v=f==='owner'?qOwner.value:f==='phone'?qPhone.value:qPet.value;
+   setBlank(el,v,f);
+  }else if(f.startsWith('date:')&&(!key||key==='date')){
+   const parts=qDate.value?qDate.value.split('-'):null;
+   if(!parts||parts.length!==3){if(el.dataset.qf==='date'){el.textContent='';delete el.dataset.qf}continue}
+   const [y,m,d]=parts.map((x,i)=>i?x.replace(/^0/,''):x);
+   setBlank(el,f==='date:연도'?y:f==='date:월'?m:f==='date:일'?d:'','date');
+   const box=el.closest('.a5-date');
+   if(box&&box.firstChild&&box.firstChild.nodeType===3&&/^\s*\d{4}\s*\./.test(box.firstChild.nodeValue)){
+    if(!box.dataset.qy)box.dataset.qy=box.firstChild.nodeValue;
+    box.firstChild.nodeValue=box.dataset.qy.replace(/\d{4}/,y);
+   }
+  }
+ }
+ adjust();
+}
+[qOwner,qPhone,qPet,qDate].forEach(el=>el.addEventListener('input',()=>applyQuick(el===qOwner?'owner':el===qPhone?'phone':el===qPet?'pet':'date')));
+$('qClear').addEventListener('click',()=>{
+ [qOwner,qPhone,qPet,qDate].forEach(el=>el.value='');
+ paper.querySelectorAll('[data-qf]').forEach(el=>{el.textContent='';delete el.dataset.qf});
+ paper.querySelectorAll('.a5-date[data-qy]').forEach(b=>{b.firstChild.nodeValue=b.dataset.qy;delete b.dataset.qy});
+ adjust();
+});
+
+/* ── ✏️ 본문 수정: 빈칸은 그대로, 안내 문구만 직접 고친다 ── */
+let editMode=false;
+const BELOCK=new Set(['DIV','P','TABLE','TBODY','THEAD','TFOOT','TR','TD','TH','SECTION','ARTICLE','HEADER','FOOTER','UL','OL','LI','H1','H2','H3','H4','H5','H6','ASIDE','MAIN','NAV']);
+const BESKIP='svg,img,input,select,textarea,button,script,style,.cLogo,.cBox,.cTick,.pe-map,.pe-mark';
+function ownedText(el){
+ let out='';const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);let n;
+ while(n=w.nextNode()){
+  const p=n.parentElement;
+  if(p&&p!==el){const ce=p.closest('[contenteditable]');if(ce&&el.contains(ce))continue}
+  out+=n.nodeValue;
+ }
+ return out.trim();
+}
+function bodyTargets(){
+ const out=[];
+ for(const el of paper.querySelectorAll('*')){
+  if(el.closest(BESKIP)||el.closest('[contenteditable]'))continue;
+  if(out.some(a=>a.contains(el)))continue;
+  if(!ownedText(el))continue;
+  let blocked=false;
+  for(const c of el.children){if(BELOCK.has(c.tagName)&&ownedText(c)){blocked=true;break}}
+  if(blocked)continue;
+  out.push(el);
+ }
+ return out;
+}
+function markBody(on){
+ if(on){
+  for(const el of bodyTargets()){
+   el.setAttribute('contenteditable','plaintext-only');el.setAttribute('data-be','1');el.spellcheck=false;
+  }
+ }else{
+  paper.querySelectorAll('[data-be]').forEach(el=>{el.removeAttribute('contenteditable');el.removeAttribute('data-be');el.removeAttribute('spellcheck')});
+ }
+}
+$('edit').addEventListener('click',()=>{
+ editMode=!editMode;
+ $('edit').setAttribute('aria-pressed',String(editMode));
+ $('edit').textContent=editMode?'✓ 본문 수정 중':'✏️ 본문 수정';
+ document.body.classList.toggle('editing',editMode);
+ markBody(editMode);
+ adjust();
+});
+
 pick.replaceChildren();
 forms.forEach((t,i)=>{
  const id=t.dataset.key,title=t.dataset.name;
@@ -955,6 +1081,7 @@ pick.onchange=()=>choose(pick.value);
 $('print').onclick=()=>doPrint(false);
 ($('clear')||$('empty')).onclick=()=>{if(!dirty||confirm('입력한 내용을 지울까요?'))choose(active,true)};
 paper.oninput=()=>{dirty=true;err.hidden=true;paper.querySelectorAll('.tooLong').forEach(e=>e.classList.remove('tooLong'))};
+paper.addEventListener('input',e=>{const el=e.target.closest&&e.target.closest('.blank');if(el){delete el.dataset.qf;el.dataset.manual='1'}});
 paper.addEventListener('click',e=>{
  if(active==='exam'){
   const mark=e.target.closest('.pe-mark'),map=e.target.closest('.pe-map');

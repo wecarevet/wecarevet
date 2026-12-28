@@ -4,6 +4,7 @@
     node tests/heart_report_test.mjs         # 🫀 심장 보고서 계산(TRPG·MINE·ACVIM·고양이 병기·심벽 두께)·동반 진단·문서·단계별 멘트·정상 병기·완료 표시·02 확인한 점 직접 편집·다음 재진일 월 단위·OCR 파서 (904항목)
     python3 tests/e2e_stocks_rebalance.py     # stocks 리밸런싱·배당 캘린더 · PC/모바일 (144항목)
     python3 tests/e2e_checkup_version.py     # 접속 시 자동 최신버전 갱신 (19항목)
+    python3 tests/e2e_staff_edit_print.py   # 🖨️ 원내 동의서·A5 안내문·인사 서식·임상 계산기 — 빈칸 입력·문구 수정·초기화·인쇄 CSS (98항목)
     python3 tests/e2e_checkup_inline_buttons.py
     python3 tests/e2e_checkup_automation.py
     python3 tests/e2e_checkup_pdf.py
@@ -34,6 +35,17 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 4. `downloads/위케어_건강검진결과서_편집기.html` 사본도 같이 복사한다.
 
 버전을 올리지 않으면 브라우저·CDN 캐시(최대 10분)에 남은 옛 화면을 원장님이 계속 보게 된다.
+
+## 🖨️ 원내 동의서·A5 안내문·인사 서식·계산기 — 빈칸 입력 · 문구 수정 · 바로 인쇄/PDF (2026-12-28 · staff-a5/consents ?v=1228a1)
+
+- **공통 UX** — 빈칸은 화면에서 연한 하늘색(#e3f2fd)+점선 밑줄, 인쇄(@media print)에서는 배경·점선·테두리·툴바·빠른입력 바가 모두 사라진다. 값은 화면 메모리에서만 쓰고 저장·전송하지 않는다.
+- **staff-consents.html (동의서 14종)** — `✏️ 본문 수정` 토글(안내 문구만 편집 대상 `data-be`, 다시 누르면 해제·수정 유지), `빠른 입력`(보호자명·연락처·반려동물·날짜 → 14종 빈칸·연/월/일·날짜 자동 채움, 직접 고친 칸은 덮어쓰지 않음, `지우기`), 빈칸 148개.
+- **staff-a5.html (A5 13종)** — 같은 `✏️ 본문 수정`·`빠른 입력`(초진차트 보호자/연락처/반려동물/날짜·연도, 신체검사표 환자명·검사일). 빈칸 289개 유지, 손 안내문 8종은 본문 수정으로 글자 편집.
+- **staff-forms.html (인사 서식 4종)** — 표준 근로계약서 `.name`·`i` 32칸, 연장·파트타임 `_`/공백 날짜칸, 사직서 행/날짜칸 입력칸화 · `✏️ 본문 수정` · `초기화` · `🖨️ 인쇄 / PDF`.
+- **cri_calculator.html** — `메모` 입력 → 인쇄 머리말(체중·종·메모·탭·날짜) · `🖨️ 인쇄 / PDF` · 인쇄 CSS(상단·탭·툴바 숨김, 현재 탭만). 계산 공식·검증 로직 무변경.
+- handout/discharge/consent/dose 는 이미 빈칸 입력·인쇄/PDF 버튼·인쇄 CSS 가 있어 점검만.
+- **staff.html** — A5/동의서 링크 버전 `?v=1228a1`, 인사 서류는 수정 화면으로 직행, 설명에 수정·인쇄 문구 추가.
+- **테스트** — `e2e_staff_edit_print.py` 신규 98 PASS · `e2e_staff_safety.py` PASS · `e2e_pretendard_fonts.py` 223 PASS · `e2e_clinic_pages.py` PASS.
 
 ## ✅ 검진·심장보고서 완료·발송 완료 목록 분리 · 정상(N) 12개월 자동 멘트 제거 (2026-12-28 · heart-report ?v=20261228-5 · checkup v20261228-1)
 
