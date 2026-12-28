@@ -167,13 +167,17 @@ def check_followup(browser):
     check('재진 보관 해제 시 자동 보관 안 함', page.inner_text('#tempCount') == '0')
     check('B2 자동 재진일 없음', not page.input_value('#manualNextDue') and '권장일' not in html and '다음 재진일' not in html)
     check('B2 안내 간격은 편집할 수 있는 멘트에만 표시', page.evaluate("window.__hrApp.getModel().meta.months + '개월 뒤'") in page.input_value('#guideText'))
+    page.click('#toggleDueDate')
+    wait_settle(page, 200)
+    check('날짜 입력 열기', page.locator('#dueDateRow').is_visible())
     page.fill('#manualNextDue', '2024-05-07')
     wait_settle(page)
     check('직접 지정한 날짜만 반영', '2024.05.07' in fr.locator('[data-testid=heart-next-due]').inner_text()
           and '개월' not in page.input_value('#guideText'))
     page.click('#clearDue')
     wait_settle(page)
-    check('재진일 삭제 유지', not fr.locator('[data-testid=heart-next-due]').count() and not page.input_value('#manualNextDue'))
+    check('재진일 삭제 유지', not fr.locator('[data-testid=heart-next-due]').count() and not page.input_value('#manualNextDue')
+          and page.locator('#dueDateRow').is_hidden())
     page.fill('[data-field=la]', '23')
     wait_settle(page)
     check('LA 단독 입력 시 Ao와 비율 생략', fr.locator('tr[data-row=la]').count() == 1 and not fr.locator('tr[data-row=ao],tr[data-row=laAo]').count() and 'LA/Ao' not in fr.locator('body').inner_text())
@@ -504,7 +508,7 @@ def check_comorbid(browser):
     check('동반 진단 박스 — 병기 선택 바로 아래', page.evaluate("""() => {
         const g = document.querySelector('[data-testid=guide-stage]').getBoundingClientRect();
         const c = document.querySelector('[data-testid=comorbid-box]').getBoundingClientRect();
-        return c.top >= g.bottom - 1 && c.top - g.bottom < 180; }"""))
+        return c.top >= g.bottom - 1 && c.top - g.bottom < 230; }"""))
     check('동반 진단 초기 선택 없음', page.locator('#comorbidChips .comorbid-chip.on').count() == 0
           and page.evaluate('window.__hrApp.getModel().diagnosis') == '')
 
@@ -530,7 +534,9 @@ def check_comorbid(browser):
     check('판정 카드 설명 — 폐고혈압·삼첨판 부전', '폐고혈압이 동반되어 있습니다' in verdict and '삼첨판 역류' in verdict and '삼첨판 부전' in verdict, verdict[:200])
     check('TR 그림·TRPH 카드 표시', fr.locator('[data-testid=heart-figure-tr]').count() == 1 and fr.locator('[data-testid=heart-trph-card]').count() == 1)
     check('TRPH 카드 제목 — 폐고혈압', '폐고혈압이란 무엇인가요?' in fr.locator('[data-testid=heart-trph-card]').inner_text())
-    check('TRPH 카드 — 폐고혈압 설명', '폐로 피를 보내는 혈관의 압력이 높은 상태' in fr.locator('[data-testid=heart-trph-card]').inner_text())
+    trph_text = fr.locator('[data-testid=heart-trph-card]').inner_text()
+    check('TRPH 카드 — 폐고혈압 설명', '폐로 피를 보내는 혈관의 압력이 높아진 상태' in trph_text
+          and '평소보다 더 힘껏 일해야' in trph_text, trph_text[:160])
 
     # 스크린샷 — 1440 작성기(동반 진단 칩 선택)
     page.evaluate("document.querySelector('#comorbidBox').scrollIntoView({block:'center'})")
@@ -673,6 +679,14 @@ def check_comorbid(browser):
     wait_settle(page, 450)
     check('PH 가능성 중간 → 폐고혈압 연동', chip(page, '폐고혈압').get_attribute('aria-pressed') == 'true'
           and page.evaluate('window.__hrApp.getModel().diagnosis') == 'B2 + 폐고혈압 + 삼첨판 부전')
+    # 폐고혈압 카드 문구 교정 확인용 1440 스크린샷 — 중간/높음 가능성 문단이 있는 카드
+    trph_fixed = fr.locator('[data-testid=heart-trph-card]').inner_text()
+    check('폐고혈압 카드 — 가능성 문단(중간)', '초음파에서 평가한 ‘중간’은 폐고혈압이 있을 가능성을 나타냅니다' in trph_fixed
+          and '정확한 상태와 치료 필요 여부는 심장 모양 변화, 수치, 아이 증상을 함께 보고 판단합니다' in trph_fixed
+          and '아래 표에서' not in trph_fixed and '병이 얼마나 심한지는 알 수 없습니다' not in trph_fixed, trph_fixed[:200])
+    fr.locator('[data-testid=heart-trph-card]').evaluate('el => { el.scrollIntoView({block: "start"}); el.ownerDocument.defaultView.scrollBy(0, -18); }')
+    wait_settle(page, 2400)
+    page.screenshot(path=str(COMORB_SHOTS / 'heart-copy-ph-fixed.png'))
     page.select_option('[data-field=phGrade]', '낮음')
     wait_settle(page, 450)
     check('PH 가능성 낮음 → 폐고혈압 해제', chip(page, '폐고혈압').get_attribute('aria-pressed') == 'false'
@@ -1410,6 +1424,220 @@ def check_verdict_edit(browser):
     ctx.close()
 
 
+def check_recheck_months(browser):
+    print('20) 다음 재진일 — 1/3/6/12개월 뒤 버튼 · 월 단위 표시 · 기존 날짜 하위 호환')
+    out = Path('/workspace/downloads')
+    out.mkdir(parents=True, exist_ok=True)
+    ctx = browser.new_context(viewport={'width': 1440, 'height': 1000}, accept_downloads=True, locale='ko-KR')
+    ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE)
+    page = ctx.new_page()
+    page.set_default_timeout(7000)
+    watch = Watch(page)
+    page.goto(BASE + '/heart-report.html', wait_until='networkidle')
+    page.evaluate('() => localStorage.removeItem("wc_heart_report_v1")')
+    page.reload(wait_until='networkidle')
+    wait_settle(page, 400)
+    page.uncheck('#keepHistory')
+
+    # 검사일 2026-12-28 · B2 기준 충족 (연도 넘김 확인용)
+    page.fill('#pName', '재진이')
+    page.fill('#pOwner', '재진보호자')
+    page.fill('#pAgeText', '9세')
+    page.fill('[data-field=date]', '2026-12-28')
+    page.fill('[data-field=weight]', '7.55')
+    page.fill('[data-field=la]', '30.0')
+    page.fill('[data-field=ao]', '15.0')
+    page.fill('[data-field=lvidd]', '31.5')
+    page.fill('[data-field=lvids]', '10.1')
+    page.fill('[data-field=e]', '0.98')
+    page.fill('[data-field=a]', '0.60')
+    page.select_option('[data-field=murmurGrade]', '4')
+    wait_settle(page, 400)
+    fr = frame_of(page)
+
+    check('재진일 버튼 4종 — 1/3/6/12개월 뒤',
+          [page.locator(f'[data-testid=due-quick-{n}]').inner_text().strip() for n in (1, 3, 6, 12)]
+          == ['1개월 뒤', '3개월 뒤', '6개월 뒤', '12개월 뒤'],
+          [page.locator(f'[data-testid=due-quick-{n}]').inner_text() for n in (1, 3, 6, 12)])
+    check('재진일 초기 선택 없음', not page.input_value('#manualNextDue') and not page.input_value('#manualNextMonth')
+          and not page.inner_text('#dueDisplay').strip() and not fr.locator('[data-testid=heart-next-due]').count())
+    check('날짜 입력은 접힘 — 토글로 열기', page.locator('#dueDateRow').is_hidden() and page.locator('#toggleDueDate').is_visible()
+          and page.get_attribute('#toggleDueDate', 'aria-expanded') == 'false')
+    check('재진일 버튼 한 줄 배치', page.evaluate("""() => {
+        const b = Array.from(document.querySelectorAll('.due-chip')).map(x => x.getBoundingClientRect());
+        return b.length === 4 && Math.abs(b[0].top - b[3].top) < 2 && b[3].right <= document.querySelector('.due-field').getBoundingClientRect().right + 1; }"""))
+
+    # 3개월 뒤 — 2026-12 + 3 → 2027년 3월 (3개월 뒤)
+    page.click('[data-testid=due-quick-3]')
+    wait_settle(page, 350)
+    check('3개월 뒤 버튼 눌림 표시', page.get_attribute('[data-testid=due-quick-3]', 'aria-pressed') == 'true'
+          and page.get_attribute('[data-testid=due-quick-1]', 'aria-pressed') == 'false')
+    check('3개월 뒤 표시 — 2027년 3월 (3개월 뒤)', page.inner_text('#dueDisplay').strip() == '2027년 3월 (3개월 뒤)', page.inner_text('#dueDisplay'))
+    check('3개월 뒤 월 입력칸 2027-03', page.input_value('#manualNextMonth') == '2027-03' and not page.input_value('#manualNextDue'))
+    st = page.evaluate('window.__hrApp.getState()')
+    check('3개월 뒤 상태 저장', st['visits'][-1].get('manualNextDue') == '2027-03' and st['visits'][-1].get('manualNextMonths') == '3',
+          st['visits'][-1].get('manualNextDue'))
+    check('보고서 재진일 콜아웃 — 2027년 3월 (3개월 뒤)', fr.locator('[data-testid=heart-next-due]').inner_text().strip() == '2027년 3월 (3개월 뒤)',
+          fr.locator('[data-testid=heart-next-due]').inner_text())
+    check('보고서 재진일 — 정확한 날짜 표기 없음', not re.search(r'2027\.03\.', fr.locator('[data-testid=heart-verdict]').inner_text()))
+    check('모델 nextDue·nextDueLabel', page.evaluate('window.__hrApp.getModel().meta.nextDue') == '2027-03'
+          and page.evaluate('window.__hrApp.getModel().meta.nextDueLabel') == '2027년 3월 (3개월 뒤)')
+    check('재진일 지정 시 B2 안내 멘트에서 기간 생략', '개월' not in page.input_value('#guideText'), page.input_value('#guideText'))
+
+    # 카톡 요약
+    page.click('[data-testid=btn-copy]')
+    wait_settle(page, 400)
+    copied = page.evaluate('() => navigator.clipboard.readText()')
+    check('카톡 요약 — 다음 재진일은 2027년 3월 (3개월 뒤)입니다.', '다음 재진일은 2027년 3월 (3개월 뒤)입니다.' in copied, copied[-120:])
+
+    # 스크린샷 — 04 보호자 안내의 재진일 버튼·현재 선택값 + 보고서 재진일 콜아웃
+    fr.locator('[data-testid=heart-next-due]').evaluate('el => el.scrollIntoView({block: "center"})')
+    page.locator('#dueQuick').scroll_into_view_if_needed()
+    page.evaluate('() => window.scrollBy(0, -150)')
+    page.wait_for_timeout(2400)
+    page.screenshot(path=str(out / 'heart-recheck-months.png'))
+
+    # 다른 버튼 — 1개월 뒤 → 2027년 1월, 6개월 뒤 → 2027년 6월, 12개월 뒤 → 2027년 12월
+    for n, want in [(1, '2027년 1월 (1개월 뒤)'), (6, '2027년 6월 (6개월 뒤)'), (12, '2027년 12월 (12개월 뒤)')]:
+        page.click(f'[data-testid=due-quick-{n}]')
+        wait_settle(page, 300)
+        check(f'{n}개월 뒤 표시', page.inner_text('#dueDisplay').strip() == want
+              and fr.locator('[data-testid=heart-next-due]').inner_text().strip() == want,
+              (page.inner_text('#dueDisplay'), fr.locator('[data-testid=heart-next-due]').inner_text()))
+
+    # 월만 직접 입력 — (N개월 뒤) 없이 '2027년 5월'
+    page.click('#toggleDueDate')
+    wait_settle(page, 200)
+    check('날짜 입력 펼침', page.locator('#dueDateRow').is_visible()
+          and page.get_attribute('#toggleDueDate', 'aria-expanded') == 'true')
+    page.fill('#manualNextMonth', '2027-05')
+    wait_settle(page, 350)
+    check('월 직접 입력 — 2027년 5월', page.inner_text('#dueDisplay').strip() == '2027년 5월'
+          and fr.locator('[data-testid=heart-next-due]').inner_text().strip() == '2027년 5월',
+          fr.locator('[data-testid=heart-next-due]').inner_text())
+    check('월 직접 입력 — 개월 버튼 눌림 해제', page.locator('.due-chip[aria-pressed=true]').count() == 0)
+
+    # 기존처럼 정확한 날짜 직접 입력 — 그대로 표시(하위 호환)
+    page.fill('#manualNextDue', '2027-02-28')
+    wait_settle(page, 350)
+    check('정확한 날짜 직접 입력 — 2027.02.28', fr.locator('[data-testid=heart-next-due]').inner_text().strip() == '2027.02.28'
+          and page.inner_text('#dueDisplay').strip() == '2027.02.28' and not page.input_value('#manualNextMonth'),
+          fr.locator('[data-testid=heart-next-due]').inner_text())
+    check('정확한 날짜 — 상태 값 YYYY-MM-DD', page.evaluate('window.__hrApp.getState().visits.at(-1).manualNextDue') == '2027-02-28'
+          and page.evaluate('window.__hrApp.getState().visits.at(-1).manualNextMonths') == '')
+
+    # HTML 저장 — 재진일 콜아웃
+    with page.expect_download(timeout=8000) as dl:
+        page.click('[data-testid=btn-save-html]')
+    html = dl.value.path().read_text(encoding='utf-8')
+    check('HTML 저장 — 기존 날짜 재진일', 'data-testid="heart-next-due">2027.02.28<' in html)
+
+    # 3개월 뒤로 다시 → localStorage 자동저장 → 새로고침 복원
+    page.click('[data-testid=due-quick-3]')
+    wait_settle(page, 400)
+    page.wait_for_timeout(500)
+    stored = page.evaluate("() => localStorage.getItem('wc_heart_report_v1') || ''")
+    check('localStorage — 재진일 월·개월 저장', '"manualNextDue":"2027-03"' in stored and '"manualNextMonths":"3"' in stored)
+    page.reload(wait_until='networkidle')
+    wait_settle(page, 500)
+    fr = frame_of(page)
+    check('새로고침 후 재진일 버튼·표시 복원', page.inner_text('#dueDisplay').strip() == '2027년 3월 (3개월 뒤)'
+          and page.get_attribute('[data-testid=due-quick-3]', 'aria-pressed') == 'true'
+          and fr.locator('[data-testid=heart-next-due]').inner_text().strip() == '2027년 3월 (3개월 뒤)',
+          (page.inner_text('#dueDisplay'), fr.locator('[data-testid=heart-next-due]').inner_text()))
+
+    # 지우기
+    page.click('#clearDue')
+    wait_settle(page, 350)
+    check('지우기 — 버튼·입력칸·표시 모두 비움', not page.inner_text('#dueDisplay').strip() and not page.input_value('#manualNextDue')
+          and not page.input_value('#manualNextMonth') and page.locator('.due-chip[aria-pressed=true]').count() == 0
+          and not fr.locator('[data-testid=heart-next-due]').count() and page.locator('#dueDateRow').is_hidden())
+
+    # 기존 저장 초안(YYYY-MM-DD · manualNextMonths 없음) — 그대로 읽힌다
+    page.evaluate("""() => {
+        const s = window.__hrApp.getState();
+        const v = s.visits[s.visits.length - 1];
+        v.manualNextDue = '2027-02-28';
+        delete v.manualNextMonths;
+        localStorage.setItem('wc_heart_report_v1', JSON.stringify(s));
+    }""")
+    page.reload(wait_until='networkidle')
+    wait_settle(page, 500)
+    fr = frame_of(page)
+    check('구 초안 YYYY-MM-DD 하위 호환', fr.locator('[data-testid=heart-next-due]').inner_text().strip() == '2027.02.28'
+          and page.input_value('#manualNextDue') == '2027-02-28' and page.inner_text('#dueDisplay').strip() == '2027.02.28'
+          and page.locator('#dueDateRow').is_visible(),
+          fr.locator('[data-testid=heart-next-due]').inner_text())
+
+    # 검사일이 바뀌면 개월 버튼으로 정한 재진일도 함께 따라간다 (2026-12-28 → 2027-01-05, 3개월 뒤 → 2027년 4월)
+    page.click('[data-testid=due-quick-3]')
+    wait_settle(page, 350)
+    page.fill('[data-field=date]', '2027-01-05')
+    wait_settle(page, 400)
+    check('검사일 변경 → 3개월 뒤 재계산', page.inner_text('#dueDisplay').strip() == '2027년 4월 (3개월 뒤)'
+          and fr.locator('[data-testid=heart-next-due]').inner_text().strip() == '2027년 4월 (3개월 뒤)',
+          (page.inner_text('#dueDisplay'), fr.locator('[data-testid=heart-next-due]').inner_text()))
+
+    # 검사일과 같은 달은 표시하지 않는다
+    page.click('#clearDue')
+    wait_settle(page, 200)
+    page.click('#toggleDueDate')
+    wait_settle(page, 200)
+    page.fill('#manualNextMonth', '2027-01')
+    wait_settle(page, 350)
+    check('검사일과 같은 달 — 경고·미표시', not fr.locator('[data-testid=heart-next-due]').count()
+          and 'warn' in (page.get_attribute('#dueHint', 'class') or ''), page.inner_text('#dueHint'))
+
+    # JSON 백업 → 새 환자 → 불러오기
+    page.click('[data-testid=due-quick-6]')
+    wait_settle(page, 350)
+    with page.expect_download(timeout=8000) as jdl:
+        page.click('#extra summary')
+        page.click('#btnJsonSave')
+    jpath = Path(jdl.value.path())
+    jdata = json.loads(jpath.read_text(encoding='utf-8'))
+    check('JSON 백업 — 재진일 월·개월', jdata['visits'][-1].get('manualNextDue') == '2027-07'
+          and jdata['visits'][-1].get('manualNextMonths') == '6', jdata['visits'][-1].get('manualNextDue'))
+    page.once('dialog', lambda d: d.accept())
+    page.click('#btnNew')
+    wait_settle(page, 350)
+    check('새 환자 — 재진일 비움', not page.inner_text('#dueDisplay').strip())
+    page.set_input_files('#jsonInput', str(jpath))
+    wait_settle(page, 600)
+    fr = frame_of(page)
+    check('JSON 불러오기 — 재진일 복원', page.inner_text('#dueDisplay').strip() == '2027년 7월 (6개월 뒤)'
+          and fr.locator('[data-testid=heart-next-due]').inner_text().strip() == '2027년 7월 (6개월 뒤)')
+
+    # 임시저장 → 새 환자 → 불러오기
+    page.click('#btnTempSave')
+    page.wait_for_function("document.querySelector('#tempCount').textContent === '1'")
+    page.wait_for_selector('#cloudDialog[open]')
+    close_cloud_login(page)
+    page.once('dialog', lambda d: d.accept())
+    page.click('#btnNew')
+    wait_settle(page, 350)
+    page.click('#btnTempList')
+    page.wait_for_selector('.draft-row')
+    page.once('dialog', lambda d: d.accept())
+    page.locator('.draft-row').first.locator('[data-act=load]').click()
+    page.wait_for_selector('#draftDialog', state='hidden')
+    wait_settle(page, 500)
+    check('임시저장 불러오기 — 재진일 복원', page.inner_text('#dueDisplay').strip() == '2027년 7월 (6개월 뒤)'
+          and frame_of(page).locator('[data-testid=heart-next-due]').inner_text().strip() == '2027년 7월 (6개월 뒤)')
+
+    # 360 모바일 — 버튼 줄바꿈·가로 넘침 없음
+    page.set_viewport_size({'width': 360, 'height': 800})
+    wait_settle(page, 350)
+    check('360 재진일 가로 넘침 없음', overflow(page) == 0, overflow(page))
+    page.locator('#dueQuick').scroll_into_view_if_needed()
+    page.wait_for_timeout(300)
+    page.screenshot(path=str(SHOT_DIR / 'heart-recheck-months-360.png'))
+    page.set_viewport_size({'width': 1440, 'height': 1000})
+
+    watch.clean('다음 재진일 월 단위')
+    ctx.close()
+
+
 def run():
     SHOT_DIR.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix='wc-heart-report-'))
@@ -1801,7 +2029,7 @@ def run():
         copied = page.evaluate('() => navigator.clipboard.readText()')
         check('복사 문구: 병원·이름', '위케어동물의료센터' in copied and '테스트 환자의 심장 검사 결과' in copied, copied[:80])
         check('복사 문구: 병기·심장 크기 변화·자동 재진일 없음', 'B2 + 삼첨판 부전' in copied and '좌심방' in copied
-              and '지난번보다 커졌습니다' in copied and '2027.03.12' not in copied and '재진일' not in copied, copied)
+              and '지난번보다 커졌고' in copied and '2027.03.12' not in copied and '재진일' not in copied, copied)
         check('복사 문구: 전문 약어 없이 응급 진료 설명', '응급 진료' in copied and not any(k in copied for k in ('LA/Ao', 'LVIDDn', 'MINE')), copied)
         check('복사 toast', '복사' in page.inner_text('#toast'))
         # 임시저장 → 새로고침 후 유지
@@ -1975,7 +2203,7 @@ def run():
         check('고양이: Q&A 수면호흡수 30회·혈전 의심 시 응급', all(k in cq for k in ('30회를 넘는 일이 반복', '뒷다리를 못 쓰', '발이 차가워', '응급')), cq)
         chcm = cfr.locator('[data-testid=heart-hcm-criteria]').inner_text()
         check('고양이: 참고 기준 카드 제목', '비대성 심근증(HCM) 참고 기준' in cfr.locator('html').inner_text())
-        check('고양이: 최대 심벽 두께·판정·측정값', '최대 심벽 두께' in chcm and '8.4 mm' in chcm and '고위험군' in chcm and '7.4 · 5.8 · 8.4 mm' in chcm, chcm[:160])
+        check('고양이: 심장 근육 두께·판정·측정값', '심장 근육 두께 (최대)' in chcm and '8.4 mm' in chcm and '고위험군' in chcm and '7.4 · 5.8 · 8.4 mm' in chcm, chcm[:160])
         check('고양이: 비교표 심벽 두께 행 있음 · LVIDDn·MINE 행 없음', cfr.locator('[data-testid=heart-comparison] tr[data-row="wallMax"]').count() == 1 and cfr.locator('[data-testid=heart-comparison] tr[data-row="lviddn"]').count() == 0 and cfr.locator('[data-testid=heart-comparison] tr[data-row="mine"]').count() == 0)
         check('고양이: MINE·B2 기준표·MMVD 그림 없음', cfr.locator('[data-testid=heart-mine-table]').count() == 0 and cfr.locator('[data-testid=heart-b2-criteria]').count() == 0 and cfr.locator('[data-testid=heart-figure-mmvd]').count() == 0 and cfr.locator('[data-testid=heart-figure-normal]').count() == 1)
         check('고양이: 예후 카드 기본 켜짐', cfr.locator('[data-testid=heart-prognosis]').count() == 1)
@@ -1994,7 +2222,7 @@ def run():
         check('예후 카드 토글 ON → 다시 표시', frame_of(cp).locator('[data-testid=heart-prognosis]').count() == 1)
         # 고양이 단계 전환 B1 → C → D → A → B2
         cexp = {
-            'A': ('6~12개월', '정기검사로 심장에 변화'),
+            'A': ('6~12개월', '정기 검사로 심장에 변화'),
             'B1': ('3~6개월', '심장에 변화가 있지만'),
             'B2': ('3개월', '증상이 없어도 주의'),
             'C': ('1~2개월', '이전에 증상을 겪었습니다'),
@@ -2156,6 +2384,7 @@ def run():
         check_normal(browser)
         check_drafts_done(browser)
         check_verdict_edit(browser)
+        check_recheck_months(browser)
         browser.close()
     srv.shutdown()
 

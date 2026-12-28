@@ -148,8 +148,20 @@ kbd{font:600 12px Pretendard,sans-serif;padding:1px 5px;border-radius:4px;color:
 .guide-top .field{flex:1 1 200px}
 .guide-stage-info{margin-bottom:12px}
 .guide-top .guide-style{flex:1 1 148px}
-.guide-top .due-field{flex:1 1 176px}
-.due-field>div{display:flex;align-items:center;gap:8px;min-width:0}
+.guide-top .due-field{flex:1 1 100%;gap:5px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--soft)}
+.due-label{font-weight:650;font-size:13px;line-height:1.45;color:#2b4665}
+.due-quick{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.due-chip{min-height:34px;padding:6px 13px;border:1px solid #c3d3e5;border-radius:999px;background:#fff;color:var(--navy);font-size:13.5px;font-weight:650;line-height:1.3;white-space:nowrap}
+.due-chip:hover{background:#eef5fe;border-color:#8faecf}
+.due-chip[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.due-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.due-current{min-width:0;font-weight:750;color:var(--navy);font-size:14px}
+.due-current:empty{display:none}
+.due-link{flex:none;color:var(--blue);font-weight:650;font-size:13px;min-height:34px;padding:0 4px}
+.due-link:hover{text-decoration:underline}
+.due-date-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.due-date-row .due-mini{flex:none;margin:0;font-size:12px;font-weight:600;color:var(--muted)}
+.due-date-row input[type=date],.due-date-row input[type=month]{width:auto;flex:0 0 auto;min-height:36px;height:36px;font-size:13.5px;padding-block:4px}
 #clearDue{width:auto;flex:none;color:var(--blue);font-weight:600;font-size:13px;min-height:36px}
 #dueHint{margin-bottom:4px}
 #dueHint.warn{color:var(--red)}
@@ -276,6 +288,8 @@ dialog::backdrop{background:#09244170;backdrop-filter:blur(3px)}
   .visit-title{gap:6px}
   .visit-btns{margin-left:auto}
   .guide-top button{width:100%}
+  .guide-top .due-chip{width:auto;flex:1 1 calc(50% - 3px)}
+  .due-date-row input[type=date],.due-date-row input[type=month]{flex:1 1 130px;width:auto}
 }
 @media(max-width:394px){
   .wide{width:calc(100% - 16px)}

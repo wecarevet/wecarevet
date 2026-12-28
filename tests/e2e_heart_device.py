@@ -385,6 +385,37 @@ def check(browser, hospital):
     expect(first.locator("[data-ve-badge=lead]")).to_be_visible()
     print("PASS · 다른 기기에서 02 확인한 점 직접 수정이 그대로 복원된다")
 
+    # 다음 재진일 — 1/3/6/12개월 뒤 버튼(월 단위)이 클라우드 초안 payload 에 실려 다른 기기에서도 복원된다
+    late.bring_to_front()
+    late.click("[data-testid=due-quick-3]")
+    late.wait_for_timeout(400)
+    due_text = late.inner_text("#dueDisplay").strip()
+    assert re.fullmatch(r"\d{4}년 \d{1,2}월 \(3개월 뒤\)", due_text), due_text
+    late.click("#btnTempSave")
+    expect(late.locator("#btnTempSave")).to_be_enabled()
+    stored = next(iter(hospital.rows.values()))
+    last_visit = stored["payload"]["visits"][-1]
+    assert last_visit.get("manualNextMonths") == "3" and re.fullmatch(r"\d{4}-\d{2}", last_visit.get("manualNextDue") or ""), last_visit
+    print("PASS · 다음 재진일 월·개월이 클라우드 초안 payload 에 저장된다")
+
+    first.bring_to_front()
+    if first.locator("#draftDialog").evaluate("d => d.open"):
+        first.click('#draftDialog [data-act="close"]')
+    list_before = sum(1 for pc, op, _ in hospital.calls if pc == "first" and op == "list")
+    first.click("#btnTempList")
+    for _ in range(60):
+        if sum(1 for pc, op, _ in hospital.calls if pc == "first" and op == "list") > list_before:
+            break
+        first.wait_for_timeout(100)
+    first.wait_for_timeout(300)
+    first.locator(".draft-row[data-source=cloud] [data-act=load]").click()
+    first.wait_for_selector("#draftDialog", state="hidden")
+    expect(first.locator("#dueDisplay")).to_have_text(due_text)
+    expect(first.locator("[data-testid=due-quick-3]")).to_have_attribute("aria-pressed", "true")
+    due_state = first.evaluate("window.__hrApp.getState().visits.at(-1)")
+    assert due_state.get("manualNextMonths") == "3" and re.fullmatch(r"\d{4}-\d{2}", due_state.get("manualNextDue") or ""), due_state
+    print("PASS · 다른 기기에서 다음 재진일(개월 뒤)이 그대로 복원된다")
+
 
 def main():
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietFiles, directory=str(SITE))) as server:

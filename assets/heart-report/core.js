@@ -720,7 +720,7 @@ function heartFigureSvg(kind = 'normal') {
     <path d="M157,170 C154,160 153,152 155,144 C156,138 150,134 146,132" fill="none" stroke="${BLOOD.leak}" stroke-width="2" stroke-dasharray="4 3" opacity=".85" />
     ${drops('M157,170 C154,160 153,152 155,144 C156,140 150,136 146,132', BLOOD.leak, { n: 2, dur: 2, r: 2.9 })}`;
   const caption = kind === 'normal' ? '판막이 잘 닫히면 피가 한 방향으로만 흐릅니다.'
-    : (kind === 'tr' ? '삼첨판 역류 — 우심실에서 우심방으로 거꾸로' : '승모판이 잘 닫히지 않아 거꾸로 새는 피');
+    : (kind === 'tr' ? '삼첨판 역류 — 우심실에서 우심방으로 피가 거꾸로 흐릅니다' : '승모판이 잘 닫히지 않아 피가 거꾸로 새는 모습');
   return `<svg class="heart-svg" viewBox="0 0 360 280" role="img" aria-label="${caption}">
       ${defs()}
       ${lungs({ congested })}
@@ -765,19 +765,20 @@ function rightHeartText(t) {
   const ph = {
     '없음': '이번 검사에서 폐고혈압을 의심할 만한 소견은 보이지 않았습니다.',
     '낮음': '이번 검사에서는 폐고혈압이 있을 가능성이 낮습니다.',
-    '중간': '폐고혈압이 있을 가능성은 중간 정도입니다. 다른 검사 결과도 함께 살펴야 합니다.',
+    '중간': '폐고혈압이 있을 가능성이 중간 정도입니다. 다른 검사 결과와 아이 증상을 함께 살펴봐야 합니다.',
     '높음': '심장에서 폐로 피를 보내는 혈관의 압력이 높아졌을 가능성이 큽니다. 이런 상태를 폐고혈압이라고 합니다.',
   };
+  const phDefinition = '심장에서 폐로 피를 보내는 혈관의 압력이 높아진 상태입니다.';
   const grade = String(t.phGrade || '');
   if (grade) {
     // 수의사가 ‘폐고혈압’ 동반 진단을 직접 고른 경우, 가능성 ‘낮음/없음’ 문구와 충돌하지 않게 동반 진단을 설명한다.
     if (phComorbid && ['없음', '낮음'].includes(grade)) {
-      lines.push('폐고혈압이 동반된 것으로 기록되어 있습니다. 심장에서 폐로 피를 보내는 혈관의 압력이 높은 상태를 말합니다.');
+      lines.push('폐고혈압이 동반된 것으로 기록되어 있습니다. ' + phDefinition);
     } else {
       lines.push(Object.hasOwn(ph, grade) ? ph[grade] : '폐고혈압 가능성에 대한 평가 · ' + grade);
     }
   } else if (phComorbid) {
-    lines.push('폐고혈압이 동반되어 있습니다. 심장에서 폐로 피를 보내는 혈관의 압력이 높은 상태를 말합니다.');
+    lines.push('폐고혈압이 동반되어 있습니다. ' + phDefinition);
   }
   return lines;
 }
@@ -940,7 +941,7 @@ const STAGE_DESC = {
   N: '정상 — 심장 구조·기능 정상 범위 (이상 소견 없음)',
   A: 'A — 심잡음·심장 크기 변화 없음 (위험군 · 소인)',
   B1: 'B1 — 심잡음은 있지만 심장 크기는 아직 정상 범위',
-  B2: 'B2 — 심장이 커진 단계, 아직 임상 증상은 없음',
+  B2: 'B2 — 심장이 커진 단계, 아직 심부전 증상은 없음',
   C: 'C — 심부전 증상이 나타난 단계',
   D: 'D — 표준 치료에 잘 반응하지 않는 말기 단계',
   '-': '심비대 기준 미해당',
@@ -1058,18 +1059,65 @@ function nextIntervalMonths(stage, { advanced = false, worsening = false, signs 
   return 6;
 }
 
-// 날짜는 수의사가 직접 지정한 경우에만 사용한다. 병기별 간격은 안내 초안 전용이다.
+// 날짜·연월은 수의사가 직접 지정한 경우에만 사용한다. 병기별 간격은 안내 초안 전용이다.
 function validNextDue(value, examDate) {
-  if (!examDate || typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value <= examDate) return '';
-  const parsed = new Date(value);
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : '';
+  if (!examDate || typeof value !== 'string') return '';
+  const exam = String(examDate).slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    if (value <= exam) return '';
+    const parsed = new Date(value);
+    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value ? value : '';
+  }
+  if (/^\d{4}-\d{2}$/.test(value)) {
+    const mo = Number(value.slice(5, 7));
+    return mo >= 1 && mo <= 12 && value > exam.slice(0, 7) ? value : '';
+  }
+  return '';
+}
+
+/** ISO 날짜·연월에 개월을 더한 연·월 — 2026-12-28 + 3 → 2027-03 */
+function addMonthsYM(value, months) {
+  const m = String(value || '').match(/^(\d{4})-(\d{2})/);
+  const n = Number(months);
+  if (!m || !Number.isFinite(n) || n === 0) return '';
+  const total = Number(m[1]) * 12 + (Number(m[2]) - 1) + Math.trunc(n);
+  const y = Math.floor(total / 12);
+  const mo = total - y * 12 + 1;
+  if (y < 1900 || y > 2200) return '';
+  return `${String(y).padStart(4, '0')}-${String(mo).padStart(2, '0')}`;
+}
+
+/**
+ * 다음 재진일 표시 정보.
+ * · 1/3/6/12개월 뒤 버튼으로 정한 값은 최근 검사일에서 다시 계산해 '2027년 3월 (3개월 뒤)'로 보여 준다.
+ * · 연·월만 직접 넣은 값은 '2027년 3월', 예전에 저장한 정확한 날짜는 '2027.02.28' 그대로 보여 준다.
+ */
+function nextDueInfo(manualNextDue, { examDate = '', months = '' } = {}) {
+  const exam = String(examDate || '').slice(0, 10);
+  const n = Number(months);
+  const hasMonths = Number.isInteger(n) && n >= 1 && n <= 120;
+  const raw = String(manualNextDue === null || manualNextDue === undefined ? '' : manualNextDue).trim();
+  if (hasMonths && exam && (!raw || /^\d{4}-\d{2}$/.test(raw))) {
+    const ym = addMonthsYM(exam, n);
+    if (ym && ym > exam.slice(0, 7)) {
+      const [y, mo] = ym.split('-');
+      return { kind: 'month', value: ym, months: n, label: `${Number(y)}년 ${Number(mo)}월 (${n}개월 뒤)` };
+    }
+  }
+  const valid = validNextDue(raw, exam);
+  if (!valid) return { kind: '', value: '', months: null, label: '' };
+  if (valid.length === 7) {
+    const [y, mo] = valid.split('-');
+    return { kind: 'month', value: valid, months: null, label: `${Number(y)}년 ${Number(mo)}월` };
+  }
+  return { kind: 'date', value: valid, months: null, label: fmtDate(valid) };
 }
 
 /**
  * 보고서 모델 — 화면·HTML·문구가 모두 이 한 묶음을 쓴다.
  * @param {{patient:object, pacs?:Array, today?:string}} src
  */
-function buildHeartReport({ patient = {}, pacs = [], soaps = [], manualNextDue = '', verdictEdit = null } = {}, { today = todayISO(), trendPoints = 12 } = {}) {
+function buildHeartReport({ patient = {}, pacs = [], soaps = [], manualNextDue = '', manualNextMonths = '', verdictEdit = null } = {}, { today = todayISO(), trendPoints = 12 } = {}) {
   const visits = heartVisitsOf(pacs, patient);
   const latest = visits[visits.length - 1] || null;
   // 심초음파에서 병기가 안 나와도 진단·기저질환에 HCM/MMVD 가 있으면 그 병기로 보여 준다(추적 보드와 같은 문구)
@@ -1147,7 +1195,8 @@ function buildHeartReport({ patient = {}, pacs = [], soaps = [], manualNextDue =
     return Boolean((la && la.delta && la.delta.worse) || (lv && lv.delta && lv.delta.worse) || (fs && fs.delta && fs.delta.worse));
   })();
   const months = nextIntervalMonths(stage, { advanced: highRiskB2, worsening, signs: Boolean(latest && (latest.clinicalSigns || stage === 'C' || stage === 'D')), cat: Boolean(isCM && isCatSpecies) });
-  const nextDue = validNextDue(manualNextDue, latest?.date);
+  const dueInfo = nextDueInfo(manualNextDue, { examDate: latest?.date || '', months: manualNextMonths });
+  const nextDue = dueInfo.value;
 
   const criteria = [
     { label: '심잡음', limit: '3/6 이상', value: latest && latest.murmurGrade ? `${latest.murmurGrade}/6` : '', met: Boolean(latest && latest.murmurGrade >= 3), raw: latest ? latest.murmurGrade : null },
@@ -1168,6 +1217,9 @@ function buildHeartReport({ patient = {}, pacs = [], soaps = [], manualNextDue =
     mine,
     months,
     nextDue,
+    nextDueLabel: dueInfo.label,
+    nextDueKind: dueInfo.kind,
+    nextDueMonths: dueInfo.months,
     hasTrPh,
     hasMmvd,
   };
@@ -1281,7 +1333,7 @@ function conclusionOf(model) {
   const cat = model.patient.species === 'cat';
   const descriptions = {
     N: '심장 구조와 기능이 정상 범위입니다. 심장병을 의심할 소견은 보이지 않았습니다.',
-    A: '현재 심장병의 뚜렷한 징후는 없습니다. 앞으로 변화가 생기는지 정기적으로 확인합니다.',
+    A: '현재 심장병을 의심할 만한 소견은 없습니다. 앞으로 변화가 생기는지 정기적으로 확인합니다.',
     B1: isCM
       ? '심장에 변화가 있지만 아직 심부전 증상은 없습니다. 정기 검사로 변화를 살펴봅니다.'
       : '판막에 변화가 있지만 아직 심부전 증상은 없습니다. 심장이 더 커지는지 지켜봅니다.',
@@ -1289,7 +1341,7 @@ function conclusionOf(model) {
       ? '심장병이 진행해 합병증이 생길 위험이 커졌습니다. 아직 심부전 증상은 없습니다.'
       : '판막 사이로 피가 새면서 심장이 커졌습니다. 아직 심부전 증상은 없습니다.',
     C: cat && isCM
-      ? '심장병으로 숨이 차거나 피떡이 혈관을 막는 문제가 지금 있거나 전에 있었습니다. 증상이 가라앉아도 꾸준히 관리해야 합니다.'
+      ? '심장병으로 숨이 차거나 피떡이 혈관을 막는 문제를 겪고 있거나 전에 겪은 적이 있습니다. 증상이 가라앉아도 꾸준히 관리해야 합니다.'
       : '심장병으로 숨이 차는 등 심부전 증상을 겪은 적이 있거나 지금도 겪고 있습니다. 증상이 좋아져도 꾸준한 관리가 필요합니다.',
     D: '기존 치료만으로는 심부전 증상을 조절하기 어렵습니다. 자주 상태를 확인하며 치료를 조정합니다.',
     HCM: '심장 근육이 두꺼워지는 병입니다. 심장이 피를 잘 받아들이는지 살펴봅니다.',
@@ -1299,10 +1351,14 @@ function conclusionOf(model) {
   const addSize = (metric, name, threshold) => {
     const t = trends.find(x => x.key === metric);
     if (!t || !t.last) return;
-    const change = t.delta && ({ up: '지난번보다 커졌습니다.', down: '지난번보다 작아졌습니다.', flat: '지난번과 비슷합니다.' })[t.delta.dir];
     const over = t.last.value >= threshold;
-    const meaning = over ? '커져 있습니다.' : '크기가 커졌다는 징후가 보이지 않습니다.';
-    paragraphs.push(name + (change ? change + (over ? ' 이번 검사에서는 커진 것으로 판단합니다.' : ' 이번 크기는 기준보다 작습니다.') : meaning));
+    const change = t.delta && ({
+      up: over ? '지난번보다 커졌고, 이번에도 기준보다 큰 상태입니다.' : '지난번보다 커졌지만, 이번 검사에서는 기준보다 작습니다.',
+      down: over ? '지난번보다 작아졌지만, 이번에도 기준보다 큰 상태입니다.' : '지난번보다 작아졌고, 이번 검사에서도 기준보다 작습니다.',
+      flat: over ? '지난번과 비슷하며, 이번에도 기준보다 큰 상태입니다.' : '지난번과 비슷하며, 이번 검사에서는 기준보다 작습니다.',
+    })[t.delta.dir];
+    const meaning = over ? '커져 있습니다.' : '커졌다는 소견은 보이지 않습니다.';
+    paragraphs.push(name + (change || meaning));
   };
   if (isCM && latest.wallMax) {
     const messages = { high: '많이 두꺼워져 더 자주 살펴봐야 합니다.', suspect: '근육이 두꺼워졌을 가능성이 있습니다.', border: '다음 검사에서 두께가 변하는지 확인합니다.' };
@@ -1362,11 +1418,11 @@ function heartReportPlainText(model, { clinic = DEFAULT_CLINIC.name, today = tod
     fmtDate(model.latest.date) + diagnosisLine,
     c.headline, ...c.paragraphs,
     '', ...c.points.map(p => '• ' + p),
-    ...(model.meta.nextDue ? ['다음 재진일은 ' + fmtDate(model.meta.nextDue) + '입니다.'] : []),
+    ...(model.meta.nextDueLabel ? ['다음 재진일은 ' + model.meta.nextDueLabel + '입니다.'] : []),
   ];
   return lines.filter(v => typeof v === 'string').join('\n');
 }
-  return { shortDate, xLabelIndices, trendGeometry, measurementTrend, validNextDue, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, diagnosisMainLabel, conclusionOf, applyVerdictEdit, heartReportFilename, heartReportPlainText, HEART_TRENDS };
+  return { shortDate, xLabelIndices, trendGeometry, measurementTrend, validNextDue, addMonthsYM, nextDueInfo, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, diagnosisMainLabel, conclusionOf, applyVerdictEdit, heartReportFilename, heartReportPlainText, HEART_TRENDS };
 })();
 
 const HRHtml = (() => {
@@ -1756,7 +1812,7 @@ function comparisonTable(model) {
   const rows = [
     { key: 'stage', label: '심장병 단계', text: true, get: v => v.stage !== '-' && v.stage !== 'HCM' ? v.stage : '' },
     { key: 'mine', label: '초음파 점수 (MINE 2)', digits: 0, unit: '점', get: v => ['B1','B2'].includes(v.stage) ? v.mine?.total : null },
-    { key: 'murmurGrade', label: '심장 잡음 크기', text: true, get: v => v.murmurGrade ? `${v.murmurGrade}/6` : '' },
+    { key: 'murmurGrade', label: '심잡음 크기', text: true, get: v => v.murmurGrade ? `${v.murmurGrade}/6` : '' },
     { key: 'mrGrade', label: '왼쪽 판막 역류', text: true },
     { key: 'la', label: '좌심방 크기 (LA)', digits: 1, unit: 'mm' },
     { key: 'ao', label: '대동맥 크기 (Ao)', digits: 1, unit: 'mm' },
@@ -1842,7 +1898,7 @@ function hcmCard(model) {
   const wg = v.wallMax ? wallGradeOf(v.wallMax) : null;
   const laTone = cat ? (v.laAo >= 1.6 ? 't-red' : (v.laAo > 1.5 ? 't-amber' : '')) : (v.laAo >= laLimit ? 't-red' : '');
   const rows = [
-    { label: '최대 심벽 두께', ref: '비대 의심 ≥ 6.0 · 고위험 > 8.0 mm', value: v.wallMax, tone: wg && wg.key === 'high' ? 't-red' : (wg && (wg.key === 'suspect' || wg.key === 'border') ? 't-amber' : ''), digits: 1, unit: ' mm' },
+    { label: '심장 근육 두께 (최대)', ref: '비대 의심 ≥ 6.0 · 고위험 > 8.0 mm', value: v.wallMax, tone: wg && wg.key === 'high' ? 't-red' : (wg && (wg.key === 'suspect' || wg.key === 'border') ? 't-amber' : ''), digits: 1, unit: ' mm' },
     { label: '좌심방 (LA/Ao)', ref: cat ? '정상 ≤ 1.5 · 1.5~1.6 경계 · ≥ 1.6 확장' : `참고 < ${laLimit}`, value: v.laAo, tone: laTone, digits: 2 },
     { label: '수축력 (FS)', ref: `참고 ${fsLow}% 이상`, value: v.fs, tone: v.fs && v.fs < fsLow ? 't-red' : '', digits: 0, unit: '%' },
     { label: '피가 들어오는 속도 비율 (E/A)', ref: '참고 0.8–2.0', value: v.ea, tone: v.ea && (v.ea > 2 || v.ea < 0.8) ? 't-amber' : '', digits: 2 },
@@ -1850,7 +1906,7 @@ function hcmCard(model) {
   ].filter(r => r.value != null);
   if (!rows.length) return '';
   const wallsNote = (v.walls && v.walls.length)
-    ? `측정된 심벽 두께: ${v.walls.map((w) => fx(w, 1)).join(' · ')} mm — 최대 <b>${fx(v.wallMax, 1)} mm</b>${wg && wg.label ? ` (${h(wg.label)})` : ''}.`
+    ? `측정된 심장 근육 두께: ${v.walls.map((w) => fx(w, 1)).join(' · ')} mm — 최대 <b>${fx(v.wallMax, 1)} mm</b>${wg && wg.label ? ` (${h(wg.label)})` : ''}.`
     : '';
   return `<div class="card hcm-card" data-testid="heart-hcm-criteria" data-disease="${h(model.disease || 'HCM')}">
       ${d ? `<p class="sec-sub" style="margin:0 0 8px">${h(d.intro)}</p>` : ''}
@@ -1885,7 +1941,7 @@ function mineCard(model) {
       </table>
       </div>
       <div class="grade-strip">${grades}</div>
-      <p class="note" style="text-align:left;margin:10px 0 0">합계 <b>${mine.total}점 · ${h(mine.label)}</b>${classic.total !== null ? ` · 심장 수축 정도까지 포함한 기존 방식으로는 ${classic.total}점(${h(classic.label)})입니다` : ''}.</p>
+      <p class="note" style="text-align:left;margin:10px 0 0">합계 <b>${mine.total}점 · ${h(mine.label)}</b>${classic.total !== null ? ` · 심장 수축 정도(FS)까지 포함해 계산하면 ${classic.total}점(${h(classic.label)})입니다` : ''}.</p>
     </div>`;
 }
 
@@ -1923,13 +1979,23 @@ function trphCard(model) {
   const phComorb = Boolean(t.phComorbid || (t.comorbidities || []).includes('폐고혈압'));
   const trComorb = Boolean(t.trComorbid || (t.comorbidities || []).includes('삼첨판 부전'));
   const showPh = Boolean(t.phGrade) || phComorb;
+  const gradeHigh = ['중간', '높음'].includes(t.phGrade || '');
   const heading = showPh ? '폐고혈압이란 무엇인가요?' : '심장 오른쪽 판막은 어떤가요?';
+  const intro = showPh
+    ? '<p style="margin:0">심장에서 폐로 피를 보내는 혈관의 압력이 높아진 상태입니다. 이 압력이 높아지면 심장 오른쪽이 평소보다 더 힘껏 일해야 합니다.</p>'
+    : (t.trPresent || trComorb
+      ? '<p style="margin:0">심장 오른쪽의 판막(삼첨판)은 피가 한 방향으로 흐르도록 여닫히는 문입니다. 이 판막이 꼭 닫히지 않아 피가 일부 거꾸로 새는데, 이를 삼첨판 역류라고 합니다.</p>'
+      : '');
+  const gradeLine = gradeHigh
+    ? `<p style="margin:6px 0 0">초음파에서 평가한 ‘${h(t.phGrade)}’은 폐고혈압이 있을 가능성을 나타냅니다. 정확한 상태와 치료 필요 여부는 심장 모양 변화, 수치, 아이 증상을 함께 보고 판단합니다.</p>`
+    : '';
+  // TRPG(TR Vmax) 수치는 폐고혈압 여부를 단독으로 결정하지 않는다 — 가능성 문단이 없을 때만 짧게 덧붙인다.
+  const trpgLine = (t.trpg || t.trVmax) && !gradeHigh
+    ? '<p class="sec-sub" style="margin:8px 0 0">피가 새는 속도(TR Vmax)나 압력 차이(TRPG) 수치만으로는 폐고혈압이라고 단정할 수 없습니다. 심장 모양과 아이 증상을 함께 보고 판단합니다.</p>'
+    : '';
   return `<div class="card" data-testid="heart-trph-card">
       <div class="sec-title" style="margin:0 0 6px">${heading}</div>
-      ${showPh ? '<p style="margin:0">심장에서 폐로 피를 보내는 혈관의 압력이 높은 상태입니다. 이 압력이 높아지면 심장 오른쪽이 더 힘껏 피를 보내야 합니다.</p>' : ''}
-      ${t.phGrade && ['중간','높음'].includes(t.phGrade) ? '<p style="margin:6px 0 0">아래 표에서 ‘' + h(t.phGrade) + '’은 폐고혈압이 있을 가능성을 뜻합니다. 이 결과만으로 병이 얼마나 심한지는 알 수 없습니다.</p>' : ''}
-      ${!showPh && (t.trPresent || trComorb) ? '<p style="margin:0">오른쪽 판막은 피가 한 방향으로 흐르도록 도와줍니다. 이 판막 사이로 피가 거꾸로 새는 것을 삼첨판 역류라고 합니다.</p>' : ''}
-      ${t.trpg || t.trVmax ? '<p class="sec-sub" style="margin:8px 0 0">피가 새는 속도나 심장 안의 압력 차이만으로는 폐고혈압 여부를 알 수 없습니다. 심장 모양과 증상도 함께 봅니다.</p>' : ''}
+      ${intro}${gradeLine}${trpgLine}
     </div>`;
 }
 
@@ -1937,9 +2003,6 @@ function monitorCard(model) {
   const urgent = ['C', 'D'].includes(model.stage);
   const cat = model.patient.species === 'cat';
   const limit = sleepLimit(model);
-  const signs = cat
-    ? '입을 벌리고 숨을 쉬거나, 갑자기 뒷다리를 못 쓰거나 아파하며 발이 차가워질 때'
-    : '숨이 차서 눕지 못하거나 잇몸이 파랗게 변할 때';
   const home = cat
     ? '몸무게, 밥과 물을 먹는 양, 움직이는 시간과 숨는 행동이 달라졌는지 적어 주세요.'
     : '몸무게, 밥과 물을 먹는 양, 산책할 때 숨이 차는지, 기침을 얼마나 하는지 적어 주세요. 일주일에 0.2kg 이상 늘면 병원에 알려 주세요.';
@@ -1949,13 +2012,13 @@ function monitorCard(model) {
     alert: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 2.6 19.8h18.8L12 3.2Z"/><path d="M12 10v4.2M12 16.9v.2"/></svg>',
     note: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4.5" y="3.5" width="15" height="17" rx="2.2"/><path d="M8.5 8.5h7M8.5 12.5h7M8.5 16.5h4.5"/></svg>',
   };
-  // 고양이는 혈전색전증(뒷다리 마비·찬 발)을, 개는 호흡 이상(잇몸 청색)을 앞세운다.
+  // 고양이는 호흡 이상(개구호흡)과 혈전색전증(뒷다리 마비·찬 발)을 나눠 알리고, 개는 호흡 이상(잇몸 청색)을 앞세운다.
   const alertItems = cat
-    ? `<li><b>혈전색전증 의심</b> ${h(signs)} — 지체 없이 바로 응급 진료를 받으세요.</li>
-        <li><b>호흡 이상</b> 가만히 있어도 숨을 힘들게 쉬거나 쓰러지면 횟수를 세느라 기다리지 말고 바로 병원으로 오세요.</li>
+    ? `<li><b>숨이 찰 때</b> 입을 벌리고 숨을 쉬거나 가만히 있어도 숨을 힘들게 쉬면 횟수를 세느라 기다리지 말고 바로 병원으로 오세요.</li>
+        <li><b>혈전색전증 의심</b> 갑자기 뒷다리를 못 쓰거나 아파하며 발이 차가워지면 지체 없이 바로 응급 진료를 받으세요.</li>
         <li><b>배가 부을 때</b> 배가 갑자기 불러오면 곧바로 진료를 받으세요.</li>`
     : `<li><b>숨이 찰 때</b> 가만히 있어도 숨을 힘들게 쉬거나 쓰러지면 횟수를 세느라 기다리지 말고 바로 병원으로 오세요.</li>
-        <li><b>${h(signs)}</b>도 바로 응급 진료를 받으세요.</li>
+        <li><b>숨이 차서 눕지 못하거나 잇몸이 파랗게 변할 때</b>도 바로 응급 진료를 받으세요.</li>
         <li><b>배가 부을 때</b> 배가 갑자기 불러오면 곧바로 진료를 받으세요.</li>`;
   return `<div class="card monitor" data-testid="heart-monitoring" data-species="${cat ? 'cat' : 'dog'}">
       <div class="box srr-box">
@@ -2109,7 +2172,7 @@ function reportHeader(model, clinic, date) {
       const wg = wallGradeOf(x);
       const tone = wg.key === 'high' ? 'red' : (wg.key === 'normal' || !wg.key ? 'green' : 'amber');
       metrics.push({
-        key: '심벽 두께', label: '심장 근육 두께 (최대)', value: v.wallMax, digits: 1, unit: 'mm', tone,
+        key: '최대 두께', label: '심장 근육 두께', value: v.wallMax, digits: 1, unit: 'mm', tone,
         status: wg.label || '측정', ref: '정상 6.0 mm 미만',
         pct: inRange(x, 4, 10), zones: [[0, 33.3, 'zg'], [33.3, 33.3, 'zw'], [66.6, 33.4, 'zb']],
       });
@@ -2276,7 +2339,7 @@ ${HR_FONT_LINK}
     <p class="lead">${hrLines(model.conclusion.headline)}</p>
     ${paragraphs}
     <ul class="points">${points}</ul>
-    ${m.nextDue || mineTxt ? `<div class="next">${m.nextDue ? `<span>다음 재진일</span><b data-testid="heart-next-due">${h(fmtDate(m.nextDue))}</b>` : ''}${mineTxt ? `<span>${h(mineTxt)}</span>` : ''}</div>` : ''}
+    ${m.nextDueLabel || mineTxt ? `<div class="next">${m.nextDueLabel ? `<span>다음 재진일</span><b data-testid="heart-next-due">${h(m.nextDueLabel)}</b>` : ''}${mineTxt ? `<span>${h(mineTxt)}</span>` : ''}</div>` : ''}
   </section>
 
   ${epigraphHtml}
@@ -2485,7 +2548,7 @@ const STAGE_GUIDE = {
   B1: {
     label: 'ACVIM B1', title: '판막에서 피가 새지만 아직은 정기 검사로 지켜봅니다', recheck: '3~6개월',
     bullets: [
-      '{name}의 심장 왼쪽에는 피가 거꾸로 흐르지 않도록 막는 문이 있습니다. 이 문을 승모판이라고 합니다.',
+      '{name}의 심장 왼쪽에는 피가 거꾸로 흐르지 않도록 막는 문이 있습니다. 이 문이 승모판입니다.',
       '승모판이 꼭 닫히지 않아 피가 일부 거꾸로 흐릅니다. 이때 들리는 소리가 심잡음입니다.',
       '심장이 많이 커지지 않았고 심부전 증상도 없습니다. {everyCheck} 심장초음파와 가슴 엑스레이로 변화를 확인합니다.',
     ],
@@ -2529,7 +2592,7 @@ const STAGE_GUIDE = {
     bullets: [
       '심장이 제 역할을 하기 어려워지면 폐에 물이 차서 숨이 가빠질 수 있습니다. 치료 후 편안해져도 C단계에 해당합니다.',
       '처방받은 약은 정해진 시간에 먹여 주세요. 특히 몸에 쌓인 물을 빼는 약(이뇨제)은 임의로 줄이거나 끊지 마세요.',
-      '매일 {name}의 수면 중 호흡수를 기록해 주세요.',
+      '매일 {name}의 잠잘 때 숨 쉬는 횟수를 기록해 주세요.',
       '심장초음파 검사와 별도로 {usualCheck} 진료를 받습니다. 약을 바꾸거나 증상이 달라지면 더 일찍 확인합니다.',
     ],
     questions: [
@@ -2609,7 +2672,7 @@ const CAT_STAGE_GUIDE = {
     ],
   },
   A: {
-    label: '{diseaseShort} A', title: '정기검사로 심장에 변화가 생기는지 살펴봅니다', recheck: '6~12개월',
+    label: '{diseaseShort} A', title: '정기 검사로 심장에 변화가 생기는지 살펴봅니다', recheck: '6~12개월',
     bullets: [
       '{name}의 심장 검사 결과는 A단계입니다. 앞으로 {diseaseLabel}이 생기는지 정기적으로 확인합니다.',
       '{diseaseIntro}',
@@ -2618,7 +2681,7 @@ const CAT_STAGE_GUIDE = {
     ],
     questions: [
       { q: '아직 약을 먹이지 않아도 괜찮나요?', a: [
-        '네. 보통 이 단계에서는 정기검사로 충분합니다. 심장 근육이나 크기에 변화가 생기면 약이 필요한지 다시 판단합니다.',
+        '네. 보통 이 단계에서는 정기 검사로 충분합니다. 심장 근육이나 크기에 변화가 생기면 약이 필요한지 다시 판단합니다.',
       ] },
       { q: '집에서는 언제 병원에 연락해야 하나요?', a: [
         '깊이 잠들었을 때 1분 동안 숨을 몇 번 쉬는지 세어 보세요. 30회를 넘는 일이 반복되거나 평소보다 계속 빨라지면 병원에 연락해 주세요.',
@@ -2808,7 +2871,7 @@ function guidanceContext(model) {
     weight: latest && latest.weight ? f2(latest.weight) : (p.weight ? f2(p.weight) : ''),
     // 재검 간격은 수정할 수 있는 단계별 멘트 한 곳에만 제안한다.
     recheck: stage === 'B2' && model?.meta?.months ? `${model.meta.months}개월` : (def ? def.recheck : ''),
-    nextDue: model && model.meta && model.meta.nextDue ? fmtDate(model.meta.nextDue) : '',
+    nextDue: model && model.meta && model.meta.nextDue ? (model.meta.nextDueLabel || fmtDate(model.meta.nextDue)) : '',
     date: latest && latest.date ? fmtDate(latest.date) : '',
     trpg: latest && latest.trpg ? String(Math.round(latest.trpg)) : '',
   };
@@ -3210,6 +3273,6 @@ export const { laAoPoint, lviddnPoint, eVelPoint, fsPoint, gradeOf, mineScore2, 
 export const { isEchoStudy, stagesFromText } = HRTrack;
 export const { assessVhs, vhsLimit, VHS_LIMIT } = HRImaging;
 export const { heartFigureSvg, HEART_FIGURE_CSS } = HRFigure;
-export const { shortDate, xLabelIndices, trendGeometry, measurementTrend, validNextDue, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, diagnosisMainLabel, conclusionOf, applyVerdictEdit, heartReportFilename, heartReportPlainText, HEART_TRENDS } = HRReport;
+export const { shortDate, xLabelIndices, trendGeometry, measurementTrend, validNextDue, addMonthsYM, nextDueInfo, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, diagnosisMainLabel, conclusionOf, applyVerdictEdit, heartReportFilename, heartReportPlainText, HEART_TRENDS } = HRReport;
 export const { heartReportHtml, HEART_REPORT_CSS } = HRHtml;
 export { DEFAULT_CLINIC, PHILOSOPHY, CAT_PHILOSOPHY, NORMAL_PURPOSE, CAT_NORMAL_PURPOSE, CM_DISEASES, CAT_EPIGRAPH, HCM_PROGNOSIS, STAGE_LIST, STAGE_GUIDE, CAT_STAGE_GUIDE, guidanceContext, applyGuideTokens, defaultGuide, guideTemplateInfo, wallGradeOf, catStageOf, hrResolveGuide, ocrNum, ocrLengthMm, parseEchoOverlayText, parseEchoDate, describeOcrResult, ocrVisitPatch };

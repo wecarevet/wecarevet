@@ -186,9 +186,10 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
   ok('TRPG 추이', withTr.trends.some((t) => t.key === 'trpg'));
   const htmlTr = C.heartReportHtml(withTr);
   match('TR 카드 출력', htmlTr, /data-testid="heart-trph-card"/);
-  match('오른쪽 판막 설명', htmlTr, /오른쪽 판막.*거꾸로 새/);
+  match('오른쪽 판막 설명', htmlTr, /오른쪽의? 판막.*거꾸로 새/);
   match('TR 그림 출력', htmlTr, /heart-figure-tr/);
-  match('TRPG 한 항목으로 폐고혈압 판정 금지', htmlTr, /압력 차이만으로는 폐고혈압 여부를 알 수 없습니다/);
+  match('TRPG 한 항목으로 폐고혈압 판정 금지', htmlTr, /압력 차이\(TRPG\) 수치만으로는 폐고혈압이라고 단정할 수 없습니다/);
+  noMatch('TRPH 카드 — 아래 표 지칭 없음', htmlTr, /아래 표에서/);
   match('TRPG 46.2 mmHg 측정값 보존', htmlTr, /data-row="trpg".*46\.2<span class="mini"> mmHg/);
   noMatch('PH 미평가 시 가능성 행 없음', htmlTr, /data-row="ph"/);
 
@@ -196,7 +197,7 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
   for (const [grade, explanation] of [
     ['없음', /의심할 만한 소견은 보이지 않/],
     ['낮음', /가능성이 낮/],
-    ['중간', /가능성은 중간/],
+    ['중간', /가능성(?:은|이) 중간/],
     ['높음', /가능성이 (?:높|큽)/],
   ]) {
     const phOnly = C.buildHeartReport({
@@ -208,10 +209,14 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
     match('폐고혈압 명칭', phOnly.conclusion.paragraphs.join(' '), /폐고혈압/);
     match('폐고혈압 가능성 ' + grade, phOnly.conclusion.paragraphs.join(' '), explanation);
     match('폐로 가는 혈관에 대한 설명', html, /폐로 피를 보내는 혈관.*압력/);
+    match('TRPH 카드 — 폐고혈압 정의', html, /심장에서 폐로 피를 보내는 혈관의 압력이 높아진 상태입니다\. 이 압력이 높아지면 심장 오른쪽이 평소보다 더 힘껏 일해야 합니다\./);
     noMatch('PH 단독 시 TR 소견·측정값 생성 금지', html, /heart-figure-tr|data-row="(?:trpg|trVmax|trPresent)"/);
     eq('C와 PH만 기록하면 결과표 행도 두 개', [...html.matchAll(/data-row="([^"]+)"/g)].map(x => x[1]), ['stage', 'ph']);
     noMatch('기존 약어 제목·검사실 문구 없음', html, /PH 평가|PH 가능성|기록이 있는 회차/);
-    if (grade === '높음') match('가능성과 중증도를 구별', html, /병이 얼마나 심한지.*(?:아닙니다|알 수 없)/);
+    if (grade === '높음') {
+      match('가능성과 중증도를 구별', html, /초음파에서 평가한 ‘높음’은 폐고혈압이 있을 가능성을 나타냅니다\. 정확한 상태와 치료 필요 여부는 심장 모양 변화, 수치, 아이 증상을 함께 보고 판단합니다\./);
+      noMatch('높음 카드에서 TRPG 보조 문장 중복 없음', html, /단정할 수 없습니다/);
+    }
   }
 
   const plainHtml = C.heartReportHtml(m);
@@ -423,7 +428,7 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
   const mA = C.buildHeartReport({ patient, pacs: visits([{ date: '2026-12-12', weight: 7.5, laAo: 1.05, lviddn: 1.3, murmur: 0, stage: 'A' }]) });
   eq('A 병기', mA.stage, 'A');
   match('A 제목', mA.title, /테스트 환자의 심장 검사 결과/);
-  match('A 결론', mA.conclusion.headline, /심장병의 뚜렷한 징후는 없.*정기적으로 확인/);
+  match('A 결론', mA.conclusion.headline, /심장병을 의심할 만한 소견은 없.*정기적으로 확인/);
   eq('A MINE 없음', mA.mine, null);
   eq('A hasMmvd false', mA.hasMmvd, false);
   eq('A 녹색 톤', mA.conclusion.tone, 'green');
@@ -674,7 +679,7 @@ const CAT_ROWS = [
   match('고양이: 실제 측정한 최대 두께', catSummary, /심장 근육이 가장 두꺼운 곳은 8\.4 mm/);
   match('고양이: 고위험 두께이면 주의 안내', catSummary, /많이 두꺼워져 더 자주 살펴/);
   eq('고양이: LA/Ao 측정값 유지', mCat.latest.laAo, 1.75);
-  match('고양이: 좌심방이 더 커져 기준에 해당', catSummary, /좌심방은 지난번보다 커졌습니다\. 이번 검사에서는 커진 것으로 판단/);
+  match('고양이: 좌심방이 더 커져 기준에 해당', catSummary, /좌심방은 지난번보다 커졌고, 이번에도 기준보다 큰 상태/);
   noMatch('고양이: MINE 문단 없음', catSummary, /MINE/);
   match('고양이: 수면 중 호흡 확인과 연락', mCat.conclusion.points.join(' '), /잠들었을 때 1분 동안.*숨.*1분에 30회.*병원에 연락/);
   ok('고양이: 35회 안내 없음', !mCat.conclusion.points.some((p) => p.includes('35회')));
@@ -707,7 +712,7 @@ const CAT_ROWS = [
   ok('고양이 B1 3~6개월 재검', gB1.recheck === '3~6개월' && gB1.bullets.join(' ').includes('3~6개월'));
   match('고양이 B1 Q&A 개별 평가', gB1.qa[0].a.join(' '), /심장 근육.*다른 검사 결과.*약이 필요한지/);
   const gA = C.defaultGuide('A', mCat);
-  ok('고양이 A 정기검사', gA.title.includes('정기검사') && gA.recheck === '6~12개월' && gA.bullets.join(' ').includes('심장 소리'));
+  ok('고양이 A 정기검사', gA.title.includes('정기 검사로') && gA.recheck === '6~12개월' && gA.bullets.join(' ').includes('심장 소리'));
   const gC = C.defaultGuide('C', mCat);
   match('고양이 C 울혈성 심부전 문구', gC.bullets.join(' '), /폐 안이나 폐 주변에 물이 차서.*이뇨제.*임의로 줄이거나 끊지/);
   ok('고양이 C 1~2개월 재진', gC.recheck === '1~2개월' && gC.bullets.join(' ').includes('1~2개월'));
@@ -738,7 +743,7 @@ const CAT_ROWS = [
   match('고양이: 고양이 응급 증상(동맥혈전색전증)', htmlCat, /data-testid="heart-monitoring".*뒷다리를 못 쓰거나.*발이 차가워/s);
   match('고양이: HCM 참고 기준 제목', htmlCat, /비대성 심근증\(HCM\) 참고 기준/);
   match('고양이: 심벽 두께 기준 행', htmlCat, /비대 의심 ≥ 6\.0 · 고위험 &gt; 8\.0 mm/);
-  match('고양이: 측정 심벽 두께 요약', htmlCat, /측정된 심벽 두께: 7\.4 · 5\.8 · 8\.4 mm — 최대 <b>8\.4 mm<\/b> \(고위험군\)/);
+  match('고양이: 측정 심장 근육 두께 요약', htmlCat, /측정된 심장 근육 두께: 7\.4 · 5\.8 · 8\.4 mm — 최대 <b>8\.4 mm<\/b> \(고위험군\)/);
   match('고양이: 질환 설명 카드', htmlCat, /비대성 심근증은 심장 근육이 두꺼워지는 병입니다/);
   match('고양이: 병기 칩 HCM B2', htmlCat, /data-testid="heart-stage-chip">\s*HCM B2/);
   match('고양이: 좌심방 정상, 경계, 확대 기준', htmlCat, /정상 ≤ 1\.5 · 1\.5~1\.6 경계 · ≥ 1\.6 확장/);
@@ -798,13 +803,13 @@ const CAT_ROWS = [
   // 고양이 A · C · D 모델과 재검 간격
   const mCatA = C.buildHeartReport({ patient: catPatient(), pacs: catVisits([{ date: '2026-11-20', la: 14.4, ao: 12.0, lvidd: 15.0, lvids: 9.0, wall1: 5.1, stage: 'A' }]) }, { today: '2026-12-26' });
   eq('고양이 A 병기', mCatA.stage, 'A');
-  match('고양이 A headline', mCatA.conclusion.headline, /심장병의 뚜렷한 징후는 없습니다.*정기적으로 확인/);
+  match('고양이 A headline', mCatA.conclusion.headline, /심장병을 의심할 만한 소견은 없습니다.*정기적으로 확인/);
   eq('고양이 A 재진일 기본값 없음', mCatA.meta.nextDue, '');
   eq('고양이 A 안내 라벨', C.defaultGuide('A', mCatA).label, 'HCM A');
   const mCatC = C.buildHeartReport({ patient: catPatient(), pacs: catVisits([{ date: '2026-11-20', la: 21.0, ao: 12.0, wall1: 7.4, signs: true }]) }, { today: '2026-12-26' });
   eq('고양이 C 병기', mCatC.stage, 'C');
   eq('고양이 C 재진일 기본값 없음', mCatC.meta.nextDue, '');
-  match('고양이 C headline', mCatC.conclusion.headline, /숨이 차거나.*혈관을 막는.*지금 있거나 전에 있었습니다/);
+  match('고양이 C headline', mCatC.conclusion.headline, /숨이 차거나.*혈관을 막는.*겪고 있거나.*전에 겪은 적이/);
   const mCatD = C.buildHeartReport({ patient: catPatient(), pacs: catVisits([{ date: '2026-11-20', la: 21.0, ao: 12.0, wall1: 7.4, signs: true, refractory: true }]) }, { today: '2026-12-26' });
   eq('고양이 D 병기', mCatD.stage, 'D');
   eq('고양이 D 재진일 기본값 없음', mCatD.meta.nextDue, '');
@@ -925,7 +930,7 @@ const CAT_ROWS = [
   const trOnlyC = withComorb({ comorbidities: ['삼첨판 부전'] });
   eq('삼첨판 부전만', trOnlyC.diagnosis, 'B2 + 삼첨판 부전');
   noMatch('폐고혈압 없으면 폐고혈압 문구 없음', trOnlyC.title + C.heartReportHtml(trOnlyC), /폐고혈압/);
-  match('삼첨판 부전만 TRPH 카드', C.heartReportHtml(trOnlyC), /오른쪽 판막은 피가 한 방향/);
+  match('삼첨판 부전만 TRPH 카드', C.heartReportHtml(trOnlyC), /오른쪽의 판막\(삼첨판\)은 피가 한 방향으로 흐르도록 여닫히는 문/);
   const noneC = withComorb({});
   eq('동반 진단 없으면 빈 배열', noneC.comorbidities, []);
   eq('동반 진단 없으면 진단 없음', noneC.diagnosis, '');
@@ -1228,8 +1233,92 @@ const CAT_ROWS = [
   match('상태 — normalizeState 옛 초안 호환', appSrc, /const ve = \(raw && raw\.verdictEdit && typeof raw\.verdictEdit === 'object'\) \? raw\.verdictEdit : \{\}/);
   match('모델 — buildModel 이 verdictEdit 전달', appSrc, /verdictEdit: state\.verdictEdit/);
   match('저장 — 기본 문구 복원 시 verdictEdit 초기화', appSrc, /state\.verdictEdit = \{ lead: '', body: '', bullets: '' \}/);
-  match('캐시 버스터 20261228-3', pageSrc, /app\.js\?v=20261228-3/);
-  noMatch('캐시 버스터 20261228-2 잔존 없음', pageSrc, /\?v=20261228-2/);
+  match('캐시 버스터 20261228-4', pageSrc, /app\.js\?v=20261228-4/);
+  noMatch('캐시 버스터 20261228-3 잔존 없음', pageSrc, /\?v=20261228-3/);
+}
+
+// ══════════════════════════════════════════════════════════════
+// 4.11 다음 재진일 — 월 단위 표시 · 1/3/6/12개월 뒤 · 기존 날짜 하위 호환
+// ══════════════════════════════════════════════════════════════
+{
+  // 개월 더하기 — 연도 넘김 포함
+  eq('3개월 뒤 연도 넘김', C.addMonthsYM('2026-12-28', 3), '2027-03');
+  eq('3개월 뒤 11월 검사', C.addMonthsYM('2026-11-20', 3), '2027-02');
+  eq('1개월 뒤 12월', C.addMonthsYM('2026-12-31', 1), '2027-01');
+  eq('12개월 뒤', C.addMonthsYM('2026-12-28', 12), '2027-12');
+  eq('연·월에서 6개월 뒤', C.addMonthsYM('2027-10', 6), '2028-04');
+  eq('잘못된 날짜 → 빈 값', C.addMonthsYM('', 3), '');
+  eq('0개월 → 빈 값', C.addMonthsYM('2026-12-28', 0), '');
+  eq('숫자 아닌 개월 → 빈 값', C.addMonthsYM('2026-12-28', 'abc'), '');
+
+  // 재진일 검증 — 정확한 날짜 + 연·월 모두 허용, 검사일 이후만
+  eq('정확한 날짜 유지', C.validNextDue('2027-01-28', '2026-12-12'), '2027-01-28');
+  eq('연·월 허용', C.validNextDue('2027-03', '2026-12-12'), '2027-03');
+  eq('검사일과 같은 달은 제외', C.validNextDue('2026-12', '2026-12-02'), '');
+  eq('검사일보다 이전 달 제외', C.validNextDue('2026-11', '2026-12-02'), '');
+  eq('13월 제외', C.validNextDue('2027-13', '2026-12-02'), '');
+  eq('날짜 같음 제외', C.validNextDue('2026-12-12', '2026-12-12'), '');
+  eq('잘못된 날짜 제외', C.validNextDue('2027-02-29', '2026-12-12'), '');
+  for (const bad of ['2027-03-32', '<b>', '2027/03', '']) eq('잘못된 재진일 제외 ' + bad, C.validNextDue(bad, '2026-12-12'), '');
+
+  // 표시 정보 — 버튼(개월 뒤) / 연·월 직접 / 기존 정확한 날짜
+  const info3 = C.nextDueInfo('2027-03', { examDate: '2026-12-28', months: 3 });
+  eq('버튼 3개월 뒤 종류', info3.kind, 'month');
+  eq('버튼 3개월 뒤 값', info3.value, '2027-03');
+  eq('버튼 3개월 뒤 표시', info3.label, '2027년 3월 (3개월 뒤)');
+  eq('연·월 직접 입력 표시', C.nextDueInfo('2027-03', { examDate: '2026-12-28' }).label, '2027년 3월');
+  eq('연·월 직접 입력에 개월 없음', C.nextDueInfo('2027-03', { examDate: '2026-12-28' }).months, null);
+  const legacy = C.nextDueInfo('2027-02-28', { examDate: '2026-12-28' });
+  eq('기존 정확한 날짜 종류', legacy.kind, 'date');
+  eq('기존 정확한 날짜 값 유지', legacy.value, '2027-02-28');
+  eq('기존 정확한 날짜 표시 유지', legacy.label, '2027.02.28');
+  eq('개월 버튼은 바뀐 검사일을 따라감', C.nextDueInfo('2027-03', { examDate: '2027-01-05', months: 3 }).label, '2027년 4월 (3개월 뒤)');
+  eq('잘못된 연·월 표시 없음', C.nextDueInfo('2026-12', { examDate: '2026-12-28' }).label, '');
+  eq('값 없음', C.nextDueInfo('', { examDate: '2026-12-28' }).label, '');
+
+  // 모델 · HTML · 카톡 요약 — 2026-12-28 검사 + 3개월 뒤 → 2027년 3월 (3개월 뒤)
+  const mDue = C.buildHeartReport({ patient, pacs: visits([{ date: '2026-12-28', weight: 7.55, laAo: 2.0, lviddn: 1.74, fs: 68, e: 0.98 }]), manualNextDue: '2027-03', manualNextMonths: '3' }, { today: '2026-12-28' });
+  eq('모델 nextDue 값', mDue.meta.nextDue, '2027-03');
+  eq('모델 nextDueLabel', mDue.meta.nextDueLabel, '2027년 3월 (3개월 뒤)');
+  eq('모델 nextDueMonths', mDue.meta.nextDueMonths, 3);
+  const htmlDue = C.heartReportHtml(mDue);
+  match('HTML 재진일 — 월 단위 + 개월 표시', htmlDue, /data-testid="heart-next-due">2027년 3월 \(3개월 뒤\)</);
+  noMatch('HTML 재진일 — 날짜 표기 없음', htmlDue, /2027\.03\./);
+  match('카톡 요약 — 월 단위 재진일', C.heartReportPlainText(mDue), /다음 재진일은 2027년 3월 \(3개월 뒤\)입니다\./);
+  noMatch('재진일 지정 시 B2 안내에서 기간 생략', JSON.stringify(C.defaultGuide('B2', mDue).bullets), /개월/);
+  eq('안내 ctx nextDue — 월 단위 표시', C.guidanceContext(mDue).nextDue, '2027년 3월 (3개월 뒤)');
+
+  // 연·월만 직접 입력 — (N개월 뒤) 없이
+  const mYm = C.buildHeartReport({ patient, pacs: visits([{ date: '2026-12-28', weight: 7.55, laAo: 2.0, lviddn: 1.74, fs: 68, e: 0.98 }]), manualNextDue: '2027-03' }, { today: '2026-12-28' });
+  eq('연·월 직접 nextDueLabel', mYm.meta.nextDueLabel, '2027년 3월');
+  match('HTML 연·월 직접 표시', C.heartReportHtml(mYm), /data-testid="heart-next-due">2027년 3월</);
+  match('카톡 연·월 직접 표시', C.heartReportPlainText(mYm), /다음 재진일은 2027년 3월입니다\./);
+
+  // 기존 저장 초안의 정확한 날짜 — 하위 호환 그대로
+  const mLegacy = C.buildHeartReport({ patient, pacs: visits([{ date: '2026-12-28', weight: 7.55, laAo: 2.0, lviddn: 1.74, fs: 68, e: 0.98 }]), manualNextDue: '2027-02-28' }, { today: '2026-12-28' });
+  eq('기존 날짜 nextDue 유지', mLegacy.meta.nextDue, '2027-02-28');
+  eq('기존 날짜 nextDueLabel 유지', mLegacy.meta.nextDueLabel, '2027.02.28');
+  match('HTML 기존 날짜 표시 유지', C.heartReportHtml(mLegacy), /data-testid="heart-next-due">2027\.02\.28</);
+  match('카톡 기존 날짜 표시 유지', C.heartReportPlainText(mLegacy), /다음 재진일은 2027\.02\.28입니다\./);
+
+  // 잘못된 값은 표시하지 않는다 (검사일과 같은 달 포함)
+  const mBad = C.buildHeartReport({ patient, pacs: visits([{ date: '2026-12-28', weight: 7.55, laAo: 2.0, lviddn: 1.74, fs: 68, e: 0.98 }]), manualNextDue: '2026-12', manualNextMonths: '' }, { today: '2026-12-28' });
+  eq('검사일과 같은 달 → 재진일 없음', mBad.meta.nextDue, '');
+  noMatch('잘못된 재진일 HTML 없음', C.heartReportHtml(mBad), /heart-next-due/);
+
+  // 소스 — 작성기 UI·저장 배선
+  const pageDue = fs.readFileSync(new URL('../heart-report.html', import.meta.url), 'utf8');
+  const appDue = fs.readFileSync(new URL('../assets/heart-report/app.js', import.meta.url), 'utf8');
+  match('재진일 버튼 4종 — 1/3/6/12개월 뒤', pageDue, /data-due-months="1"[\s\S]*?data-due-months="3"[\s\S]*?data-due-months="6"[\s\S]*?data-due-months="12"/);
+  match('재진일 버튼 — 1·3·6·12개월 뒤 라벨', pageDue, />1개월 뒤<[\s\S]*?>3개월 뒤<[\s\S]*?>6개월 뒤<[\s\S]*?>12개월 뒤</);
+  match('재진일 현재 선택값 표시', pageDue, /id="dueDisplay"[^>]*data-testid="due-display"/);
+  match('재진일 날짜 입력 토글', pageDue, /id="toggleDueDate"[^>]*data-testid="due-date-toggle"[^>]*aria-controls="dueDateRow"/);
+  match('재진일 날짜·월 입력은 접힌 상태로 시작', pageDue, /id="dueDateRow" hidden/);
+  match('재진일 월 직접 입력칸 유지', pageDue, /id="manualNextMonth"[^>]*data-testid="manual-next-month"/);
+  match('재진일 지우기 버튼 유지', pageDue, /id="clearDue"/);
+  match('상태 — blankVisit manualNextMonths', appDue, /manualNextDue: '', manualNextMonths: ''/);
+  match('모델 — buildModel manualNextMonths 전달', appDue, /manualNextMonths: latestVisit\(\)\?\.manualNextMonths/);
+  match('저장 — normalizeState 옛 초안 호환', appDue, /monthMode && nv\.date/);
 }
 
 console.log(`\n${fail ? 'FAILED' : 'PASS'} — ${pass} passed, ${fail} failed`);

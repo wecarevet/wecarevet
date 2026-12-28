@@ -11,8 +11,8 @@
 <meta name="theme-color" content="#10335E">
 <meta name="description" content="위케어동물의료센터 원내 전용 심장 보고서 작성기">
 <link rel="stylesheet" href="fonts/checkup/ui.css?v=20261227-1">
-<link rel="stylesheet" href="./assets/heart-report/editor.css?v=20261228-3">
-<link rel="stylesheet" href="./assets/heart-report/comparison.css?v=20261228-3">
+<link rel="stylesheet" href="./assets/heart-report/editor.css?v=20261228-4">
+<link rel="stylesheet" href="./assets/heart-report/comparison.css?v=20261228-4">
 </head>
 <body data-tab="form">
 <svg class="icons" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -122,8 +122,24 @@
         <div class="field guide-style"><label for="guideStyle">안내 문구</label><select id="guideStyle" data-testid="guide-style"><option value="simple">쉬운 설명</option><option value="wecare">위케어 기존 멘트</option></select></div>
         <div class="field"><label for="guideStage">최근 회차 병기</label><select id="guideStage" data-testid="guide-stage"></select></div>
         <div class="field due-field">
-          <label for="manualNextDue">다음 재진일 <small>선택 사항</small></label>
-          <div><input type="date" id="manualNextDue" data-testid="manual-next-due" aria-describedby="dueHint"><button type="button" id="clearDue" aria-label="재진일 지우기" hidden>지우기</button></div>
+          <span class="due-label" id="dueLabel">다음 재진일 <small>선택 사항</small></span>
+          <div class="due-quick" id="dueQuick" role="group" aria-labelledby="dueLabel">
+            <button type="button" class="due-chip" data-due-months="1" data-testid="due-quick-1" aria-pressed="false">1개월 뒤</button>
+            <button type="button" class="due-chip" data-due-months="3" data-testid="due-quick-3" aria-pressed="false">3개월 뒤</button>
+            <button type="button" class="due-chip" data-due-months="6" data-testid="due-quick-6" aria-pressed="false">6개월 뒤</button>
+            <button type="button" class="due-chip" data-due-months="12" data-testid="due-quick-12" aria-pressed="false">12개월 뒤</button>
+          </div>
+          <div class="due-row">
+            <span class="due-current" id="dueDisplay" data-testid="due-display" aria-live="polite"></span>
+            <button type="button" id="toggleDueDate" class="due-link" data-testid="due-date-toggle" aria-expanded="false" aria-controls="dueDateRow">날짜 입력</button>
+            <button type="button" id="clearDue" aria-label="재진일 지우기" hidden>지우기</button>
+          </div>
+          <div class="due-date-row" id="dueDateRow" hidden>
+            <label class="due-mini" for="manualNextDue">날짜</label>
+            <input type="date" id="manualNextDue" data-testid="manual-next-due" aria-describedby="dueHint">
+            <label class="due-mini" for="manualNextMonth">월만</label>
+            <input type="month" id="manualNextMonth" data-testid="manual-next-month" aria-describedby="dueHint">
+          </div>
         </div>
         <button type="button" class="abtn" id="btnGuideReset" data-testid="btn-guide-reset">기본 문구 복원</button>
       </div>
@@ -225,7 +241,7 @@
 <dialog id="draftDialog" aria-label="심장 보고서 임시저장 목록"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="jsonInput" accept=".json,application/json" hidden>
-<script type="module" src="./assets/heart-report/app.js?v=20261228-3"></script>
+<script type="module" src="./assets/heart-report/app.js?v=20261228-4"></script>
 <noscript><p>이 페이지는 JavaScript가 필요합니다.</p></noscript>
 </body>
 </html>

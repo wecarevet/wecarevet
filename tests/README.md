@@ -1,7 +1,7 @@
 # tests — 검진서 작성기 자동 검사
 
-    python3 tests/e2e_heart_report.py        # 🫀 심장 보고서 독립 페이지 — 개 MMVD·고양이 HCM/DCM/RCM·동반 진단 칩·사진 OCR·HTML/PDF·모바일 1440/673/360 · 정상 병기 · 임시저장 완료 표시 · 02 확인한 점 직접 편집 (672항목)
-    node tests/heart_report_test.mjs         # 🫀 심장 보고서 계산(TRPG·MINE·ACVIM·고양이 병기·심벽 두께)·동반 진단·문서·단계별 멘트·정상 병기·완료 표시·02 확인한 점 직접 편집·OCR 파서 (841항목)
+    python3 tests/e2e_heart_report.py        # 🫀 심장 보고서 독립 페이지 — 개 MMVD·고양이 HCM/DCM/RCM·동반 진단 칩·사진 OCR·HTML/PDF·모바일 1440/673/360 · 정상 병기 · 임시저장 완료 표시 · 02 확인한 점 직접 편집 · 다음 재진일 개월 버튼 (710항목)
+    node tests/heart_report_test.mjs         # 🫀 심장 보고서 계산(TRPG·MINE·ACVIM·고양이 병기·심벽 두께)·동반 진단·문서·단계별 멘트·정상 병기·완료 표시·02 확인한 점 직접 편집·다음 재진일 월 단위·OCR 파서 (904항목)
     python3 tests/e2e_stocks_rebalance.py     # stocks 리밸런싱·배당 캘린더 · PC/모바일 (144항목)
     python3 tests/e2e_checkup_version.py     # 접속 시 자동 최신버전 갱신 (19항목)
     python3 tests/e2e_checkup_inline_buttons.py
@@ -34,6 +34,25 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 4. `downloads/위케어_건강검진결과서_편집기.html` 사본도 같이 복사한다.
 
 버전을 올리지 않으면 브라우저·CDN 캐시(최대 10분)에 남은 옛 화면을 원장님이 계속 보게 된다.
+
+## 🫀 심장 보고서 보호자 문구 전수 다듬기 · 다음 재진일 개월 버튼 (2026-12-28 · heart-report ?v=20261228-4)
+
+- **폐고혈압 카드(`trphCard`) 교정** — `아래 표에서 ‘높음’은 … 병이 얼마나 심한지는 알 수 없습니다` 처럼 지칭·중복이 겹치던 문구를
+  `폐고혈압이란 무엇인가요? / 심장 오른쪽 판막은 어떤가요?` · `심장에서 폐로 피를 보내는 혈관의 압력이 높아진 상태입니다. 이 압력이 높아지면 심장 오른쪽이 평소보다 더 힘껏 일해야 합니다.` ·
+  `초음파에서 평가한 ‘{중간|높음}’은 폐고혈압이 있을 가능성을 나타냅니다. 정확한 상태와 치료 필요 여부는 심장 모양 변화, 수치, 아이 증상을 함께 보고 판단합니다.` 로 정리.
+  TRPG 보조 문장(`피가 새는 속도(TR Vmax)나 압력 차이(TRPG) 수치만으로는 폐고혈압이라고 단정할 수 없습니다`)은 가능성 문단이 없을 때만 표시.
+- **보호자 문구 전수 점검** — 어색한 지칭·번역투·용어 혼용 정리: 좌심방·좌심실 크기 문단(`…커졌습니다. 이번 검사에서는 커진 것으로 판단합니다` → `…커졌고, 이번에도 기준보다 큰 상태입니다`),
+  A 결론(`뚜렷한 징후` → `의심할 만한 소견`), 고양이 C 결론, `임상 증상`→`심부전 증상`, `심장 잡음`→`심잡음`, HCM `심벽 두께`→`심장 근육 두께 (최대)`,
+  MINE 각주(`기존 방식` → `심장 수축 기능(FS)까지 포함해 계산`), 고양이 응급 카드의 `혈전색전증 의심`(개구호흡이 섞여 있던 라벨을 `숨이 찰 때` / `혈전색전증 의심`으로 분리),
+  위케어 기존 멘트의 붙임 오타(`피해주세요`·`알려주세요`)만 수정(원장님 문체 유지). 비교 그래프 aria-label의 `아래 표` 지칭도 `‘검사일 수치 보기’ 표`로 정리.
+- **다음 재진일 월 단위 + 1/3/6/12개월 뒤 버튼** — `04 보호자 안내`에 `1·3·6·12개월 뒤` 칩 + 현재 선택값(`#dueDisplay`) + `날짜`(정확한 날짜) / `월만`(YYYY-MM) 입력 + `지우기`.
+  - 기준일은 최근 검사일(`visit.date`, 비었으면 오늘). `2026-12-28` + `3개월 뒤` → `2027-03` · 보고서 콜아웃·카톡 요약 `2027년 3월 (3개월 뒤)`.
+  - `월만` 직접 입력은 `2027년 3월`, 예전 초안의 정확한 날짜(`YYYY-MM-DD`)는 `2027.02.28` 그대로(하위 호환). 검사일이 바뀌면 개월 버튼 값도 재계산.
+  - 상태 `visit.manualNextDue`(+ `manualNextMonths`). localStorage·IndexedDB·클라우드 `heart_report_drafts` payload·JSON 백업·HTML 저장·카톡 요약 모두 반영.
+  - `core.js` `addMonthsYM` · `nextDueInfo` · `validNextDue`(YYYY-MM까지 허용) · `meta.nextDueLabel` 추가. `phGradeFromTrpg() === ''` 등 의학 로직 불변.
+- **테스트** — `heart_report_test.mjs` 904 통과(4.11절 57항목 추가) · `e2e_heart_report.py` 710 통과(20절 `check_recheck_months` 신규) ·
+  `e2e_pretendard_fonts.py` 223 통과 · `e2e_heart_device.py` 클라우드 다음 재진일 저장·다른 기기 복원 PASS.
+  캡처: `/workspace/downloads/heart-copy-ph-fixed.png`(폐고혈압 카드 교정) · `/workspace/downloads/heart-recheck-months.png`(재진일 버튼·표시)
 
 ## 🫀 심장 보고서 02 이번 검사에서 확인한 점 직접 편집 (2026-12-28 · heart-report ?v=20261228-3)
 

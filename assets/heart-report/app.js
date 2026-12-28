@@ -7,13 +7,13 @@ import {
   catStageOf, wallGradeOf,
   parseEchoOverlayText, parseEchoDate, describeOcrResult, ocrVisitPatch,
   echoAssessment, mineScore2, trpgFromVmax, fmtDate, todayISO, escapeHtml, ageFromBirth,
-  ECHO_LIMITS, PH_GRADES, validNextDue,
+  ECHO_LIMITS, PH_GRADES, addMonthsYM, nextDueInfo,
   COMORBID_PRESETS, normalizeComorbidityLabel, normalizeComorbidities, sortComorbidities, visitComorbidities,
-} from './core.js?v=20261228-3';
-import { renderComparison, reportTrends } from './comparison.js?v=20261228-3';
-import { wecareGuide, WECARE_PURPOSE, WECARE_CAT_PURPOSE, WECARE_NORMAL_PURPOSE, WECARE_CAT_NORMAL_PURPOSE } from './wecare-guide.js?v=20261228-3';
-import { initPatientCapture } from './patient-capture.js?v=20261228-3';
-import { initDrafts } from './drafts.js?v=20261228-3';
+} from './core.js?v=20261228-4';
+import { renderComparison, reportTrends } from './comparison.js?v=20261228-4';
+import { wecareGuide, WECARE_PURPOSE, WECARE_CAT_PURPOSE, WECARE_NORMAL_PURPOSE, WECARE_CAT_NORMAL_PURPOSE } from './wecare-guide.js?v=20261228-4';
+import { initPatientCapture } from './patient-capture.js?v=20261228-4';
+import { initDrafts } from './drafts.js?v=20261228-4';
 
 const STORAGE_KEY = 'wc_heart_report_v1';
 const MAX_IMAGES = 2;
@@ -44,7 +44,7 @@ function toast(msg) {
 // ── 상태 ────────────────────────────────────────────────────
 function blankVisit(date = '') {
   return {
-    id: uid('v'), date, manualNextDue: '', weight: '', la: '', ao: '', lvidd: '', lvids: '',
+    id: uid('v'), date, manualNextDue: '', manualNextMonths: '', weight: '', la: '', ao: '', lvidd: '', lvids: '',
     e: '', a: '', ePrime: '', murmurGrade: '', mrGrade: '없음',
     trPresent: false, trVmax: '', trpg: '', phGrade: '', comorbidities: [],
     clinicalSigns: false, refractory: false, stageOverride: '',
@@ -100,6 +100,18 @@ function normalizeState(raw) {
   s.patient = { ...base.patient, ...((raw && raw.patient) || {}) };
   const visits = Array.isArray(raw && raw.visits) ? raw.visits.filter(Boolean).map((v) => {
     const nv = { ...blankVisit(v.date || ''), ...v };
+    // 다음 재진일 — 개월 뒤 버튼으로 정한 값(manualNextMonths)은 최근 검사일 기준으로 연·월을 맞춘다.
+    // 예전 초안에 저장된 정확한 날짜(YYYY-MM-DD)는 그대로 둔다.
+    nv.manualNextDue = String(nv.manualNextDue || '').trim();
+    const nm = Number(nv.manualNextMonths);
+    const monthMode = Number.isInteger(nm) && nm >= 1 && nm <= 120 && (!nv.manualNextDue || /^\d{4}-\d{2}$/.test(nv.manualNextDue));
+    if (monthMode && nv.date) {
+      nv.manualNextMonths = String(nm);
+      nv.manualNextDue = addMonthsYM(nv.date, nm);
+    } else {
+      nv.manualNextMonths = '';
+    }
+    if (!/^\d{4}-\d{2}(?:-\d{2})?$/.test(nv.manualNextDue)) nv.manualNextDue = '';
     // 구 초안(필드 없음)은 비어 있는 배열에서 시작해 기록(TR 있음 · TR Vmax · PH 중간/높음)과 연동된다.
     nv.comorbidities = visitComorbidities({
       comorbidities: Array.isArray(v.comorbidities) ? v.comorbidities : [],
@@ -153,6 +165,7 @@ let drafts, clearPatientCapture;
 let lastModel = null;
 let lastHtml = '';
 let lastFilename = '';
+let dueDateOpen = false;
 let guideRenderKey = '';
 let renderTimer = 0;
 let saveTimer = 0;
@@ -255,7 +268,7 @@ function buildModel(forComparison = false) {
     weight: numOrEmpty(latestVisit()?.weight) || null,
     heartDisease: isCat() ? catDisease() : '',
   };
-  return buildHeartReport({ patient, pacs: buildPacs(forComparison), manualNextDue: latestVisit()?.manualNextDue, verdictEdit: state.verdictEdit }, { today: todayISO() });
+  return buildHeartReport({ patient, pacs: buildPacs(forComparison), manualNextDue: latestVisit()?.manualNextDue, manualNextMonths: latestVisit()?.manualNextMonths, verdictEdit: state.verdictEdit }, { today: todayISO() });
 }
 function clinicOf() {
   const c = {};
@@ -808,18 +821,42 @@ function updateGuideMeta(model) {
 function syncDueField(model) {
   const latest = latestVisit();
   const input = $('#manualNextDue');
-  const due = latest?.manualNextDue || '';
-  if (input.value !== due) input.value = due;
-  input.min = latest?.date || '';
+  const monthInput = $('#manualNextMonth');
+  const due = String(latest?.manualNextDue || '');
+  const isMonth = /^\d{4}-\d{2}$/.test(due);
+  const isDate = /^\d{4}-\d{2}-\d{2}$/.test(due);
+  if (input && input.value !== (isDate ? due : '')) input.value = isDate ? due : '';
+  if (monthInput && monthInput.value !== (isMonth ? due : '')) monthInput.value = isMonth ? due : '';
+  const exam = latest?.date || todayISO();
+  if (input) input.min = latest?.date || '';
+  if (monthInput) monthInput.min = addMonthsYM(exam, 1);
+  const shownInfo = nextDueInfo(due, { examDate: latest?.date || '', months: latest?.manualNextMonths || '' });
+  const shown = shownInfo.label;
+  const display = $('#dueDisplay');
+  if (display) display.textContent = shown;
+  const picked = shownInfo.months ? String(shownInfo.months) : '';
+  const showDate = dueDateOpen || Boolean(due && !picked);
+  const dateRow = $('#dueDateRow');
+  if (dateRow) dateRow.hidden = !showDate;
+  const toggle = $('#toggleDueDate');
+  if (toggle) {
+    toggle.setAttribute('aria-expanded', String(showDate));
+    toggle.textContent = showDate ? '날짜 입력 닫기' : '날짜 입력';
+  }
+  $$('.due-chip').forEach((b) => {
+    const on = Boolean(shown && picked && b.dataset.dueMonths === picked);
+    b.setAttribute('aria-pressed', String(on));
+  });
   $('#clearDue').hidden = !due;
-  const invalid = Boolean(due && !validNextDue(due, latest?.date));
-  input.setAttribute('aria-invalid', String(invalid));
+  const invalid = Boolean(due && !shown);
+  if (input) input.setAttribute('aria-invalid', String(invalid && isDate));
+  if (monthInput) monthInput.setAttribute('aria-invalid', String(invalid && isMonth));
   const hint = $('#dueHint');
   hint.classList.toggle('warn', invalid);
   const edited = state.guide.on && state.guide.stages[model.stage]?.edited;
-  hint.textContent = invalid ? '검사일 이후의 날짜를 선택해 주세요. 이 날짜는 보고서에 표시되지 않습니다.'
+  hint.textContent = invalid ? '최근 검사일 이후의 날짜나 연·월을 선택해 주세요. 이 값은 보고서에 표시되지 않습니다.'
     : due && edited ? '직접 수정한 안내 멘트의 검사 간격이 재진일과 맞는지 확인해 주세요.'
-    : '다음 재진일은 직접 입력할 때만 보고서와 요약에 표시됩니다.';
+    : '다음 재진일을 정할 때만 보고서와 요약에 표시됩니다. 1·3·6·12개월 뒤 버튼은 최근 검사일을 기준으로 월 단위로 정합니다.';
 }
 function paintPreview(model) {
   const guide = currentGuide(model);
@@ -1442,6 +1479,7 @@ function applyPatient({ weight, ...patch }) {
   return true;
 }
 function afterStateReplaced() {
+  dueDateOpen = false;
   clearPatientCapture?.();
   document.body.dataset.tab = 'form';
   $('#tabForm').setAttribute('aria-selected', 'true');
@@ -1506,6 +1544,10 @@ function onVisitEdit(e) {
   if (el.type === 'checkbox') visit[field] = el.checked;
   else visit[field] = el.value;
   state.sample = false;
+  if (field === 'date' && visit.manualNextMonths) {
+    // 개월 뒤 버튼으로 정한 재진일은 바뀐 검사일을 기준으로 연·월을 다시 맞춘다.
+    visit.manualNextDue = addMonthsYM(visit.date || todayISO(), visit.manualNextMonths);
+  }
   // 03 회차의 TR/PH 기록과 04 동반 진단 칩을 서로 맞춘다(TRPG 로 폐고혈압을 자동 추론하지 않는다).
   if (['trPresent', 'trVmax', 'phGrade'].includes(field)) syncVisitComorbiditiesFromFields(visit, field);
   if (field === 'date' && e.type === 'change') {
@@ -1561,7 +1603,7 @@ function onVisitsClick(e) {
     return;
   }
   if (copy) {
-    const cloned = { ...visit, id: uid('v'), date: todayISO(), manualNextDue: '' };
+    const cloned = { ...visit, id: uid('v'), date: todayISO(), manualNextDue: '', manualNextMonths: '' };
     state.visits.push(cloned);
     state.sample = false;
     renderVisits();
@@ -1574,7 +1616,7 @@ function addVisit(copyLatest = false) {
   let v;
   if (copyLatest && state.visits.length) {
     const lv = latestVisit();
-    v = { ...lv, id: uid('v'), date: todayISO(), manualNextDue: '' };
+    v = { ...lv, id: uid('v'), date: todayISO(), manualNextDue: '', manualNextMonths: '' };
   } else {
     v = blankVisit(todayISO());
   }
@@ -1815,17 +1857,45 @@ function bind() {
   window.addEventListener('scroll', highlightSection, { passive: true });
   const form = $('#paneForm');
   const dueInput = $('#manualNextDue');
-  function changeDue() {
-    latestVisit().manualNextDue = dueInput.value;
+  const monthInput = $('#manualNextMonth');
+  function changeDue(value) {
+    const lv = latestVisit();
+    if (!lv) return;
+    lv.manualNextDue = value;
+    lv.manualNextMonths = '';
     state.sample = false;
     scheduleRender(true);
     saveState();
   }
-  dueInput.addEventListener('input', changeDue);
+  dueInput.addEventListener('input', () => changeDue(dueInput.value));
+  if (monthInput) monthInput.addEventListener('input', () => changeDue(monthInput.value));
+  $$('.due-chip').forEach((btn) => btn.addEventListener('click', () => {
+    const lv = latestVisit();
+    if (!lv) return;
+    const n = Number(btn.dataset.dueMonths);
+    if (!Number.isInteger(n) || n < 1) return;
+    lv.manualNextDue = addMonthsYM(lv.date || todayISO(), n);
+    lv.manualNextMonths = String(n);
+    dueDateOpen = false;
+    state.sample = false;
+    scheduleRender(true);
+    saveState();
+    const info = nextDueInfo(lv.manualNextDue, { examDate: lv.date || todayISO(), months: n });
+    toast(`다음 재진일 · ${info.label}`);
+  }));
   $('#clearDue').addEventListener('click', () => {
-    dueInput.value = '';
-    changeDue();
+    const lv = latestVisit();
+    if (lv) { lv.manualNextDue = ''; lv.manualNextMonths = ''; }
+    dueDateOpen = false;
+    state.sample = false;
+    scheduleRender(true);
+    saveState();
     dueInput.focus();
+  });
+  $('#toggleDueDate').addEventListener('click', () => {
+    dueDateOpen = !dueDateOpen;
+    syncDueField(buildModel());
+    if (dueDateOpen) dueInput.focus();
   });
   $('#reportChartChoices').addEventListener('change', e => {
     const key = e.target.dataset.reportMetric;

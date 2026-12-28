@@ -1,4 +1,4 @@
-import { measurementTrend, trendGeometry, xLabelIndices, shortDate, escapeHtml as h } from './core.js?v=20261228-3';
+import { measurementTrend, trendGeometry, xLabelIndices, shortDate, escapeHtml as h } from './core.js?v=20261228-4';
 
 // Keep the clinician graph and the printable metric picker in the same units.
 export function comparisonMetrics(model) {
@@ -6,7 +6,7 @@ export function comparisonMetrics(model) {
   const metrics = [
     ['laAo', 'LA/Ao', '', 2],
     !cat && !model.isCM && ['lviddn', 'LVIDDn', '', 2],
-    cat && ['wallMax', '최대 심근 두께', 'mm', 2],
+    cat && ['wallMax', '심장 근육 두께 (최대)', 'mm', 2],
     ['fs', 'FS', '%', 1], ['ef', 'EF', '%', 1],
     ['la', 'LA', 'mm', 2], ['ao', 'Ao', 'mm', 2],
     ['lvidd', 'LVIDd', 'mm', 2], ['lvids', 'LVIDs', 'mm', 2],
@@ -34,7 +34,7 @@ function chart(series, metric, format) {
       <title>${h(series[i].date)} · ${format(value)} ${metric.unit}</title>
     </circle>
     ${labels.includes(i) ? `<text x="${x}" y="${y - 10}" class="wc-value">${format(value)}</text>` : ''}`).join('');
-  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${metric.label} 검사일별 변화. 전체 수치는 아래 표에서 확인할 수 있습니다.">
+  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${metric.label} 검사일별 변화. 전체 수치는 ‘검사일별 수치 보기’ 표에서 확인할 수 있습니다.">
     <path d="M${padX} 20H320 M${padX} 55H320 M${padX} 90H320" stroke="var(--line)" stroke-dasharray="2 4" stroke-width="1"/>
     <path d="${geo.path}" stroke-width="2.4"/>${marks}${dates}</svg>`;
 }
@@ -109,9 +109,9 @@ export function renderComparison(container, model) {
 const metricTitles = {
   la: '좌심방 크기', ao: '대동맥 크기', lvidd: '이완할 때 좌심실 폭', lvids: '수축할 때 좌심실 폭',
   a: '심방이 피를 밀어낼 때 속도', ePrime: '심장 근육이 늘어나는 속도',
-  ea: '심장으로 들어오는 두 혈류의 속도 비율', eePrime: '피가 들어올 때 압력 지표', ef: '좌심실 구혈률',
+  ea: '심장이 피를 받아들이는 두 흐름의 속도 비율', eePrime: '심장이 피를 받아들일 때의 압력 지표', ef: '한 번 뛸 때 피를 내보내는 비율',
   trVmax: '오른쪽 판막 역류 속도', ntProBnp: '심장 부담 혈액검사', vhs: '엑스레이상 심장 크기',
-  weight: '체중 변화', murmurGrade: '심장 잡음 크기', mineTotal: '심장초음파 점수',
+  weight: '체중 변화', murmurGrade: '심잡음 크기', mineTotal: '심장초음파 점수',
   wall1: '심장 근육 두께', wall2: '심장 근육 두께', wall3: '심장 근육 두께', wall4: '심장 근육 두께',
 };
 export function reportTrends(panel, model, prefs) {
