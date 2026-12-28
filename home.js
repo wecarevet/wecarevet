@@ -104,7 +104,10 @@
     else if(chosen===today && mins>=clinic.lunchStart && slot.value==='오전')error='오늘 오전 진료가 끝났습니다. 시간대를 변경해 주세요.';
     date.setAttribute('aria-invalid',String(!!error));
     note.dataset.error=String(!!error);
-    note.textContent=error || (chosen?(dow===5?'금요일은 ':'')+until+'에 접수를 마감합니다.':'날짜를 비우면 병원과 일정을 조율합니다.')+' 점심시간은 13:00–14:00입니다.';
+    if(error)note.textContent=error;
+    else if(!chosen)note.textContent='날짜를 비우면 병원과 일정을 조율합니다. 점심시간은 13:00–14:00이며 금요일은 쉬지 않고 진료합니다.';
+    else if(clinic.hasLunchBreak(dow))note.textContent='점심시간은 13:00–14:00이며 '+until+'에 접수를 마감합니다.';
+    else note.textContent='금요일은 점심시간 없이 10:00–16:00 진료하며 '+until+'에 접수를 마감합니다.';
     copy.disabled=!!error;
     info.textContent='';
     const when = [chosen,slot.value].filter(Boolean).join(' ');

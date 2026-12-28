@@ -2,7 +2,7 @@
    1) 상단 실시간 진료 상태 배지 (Asia/Seoul, UTC+9 기준)
    2) 모바일 하단 고정 액션바 (전화 · 카톡 상담 · 오시는 길)
    - 진료시간은 faq.html / index.html의 실제 진료시간과 동일하게 유지할 것
-     월·화·목·토·일 10:00–20:00 / 금 10:00–16:00 / 수요일 정기휴무 / 점심 13:00–14:00
+     월·화·목·토·일 10:00–20:00 (점심 13:00–14:00) / 금 10:00–16:00 연속 진료 / 수요일 정기휴무
 */
 (function () {
   'use strict';
@@ -33,6 +33,10 @@
   function toMin(hhmm) {
     var a = hhmm.split(':');
     return parseInt(a[0], 10) * 60 + parseInt(a[1], 10);
+  }
+
+  function hasLunchBreak(dow) {
+    return !!SCHEDULE[dow] && dow !== 5;
   }
 
   function lastCheckIn(dow) {
@@ -86,7 +90,7 @@
     if (t < open) {
       return { state: 'soon', main: '진료 시작 전', sub: '오늘 ' + sch[0] + ' 시작' };
     }
-    if (t >= LUNCH_START && t < LUNCH_END) {
+    if (hasLunchBreak(now.dow) && t >= LUNCH_START && t < LUNCH_END) {
       return { state: 'break', main: '점심시간', sub: '14:00 진료 재개' };
     }
     if (t >= lastCheckIn(now.dow) && t < close) {
@@ -245,6 +249,7 @@
     kstNow: kstNow,
     schedule: SCHEDULE,
     lastCheckIn: lastCheckIn,
+    hasLunchBreak: hasLunchBreak,
     lunchStart: LUNCH_START,
     phone: PHONE,
     kakao: KAKAO

@@ -65,7 +65,8 @@ def run(browser):
 
     cases = [(2, 599, "soon"), (2, 600, "open"), (2, 780, "break"), (2, 840, "open"),
              (2, 1179, "open"), (2, 1180, "cutoff"), (2, 1200, "closed"),
-             (3, 660, "closed"), (5, 939, "open"), (5, 940, "cutoff"), (5, 960, "closed")]
+             (3, 660, "closed"), (5, 780, "open"), (5, 839, "open"),
+             (5, 939, "open"), (5, 940, "cutoff"), (5, 960, "closed")]
     for dow, minute, state in cases:
         assert page.evaluate("([dow,min])=>WCUI.statusFor({dow,min}).state", [dow, minute]) == state
 
@@ -77,7 +78,11 @@ def run(browser):
         page.fill("#date", "2026-12-" + day)
         assert page.is_disabled("#copyRequest") and warning in page.inner_text("#calendarNote")
         assert not page.inner_text("#bookingText")
+    page.fill("#date", "2026-12-17")
+    assert "13:00–14:00" in page.inner_text("#calendarNote")
     page.fill("#date", "2026-12-18")
+    assert "점심시간 없이" in page.inner_text("#calendarNote")
+    assert "13:00–14:00" not in page.inner_text("#calendarNote")
     page.select_option("#reason", label="심장초음파")
     page.select_option("#slot", "오후")
     assert "15:40" in page.inner_text("#calendarNote")
