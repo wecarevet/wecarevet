@@ -5,6 +5,7 @@
     python3 tests/e2e_stocks_rebalance.py     # stocks 리밸런싱·배당 캘린더 · PC/모바일 (144항목)
     python3 tests/e2e_checkup_version.py     # 접속 시 자동 최신버전 갱신 (19항목)
     python3 tests/e2e_staff_edit_print.py   # 🖨️ 원내 동의서·A5 안내문·인사 서식·임상 계산기 — 빈칸 입력·문구 수정·초기화·인쇄 CSS (98항목)
+    python3 tests/e2e_staff_pending_alert.py # 🔔 스태프 메인 발송 대기 알림 — 검진서·심장보고서 배너·카드 배지·탭 제목·30초 폴링 (66항목)
     python3 tests/e2e_checkup_inline_buttons.py
     python3 tests/e2e_checkup_automation.py
     python3 tests/e2e_checkup_pdf.py
@@ -327,3 +328,17 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 - 대표 프리셋 8종(SCHD·QQQM·JEPI·JEPQ·TLT·O·458730·458760), `💼 내 보유 종목 불러오기`는 시세 보드(`wcv.stocks.v2`) 보유 종목에서 가져온다.
 - 검증: `python3 tests/e2e_stocks_rebalance.py` (PC 1440×900 · 모바일 390×844, 144항목). `tests/check_tabs.py` 탭 목록에 `rebal` 포함.
 - `stocks.html` 의 데이터 블록(`/*STOCKS_DATA_START*/…`)만 갱신하는 `scripts/stocks/update_stocks.py` 는 이 영역을 건드리지 않는다.
+
+## 🔔 스태프 메인 발송 대기 알림 — 검진서·심장보고서 (2026-12-28 · staff-pending.js ?v=20261228-1)
+
+- `staff.html`(원내 스태프 허브)이 기존 로그인 세션(`localStorage['wecare-checkup-cloud-v1']` 우선, 없으면 `wecare-heart-cloud-v1`;
+  `wecare-heart-cloud-v1 === 'off'` 면 그 기기에서 심장보고서 알림만 끔)을 그대로 써서 발송 대기 보고서를 30초마다 확인한다.
+  **새 키·비밀값 없음** · 로그아웃 상태이거나 `is_staff()` 가 아니면 조용히 숨긴다(로그인 팝업 없음).
+- **경량 조회만**: 검진서 `POST /rest/v1/rpc/checkup_draft_list {"p_limit":200}` 의 `done && !sent` 행(본문 memo·사진 없음),
+  심장보고서 `GET /rest/v1/heart_report_drafts?select=id,revision,summary&order=id.asc&limit=200` 의 `summary.done && !summary.sent` 행(payload 없음).
+- **화면**: 합계 1건 이상이면 히어로 맨 위에 앰버 배너(`#pendingAlert`, `발송 대기 보고서 N건` + 환자명 5명까지 `외 N명` 미리보기 + `건강검진 N건 열기 →` · `심장보고서 N건 열기 →`),
+  허브 카드의 `[data-pending-badge]` 에 `발송 대기 N`, 탭 제목 `(N) 위케어 스태프 · 위케어동물의료센터`. 0건/로그아웃이면 모두 숨기고 제목 복원.
+- **폴링**: 30초 간격(탭이 `document.hidden` 이면 쉼) · `visibilitychange`·`focus`·`online`·`storage` 때 즉시 확인 · `#pendingRefresh`(↻) 수동 확인.
+  토큰 만료 임박 시 공용 Web Lock(`wecare-cloud-auth-v1`) 안에서 `refresh_token` 갱신. **수가 새로 늘었을 때만** 배너 `.new-alert` 반짝임 + 조용한 토스트 1회.
+- **검증**: `python3 tests/e2e_staff_pending_alert.py` (66항목 · Supabase 목킹 · 가짜 시계로 30초 폴링).
+  스크린샷 `/workspace/downloads/staff-pending-alert-1440.png`.
