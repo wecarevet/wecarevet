@@ -1,7 +1,7 @@
 # tests — 검진서 작성기 자동 검사
 
-    python3 tests/e2e_heart_report.py        # 🫀 심장 보고서 독립 페이지 — 개 MMVD·고양이 HCM/DCM/RCM·동반 진단 칩·사진 OCR·HTML/PDF·모바일 1440/673/360 · 정상 병기 · 임시저장 완료 표시 (605항목)
-    node tests/heart_report_test.mjs         # 🫀 심장 보고서 계산(TRPG·MINE·ACVIM·고양이 병기·심벽 두께)·동반 진단·문서·단계별 멘트·정상 병기·완료 표시·OCR 파서 (778항목)
+    python3 tests/e2e_heart_report.py        # 🫀 심장 보고서 독립 페이지 — 개 MMVD·고양이 HCM/DCM/RCM·동반 진단 칩·사진 OCR·HTML/PDF·모바일 1440/673/360 · 정상 병기 · 임시저장 완료 표시 · 02 확인한 점 직접 편집 (672항목)
+    node tests/heart_report_test.mjs         # 🫀 심장 보고서 계산(TRPG·MINE·ACVIM·고양이 병기·심벽 두께)·동반 진단·문서·단계별 멘트·정상 병기·완료 표시·02 확인한 점 직접 편집·OCR 파서 (841항목)
     python3 tests/e2e_stocks_rebalance.py     # stocks 리밸런싱·배당 캘린더 · PC/모바일 (144항목)
     python3 tests/e2e_checkup_version.py     # 접속 시 자동 최신버전 갱신 (19항목)
     python3 tests/e2e_checkup_inline_buttons.py
@@ -34,6 +34,23 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 4. `downloads/위케어_건강검진결과서_편집기.html` 사본도 같이 복사한다.
 
 버전을 올리지 않으면 브라우저·CDN 캐시(최대 10분)에 남은 옛 화면을 원장님이 계속 보게 된다.
+
+## 🫀 심장 보고서 02 이번 검사에서 확인한 점 직접 편집 (2026-12-28 · heart-report ?v=20261228-3)
+
+- **편집 구역** — `04 보호자 안내` 패널, 병기·동반 진단 아래에 `02 이번 검사에서 확인한 점 문구 편집`(`#verdictEditor`) 추가:
+  `요약 한 줄`(`#verdictLead`) · `본문 설명`(`#verdictBody`, 빈 줄로 문단 구분) · `체크(✓) 항목`(`#verdictBullets`, 한 줄에 하나).
+  병기 여부(`자동 판정 불가` 포함 `정상`·A~D·HCM)와 무관하게 언제든 수정 가능, `병기별 안내 · 치료 목적 · Q&A 포함`을 꺼도 사용 가능.
+- **자동 ↔ 직접 작성** — 빈 칸은 placeholder 로 지금 자동 문구를 보여 주고 보고서에는 자동 문구가 그대로 출력된다.
+  `자동 문구 불러와 수정`(`#btnVerdictLoad`)은 빈 칸에 현재 자동 문구를 채워 몇 단어만 고치게 하고(직접 작성한 칸은 유지),
+  직접 작성한 칸은 `직접 작성됨` 배지 + `자동 문구로 복원`(칸별) 버튼, 구역 상태 `자동 문구` / `직접 작성 N/3`.
+  타이핑 70ms debounce 실시간 미리보기. 직접 입력은 `escapeHtml` 후 줄바꿈만 `<br>`로 바꿔 렌더(XSS 방지).
+  `기본 문구 복원`(`#btnGuideReset`)은 02 편집 구역도 함께 비운다.
+- **저장·호환** — `state.verdictEdit: { lead, body, bullets }` (옵션 · 기존 초안은 없으면 빈 칸), `core.js` 의 `buildHeartReport({ verdictEdit })` →
+  `applyVerdictEdit()` 로 결론(`headline/paragraphs/points`)만 덮어쓰고 `verdictBase` 에 자동 문구를 보관.
+  localStorage 자동저장 · IndexedDB/클라우드(`heart_report_drafts` payload) · JSON 백업/복원 · HTML 저장 · 카톡 요약에 모두 반영.
+- **테스트** — `heart_report_test.mjs` 841 통과(4.10절 63항목 추가) · `e2e_heart_report.py` 672 통과(19절 `check_verdict_edit` 67항목) ·
+  `e2e_pretendard_fonts.py` 223 통과(3-9~3-12) · `e2e_heart_device.py` 클라우드 verdictEdit 저장·다른 기기 복원 PASS.
+  캡처: `/workspace/downloads/heart-verdict-edit.png`
 
 ## 🫀 심장 보고서 '정상' 병기 추가 · 임시저장 '완료' 표시 (2026-12-28 · heart-report ?v=20261228-2)
 

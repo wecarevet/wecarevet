@@ -1135,6 +1135,103 @@ const CAT_ROWS = [
   ok('완료 표시는 색인 행의 done 만 바꿈(본문·스키마 변경 없음)', /const next = \{ \.\.\.current, done: !!done \}/.test(draftsSrc));
 }
 
+// ═══════════════════════════════════════════════════════════════
+// 4.10 02 이번 검사에서 확인한 점 문구 직접 수정 — verdictEdit
+// ═══════════════════════════════════════════════════════════════
+{
+  const mAuto = C.buildHeartReport({ patient, pacs: SEVEN }, { today: '2026-12-14' });
+  eq('수정 전 verdictBase 는 자동 결론과 같음', mAuto.verdictBase.headline, mAuto.conclusion.headline);
+  eq('수정 전 자동 문구 — edited 모두 false', mAuto.conclusion.edited, { lead: false, body: false, bullets: false });
+
+  // 빈 수정본은 자동 문구 그대로
+  const mEmpty = C.buildHeartReport({ patient, pacs: SEVEN, verdictEdit: { lead: '', body: '  \n ', bullets: '\n' } }, { today: '2026-12-14' });
+  eq('빈 칸·공백만 있는 칸은 자동 유지 — 요약', mEmpty.conclusion.headline, mAuto.conclusion.headline);
+  eq('빈 칸·공백만 있는 칸은 자동 유지 — 본문', mEmpty.conclusion.paragraphs, mAuto.conclusion.paragraphs);
+  eq('빈 칸·공백만 있는 칸은 자동 유지 — 체크', mEmpty.conclusion.points, mAuto.conclusion.points);
+  eq('빈 칸 edited 모두 false', mEmpty.conclusion.edited, { lead: false, body: false, bullets: false });
+
+  // 요약 한 줄만 직접 작성 — 나머지는 자동 유지
+  const mLead = C.buildHeartReport({ patient, pacs: SEVEN, verdictEdit: { lead: '  보호자용 한 줄 요약입니다.  ', body: '', bullets: '' } }, { today: '2026-12-14' });
+  eq('요약 한 줄 직접 작성', mLead.conclusion.headline, '보호자용 한 줄 요약입니다.');
+  eq('요약만 작성 시 본문은 자동 유지', mLead.conclusion.paragraphs, mAuto.conclusion.paragraphs);
+  eq('요약만 작성 시 체크는 자동 유지', mLead.conclusion.points, mAuto.conclusion.points);
+  eq('요약만 edited', mLead.conclusion.edited, { lead: true, body: false, bullets: false });
+  eq('직접 작성해도 톤 유지', mLead.conclusion.tone, mAuto.conclusion.tone);
+  eq('verdictBase 는 자동 문구 그대로', mLead.verdictBase.headline, mAuto.conclusion.headline);
+
+  // 본문 — 빈 줄로 문단 구분 · 한 줄 안의 줄바꿈은 유지
+  const mBody = C.buildHeartReport({ patient, pacs: SEVEN, verdictEdit: { body: '첫 문단 첫 줄\n첫 문단 둘째 줄\n\n\n둘째 문단\n  \n셋째 문단' } }, { today: '2026-12-14' });
+  eq('본문 빈 줄로 문단 분리', mBody.conclusion.paragraphs, ['첫 문단 첫 줄\n첫 문단 둘째 줄', '둘째 문단', '셋째 문단']);
+  eq('본문만 edited', mBody.conclusion.edited, { lead: false, body: true, bullets: false });
+  eq('본문만 작성 시 요약은 자동 유지', mBody.conclusion.headline, mAuto.conclusion.headline);
+
+  // 체크 항목 — 한 줄에 하나, 빈 줄 제거
+  const mBul = C.buildHeartReport({ patient, pacs: SEVEN, verdictEdit: { bullets: '첫째 항목\n\n  둘째 항목  \n' } }, { today: '2026-12-14' });
+  eq('체크 항목 줄 단위 분리', mBul.conclusion.points, ['첫째 항목', '둘째 항목']);
+  eq('체크만 edited', mBul.conclusion.edited, { lead: false, body: false, bullets: true });
+
+  // 세 칸 모두 직접 작성 → HTML·카톡 요약 모두 반영
+  const editAll = { lead: '직접 요약', body: '직접 문단 하나\n\n직접 문단 둘', bullets: '직접 체크 하나\n직접 체크 둘' };
+  const mAll = C.buildHeartReport({ patient, pacs: SEVEN, verdictEdit: editAll }, { today: '2026-12-14' });
+  const htmlAll = C.heartReportHtml(mAll);
+  match('HTML 직접 요약', htmlAll, /<p class="lead">직접 요약<\/p>/);
+  match('HTML 직접 본문 두 문단', htmlAll, /<p>직접 문단 하나<\/p>\s*<p>직접 문단 둘<\/p>/);
+  match('HTML 직접 체크 두 항목', htmlAll, /<li>직접 체크 하나<\/li><li>직접 체크 둘<\/li>/);
+  noMatch('HTML 자동 요약 대체됨', htmlAll, new RegExp(mAuto.conclusion.headline.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  const plainAll = C.heartReportPlainText(mAll, { today: '2026-12-28' });
+  match('카톡 요약 — 직접 작성 문구', plainAll, /직접 요약\n.*직접 문단 하나\n.*직접 문단 둘\n/);
+  match('카톡 요약 — 직접 체크 • 불릿', plainAll, /• 직접 체크 하나\n• 직접 체크 둘/);
+
+  // 줄바꿈은 이스케이프한 뒤 <br> — XSS 없음
+  const evilEdit = { lead: '<script>alert(1)</script>\n둘째 줄', body: '<img src=x onerror=alert(2)>\n\n<b>굵게</b>', bullets: '<svg onload=alert(3)>\n"따옴표" & 기호' };
+  const mEvil = C.buildHeartReport({ patient, pacs: SEVEN, verdictEdit: evilEdit }, { today: '2026-12-14' });
+  const htmlEvil = C.heartReportHtml(mEvil);
+  noMatch('XSS 요약 — script 실행 태그 없음', htmlEvil, /<script>alert\(1\)<\/script>/);
+  noMatch('XSS 본문 — img onerror 원본 없음', htmlEvil, /<img src=x onerror/);
+  noMatch('XSS 체크 — svg onload 원본 없음', htmlEvil, /<svg onload=alert/);
+  match('XSS 요약 — 이스케이프 후 줄바꿈만 <br>', htmlEvil, /<p class="lead">&lt;script&gt;alert\(1\)&lt;\/script&gt;<br>둘째 줄<\/p>/);
+  match('XSS 본문 — 이스케이프 + <br>', htmlEvil, /<p>&lt;img src=x onerror=alert\(2\)&gt;<\/p>/);
+  match('XSS 체크 — 이스케이프', htmlEvil, /<li>&lt;svg onload=alert\(3\)&gt;<\/li>/);
+  match('XSS 체크 — 따옴표·& 이스케이프', htmlEvil, /<li>&quot;따옴표&quot; &amp; 기호<\/li>/);
+
+  // 병기와 무관하게 직접 수정 가능 — 자동 판정 불가(′-′)·정상·A~D·HCM·고양이 HCM
+  const dashModel = C.buildHeartReport({ patient: { ...patient, weight: 3.5 }, pacs: visits([
+    { date: '2026-11-03', weight: 3.5, laAo: 1.23, lviddn: 1.25, fs: 50, murmur: 0, tr: true, ph: '중간' },
+  ]), verdictEdit: { lead: '자동 판정 불가에서도 직접 작성' } });
+  eq('자동 판정 불가(′-′) 병기', dashModel.stage, '-');
+  eq('자동 판정 불가 — 직접 요약 적용', dashModel.conclusion.headline, '자동 판정 불가에서도 직접 작성');
+  ok('자동 판정 불가 — 자동 본문은 유지', dashModel.conclusion.paragraphs.length > 0 && JSON.stringify(dashModel.conclusion.paragraphs) === JSON.stringify(dashModel.verdictBase.paragraphs));
+  match('자동 판정 불가 — 카드 출력', C.heartReportHtml(dashModel), /<p class="lead">자동 판정 불가에서도 직접 작성<\/p>/);
+  for (const st of ['N', 'A', 'B1', 'B2', 'C', 'D', 'HCM']) {
+    const mm = C.buildHeartReport({ patient, pacs: visits([{ date: '2026-12-12', weight: 7.55, laAo: 1.9, lviddn: 1.7, murmur: 0, stage: st }]), verdictEdit: { lead: `병기 ${st} 직접 요약` } });
+    eq(`병기 ${st} — 직접 요약 적용`, mm.conclusion.headline, `병기 ${st} 직접 요약`);
+    match(`병기 ${st} — HTML 반영`, C.heartReportHtml(mm), new RegExp(`<p class="lead">병기 ${st} 직접 요약<\/p>`));
+  }
+  const catModel = C.buildHeartReport({ patient: catPatient(), pacs: catVisits(CAT_ROWS), verdictEdit: { body: '고양이 HCM 직접 본문' } });
+  eq('고양이 HCM — 병기 유지', catModel.stage, 'B2');
+  eq('고양이 HCM — 직접 본문 적용', catModel.conclusion.paragraphs, ['고양이 HCM 직접 본문']);
+  match('고양이 HCM — HTML 반영', C.heartReportHtml(catModel), /<p>고양이 HCM 직접 본문<\/p>/);
+
+  // 빈 보고서(검사 기록 없음) — 자동 문구 없음, 직접 작성 시 저장은 되지만 카드 없음
+  const mEmptyReport = C.buildHeartReport({ patient, pacs: [], verdictEdit: { lead: '기록 전 요약' } });
+  eq('기록 없음 — empty 유지', mEmptyReport.empty, true);
+  noMatch('기록 없음 — 판정 카드 없음', C.heartReportHtml(mEmptyReport), /heart-verdict/);
+
+  // 소스 — 편집 UI·저장·이스케이프 배선 확인
+  const appSrc = fs.readFileSync(new URL('../assets/heart-report/app.js', import.meta.url), 'utf8');
+  const pageSrc = fs.readFileSync(new URL('../heart-report.html', import.meta.url), 'utf8');
+  match('편집 UI — heart-report.html #verdictEditor', pageSrc, /id="verdictEditor"[^>]*data-testid="verdict-editor"/);
+  match('편집 UI — 요약/본문/체크 입력칸', pageSrc, /id="verdictLead" data-ve="lead"[\s\S]*?id="verdictBody" data-ve="body"[\s\S]*?id="verdictBullets" data-ve="bullets"/);
+  match('편집 UI — 자동 문구 불러와 수정 버튼', pageSrc, /id="btnVerdictLoad"[^>]*>자동 문구 불러와 수정</);
+  match('편집 UI — 자동 문구로 복원 버튼', pageSrc, /data-ve-restore="lead"[^>]*>자동 문구로 복원</);
+  match('상태 — blankState verdictEdit', appSrc, /verdictEdit: \{ lead: '', body: '', bullets: '' \}/);
+  match('상태 — normalizeState 옛 초안 호환', appSrc, /const ve = \(raw && raw\.verdictEdit && typeof raw\.verdictEdit === 'object'\) \? raw\.verdictEdit : \{\}/);
+  match('모델 — buildModel 이 verdictEdit 전달', appSrc, /verdictEdit: state\.verdictEdit/);
+  match('저장 — 기본 문구 복원 시 verdictEdit 초기화', appSrc, /state\.verdictEdit = \{ lead: '', body: '', bullets: '' \}/);
+  match('캐시 버스터 20261228-3', pageSrc, /app\.js\?v=20261228-3/);
+  noMatch('캐시 버스터 20261228-2 잔존 없음', pageSrc, /\?v=20261228-2/);
+}
+
 console.log(`\n${fail ? 'FAILED' : 'PASS'} — ${pass} passed, ${fail} failed`);
 try { fs.rmSync(tmpDir, { recursive: true, force: true }); } catch { /* ignore */ }
 process.exit(fail ? 1 : 0);

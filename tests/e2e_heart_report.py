@@ -1144,6 +1144,272 @@ def check_drafts_done(browser):
     ctx.close()
 
 
+def check_verdict_edit(browser):
+    print('19) 02 이번 검사에서 확인한 점 문구 직접 편집 — 자동 문구 불러와 수정·실시간 반영·복원·저장')
+    out = Path('/workspace/downloads')
+    out.mkdir(parents=True, exist_ok=True)
+    tmp = Path(tempfile.mkdtemp(prefix='wc-heart-verdict-'))
+    ctx = browser.new_context(viewport={'width': 1440, 'height': 1000}, accept_downloads=True)
+    ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE)
+    page = ctx.new_page()
+    page.set_default_timeout(8000)
+    w = Watch(page)
+    page.goto(BASE + '/heart-report.html', wait_until='networkidle')
+    page.evaluate('() => localStorage.removeItem("wc_heart_report_v1")')
+    page.reload(wait_until='networkidle')
+    wait_settle(page, 400)
+    page.uncheck('#keepHistory')
+
+    # 원장님 스크린샷과 같은 상태 — 자동 판정 불가(′-′) + 동반 진단 폐고혈압 · 삼첨판 부전
+    page.fill('#pName', '흑동이')
+    page.fill('#pChart', '00055500')
+    page.fill('#pBreed', '푸들')
+    page.select_option('#pSex', 'F')
+    page.fill('#pAgeText', '12세')
+    page.fill('[data-testid=visit-date]', '2026-11-03')
+    page.fill('[data-field=weight]', '3.50')
+    page.fill('[data-field=la]', '16.0')
+    page.fill('[data-field=ao]', '13.0')
+    page.fill('[data-field=lvidd]', '18.0')
+    page.fill('[data-field=lvids]', '9.0')
+    page.locator('[data-visit] [data-field=phGrade]').select_option('중간')
+    page.locator('[data-visit] [data-field=trPresent]').check()
+    wait_settle(page, 500)
+
+    fr = frame_of(page)
+    auto = page.evaluate('''() => { const m = window.__hrApp.getModel(); const b = m.verdictBase;
+        return { lead: b.headline, body: b.paragraphs.join('\\n\\n'), bullets: b.points.join('\\n') }; }''')
+    check('편집: 자동 판정 불가 + 동반 진단 상태', page.evaluate('window.__hrApp.getModel().stage') == '-'
+          and page.evaluate('window.__hrApp.getModel().diagnosis') == '폐고혈압 + 삼첨판 부전',
+          page.evaluate('window.__hrApp.getModel().diagnosis'))
+    check('편집: 구역 보임 — 02 이번 검사에서 확인한 점 문구 편집', page.locator('#verdictEditor').is_visible()
+          and '이번 검사에서 확인한 점 문구 편집' in page.inner_text('#verdictEditTitle'))
+    check('편집: 초기 요약 placeholder = 자동 요약', page.get_attribute('#verdictLead', 'placeholder') == auto['lead'], auto['lead'][:60])
+    check('편집: 초기 본문 placeholder = 자동 본문(빈 줄 문단)', page.get_attribute('#verdictBody', 'placeholder') == auto['body'])
+    check('편집: 초기 체크 placeholder = 자동 체크(한 줄 하나)', page.get_attribute('#verdictBullets', 'placeholder') == auto['bullets'])
+    check('편집: 초기 입력칸 비어 있음', page.input_value('#verdictLead') == '' and page.input_value('#verdictBody') == '' and page.input_value('#verdictBullets') == '')
+    check('편집: 초기 상태 자동 문구 · 배지·복원 버튼 숨김', page.inner_text('#verdictState').strip() == '자동 문구'
+          and page.locator('[data-ve-badge=lead]').is_hidden() and page.locator('[data-ve-restore=lead]').is_hidden())
+    check('편집: 병기 미선택(자동 판정 불가)에서도 버튼 사용 가능', page.locator('#btnVerdictLoad').is_enabled())
+    check('편집: 미리보기 02 자동 요약', fr.locator('[data-testid=heart-verdict] .lead').inner_text().strip() == auto['lead'])
+    auto_paras = auto['body'].split('\n\n')
+    auto_points = auto['bullets'].split('\n')
+    check('편집: 미리보기 02 자동 본문 문단', [t.strip() for t in fr.locator('[data-testid=heart-verdict] p:not(.lead):not(.submeta)').all_inner_texts()] == auto_paras)
+    check('편집: 미리보기 02 자동 체크 항목', [t.strip() for t in fr.locator('[data-testid=heart-verdict] .points li').all_inner_texts()] == auto_points)
+
+    # 병기와 무관하게 언제든 수정 가능 — 정상(N)·A~D·HCM 모두
+    stage_opts = page.evaluate("Array.from(document.querySelectorAll('#guideStage option')).map(o => o.value).filter(Boolean)")
+    check('편집: 병기 선택지 7종(정상·A~D·HCM)', stage_opts == ['N', 'A', 'B1', 'B2', 'C', 'D', 'HCM'], stage_opts)
+    for st in stage_opts:
+        page.select_option('#guideStage', st)
+        wait_settle(page, 260)
+        ph = page.get_attribute('#verdictLead', 'placeholder') or ''
+        page.fill('#verdictLead', f'병기 {st} 직접 요약')
+        wait_settle(page, 240)
+        reflected = fr.locator('[data-testid=heart-verdict] .lead').inner_text().strip() == f'병기 {st} 직접 요약'
+        check(f'편집: 병기 {st} — 수정 가능 · 실시간 반영', bool(ph) and page.locator('#verdictLead').is_editable() and reflected, (st, ph[:20], reflected))
+        page.click('[data-ve-restore=lead]')
+        wait_settle(page, 200)
+        check(f'편집: 병기 {st} — 복원 후 자동 요약', fr.locator('[data-testid=heart-verdict] .lead').inner_text().strip()
+              == (page.get_attribute('#verdictLead', 'placeholder') or ''))
+    page.select_option('#guideStage', '')
+    wait_settle(page, 350)
+    check('편집: 병기 자동 판정으로 복귀', page.evaluate('window.__hrApp.getModel().stage') == '-')
+
+    # 자동 문구 불러와 수정 — 지금 자동 문구를 입력칸에 그대로 채운다
+    page.click('#btnVerdictLoad')
+    wait_settle(page, 300)
+    check('편집: 자동 문구 불러와 수정 — 세 칸 모두 자동 문구로 채움',
+          page.input_value('#verdictLead') == auto['lead']
+          and page.input_value('#verdictBody') == auto['body']
+          and page.input_value('#verdictBullets') == auto['bullets'])
+    check('편집: 불러온 뒤 직접 작성 배지 · 상태 3/3', page.inner_text('#verdictState').strip() == '직접 작성 3/3'
+          and page.locator('[data-ve-badge=lead]').is_visible() and page.locator('[data-ve-restore=bullets]').is_visible())
+
+    # 직접 작성 — 요약(HTML·줄바꿈 포함) · 본문(빈 줄 문단) · 체크(한 줄 하나)
+    lead_lines = ['이번 검사에서는 <b>심장</b> 상태를 지켜봐야 합니다.', '보호자와 함께 천천히 확인해 주세요.']
+    lead_custom = '\n'.join(lead_lines)
+    body_paras = ['첫째 문단입니다. 좌심방은 지켜보겠습니다.', '둘째 문단입니다.']
+    body_custom = '\n\n'.join(body_paras)
+    bullets_custom = ['첫째 체크 항목', '둘째 체크 항목']
+    bullets_custom_text = '\n'.join(bullets_custom)
+    page.fill('#verdictLead', lead_custom)
+    wait_settle(page, 260)
+    lead_html = fr.locator('[data-testid=heart-verdict] .lead').inner_html()
+    check('편집: 요약 실시간 반영 — HTML 이스케이프', '&lt;b&gt;심장&lt;/b&gt;' in lead_html and '<b>' not in lead_html, lead_html[:140])
+    check('편집: 요약 줄바꿈 → <br>', lead_html.count('<br>') == 1
+          and [t.strip() for t in fr.locator('[data-testid=heart-verdict] .lead').inner_text().split('\n')] == lead_lines, lead_html[:160])
+    page.fill('#verdictBody', body_custom)
+    page.fill('#verdictBullets', bullets_custom_text)
+    wait_settle(page, 300)
+    vparas = [t.strip() for t in fr.locator('[data-testid=heart-verdict] p:not(.lead):not(.submeta)').all_inner_texts()]
+    check('편집: 본문 실시간 반영 — 빈 줄로 두 문단', vparas == body_paras, vparas)
+    check('편집: 본문이 자동 문단 대체', auto_paras[0][:18] not in fr.locator('[data-testid=heart-verdict]').inner_text())
+    vpoints = [t.strip() for t in fr.locator('[data-testid=heart-verdict] .points li').all_inner_texts()]
+    check('편집: 체크 항목 실시간 반영 — 한 줄에 하나', vpoints == bullets_custom, vpoints)
+    check('편집: 세 칸 상태 배지 직접 작성 3/3', page.inner_text('#verdictState').strip() == '직접 작성 3/3')
+
+    # 스크린샷 — 편집칸 + 오른쪽 미리보기에 수정 문구가 즉시 반영된 1440 화면
+    fr.locator('[data-testid=heart-verdict]').evaluate('el => { el.scrollIntoView({block: "start"}); el.ownerDocument.defaultView.scrollBy(0, -44); }')
+    page.locator('#verdictEditor').scroll_into_view_if_needed()
+    page.evaluate('() => window.scrollBy(0, -84)')
+    page.wait_for_timeout(2600)  # 토스트가 사라진 뒤
+    page.screenshot(path=str(out / 'heart-verdict-edit.png'))
+
+    # HTML 저장 · 카톡 요약
+    with page.expect_download(timeout=8000) as dl:
+        page.click('[data-testid=btn-save-html]')
+    html = Path(dl.value.path()).read_text(encoding='utf-8')
+    check('편집: HTML 저장 — 직접 요약(이스케이프·줄바꿈) 포함', '&lt;b&gt;심장&lt;/b&gt;' in html and lead_lines[1] in html and '<br>' in html)
+    check('편집: HTML 저장 — 직접 본문 두 문단', f'<p>{body_paras[0]}</p>' in html and f'<p>{body_paras[1]}</p>' in html)
+    check('편집: HTML 저장 — 직접 체크 두 항목', f'<li>{bullets_custom[0]}</li><li>{bullets_custom[1]}</li>' in html)
+    check('편집: HTML 저장 — 자동 문구로 대체 안 됨', auto['lead'] not in html and auto_paras[0] not in html)
+    page.click('[data-testid=btn-copy]')
+    wait_settle(page, 400)
+    copied = page.evaluate('() => navigator.clipboard.readText()')
+    check('편집: 카톡 요약 — 직접 문구·체크 반영', lead_lines[0] in copied and body_paras[0] in copied and '• 첫째 체크 항목' in copied, copied[:220])
+
+    # localStorage 자동저장 → 새로고침 복원
+    page.wait_for_timeout(500)
+    stored = page.evaluate("() => localStorage.getItem('wc_heart_report_v1') || ''")
+    check('편집: localStorage 에 verdictEdit 저장', '"verdictEdit"' in stored and '보호자와 함께 천천히' in stored and '첫째 체크 항목' in stored)
+    page.reload(wait_until='networkidle')
+    wait_settle(page, 600)
+    fr = frame_of(page)
+    check('편집: 새로고침 후 입력칸 복원', page.input_value('#verdictLead') == lead_custom and page.input_value('#verdictBody') == body_custom
+          and page.input_value('#verdictBullets') == bullets_custom_text)
+    check('편집: 새로고침 후 미리보기 반영 유지', '&lt;b&gt;심장&lt;/b&gt;' in fr.locator('[data-testid=heart-verdict] .lead').inner_html()
+          and [t.strip() for t in fr.locator('[data-testid=heart-verdict] p:not(.lead):not(.submeta)').all_inner_texts()] == body_paras
+          and [t.strip() for t in fr.locator('[data-testid=heart-verdict] .points li').all_inner_texts()] == bullets_custom)
+    check('편집: 새로고침 후 배지 직접 작성 3/3', page.inner_text('#verdictState').strip() == '직접 작성 3/3')
+
+    # JSON 백업 → 새 환자 → JSON 불러오기
+    with page.expect_download(timeout=8000) as jdl:
+        page.click('#extra summary')
+        page.click('#btnJsonSave')
+    jpath = tmp / jdl.value.suggested_filename
+    jdl.value.save_as(str(jpath))
+    jdata = json.loads(jpath.read_text(encoding='utf-8'))
+    check('편집: JSON 백업에 verdictEdit', jdata.get('verdictEdit', {}).get('lead') == lead_custom
+          and jdata['verdictEdit'].get('body') == body_custom and jdata['verdictEdit'].get('bullets') == bullets_custom_text)
+    page.once('dialog', lambda d: d.accept())
+    page.click('#btnNew')
+    wait_settle(page, 400)
+    check('편집: 새 환자 초기화 — 입력칸 비어 있음 · 자동 문구', page.input_value('#verdictLead') == '' and page.input_value('#verdictBody') == ''
+          and page.inner_text('#verdictState').strip() == '자동 문구')
+    page.set_input_files('#jsonInput', str(jpath))
+    wait_settle(page, 600)
+    fr = frame_of(page)
+    check('편집: JSON 불러오기 — 직접 문구 복원', page.input_value('#verdictLead') == lead_custom and page.input_value('#verdictBody') == body_custom
+          and page.input_value('#verdictBullets') == bullets_custom_text
+          and '&lt;b&gt;심장&lt;/b&gt;' in fr.locator('[data-testid=heart-verdict] .lead').inner_html())
+
+    # IndexedDB 임시저장 → 새 환자 → 불러오기
+    page.click('#btnTempSave')
+    page.wait_for_function("document.querySelector('#tempCount').textContent === '1'")
+    page.wait_for_selector('#cloudDialog[open]')
+    close_cloud_login(page)
+    wait_settle(page, 300)
+    page.once('dialog', lambda d: d.accept())
+    page.click('#btnNew')
+    wait_settle(page, 350)
+    page.click('#btnTempList')
+    page.wait_for_selector('.draft-row')
+    page.once('dialog', lambda d: d.accept())
+    page.locator('.draft-row').first.locator('[data-act=load]').click()
+    page.wait_for_selector('#draftDialog', state='hidden')
+    wait_settle(page, 500)
+    fr = frame_of(page)
+    check('편집: 임시저장 불러오기 — 직접 문구 복원', page.input_value('#verdictLead') == lead_custom and page.input_value('#verdictBody') == body_custom
+          and page.input_value('#verdictBullets') == bullets_custom_text
+          and '&lt;b&gt;심장&lt;/b&gt;' in fr.locator('[data-testid=heart-verdict] .lead').inner_html())
+
+    # 칸별 자동 문구로 복원 — 나머지 칸·미리보기는 유지
+    page.locator('#verdictEditor [data-ve-restore=lead]').click()
+    wait_settle(page, 320)
+    check('편집: 요약 칸만 자동 문구로 복원', page.input_value('#verdictLead') == ''
+          and (page.get_attribute('#verdictLead', 'placeholder') or '') == auto['lead']
+          and fr.locator('[data-testid=heart-verdict] .lead').inner_text().strip() == auto['lead'])
+    check('편집: 요약 복원 후 나머지 두 칸 유지 · 상태 2/3', page.input_value('#verdictBody') == body_custom
+          and page.input_value('#verdictBullets') == bullets_custom_text
+          and page.inner_text('#verdictState').strip() == '직접 작성 2/3'
+          and page.locator('[data-ve-badge=lead]').is_hidden() and page.locator('[data-ve-badge=body]').is_visible())
+    check('편집: 요약 복원 후 미리보기 본문·체크 유지', [t.strip() for t in fr.locator('[data-testid=heart-verdict] p:not(.lead):not(.submeta)').all_inner_texts()] == body_paras
+          and [t.strip() for t in fr.locator('[data-testid=heart-verdict] .points li').all_inner_texts()] == bullets_custom)
+
+    # 본문을 비워 두면 자동 문구로 돌아간다
+    page.fill('#verdictBody', '')
+    wait_settle(page, 320)
+    check('편집: 본문을 비우면 자동 문단 유지', page.input_value('#verdictBody') == ''
+          and [t.strip() for t in fr.locator('[data-testid=heart-verdict] p:not(.lead):not(.submeta)').all_inner_texts()] == auto_paras)
+    check('편집: 본문 비운 뒤 상태 1/3', page.inner_text('#verdictState').strip() == '직접 작성 1/3')
+
+    # 자동 문구 불러와 수정 — 빈 칸만 채우고 직접 작성한 칸은 지킨다
+    page.click('#btnVerdictLoad')
+    wait_settle(page, 320)
+    check('편집: 자동 문구 불러와 수정 — 빈 칸만 채우고 직접 작성 칸 유지',
+          page.input_value('#verdictLead') == auto['lead'] and page.input_value('#verdictBody') == auto['body']
+          and page.input_value('#verdictBullets') == bullets_custom_text)
+
+    # 병기별 안내를 꺼도 02 카드·편집 구역은 그대로 쓸 수 있다
+    page.uncheck('#guideOn')
+    wait_settle(page, 380)
+    fr = frame_of(page)
+    check('편집: 안내 포함 해제 — 02 카드 유지 · 편집 구역 사용 가능', fr.locator('[data-testid=heart-verdict]').count() == 1
+          and fr.locator('[data-testid=heart-guide]').count() == 0 and page.locator('#verdictEditor').is_visible()
+          and page.locator('#verdictLead').is_editable())
+    page.fill('#verdictLead', '안내 꺼진 상태에서도 직접 수정')
+    wait_settle(page, 280)
+    check('편집: 안내 포함 해제 상태 — 직접 수정 실시간 반영',
+          fr.locator('[data-testid=heart-verdict] .lead').inner_text().strip() == '안내 꺼진 상태에서도 직접 수정')
+    page.check('#guideOn')
+    wait_settle(page, 380)
+
+    # 기본 문구 복원 — 이 구역도 자동 문구로 깨끗하게 초기화
+    page.fill('#verdictBody', '되돌릴 본문입니다.')
+    wait_settle(page, 280)
+    page.click('[data-testid=btn-guide-reset]')
+    wait_settle(page, 420)
+    fr = frame_of(page)
+    check('편집: 기본 문구 복원 — 02 편집 세 칸 모두 자동 문구로 초기화',
+          page.input_value('#verdictLead') == '' and page.input_value('#verdictBody') == '' and page.input_value('#verdictBullets') == ''
+          and page.inner_text('#verdictState').strip() == '자동 문구'
+          and fr.locator('[data-testid=heart-verdict] .lead').inner_text().strip() == auto['lead'])
+    check('편집: 기본 문구 복원 후 미리보기 자동 체크 항목',
+          [t.strip() for t in fr.locator('[data-testid=heart-verdict] .points li').all_inner_texts()] == auto_points)
+    check('편집: 기본 문구 복원 후 배지·복원 버튼 모두 숨김', page.locator('[data-ve-badge]').first.is_hidden()
+          and page.locator('[data-ve-restore]').first.is_hidden())
+    page.wait_for_timeout(550)
+    stored = page.evaluate("() => localStorage.getItem('wc_heart_report_v1') || ''")
+    check('편집: 기본 문구 복원 후 verdictEdit 비움 저장', '"lead":""' in stored and '"body":""' in stored and '"bullets":""' in stored)
+
+    # 병기가 정해진 상태(B1)에서도 기본 문구 복원은 02 편집 구역을 함께 비운다
+    page.select_option('#guideStage', 'B1')
+    wait_settle(page, 300)
+    page.fill('#verdictLead', '병기 있는 상태의 직접 요약')
+    wait_settle(page, 260)
+    page.click('[data-testid=btn-guide-reset]')
+    wait_settle(page, 420)
+    fr = frame_of(page)
+    check('편집: B1 기본 문구 복원 — 02 편집 세 칸도 자동 문구로 초기화', page.input_value('#verdictLead') == ''
+          and page.input_value('#verdictBody') == '' and page.inner_text('#verdictState').strip() == '자동 문구'
+          and fr.locator('[data-testid=heart-verdict] .lead').inner_text().strip() == (page.get_attribute('#verdictLead', 'placeholder') or ''))
+    page.select_option('#guideStage', '')
+    wait_settle(page, 320)
+
+    # 좁은 화면(360) 가로 넘침 없음 · 편집 구역 사용 가능
+    check('편집: 1440 가로 넘침 없음', overflow(page) == 0, overflow(page))
+    page.set_viewport_size({'width': 360, 'height': 800})
+    wait_settle(page, 420)
+    page.locator('#verdictEditor').scroll_into_view_if_needed()
+    wait_settle(page, 200)
+    check('편집: 360 가로 넘침 없음', overflow(page) == 0, overflow(page))
+    check('편집: 360 편집 구역 보임 · 입력 가능', page.locator('#verdictEditor').is_visible() and page.locator('#verdictLead').is_editable())
+    page.screenshot(path=str(SHOT_DIR / 'heart-verdict-edit-360.png'))
+    w.clean('02 확인한 점 편집')
+    ctx.close()
+
+
 def run():
     SHOT_DIR.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix='wc-heart-report-'))
@@ -1889,6 +2155,7 @@ def run():
         check_echo_layout(browser)
         check_normal(browser)
         check_drafts_done(browser)
+        check_verdict_edit(browser)
         browser.close()
     srv.shutdown()
 

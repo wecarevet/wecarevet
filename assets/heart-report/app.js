@@ -9,11 +9,11 @@ import {
   echoAssessment, mineScore2, trpgFromVmax, fmtDate, todayISO, escapeHtml, ageFromBirth,
   ECHO_LIMITS, PH_GRADES, validNextDue,
   COMORBID_PRESETS, normalizeComorbidityLabel, normalizeComorbidities, sortComorbidities, visitComorbidities,
-} from './core.js?v=20261228-2';
-import { renderComparison, reportTrends } from './comparison.js?v=20261228-2';
-import { wecareGuide, WECARE_PURPOSE, WECARE_CAT_PURPOSE, WECARE_NORMAL_PURPOSE, WECARE_CAT_NORMAL_PURPOSE } from './wecare-guide.js?v=20261228-2';
-import { initPatientCapture } from './patient-capture.js?v=20261228-2';
-import { initDrafts } from './drafts.js?v=20261228-2';
+} from './core.js?v=20261228-3';
+import { renderComparison, reportTrends } from './comparison.js?v=20261228-3';
+import { wecareGuide, WECARE_PURPOSE, WECARE_CAT_PURPOSE, WECARE_NORMAL_PURPOSE, WECARE_CAT_NORMAL_PURPOSE } from './wecare-guide.js?v=20261228-3';
+import { initPatientCapture } from './patient-capture.js?v=20261228-3';
+import { initDrafts } from './drafts.js?v=20261228-3';
 
 const STORAGE_KEY = 'wc_heart_report_v1';
 const MAX_IMAGES = 2;
@@ -78,6 +78,8 @@ function blankState() {
     patient: { name: '', chartNo: '', species: 'dog', breed: '', sex: '', birth: '', ageText: '', ownerName: '', doctor: '박성수', clinicName: '위케어동물의료센터', heartDisease: 'HCM' },
     visits: [blankVisit(todayISO())], historyCount: 0, reportGraphs: {},
     guide: { on: true, prognosis: true, style: 'simple', common: { text: '', edited: false }, stages: {} },
+    // '02 이번 검사에서 확인한 점' 직접 수정 — 빈 칸은 자동 문구를 그대로 쓴다.
+    verdictEdit: { lead: '', body: '', bullets: '' },
     images: [],
   };
 }
@@ -124,6 +126,13 @@ function normalizeState(raw) {
     stages: (g.stages && typeof g.stages === 'object') ? g.stages : {},
   };
   s.images = Array.isArray(raw && raw.images) ? raw.images.filter((im) => im && /^data:image\/(?:jpeg|png|webp);base64,/i.test(im.dataUrl)).slice(0, MAX_IMAGES) : [];
+  // 구 초안(필드 없음)도 그대로 연다 — 모든 칸이 비어 있으면 자동 문구 사용 상태.
+  const ve = (raw && raw.verdictEdit && typeof raw.verdictEdit === 'object') ? raw.verdictEdit : {};
+  s.verdictEdit = {
+    lead: typeof ve.lead === 'string' ? ve.lead : '',
+    body: typeof ve.body === 'string' ? ve.body : '',
+    bullets: typeof ve.bullets === 'string' ? ve.bullets : '',
+  };
   s.sample = Boolean(raw && raw.sample);
   s.v = 1;
   return s;
@@ -246,7 +255,7 @@ function buildModel(forComparison = false) {
     weight: numOrEmpty(latestVisit()?.weight) || null,
     heartDisease: isCat() ? catDisease() : '',
   };
-  return buildHeartReport({ patient, pacs: buildPacs(forComparison), manualNextDue: latestVisit()?.manualNextDue }, { today: todayISO() });
+  return buildHeartReport({ patient, pacs: buildPacs(forComparison), manualNextDue: latestVisit()?.manualNextDue, verdictEdit: state.verdictEdit }, { today: todayISO() });
 }
 function clinicOf() {
   const c = {};
@@ -329,6 +338,106 @@ function currentGuide(model) {
 }
 function isCatHcm(model) {
   return Boolean(model && model.isCM && model.disease === 'HCM' && model.patient && model.patient.species === 'cat' && model.stage !== 'N');
+}
+
+// ── 02 이번 검사에서 확인한 점 문구 편집 ─────────────────────
+const VERDICT_LABELS = { lead: '요약 한 줄', body: '본문 설명', bullets: '체크(✓) 항목' };
+const VERDICT_KEYS = ['lead', 'body', 'bullets'];
+function verdictEditOf() {
+  if (!state.verdictEdit || typeof state.verdictEdit !== 'object') {
+    state.verdictEdit = { lead: '', body: '', bullets: '' };
+  }
+  return state.verdictEdit;
+}
+function hasVerdictEdit() {
+  const v = state.verdictEdit || {};
+  return VERDICT_KEYS.some((k) => String(v[k] || '').trim() !== '');
+}
+function verdictAutoText(model) {
+  if (!model || model.empty) return { lead: '', body: '', bullets: '' };
+  const base = model.verdictBase || { headline: '', paragraphs: [], points: [] };
+  return {
+    lead: String(base.headline || ''),
+    body: (base.paragraphs || []).join('\n\n'),
+    bullets: (base.points || []).join('\n'),
+  };
+}
+function syncVerdictEditor(model, force = false) {
+  const box = $('#verdictEditor');
+  if (!box) return;
+  const edit = verdictEditOf();
+  const auto = verdictAutoText(model);
+  let editedCount = 0;
+  for (const key of VERDICT_KEYS) {
+    const ta = $(`#verdictEditor [data-ve="${key}"]`);
+    if (!ta) continue;
+    ta.placeholder = auto[key] || '';
+    const val = String(edit[key] || '');
+    if (force || (document.activeElement !== ta && ta.value !== val)) ta.value = val;
+    const edited = val.trim() !== '';
+    if (edited) editedCount++;
+    const field = ta.closest('.ve-field');
+    if (field) field.classList.toggle('is-edited', edited);
+    const badge = $(`#verdictEditor [data-ve-badge="${key}"]`);
+    if (badge) badge.hidden = !edited;
+    const restore = $(`#verdictEditor [data-ve-restore="${key}"]`);
+    if (restore) restore.hidden = !edited;
+  }
+  const st = $('#verdictState');
+  if (st) {
+    st.textContent = editedCount ? `직접 작성 ${editedCount}/3` : '자동 문구';
+    st.classList.toggle('is-edited', editedCount > 0);
+  }
+  const load = $('#btnVerdictLoad');
+  if (load) load.disabled = !(auto.lead || auto.body || auto.bullets);
+}
+function onVerdictInput(e) {
+  const ta = e.target.closest('[data-ve]');
+  if (!ta) return;
+  verdictEditOf()[ta.dataset.ve] = ta.value;
+  state.sample = false;
+  syncVerdictEditor(buildModel());
+  scheduleRender();
+  saveState();
+}
+function restoreVerdictField(key) {
+  const edit = verdictEditOf();
+  edit[key] = '';
+  const ta = $(`#verdictEditor [data-ve="${key}"]`);
+  if (ta) { ta.value = ''; ta.focus(); }
+  state.sample = false;
+  syncVerdictEditor(buildModel());
+  scheduleRender(true);
+  saveState();
+  toast(`${VERDICT_LABELS[key] || '문구'} — 자동 문구로 되돌렸습니다`);
+}
+function loadVerdictAuto() {
+  const model = buildModel();
+  if (model.empty) { toast('검사 기록을 입력하면 자동 문구를 불러올 수 있습니다'); return; }
+  const auto = verdictAutoText(model);
+  const edit = verdictEditOf();
+  let filled = 0;
+  let kept = 0;
+  for (const key of VERDICT_KEYS) {
+    if (!auto[key]) continue;
+    const ta = $(`#verdictEditor [data-ve="${key}"]`);
+    const cur = ta ? ta.value : String(edit[key] || '');
+    if (cur.trim()) { kept++; continue; }
+    edit[key] = auto[key];
+    if (ta) ta.value = auto[key];
+    filled++;
+  }
+  state.sample = false;
+  syncVerdictEditor(model);
+  scheduleRender(true);
+  saveState();
+  toast(filled ? '자동 문구를 입력칸에 불러왔습니다 — 고칠 부분만 수정하세요'
+    : (kept ? '빈 칸이 없습니다 — 직접 작성한 칸은 그대로 두었습니다' : '불러올 자동 문구가 없습니다'));
+}
+function onVerdictClick(e) {
+  const restore = e.target.closest('[data-ve-restore]');
+  if (restore) { restoreVerdictField(restore.dataset.veRestore); return; }
+  if (e.target.closest('#btnVerdictLoad')) { loadVerdictAuto(); }
 }
 
 // ── 환자 입력칸 ─────────────────────────────────────────────
@@ -860,6 +969,7 @@ function renderNow() {
   ensurePhilosophy();
   const model = buildModel();
   syncGuideEditor(model, false);
+  syncVerdictEditor(model);
   syncDueField(model);
   renderComorbidBox(model);
   // 재진 입력 중에는 이전 수치를 비교 패널에서만 열어 보고, 미완성 회차는 발행하지 않는다.
@@ -1232,7 +1342,7 @@ function hasGuideEdits() {
 function hasWork() {
   return state.sample || ['name','chartNo','breed','birth','ageText','ownerName','sex'].some(key => state.patient[key])
     || state.images.length || state.visits.length > 1 || state.visits.some(v => hasFindings(v) || v.note || v.meds || v.manualNextDue || v.weight)
-    || hasGuideEdits();
+    || hasGuideEdits() || hasVerdictEdit();
 }
 function freshReport() {
   const doctor = state.patient.doctor || '박성수';
@@ -1348,6 +1458,7 @@ function afterStateReplaced() {
   guideRenderKey = '';
   setOcrStatus('');
   renderNow();
+  syncVerdictEditor(lastModel, true);
   saveState(true);
 }
 
@@ -1542,18 +1653,29 @@ function onGuideReset() {
   const model = buildModel();
   const stage = model.stage;
   const tpl = guideTemplateInfo(stage, model);
+  const hadVerdict = hasVerdictEdit();
+  state.verdictEdit = { lead: '', body: '', bullets: '' };
   state.guide.common.edited = false;
   state.guide.common.text = phiTextDefaultFor(state.patient.species || 'dog', stage);
   const phi = $('#phiText');
   if (phi) phi.value = state.guide.common.text;
   if (!tpl) {
-    toast('병기를 고르면 기본 멘트가 채워집니다');
+    if (hadVerdict) {
+      state.sample = false;
+      syncVerdictEditor(model, true);
+      scheduleRender(true);
+      saveState();
+      toast('02 확인한 점 문구를 자동 문구로 되돌렸습니다 · 병기를 고르면 단계별 안내가 채워집니다');
+    } else {
+      toast('병기를 고르면 기본 멘트가 채워집니다');
+    }
     return;
   }
   delete state.guide.stages[stage];
   state.sample = false;
   ensureStageGuide(stage, buildModel());
   renderGuideEditor(buildModel());
+  syncVerdictEditor(buildModel(), true);
   scheduleRender(true);
   saveState();
   toast(`${tpl.label} 기본 멘트로 다시 채웠습니다`);
@@ -1713,6 +1835,7 @@ function bind() {
     saveState();
   });
   form.addEventListener('input', (e) => {
+    if (e.target.closest('#verdictEditor')) { onVerdictInput(e); return; }
     if (e.target.closest('#guideEditor')) { onGuideEditorInput(e); return; }
     if (e.target.closest('#phiText')) {
       state.guide.common.text = e.target.value;
@@ -1758,6 +1881,7 @@ function bind() {
     if (comChip) { toggleComorbid(comChip.dataset.comorbid); return; }
     if (e.target.closest('#btnComorbidAdd')) { addComorbidFromInput(); return; }
     if (e.target.closest('#visits')) { onVisitsClick(e); return; }
+    if (e.target.closest('#verdictEditor')) { onVerdictClick(e); return; }
     if (e.target.closest('#guideEditor')) { onGuideEditorClick(e); return; }
     const imgDel = e.target.closest('[data-img-del]');
     if (imgDel) {

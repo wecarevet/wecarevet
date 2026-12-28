@@ -154,6 +154,29 @@ def main():
             check_true("3-7 정상 병기 미리보기 — Pretendard 로드", ninfo.get("a", 0) > 0 and ninfo.get("b", 0) > 0, str(ninfo))
             check_true("3-8 정상 병기 미리보기 — 본문 글꼴 Pretendard", "Pretendard" in (ninfo.get("body") or ""), str(ninfo.get("body")))
 
+            # 3-9~3-12 02 이번 검사에서 확인한 점 문구 편집 — 편집칸·미리보기 모두 Pretendard
+            pedit = page.evaluate("""() => {
+                const ta = document.querySelector('#verdictLead');
+                if (!ta) return { err: 'no-editor' };
+                const cs = getComputedStyle(ta);
+                return { font: cs.fontFamily, placeholder: ta.getAttribute('placeholder') || '' };
+            }""")
+            check_true("3-9 02 확인한 점 편집칸 — Pretendard 글꼴", "Pretendard" in (pedit.get("font") or "") and "Arial" not in (pedit.get("font") or ""), str(pedit))
+            check_true("3-10 02 확인한 점 편집칸 — 자동 문구 placeholder 있음", len(pedit.get("placeholder", "")) > 0, str(pedit.get("placeholder"))[:80])
+            page.fill("#verdictLead", "Pretendard 확인용 직접 작성 요약")
+            page.wait_for_timeout(800)
+            vinfo = page.evaluate("""async () => {
+                const f = document.getElementById('preview');
+                const d = f.contentDocument;
+                if (!d) return { err: 'no-doc' };
+                const a = await d.fonts.load('400 16px Pretendard', 'Pretendard 확인용 직접 작성 요약');
+                const b = await d.fonts.load('700 16px Pretendard', 'Pretendard 확인용 직접 작성 요약');
+                const el = d.querySelector('[data-testid="heart-verdict"] .lead');
+                return { a: a.length, b: b.length, text: el ? el.textContent.trim() : '', font: el ? getComputedStyle(el).fontFamily : '' };
+            }""")
+            check_true("3-11 02 직접 작성 요약 — 미리보기 반영", vinfo.get("text") == "Pretendard 확인용 직접 작성 요약", str(vinfo))
+            check_true("3-12 02 직접 작성 요약 — Pretendard 로드·글꼴", vinfo.get("a", 0) > 0 and vinfo.get("b", 0) > 0 and "Pretendard" in (vinfo.get("font") or ""), str(vinfo))
+
             ctx.close()
             browser.close()
 

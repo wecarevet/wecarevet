@@ -377,6 +377,28 @@ html.touch-ui #echoPaste kbd{display:none}
 @media(max-width:720px){.comorbid-add input{font-size:16px!important}.comorbid-title small{display:block;margin-left:0;margin-top:1px}}
 @media(max-width:535px){.comorbid-box{padding:10px}.comorbid-chip{min-height:36px;padding:6px 11px}.comorbid-chip.on{padding-right:15px}.comorbid-chip .cx{font-size:14px;line-height:1.2}}
 
+/* 02 이번 검사에서 확인한 점 문구 편집 — 자동 문구 ↔ 직접 작성 */
+.verdict-edit{margin:0 0 16px;padding:14px 15px 4px;border:1px solid #cfdff0;border-radius:12px;background:linear-gradient(180deg,#f5faff,#fbfdff)}
+.ve-head{display:flex;flex-wrap:wrap;align-items:center;gap:7px 10px;margin-bottom:5px}
+.ve-title{display:flex;align-items:center;gap:7px;margin:0;font-size:14.5px;font-weight:800;color:var(--navy);letter-spacing:-.02em;line-height:1.45}
+.ve-num{display:grid;place-items:center;min-width:24px;height:22px;padding:0 5px;border-radius:6px;background:var(--navy);color:#fff;font-size:11.5px;font-weight:800;letter-spacing:.02em}
+.ve-state{margin-left:auto;padding:2px 10px;border-radius:999px;background:#e8eff7;color:#3d5876;font-size:12px;font-weight:750;line-height:1.6}
+.ve-state.is-edited{background:#fff0d7;color:var(--amber)}
+.ve-head .abtn{min-height:34px}
+#verdictHint{margin:0 0 10px;font-size:12.5px;line-height:1.55}
+.ve-field{padding:0 0 12px}
+.ve-field+.ve-field{border-top:1px dashed #d6e3f1;padding-top:11px}
+.ve-field-head{display:flex;flex-wrap:wrap;align-items:center;gap:5px 8px;margin-bottom:5px}
+.ve-field-head label{font-weight:700;font-size:13px;color:#2b4665;line-height:1.45}
+.ve-field-head label small{font-size:11.5px;color:#647b93;font-weight:500;margin-left:2px}
+.ve-badge{padding:1px 8px;border-radius:999px;background:#fff0d7;border:1px solid #efd097;color:var(--amber);font-size:11.5px;font-weight:800;line-height:1.6}
+.ve-restore{margin-left:auto;color:var(--blue);font-size:12.5px;font-weight:700;padding:2px 4px;text-decoration:underline;text-underline-offset:2px}
+.ve-restore:hover{color:var(--navy)}
+.ve-field textarea{display:block;min-height:64px;font-size:13.5px;line-height:1.6;background:#fff}
+.ve-field textarea::placeholder{color:#8497ac;font-size:12.8px;line-height:1.6;opacity:1}
+.ve-field.is-edited textarea{border-color:#dfae54;background:#fffdf7;box-shadow:inset 3px 0 0 #d99a2b}
+@media(max-width:720px){.ve-title{font-size:14px}.ve-field textarea{font-size:16px!important}}
+
 /* 임시저장 완료 표시 — 원장 작성 완료 → 직원 발송 가능 */
 .draft-filters{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 4px}
 .draft-filter{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--mid);font-size:13px;font-weight:700}

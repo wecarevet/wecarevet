@@ -1069,7 +1069,7 @@ function validNextDue(value, examDate) {
  * 보고서 모델 — 화면·HTML·문구가 모두 이 한 묶음을 쓴다.
  * @param {{patient:object, pacs?:Array, today?:string}} src
  */
-function buildHeartReport({ patient = {}, pacs = [], soaps = [], manualNextDue = '' } = {}, { today = todayISO(), trendPoints = 12 } = {}) {
+function buildHeartReport({ patient = {}, pacs = [], soaps = [], manualNextDue = '', verdictEdit = null } = {}, { today = todayISO(), trendPoints = 12 } = {}) {
   const visits = heartVisitsOf(pacs, patient);
   const latest = visits[visits.length - 1] || null;
   // 심초음파에서 병기가 안 나와도 진단·기저질환에 HCM/MMVD 가 있으면 그 병기로 보여 준다(추적 보드와 같은 문구)
@@ -1215,8 +1215,35 @@ function buildHeartReport({ patient = {}, pacs = [], soaps = [], manualNextDue =
     title: heartTitle({ patient, stage, latest, disease: isCM ? cmDisease : '', isCM, comorbidities }),
     empty: !latest,
   };
-  model.conclusion = conclusionOf(model);
+  const autoConclusion = conclusionOf(model);
+  // '02 이번 검사에서 확인한 점' 직접 수정 전의 자동 문구 — 편집기의 placeholder·자동 복원이 그대로 쓴다.
+  model.verdictBase = {
+    headline: autoConclusion.headline,
+    paragraphs: autoConclusion.paragraphs.slice(),
+    points: autoConclusion.points.slice(),
+  };
+  model.conclusion = applyVerdictEdit(autoConclusion, verdictEdit);
   return model;
+}
+
+/**
+ * '02 이번 검사에서 확인한 점' 직접 수정 — 비워 둔 칸은 자동 판정 문구를 그대로 쓴다.
+ * lead: 요약 한 줄 · body: 본문 문단(빈 줄로 문단 구분) · bullets: 체크 항목(한 줄에 하나)
+ */
+function applyVerdictEdit(conclusion, edit) {
+  const src = edit && typeof edit === 'object' ? edit : {};
+  const lead = String(src.lead || '').replace(/\r\n?/g, '\n').trim();
+  const bodyParas = String(src.body || '').replace(/\r\n?/g, '\n')
+    .split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
+  const bulletLines = String(src.bullets || '').replace(/\r\n?/g, '\n')
+    .split('\n').map((s) => s.trim()).filter(Boolean);
+  return {
+    ...conclusion,
+    headline: lead || conclusion.headline,
+    paragraphs: bodyParas.length ? bodyParas : conclusion.paragraphs,
+    points: bulletLines.length ? bulletLines : conclusion.points,
+    edited: { lead: Boolean(lead), body: bodyParas.length > 0, bullets: bulletLines.length > 0 },
+  };
 }
 
 /** 주 병기 표기 — MMVD: B2 · 심근병증: HCM B2 / HCM */
@@ -1339,7 +1366,7 @@ function heartReportPlainText(model, { clinic = DEFAULT_CLINIC.name, today = tod
   ];
   return lines.filter(v => typeof v === 'string').join('\n');
 }
-  return { shortDate, xLabelIndices, trendGeometry, measurementTrend, validNextDue, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, diagnosisMainLabel, conclusionOf, heartReportFilename, heartReportPlainText, HEART_TRENDS };
+  return { shortDate, xLabelIndices, trendGeometry, measurementTrend, validNextDue, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, diagnosisMainLabel, conclusionOf, applyVerdictEdit, heartReportFilename, heartReportPlainText, HEART_TRENDS };
 })();
 
 const HRHtml = (() => {
@@ -2222,8 +2249,10 @@ function heartReportHtml(model, opts = {}) {
   const mineTxt = model.isCM
     ? ''
     : (model.hasMmvd && model.mine && model.mine.total !== null ? `초음파 점수 ${model.mine.total}점 (${model.mine.label})` : '');
-  const points = model.conclusion.points.map((t) => `<li>${h(t)}</li>`).join('');
-  const paragraphs = model.conclusion.paragraphs.map((t) => `<p>${h(t)}</p>`).join('');
+  // 직접 수정한 문구의 줄바꿈은 이스케이프한 뒤 <br> 로만 바꾼다(HTML 주입 없음).
+  const hrLines = (t) => h(t).replace(/\n/g, '<br>');
+  const points = model.conclusion.points.map((t) => `<li>${hrLines(t)}</li>`).join('');
+  const paragraphs = model.conclusion.paragraphs.map((t) => `<p>${hrLines(t)}</p>`).join('');
 
   return `<!DOCTYPE html>
 <html lang="ko">
@@ -2244,7 +2273,7 @@ ${HR_FONT_LINK}
     <h1 data-testid="heart-report-title">${h(model.title)}</h1>
     ${comorbidSummary}
     <p class="submeta">${h(subParts.join(' · '))}</p>
-    <p class="lead">${h(model.conclusion.headline)}</p>
+    <p class="lead">${hrLines(model.conclusion.headline)}</p>
     ${paragraphs}
     <ul class="points">${points}</ul>
     ${m.nextDue || mineTxt ? `<div class="next">${m.nextDue ? `<span>다음 재진일</span><b data-testid="heart-next-due">${h(fmtDate(m.nextDue))}</b>` : ''}${mineTxt ? `<span>${h(mineTxt)}</span>` : ''}</div>` : ''}
@@ -3181,6 +3210,6 @@ export const { laAoPoint, lviddnPoint, eVelPoint, fsPoint, gradeOf, mineScore2, 
 export const { isEchoStudy, stagesFromText } = HRTrack;
 export const { assessVhs, vhsLimit, VHS_LIMIT } = HRImaging;
 export const { heartFigureSvg, HEART_FIGURE_CSS } = HRFigure;
-export const { shortDate, xLabelIndices, trendGeometry, measurementTrend, validNextDue, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, diagnosisMainLabel, conclusionOf, heartReportFilename, heartReportPlainText, HEART_TRENDS } = HRReport;
+export const { shortDate, xLabelIndices, trendGeometry, measurementTrend, validNextDue, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, diagnosisMainLabel, conclusionOf, applyVerdictEdit, heartReportFilename, heartReportPlainText, HEART_TRENDS } = HRReport;
 export const { heartReportHtml, HEART_REPORT_CSS } = HRHtml;
 export { DEFAULT_CLINIC, PHILOSOPHY, CAT_PHILOSOPHY, NORMAL_PURPOSE, CAT_NORMAL_PURPOSE, CM_DISEASES, CAT_EPIGRAPH, HCM_PROGNOSIS, STAGE_LIST, STAGE_GUIDE, CAT_STAGE_GUIDE, guidanceContext, applyGuideTokens, defaultGuide, guideTemplateInfo, wallGradeOf, catStageOf, hrResolveGuide, ocrNum, ocrLengthMm, parseEchoOverlayText, parseEchoDate, describeOcrResult, ocrVisitPatch };

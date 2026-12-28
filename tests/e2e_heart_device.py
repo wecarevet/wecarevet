@@ -353,6 +353,38 @@ def check(browser, hospital):
     print("PASS · 완료 취소가 클라우드·다른 기기에 반영")
     late.click('#draftDialog [data-act="close"]')
 
+    # 02 이번 검사에서 확인한 점 직접 수정 — 클라우드 초안 payload 에 실려 다른 기기에서도 복원된다
+    late.fill("#verdictLead", "클라우드 직접 요약")
+    late.fill("#verdictBody", "클라우드 첫 문단\n\n클라우드 둘째 문단")
+    late.fill("#verdictBullets", "클라우드 체크 하나\n클라우드 체크 둘")
+    late.click("#btnTempSave")
+    expect(late.locator("#btnTempSave")).to_be_enabled()
+    stored = next(iter(hospital.rows.values()))
+    ve = stored["payload"].get("verdictEdit") or {}
+    assert ve.get("lead") == "클라우드 직접 요약" and ve.get("body") == "클라우드 첫 문단\n\n클라우드 둘째 문단" and ve.get("bullets") == "클라우드 체크 하나\n클라우드 체크 둘", ve
+    assert stored["payload"]["patient"]["name"] == PATIENT
+    print("PASS · 02 확인한 점 직접 수정이 클라우드 초안 payload.verdictEdit 으로 저장된다")
+
+    first.bring_to_front()
+    # 목록을 닫았다 다시 열어 최신 revision(방금 저장된 verdictEdit 포함)을 받아 온 뒤 불러온다
+    if first.locator("#draftDialog").evaluate("d => d.open"):
+        first.click('#draftDialog [data-act="close"]')
+    list_before = sum(1 for pc, op, _ in hospital.calls if pc == "first" and op == "list")
+    first.click("#btnTempList")
+    for _ in range(60):
+        if sum(1 for pc, op, _ in hospital.calls if pc == "first" and op == "list") > list_before:
+            break
+        first.wait_for_timeout(100)
+    first.wait_for_timeout(300)
+    expect(first.locator(".draft-row[data-source=cloud]")).to_have_count(1)
+    first.locator(".draft-row[data-source=cloud] [data-act=load]").click()
+    first.wait_for_selector("#draftDialog", state="hidden")
+    expect(first.locator("#verdictLead")).to_have_value("클라우드 직접 요약")
+    expect(first.locator("#verdictBody")).to_have_value("클라우드 첫 문단\n\n클라우드 둘째 문단")
+    expect(first.locator("#verdictBullets")).to_have_value("클라우드 체크 하나\n클라우드 체크 둘")
+    expect(first.locator("[data-ve-badge=lead]")).to_be_visible()
+    print("PASS · 다른 기기에서 02 확인한 점 직접 수정이 그대로 복원된다")
+
 
 def main():
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietFiles, directory=str(SITE))) as server:

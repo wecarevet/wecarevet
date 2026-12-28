@@ -11,8 +11,8 @@
 <meta name="theme-color" content="#10335E">
 <meta name="description" content="위케어동물의료센터 원내 전용 심장 보고서 작성기">
 <link rel="stylesheet" href="fonts/checkup/ui.css?v=20261227-1">
-<link rel="stylesheet" href="./assets/heart-report/editor.css?v=20261228-2">
-<link rel="stylesheet" href="./assets/heart-report/comparison.css?v=20261228-2">
+<link rel="stylesheet" href="./assets/heart-report/editor.css?v=20261228-3">
+<link rel="stylesheet" href="./assets/heart-report/comparison.css?v=20261228-3">
 </head>
 <body data-tab="form">
 <svg class="icons" width="0" height="0" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -141,6 +141,38 @@
       </div>
       <p class="hint" id="dueHint" aria-live="polite"></p>
       <div class="guide-stage-info" id="guideStageInfo" data-testid="guide-stage-info"></div>
+      <section class="verdict-edit" id="verdictEditor" data-testid="verdict-editor" aria-labelledby="verdictEditTitle">
+        <div class="ve-head">
+          <h3 class="ve-title" id="verdictEditTitle"><span class="ve-num">02</span>이번 검사에서 확인한 점 문구 편집</h3>
+          <span class="ve-state" id="verdictState" data-testid="verdict-state" aria-live="polite">자동 문구</span>
+          <button type="button" class="abtn sm" id="btnVerdictLoad" data-testid="btn-verdict-load">자동 문구 불러와 수정</button>
+        </div>
+        <p class="hint" id="verdictHint">비워 두면 심초음파 수치·병기에 맞는 자동 문구가 그대로 보고서에 나옵니다. 고칠 칸만 직접 채워도 되고, <b>자동 문구 불러와 수정</b>을 누르면 지금 문구를 입력칸에 채워 몇 단어만 고칠 수 있습니다.</p>
+        <div class="ve-field" data-ve-field="lead">
+          <div class="ve-field-head">
+            <label for="verdictLead">요약 한 줄 <small>굵은 파란 상자에 들어가는 첫 문장</small></label>
+            <span class="ve-badge" data-ve-badge="lead" data-testid="verdict-badge-lead" hidden>직접 작성됨</span>
+            <button type="button" class="ve-restore" data-ve-restore="lead" data-testid="verdict-restore-lead" hidden>자동 문구로 복원</button>
+          </div>
+          <textarea id="verdictLead" data-ve="lead" data-testid="verdict-lead" rows="2" placeholder="요약 한 줄"></textarea>
+        </div>
+        <div class="ve-field" data-ve-field="body">
+          <div class="ve-field-head">
+            <label for="verdictBody">본문 설명 <small>빈 줄로 문단 구분</small></label>
+            <span class="ve-badge" data-ve-badge="body" data-testid="verdict-badge-body" hidden>직접 작성됨</span>
+            <button type="button" class="ve-restore" data-ve-restore="body" data-testid="verdict-restore-body" hidden>자동 문구로 복원</button>
+          </div>
+          <textarea id="verdictBody" data-ve="body" data-testid="verdict-body" rows="5" placeholder="본문 설명"></textarea>
+        </div>
+        <div class="ve-field" data-ve-field="bullets">
+          <div class="ve-field-head">
+            <label for="verdictBullets">체크(✓) 항목 <small>한 줄에 하나</small></label>
+            <span class="ve-badge" data-ve-badge="bullets" data-testid="verdict-badge-bullets" hidden>직접 작성됨</span>
+            <button type="button" class="ve-restore" data-ve-restore="bullets" data-testid="verdict-restore-bullets" hidden>자동 문구로 복원</button>
+          </div>
+          <textarea id="verdictBullets" data-ve="bullets" data-testid="verdict-bullets" rows="3" placeholder="체크 항목"></textarea>
+        </div>
+      </section>
       <div id="guideEditor" data-testid="guide-editor"></div>
       <div class="field phi-edit"><label for="phiText">심장병 치료의 목적 <small>빈 줄로 문단 구분</small></label>
         <textarea id="phiText" data-testid="phi-text" rows="5"></textarea></div>
@@ -193,7 +225,7 @@
 <dialog id="draftDialog" aria-label="심장 보고서 임시저장 목록"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="jsonInput" accept=".json,application/json" hidden>
-<script type="module" src="./assets/heart-report/app.js?v=20261228-2"></script>
+<script type="module" src="./assets/heart-report/app.js?v=20261228-3"></script>
 <noscript><p>이 페이지는 JavaScript가 필요합니다.</p></noscript>
 </body>
 </html>
