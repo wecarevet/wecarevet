@@ -74,6 +74,7 @@ AUTH_LOG = []       # {grant, ok}
 TOKEN = {"n": 1}
 FORCE_413 = {"on": False}
 RPC_MODE = {"fail": 0}      # 0=정상, 404=RPC 없는 옛 서버, 500=서버 오류
+RPC_OLD = {"on": False}     # True 면 done 컬럼이 없던 옛 RPC 응답(done·done_at 키를 빼고 내려준다)
 FETCH_FAIL = {"on": False}  # 본문 1건 조회 실패(500) 모사
 
 CORS = {
@@ -153,14 +154,26 @@ def draft_meta_rows(store, body_txt):
         if skip is None:
             skip = p.get("photosSkipped")
         photos = p.get("photos")
-        out.append({
+        done = d.get("done") is True
+        done_at = d.get("doneAt")
+        done_at = done_at if isinstance(done_at, int) else (int(done_at) if isinstance(done_at, str) and done_at.isdigit() else None)
+        sent = d.get("sent") is True
+        sent_at = d.get("sentAt")
+        sent_at = sent_at if isinstance(sent_at, int) else (int(sent_at) if isinstance(sent_at, str) and sent_at.isdigit() else None)
+        row = {
             "id": r.get("id"), "row_name": r.get("name"),
             "draft_name": d.get("name") or "", "age": d.get("age") or "",
             "date_key": d.get("dateKey") or "", "chart_no": str(chart or ""),
             "at_ms": at_ms, "photos_skipped": bool(skip) if skip is not None else False,
             "photo_count": len(photos) if isinstance(photos, list) else 0,
             "updated_at": r.get("updated_at"), "taken_at": r.get("taken_at"),
-        })
+        }
+        if not RPC_OLD["on"]:
+            row["done"] = done
+            row["done_at"] = done_at
+            row["sent"] = sent
+            row["sent_at"] = sent_at
+        out.append(row)
     out.sort(key=lambda x: x.get("updated_at") or "", reverse=True)
     return out[:limit]
 
@@ -206,6 +219,21 @@ def on_rest(route, request):
         for r in rows:
             STORE[r["id"]] = r
         return reply(route, 201, rows)
+    if request.method == "PATCH":
+        idf = (q.get("id") or [""])[0]
+        if idf.startswith("eq."):
+            row = STORE.get(idf[3:])
+            if not row:
+                return reply(route, 200, [])
+            try:
+                body = json.loads(request.post_data or "{}")
+            except Exception:
+                return reply(route, 400, {"message": "bad json"})
+            if isinstance(body, dict):
+                for k, v in body.items():
+                    row[k] = v
+            return reply(route, 200, [row])
+        return reply(route, 200, [])
     if request.method == "DELETE":
         idf = (q.get("id") or [""])[0]
         if idf.startswith("eq."):

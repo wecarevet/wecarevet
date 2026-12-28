@@ -16,8 +16,9 @@ const code = [
   slice('function ckNumber(row){', 'function ckLinked(){'),
   slice('var CK_SHA256_K = [', 'async function cloudDraftId'),
   slice('function cloudParseMeta(row){', '/* 목록 조회'),
+  slice('function ckMergeDone(hit, cr){', '/* 임시저장 목록'),
   slice('function cloudSameRecord(rec, cr){', '/* ---------- 기기 보관 초안 자동 업로드'),
-  'return { ckCompareDate, ckNumber, identityOf, ckSha256Hex, cloudDraftIdSync, cloudParseMeta, cloudSameRecord };',
+  'return { ckCompareDate, ckNumber, identityOf, ckSha256Hex, cloudDraftIdSync, cloudParseMeta, ckMergeDone, cloudSameRecord };',
 ].join('\n');
 const M = new Function(code)();
 
@@ -87,6 +88,63 @@ const metaPbad = M.cloudParseMeta({ id: 'ckdraft_20261214_' + '3'.repeat(32), dr
 check('meta photo_count 이상값 → 0', metaPbad.photoCount, 0);
 check('metaOnly — 차트번호 표시(ckNumber)', M.ckNumber(metaF1), '000731842');
 check('metaOnly — 번호 없음', M.ckNumber(metaF3), '');
+// --- done — RPC 가 내려주는 완료 표시(done·done_at) ---
+const metaD1 = M.cloudParseMeta({ id: 'ckdraft_20261214_' + '4'.repeat(32), draft_name: '보리',
+  done: true, done_at: 1766900000000, updated_at: '2026-12-27T01:00:00Z' });
+check('meta done true · done_at', [metaD1.done, metaD1.doneAt], [true, 1766900000000]);
+const metaD0 = M.cloudParseMeta({ id: 'ckdraft_20261214_' + '5'.repeat(32), draft_name: '보리',
+  done: false, done_at: null, updated_at: '2026-12-27T01:00:00Z' });
+check('meta done false · done_at 없음', [metaD0.done, metaD0.doneAt], [false, 0]);
+const metaDold = M.cloudParseMeta({ id: 'ckdraft_20261214_' + '6'.repeat(32), draft_name: '보리',
+  updated_at: '2026-12-27T01:00:00Z' });
+check('meta done 없음(옛 RPC) → null', metaDold.done, null);
+const metaDstr = M.cloudParseMeta({ id: 'ckdraft_20261214_' + '7'.repeat(32), draft_name: '보리',
+  done: 'true', done_at: '123', updated_at: '2026-12-27T01:00:00Z' });
+check('meta done 문자열·문자열 done_at 도 읽음', [metaDstr.done, metaDstr.doneAt], [true, 123]);
+// --- sent — RPC 가 내려주는 발송 완료 표시(sent·sent_at) ---
+const metaS1 = M.cloudParseMeta({ id: 'ckdraft_20261214_' + '8'.repeat(32), draft_name: '보리',
+  done: true, done_at: 1, sent: true, sent_at: 1766911111111, updated_at: '2026-12-27T01:00:00Z' });
+check('meta sent true · sent_at', [metaS1.sent, metaS1.sentAt], [true, 1766911111111]);
+const metaS0 = M.cloudParseMeta({ id: 'ckdraft_20261214_' + '9'.repeat(32), draft_name: '보리',
+  done: true, done_at: 1, sent: false, sent_at: null, updated_at: '2026-12-27T01:00:00Z' });
+check('meta sent false · sent_at 없음', [metaS0.sent, metaS0.sentAt], [false, 0]);
+check('meta sent 없음(옛 RPC) → null', M.cloudParseMeta({ id: 'ckdraft_20261214_' + 'a'.repeat(32), draft_name: '보리',
+  updated_at: '2026-12-27T01:00:00Z' }).sent, null);
+// --- ckMergeDone — 다른 기기의 완료 표시를 로컬 레코드에 합친다 ---
+const localOpen = { done: false, doneAt: 0 };
+M.ckMergeDone({ rec: localOpen }, { done: true, doneAt: 500 });
+check('mergeDone — 다른 기기 완료(true, 더 최신) → 로컬 완료', [localOpen.done, localOpen.doneAt], [true, 500]);
+const localDone = { done: true, doneAt: 900 };
+M.ckMergeDone({ rec: localDone }, { done: false, doneAt: 500 });
+check('mergeDone — 클라우드 undone 가 더 오래됨 → 로컬 완료 유지', [localDone.done, localDone.doneAt], [true, 900]);
+const localDone2 = { done: true, doneAt: 500 };
+M.ckMergeDone({ rec: localDone2 }, { done: false, doneAt: 900 });
+check('mergeDone — 다른 기기 완료 취소가 더 최신 → 로컬 작성 중', [localDone2.done, localDone2.doneAt], [false, 900]);
+const localDone3 = { done: true, doneAt: 900 };
+M.ckMergeDone({ rec: localDone3 }, { done: null, doneAt: 0 });
+check('mergeDone — 옛 RPC(done null) → 이 기기 값 유지', [localDone3.done, localDone3.doneAt], [true, 900]);
+const localOpen2 = { done: false, doneAt: 0 };
+M.ckMergeDone({ rec: localOpen2 }, { done: true, doneAt: 0 });
+check('mergeDone — done_at 없는 완료도 반영', localOpen2.done, true);
+// --- sent 합치기 — 발송 완료/발송 취소도 시각 기준, 완료 취소는 발송 표시 제거 ---
+const localSent0 = { done: true, doneAt: 10, sent: false, sentAt: 0 };
+M.ckMergeDone({ rec: localSent0 }, { done: true, doneAt: 10, sent: true, sentAt: 500 });
+check('mergeSent — 다른 기기 발송 완료 → 로컬 발송 완료', [localSent0.sent, localSent0.sentAt], [true, 500]);
+const localSent1 = { done: true, doneAt: 10, sent: true, sentAt: 900 };
+M.ckMergeDone({ rec: localSent1 }, { done: true, doneAt: 10, sent: false, sentAt: 500 });
+check('mergeSent — 클라우드 발송 취소가 더 오래됨 → 로컬 발송 완료 유지', [localSent1.sent, localSent1.sentAt], [true, 900]);
+const localSent2 = { done: true, doneAt: 10, sent: true, sentAt: 500 };
+M.ckMergeDone({ rec: localSent2 }, { done: true, doneAt: 10, sent: false, sentAt: 900 });
+check('mergeSent — 다른 기기 발송 취소가 더 최신 → 발송 대기', [localSent2.sent, localSent2.sentAt], [false, 900]);
+const localSent3 = { done: true, doneAt: 10, sent: true, sentAt: 900 };
+M.ckMergeDone({ rec: localSent3 }, { done: true, doneAt: 10, sent: null, sentAt: 0 });
+check('mergeSent — 옛 RPC(sent null) → 이 기기 값 유지', [localSent3.sent, localSent3.sentAt], [true, 900]);
+const localSent4 = { done: true, doneAt: 10, sent: true, sentAt: 900 };
+M.ckMergeDone({ rec: localSent4 }, { done: false, doneAt: 1200, sent: false, sentAt: 0 });
+check('mergeDone — 다른 기기 완료 취소(더 최신) → 작성 중 · 발송 표시 제거', [localSent4.done, localSent4.sent, localSent4.sentAt], [false, false, 0]);
+const localSent5 = { done: false, doneAt: 0, sent: false, sentAt: 0 };
+M.ckMergeDone({ rec: localSent5 }, { done: true, doneAt: 100, sent: true, sentAt: 100 });
+check('merge — 완료와 발송 완료를 함께 받아도 반영', [localSent5.done, localSent5.sent], [true, true]);
 check('identity meta(F1) == identity full(F1)', M.identityOf(metaF1), M.identityOf(F1));
 check('identity meta(F3) == identity full(F3)', M.identityOf(metaF3), M.identityOf(F3));
 

@@ -876,8 +876,14 @@ def check_normal(browser):
     gtitle = page.locator('[data-testid=guide-title]').inner_text()
     check('정상(개): 안내 편집기 제목', gtitle.startswith('정상 — ') and '심장 구조와 기능이 정상 범위' in gtitle, gtitle)
     gtext = page.input_value('#guideText')
-    check('정상(개): 기본 안내 멘트', '심장 크기와 판막, 수축 기능이 모두 정상 범위' in gtext and '12개월마다 심장 소리를 확인' in gtext
-          and '적정 체중 유지' in gtext, gtext[:140])
+    check('정상(개): 기본 안내 멘트 — 12개월 자동 일정 없음', '심장 크기와 판막, 수축 기능이 모두 정상 범위' in gtext
+          and '정기적으로 심장 소리를 확인' in gtext and '12개월' not in gtext and '적정 체중 유지' in gtext, gtext[:160])
+    qa_n = ' '.join(fr.locator('[data-testid=heart-qa]').all_inner_texts())
+    check('정상(개): Q&A — 별도 심장 재검 필요 없음 · 12개월 없음',
+          '별도 심장 재검은 필요하지 않습니다' in qa_n and '정기 건강검진 때 심장 소리를 확인' in qa_n
+          and '새 심잡음이 들리거나 호흡·활동량이 달라지면' in qa_n and '12개월' not in qa_n, qa_n[-160:])
+    check('정상(개): 보고서 전체에 12개월 자동 일정 없음', '12개월' not in fr.locator('html').inner_text(),
+          fr.locator('html').inner_text()[:120])
     ginfo = page.inner_text('[data-testid=guide-stage-info]')
     check('정상(개): 안내 정보 — 정상 수동 선택', '정상' in ginfo and '수동 선택' in ginfo, ginfo)
     check('정상(개): Q&A 3장', page.locator('#qaList .qa-edit').count() == 3
@@ -902,6 +908,18 @@ def check_normal(browser):
           and '— 위케어동물의료센터' in philo and '심장진료팀' not in philo, philo[:80])
     check('정상(개): Q&A 카드 3장', fr.locator('[data-testid=heart-qa]').count() == 3)
     check('정상(개): 자동 재진일 없음', not fr.locator('[data-testid=heart-next-due]').count() and not page.input_value('#manualNextDue'))
+    # 자동 일정은 없어도 원장이 직접 고른 '12개월 뒤' 버튼은 그대로 표시된다
+    page.click('[data-testid=due-quick-12]')
+    wait_settle(page, 350)
+    fr = frame_of(page)
+    check('정상(개): 직접 고른 12개월 뒤 재진일은 표시', page.inner_text('#dueDisplay').strip() == '2027년 12월 (12개월 뒤)'
+          and fr.locator('[data-testid=heart-next-due]').inner_text().strip() == '2027년 12월 (12개월 뒤)',
+          (page.inner_text('#dueDisplay'), fr.locator('[data-testid=heart-next-due]').inner_text()))
+    page.click('#clearDue')
+    wait_settle(page, 350)
+    fr = frame_of(page)
+    check('정상(개): 재진일 지우면 다시 자동 일정 없음', not fr.locator('[data-testid=heart-next-due]').count()
+          and not page.inner_text('#dueDisplay').strip() and '12개월' not in fr.locator('html').inner_text())
     check('정상(개): 수면호흡 기준 35회 유지', '1분에 35회' in fr.locator('[data-testid=heart-srr]').inner_text())
     check('정상(개): 결과표 단계 행 정상', fr.locator('[data-testid=heart-comparison] tr[data-row=stage] td').first.inner_text().strip() == '정상', fr.locator('[data-testid=heart-comparison] tr[data-row=stage]').inner_text())
     check('정상(개): 결과표에 N단계 없음', 'N단계' not in fr.locator('html').inner_text())
@@ -1029,7 +1047,13 @@ def check_normal(browser):
     check('고양이 정상: HCM 참고 기준 없음 · 정상 그림만', cfr.locator('[data-testid=heart-hcm-criteria]').count() == 0
           and cfr.locator('[data-testid=heart-figure-normal]').count() == 1 and cfr.locator('[data-testid=heart-figure-mmvd]').count() == 0)
     cg = page.input_value('#guideText')
-    check('고양이 정상: 기본 안내 멘트', '심근 두께와 좌심방 크기, 수축 기능이 모두 정상 범위' in cg and '심근병증을 의심할 소견' in cg and '12개월마다' in cg, cg[:140])
+    check('고양이 정상: 기본 안내 멘트 — 12개월 자동 일정 없음', '심근 두께와 좌심방 크기, 수축 기능이 모두 정상 범위' in cg
+          and '심근병증을 의심할 소견' in cg and '정기적으로 심장 소리를 확인' in cg and '12개월' not in cg, cg[:160])
+    cqa = ' '.join(cfr.locator('[data-testid=heart-qa]').all_inner_texts())
+    check('고양이 정상: Q&A — 별도 심장 재검 필요 없음 · 12개월 없음',
+          '별도 심장 재검은 필요하지 않습니다' in cqa and '정기 건강검진 때 심장 소리를 확인' in cqa
+          and '품종·가족력상 위험이 있거나 변화가 보이면' in cqa and '12개월' not in cqa, cqa[-160:])
+    check('고양이 정상: 보고서 전체에 12개월 자동 일정 없음', '12개월' not in cfr.locator('html').inner_text())
     check('고양이 정상: 안내 편집기 제목', page.locator('[data-testid=guide-title]').inner_text().startswith('정상 — '))
     check('고양이 정상: 수면호흡 30회 유지', '1분에 30회' in cfr.locator('[data-testid=heart-srr]').inner_text())
     cphi = page.input_value('#phiText')
@@ -1051,7 +1075,7 @@ def check_normal(browser):
 
 
 def check_drafts_done(browser):
-    print('18) 임시저장 완료 표시 — 완료 토글·배지·필터·새로고침 유지')
+    print('18) 임시저장 완료·발송 완료 표시 — 완료 → 📨 발송 완료 → 발송 취소 → 완료 취소 · 발송 대기 우선 정렬 · 필터·검색·새로고침')
     out = Path('/workspace/downloads')
     out.mkdir(parents=True, exist_ok=True)
     ctx = browser.new_context(viewport={'width': 1440, 'height': 950}, accept_downloads=True)
@@ -1070,7 +1094,22 @@ def check_drafts_done(browser):
     def flt(key):
         return page.locator(f'.draft-filter[data-filter={key}]')
 
-    for name, chart, date in [('완료환자', '00010001', '2026-12-10'), ('작성환자', '00010002', '2026-12-11')]:
+    def secs():
+        return page.locator('.draft-list .draft-section')
+
+    def sec(kind):
+        return page.locator(f'.draft-section[data-section={kind}]')
+
+    def sec_head(kind):
+        return flat(sec(kind).locator('.draft-section-head').inner_text())
+
+    def chips():
+        return [flat(flt(k).inner_text()) for k in ('all', 'pending', 'sent', 'open')]
+
+    def done_names():
+        return [t.split(' · ')[0].strip() for t in sec('done').locator('.draft-row strong').all_inner_texts()]
+
+    for name, chart, date in [('완료환자', '00010001', '2026-12-10'), ('작성환자', '00010002', '2026-12-11'), ('발송환자', '00010003', '2026-12-12')]:
         page.fill('#pName', name)
         page.fill('#pChart', chart)
         page.fill('[data-field=date]', date)
@@ -1082,36 +1121,105 @@ def check_drafts_done(browser):
         page.wait_for_selector('#cloudDialog[open]')
         close_cloud_login(page)
         wait_settle(page, 400)
-    check('완료 표시: 초안 2건 저장', page.inner_text('#tempCount') == '2', page.inner_text('#tempCount'))
+    check('완료 표시: 초안 3건 저장', page.inner_text('#tempCount') == '3', page.inner_text('#tempCount'))
 
     page.click('#btnTempList')
     page.wait_for_selector('.draft-row')
     wait_settle(page, 350)
-    check('완료 표시: 필터 칩 — 전체/완료/작성 중', flat(flt('all').inner_text()) == '전체 2' and flat(flt('done').inner_text()) == '완료 0'
-          and flat(flt('open').inner_text()) == '작성 중 2', (flat(flt('all').inner_text()), flat(flt('done').inner_text()), flat(flt('open').inner_text())))
-    check('완료 표시: 초기 행 — 완료 버튼 · 배지 없음', page.locator('.draft-row [data-testid=draft-done]').first.inner_text().strip() == '완료'
-          and page.locator('.draft-row [data-testid=draft-done-badge]').count() == 0)
+    check('완료 표시: 필터 칩 — 전체/발송 대기/발송 완료/작성 중',
+          chips() == ['전체 3', '발송 대기 0', '발송 완료 0', '작성 중 3'], chips())
+    check('완료 표시: 초기 행 — 완료 버튼 · 배지·발송 버튼 없음', page.locator('.draft-row [data-testid=draft-done]').first.inner_text().strip() == '완료'
+          and page.locator('.draft-row [data-testid=draft-done-badge]').count() == 0
+          and page.locator('.draft-row [data-testid=draft-sent]').count() == 0)
+    check('구역 분리: 완료 0건이면 전체 보기에서 완료 구역 숨김', sec('done').count() == 0 and secs().count() == 1
+          and sec('open').get_attribute('data-testid') == 'draft-open-section', secs().count())
+    check('구역 분리: 작성 중 머리글 — 📝 작성 중 (3건)', sec_head('open') == '📝 작성 중 (3건)', sec_head('open'))
+    check('구역 분리: 작성 중 구역에 세 행', sec('open').locator('.draft-row').count() == 3)
 
-    row = page.locator('.draft-row', has_text='작성환자')
-    row.locator('[data-testid=draft-done]').click()
+    # 완료 → ✅ 완료 · 발송 가능 (발송 대기)
+    page.locator('.draft-row', has_text='작성환자').locator('[data-testid=draft-done]').click()
     wait_settle(page, 450)
     done_row = page.locator('.draft-row', has_text='작성환자')
     check('완료 표시: 완료 버튼 → 배지 표시', done_row.locator('[data-testid=draft-done-badge]').inner_text().strip() == '✅ 완료 · 발송 가능'
           and 'is-done' in (done_row.get_attribute('class') or ''), done_row.inner_text()[:120])
-    check('완료 표시: 완료된 행 — 버튼 라벨 완료 취소', done_row.locator('[data-testid=draft-done]').inner_text().strip() == '완료 취소')
-    check('완료 표시: 카운트 갱신', flat(flt('done').inner_text()) == '완료 1' and flat(flt('open').inner_text()) == '작성 중 1', (flat(flt('done').inner_text()), flat(flt('open').inner_text())))
+    check('완료 표시: 완료된 행 — 버튼 라벨 완료 취소 · 발송 완료 버튼', done_row.locator('[data-testid=draft-done]').inner_text().strip() == '완료 취소'
+          and done_row.locator('[data-testid=draft-sent]').inner_text().strip() == '발송 완료'
+          and done_row.locator('[data-testid=draft-sent-badge]').count() == 0)
+    check('완료 표시: 카운트 갱신', chips() == ['전체 3', '발송 대기 1', '발송 완료 0', '작성 중 2'], chips())
     check('완료 표시: 완료 행 배경 구분', done_row.evaluate('el => getComputedStyle(el).backgroundColor') in ('rgb(237, 248, 242)', 'rgb(224, 242, 232)'), done_row.evaluate('el => getComputedStyle(el).backgroundColor'))
+    check('구역 분리: 완료 구역이 위 · 작성 중 구역이 아래',
+          [secs().nth(i).get_attribute('data-section') for i in range(2)] == ['done', 'open'],
+          [secs().nth(i).get_attribute('data-section') for i in range(2)])
+    check('구역 분리: 완료 머리글 — ✅ 완료 · 발송 가능 (1건)', sec_head('done') == '✅ 완료 · 발송 가능 (1건)', sec_head('done'))
+    head_bg = sec('done').locator('.draft-section-head').evaluate('el => getComputedStyle(el).backgroundColor')
+    sec_border = sec('done').evaluate('el => getComputedStyle(el).borderTopColor')
+    check('구역 분리: 완료 구역 초록 머리글 · 초록 테두리', head_bg == 'rgb(217, 242, 229)' and sec_border == 'rgb(147, 209, 181)', (head_bg, sec_border))
 
-    flt('done').click()
+    # 두 번째 완료 → 모두 발송 대기
+    page.locator('.draft-row', has_text='발송환자').locator('[data-testid=draft-done]').click()
+    wait_settle(page, 450)
+    check('발송 대기 2건 — 모두 ✅ 배지 · 발송 완료 버튼', sec_head('done') == '✅ 완료 · 발송 가능 (2건)'
+          and sec('done').locator('[data-testid=draft-done-badge]').count() == 2
+          and sec('done').locator('[data-testid=draft-sent]').count() == 2
+          and chips() == ['전체 3', '발송 대기 2', '발송 완료 0', '작성 중 1'], chips())
+
+    # 발송 완료 — 발송환자 행에 발송 완료 버튼
+    sent_row = page.locator('.draft-row', has_text='발송환자')
+    sent_row.locator('[data-testid=draft-sent]').click()
+    wait_settle(page, 450)
+    sent_row = page.locator('.draft-row', has_text='발송환자')
+    check('발송 완료: 📨 발송 완료 배지 · is-sent · data-sent', sent_row.locator('[data-testid=draft-sent-badge]').inner_text().strip().startswith('📨 발송 완료')
+          and 'is-sent' in (sent_row.get_attribute('class') or '') and sent_row.get_attribute('data-sent') == 'true'
+          and sent_row.locator('[data-testid=draft-done-badge]').count() == 0, sent_row.inner_text()[:140])
+    check('발송 완료: 버튼 라벨 발송 취소 · 완료 취소 유지', sent_row.locator('[data-testid=draft-sent]').inner_text().strip() == '발송 취소'
+          and sent_row.locator('[data-testid=draft-done]').inner_text().strip() == '완료 취소')
+    check('발송 완료: 칩 갱신 — 발송 대기 1 / 발송 완료 1', chips() == ['전체 3', '발송 대기 1', '발송 완료 1', '작성 중 1'], chips())
+    check('발송 대기 우선 정렬 — 완료 칸 [작성환자(대기), 발송환자(발송 완료)]', done_names() == ['작성환자', '발송환자'], done_names())
+    check('발송 완료 행 배경 — 차분한 회색·파란 톤', sent_row.evaluate('el => getComputedStyle(el).backgroundColor') in ('rgb(241, 244, 248)', 'rgb(229, 236, 244)'),
+          sent_row.evaluate('el => getComputedStyle(el).backgroundColor'))
+    check('발송 대기 행은 여전히 초록 · 발송 완료 버튼', page.locator('.draft-row', has_text='작성환자').locator('[data-testid=draft-sent]').inner_text().strip() == '발송 완료'
+          and page.locator('.draft-row', has_text='작성환자').locator('[data-testid=draft-sent-badge]').count() == 0)
+
+    # 필터 칩 — 발송 대기 / 발송 완료 / 작성 중 / 전체
+    flt('pending').click()
     wait_settle(page, 250)
-    check('완료 필터: 완료된 행만', page.locator('.draft-row').count() == 1 and '작성환자' in page.inner_text('.draft-list')
-          and flt('done').get_attribute('aria-pressed') == 'true')
+    check('발송 대기 필터: 완료 구역만 · 작성환자 1건', secs().count() == 1 and sec('done').count() == 1 and page.locator('.draft-row').count() == 1
+          and '작성환자' in page.inner_text('.draft-list') and flt('pending').get_attribute('aria-pressed') == 'true')
+    flt('sent').click()
+    wait_settle(page, 250)
+    check('발송 완료 필터: 완료 구역만 · 발송환자 1건', secs().count() == 1 and sec('done').count() == 1 and page.locator('.draft-row').count() == 1
+          and '발송환자' in page.inner_text('.draft-list') and flt('sent').get_attribute('aria-pressed') == 'true')
     flt('open').click()
     wait_settle(page, 250)
-    check('작성 중 필터: 작성 중 행만', page.locator('.draft-row').count() == 1 and '완료환자' in page.inner_text('.draft-list'))
+    check('작성 중 필터: 작성 중 구역만 · 완료환자 1건', secs().count() == 1 and sec('open').count() == 1 and page.locator('.draft-row').count() == 1
+          and '완료환자' in page.inner_text('.draft-list'))
     flt('all').click()
     wait_settle(page, 250)
-    check('전체 필터: 2건', page.locator('.draft-row').count() == 2)
+    check('전체 필터: 두 구역 3건 · 완료 (2건) · 작성 중 (1건)', page.locator('.draft-row').count() == 3 and secs().count() == 2
+          and sec_head('done') == '✅ 완료 · 발송 가능 (2건)' and sec_head('open') == '📝 작성 중 (1건)')
+
+    # 검색어 — 완료 항목에만 걸리면 완료 구역만, 작성 중에만 걸리면 작성 중 구역만
+    page.fill('.draft-search', '발송환자')
+    wait_settle(page, 300)
+    check('검색(발송 완료만 일치): 완료 구역만 · 머리글 1건', sec('done').count() == 1 and sec('open').count() == 0
+          and page.locator('.draft-row').count() == 1 and sec_head('done') == '✅ 완료 · 발송 가능 (1건)', sec_head('done'))
+    page.fill('.draft-search', '작성환자')
+    wait_settle(page, 300)
+    check('검색(발송 대기만 일치): 완료 구역만 · 머리글 1건', sec('done').count() == 1 and sec('open').count() == 0
+          and page.locator('.draft-row').count() == 1 and sec_head('done') == '✅ 완료 · 발송 가능 (1건)')
+    page.fill('.draft-search', '완료환자')
+    wait_settle(page, 300)
+    check('검색(작성 중만 일치): 작성 중 구역만 · 머리글 1건', sec('open').count() == 1 and sec('done').count() == 0
+          and page.locator('.draft-row').count() == 1 and sec_head('open') == '📝 작성 중 (1건)', sec_head('open'))
+    page.fill('.draft-search', '없는환자이름')
+    wait_settle(page, 300)
+    check('검색(일치 없음): 구역 없이 안내 문구', secs().count() == 0 and page.locator('.draft-empty').inner_text().strip() == '검색 결과가 없습니다.',
+          page.inner_text('.draft-list')[:80])
+    page.fill('.draft-search', '')
+    wait_settle(page, 300)
+    check('검색 지우면 두 구역 복귀', secs().count() == 2 and page.locator('.draft-row').count() == 3)
+
+    page.screenshot(path=str(out / 'heart-done-section.png'))
     page.screenshot(path=str(out / 'heart-drafts-done-badge.png'))
     page.click('#draftDialog [data-act=close]')
 
@@ -1124,18 +1232,51 @@ def check_drafts_done(browser):
     done_row = page.locator('.draft-row', has_text='작성환자')
     check('완료 표시: 새로고침 후 유지', done_row.locator('[data-testid=draft-done-badge]').count() == 1
           and 'is-done' in (done_row.get_attribute('class') or '') and done_row.locator('[data-testid=draft-done]').inner_text().strip() == '완료 취소')
-    check('완료 표시: 새로고침 후 카운트 유지', flat(flt('done').inner_text()) == '완료 1')
+    check('발송 완료: 새로고침 후 유지 — 📨 발송 완료 배지 · 발송 취소', page.locator('.draft-row', has_text='발송환자').locator('[data-testid=draft-sent-badge]').inner_text().strip().startswith('📨 발송 완료')
+          and page.locator('.draft-row', has_text='발송환자').locator('[data-testid=draft-sent]').inner_text().strip() == '발송 취소')
+    check('완료·발송 칩 새로고침 후 유지', chips() == ['전체 3', '발송 대기 1', '발송 완료 1', '작성 중 1'], chips())
+    check('구역 분리: 새로고침 후에도 완료 구역이 위 · 발송 대기 우선', secs().count() == 2 and done_names() == ['작성환자', '발송환자']
+          and sec_head('done') == '✅ 완료 · 발송 가능 (2건)', (sec_head('done'), done_names()))
 
-    # 완료 취소
-    done_row.locator('[data-testid=draft-done]').click()
+    # 발송 취소 → 발송 대기로 되돌아감
+    sec('done').locator('.draft-row', has_text='발송환자').locator('[data-testid=draft-sent]').click()
+    wait_settle(page, 450)
+    unsent = page.locator('.draft-row', has_text='발송환자')
+    check('발송 취소: 배지 사라지고 ✅ 완료 · 발송 가능 · 버튼 발송 완료', unsent.locator('[data-testid=draft-sent-badge]').count() == 0
+          and unsent.locator('[data-testid=draft-done-badge]').inner_text().strip() == '✅ 완료 · 발송 가능'
+          and unsent.locator('[data-testid=draft-sent]').inner_text().strip() == '발송 완료'
+          and 'is-sent' not in (unsent.get_attribute('class') or ''))
+    check('발송 취소: 칩 — 발송 대기 2 / 발송 완료 0', chips() == ['전체 3', '발송 대기 2', '발송 완료 0', '작성 중 1'], chips())
+
+    # 다시 발송 완료 → 발송 대기 아래로 이동
+    page.locator('.draft-row', has_text='발송환자').locator('[data-testid=draft-sent]').click()
+    wait_settle(page, 450)
+    check('다시 발송 완료: 발송 대기 [작성환자] 아래 [발송환자]', done_names() == ['작성환자', '발송환자']
+          and chips() == ['전체 3', '발송 대기 1', '발송 완료 1', '작성 중 1'], (done_names(), chips()))
+
+    # 완료 취소 — 발송 대기 행(작성환자)을 작성 중으로
+    sec('done').locator('.draft-row', has_text='작성환자').locator('[data-testid=draft-done]').click()
     wait_settle(page, 450)
     undone = page.locator('.draft-row', has_text='작성환자')
-    check('완료 취소: 배지 사라짐 · 버튼 완료', undone.locator('[data-testid=draft-done-badge]').count() == 0
-          and undone.locator('[data-testid=draft-done]').inner_text().strip() == '완료' and flat(flt('done').inner_text()) == '완료 0')
+    check('완료 취소: 배지 사라짐 · 버튼 완료 · 작성 중 구역으로', undone.locator('[data-testid=draft-done-badge]').count() == 0
+          and undone.locator('[data-testid=draft-done]').inner_text().strip() == '완료'
+          and sec('open').locator('.draft-row', has_text='작성환자').count() == 1
+          and sec_head('done') == '✅ 완료 · 발송 가능 (1건)' and sec_head('open') == '📝 작성 중 (2건)', (sec_head('done'), sec_head('open')))
+    check('완료 취소: 칩 — 발송 대기 0 / 발송 완료 1 / 작성 중 2', chips() == ['전체 3', '발송 대기 0', '발송 완료 1', '작성 중 2'], chips())
 
-    # 완료된 초안을 다시 저장해도 완료 표시 유지
-    undone.locator('[data-testid=draft-done]').click()
+    # 완료 취소 — 발송 완료 행(발송환자)도 done:false, sent:false 로 작성 중으로
+    sec('done').locator('.draft-row', has_text='발송환자').locator('[data-testid=draft-done]').click()
+    wait_settle(page, 450)
+    check('발송 완료 행 완료 취소: 완료 구역 사라짐 · 작성 중 (3건)', sec('done').count() == 0 and secs().count() == 1
+          and sec_head('open') == '📝 작성 중 (3건)' and page.locator('[data-testid=draft-sent-badge]').count() == 0
+          and chips() == ['전체 3', '발송 대기 0', '발송 완료 0', '작성 중 3'], chips())
+
+    # 완료 → 발송 완료로 만든 뒤, 다시 저장해도 발송 완료 유지
+    page.locator('.draft-row', has_text='작성환자').locator('[data-testid=draft-done]').click()
     wait_settle(page, 400)
+    page.locator('.draft-row', has_text='작성환자').locator('[data-testid=draft-sent]').click()
+    wait_settle(page, 400)
+    check('재저장 준비: 작성환자 발송 완료', page.locator('.draft-row', has_text='작성환자').locator('[data-testid=draft-sent-badge]').count() == 1)
     page.click('#draftDialog [data-act=close]')
     page.click('#btnTempList')
     page.wait_for_selector('.draft-row')
@@ -1151,8 +1292,12 @@ def check_drafts_done(browser):
     page.click('#btnTempList')
     page.wait_for_selector('.draft-row')
     wait_settle(page, 350)
-    check('완료 표시: 완료된 초안을 다시 저장해도 완료 유지', page.locator('.draft-row', has_text='작성환자').locator('[data-testid=draft-done-badge]').count() == 1
-          and page.inner_text('#tempCount') == '2')
+    check('완료·발송 표시: 발송 완료된 초안을 다시 저장해도 발송 완료 유지',
+          page.locator('.draft-row', has_text='작성환자').locator('[data-testid=draft-sent-badge]').count() == 1
+          and page.locator('.draft-row', has_text='작성환자').locator('[data-testid=draft-sent]').inner_text().strip() == '발송 취소'
+          and page.inner_text('#tempCount') == '3', page.locator('.draft-row', has_text='작성환자').inner_text()[:120])
+    check('구역 분리: 다시 저장 뒤에도 완료 구역(발송 완료)에', sec('done').locator('.draft-row', has_text='작성환자').count() == 1
+          and sec_head('done') == '✅ 완료 · 발송 가능 (1건)', sec_head('done'))
     page.click('#draftDialog [data-act=close]')
     w.clean('임시저장 완료 표시')
     ctx.close()

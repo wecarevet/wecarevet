@@ -54,7 +54,7 @@ def draft_id(day, identity):
     return "ckdraft_" + day.replace("-", "") + "_" + hashlib.sha256(js.encode("utf-8")).hexdigest()[:32]
 
 
-def make_remote(rid, name, age, day, chart, weight, at, updated, draft_key=None, photos=0):
+def make_remote(rid, name, age, day, chart, weight, at, updated, draft_key=None, photos=0, done=None, done_at=None, sent=None, sent_at=None):
     fields = {"pt_name": name, "pt_date": day, "wt": weight}
     if chart:
         fields["pt_chart"] = chart
@@ -65,6 +65,12 @@ def make_remote(rid, name, age, day, chart, weight, at, updated, draft_key=None,
         payload["draftKey"] = draft_key
     memo = {"kind": "checkup-draft", "v": 1, "app": "wecare-checkup-editor", "name": name, "age": age,
             "dateKey": day, "at": at, "photosSkipped": False, "payload": payload}
+    if done is not None:
+        memo["done"] = bool(done)
+        memo["doneAt"] = done_at if done_at is not None else at
+    if sent is not None:
+        memo["sent"] = bool(sent)
+        memo["sentAt"] = sent_at if sent_at is not None else at
     return {"id": rid, "patient_id": None, "visit_id": None,
             "name": "건강검진 결과안내서 (작성기 임시저장)", "mime": MIME,
             "data_url": "", "thumb_url": "", "storage_path": "",
@@ -166,6 +172,7 @@ def main():
     cloud.REST_LOG.clear()
     cloud.AUTH_LOG.clear()
     cloud.RPC_MODE["fail"] = 0
+    cloud.RPC_OLD["on"] = False
     cloud.FETCH_FAIL["on"] = False
     server = cloud.start_server()
     url = "http://127.0.0.1:%d/" % server.server_port

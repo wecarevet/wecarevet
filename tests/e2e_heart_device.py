@@ -303,12 +303,16 @@ def check(browser, hospital):
     expect(cloud_row).to_have_count(1)
     expect(cloud_row.locator("[data-testid=draft-done]")).to_have_text("완료")
     expect(cloud_row.locator("[data-testid=draft-done-badge]")).to_have_count(0)
-    expect(late.locator(".draft-filter[data-filter=done]")).to_contain_text("완료 0")
+    expect(cloud_row.locator("[data-testid=draft-sent-badge]")).to_have_count(0)
+    expect(late.locator(".draft-filter[data-filter=pending]")).to_contain_text("발송 대기 0")
+    expect(late.locator(".draft-filter[data-filter=sent]")).to_contain_text("발송 완료 0")
     done_updates = sum(1 for pc, op, _ in hospital.calls if pc == "late" and op == "update")
     cloud_row.locator("[data-testid=draft-done]").click()
     expect(late.locator(".draft-row[data-source=cloud] [data-testid=draft-done-badge]")).to_have_text("✅ 완료 · 발송 가능", timeout=8000)
     expect(late.locator(".draft-row[data-source=cloud] [data-testid=draft-done]")).to_have_text("완료 취소")
-    expect(late.locator(".draft-filter[data-filter=done]")).to_contain_text("완료 1")
+    expect(late.locator(".draft-row[data-source=cloud] [data-testid=draft-sent]")).to_have_text("발송 완료")
+    expect(late.locator(".draft-filter[data-filter=pending]")).to_contain_text("발송 대기 1")
+    expect(late.locator(".draft-filter[data-filter=sent]")).to_contain_text("발송 완료 0")
     expect(late.locator(".draft-filter[data-filter=open]")).to_contain_text("작성 중 0")
     expect(late.locator("#btnTempSave")).to_be_enabled()
     assert sum(1 for pc, op, _ in hospital.calls if pc == "late" and op == "update") == done_updates + 1, hospital.calls
@@ -323,16 +327,54 @@ def check(browser, hospital):
     expect(first.locator(".draft-row[data-source=cloud] [data-testid=draft-done]")).to_have_text("완료 취소")
     print("PASS · 다른 기기의 열린 목록에 완료 배지가 자동 반영")
 
-    # 필터 칩으로 발송할 건만 추리기
+    # 발송 완료 — 완료 칸 안에서만: late 기기에서 발송 완료 → 클라우드 summary.sent·sentAt → first 기기 열린 목록에도 자동 반영
     late.bring_to_front()
-    late.click(".draft-filter[data-filter=done]")
+    sent_updates = sum(1 for pc, op, _ in hospital.calls if pc == "late" and op == "update")
+    late.locator(".draft-row[data-source=cloud] [data-testid=draft-sent]").click()
+    expect(late.locator(".draft-row[data-source=cloud] [data-testid=draft-sent-badge]")).to_contain_text("📨 발송 완료", timeout=8000)
+    expect(late.locator(".draft-row[data-source=cloud] [data-testid=draft-sent]")).to_have_text("발송 취소")
+    expect(late.locator(".draft-row[data-source=cloud]")).to_have_class(re.compile(r"\bis-sent\b"))
+    expect(late.locator(".draft-filter[data-filter=pending]")).to_contain_text("발송 대기 0")
+    expect(late.locator(".draft-filter[data-filter=sent]")).to_contain_text("발송 완료 1")
+    expect(late.locator("#btnTempSave")).to_be_enabled()
+    assert sum(1 for pc, op, _ in hospital.calls if pc == "late" and op == "update") == sent_updates + 1, hospital.calls
+    stored = next(iter(hospital.rows.values()))
+    assert stored["summary"].get("done") is True and stored["summary"].get("sent") is True
+    assert isinstance(stored["summary"].get("sentAt"), int) and stored["summary"]["sentAt"] > 0, stored["summary"]
+    print("PASS · 발송 완료가 클라우드 summary.sent·sentAt 으로 저장된다")
+
+    first.bring_to_front()
+    expect(first.locator(".draft-row[data-source=cloud] [data-testid=draft-sent-badge]")).to_contain_text("📨 발송 완료", timeout=13000)
+    expect(first.locator(".draft-row[data-source=cloud] [data-testid=draft-sent]")).to_have_text("발송 취소")
+    print("PASS · 다른 기기의 열린 목록에 발송 완료 배지가 자동 반영")
+
+    # 발송 취소 — 다시 발송 대기로 (다른 기기에도 반영)
+    late.bring_to_front()
+    unsent_updates = sum(1 for pc, op, _ in hospital.calls if pc == "late" and op == "update")
+    late.locator(".draft-row[data-source=cloud] [data-testid=draft-sent]").click()
+    expect(late.locator(".draft-row[data-source=cloud] [data-testid=draft-sent-badge]")).to_have_count(0, timeout=8000)
+    expect(late.locator(".draft-row[data-source=cloud] [data-testid=draft-done-badge]")).to_have_text("✅ 완료 · 발송 가능")
+    expect(late.locator(".draft-row[data-source=cloud] [data-testid=draft-sent]")).to_have_text("발송 완료")
+    expect(late.locator(".draft-filter[data-filter=pending]")).to_contain_text("발송 대기 1")
+    expect(late.locator(".draft-filter[data-filter=sent]")).to_contain_text("발송 완료 0")
+    assert sum(1 for pc, op, _ in hospital.calls if pc == "late" and op == "update") == unsent_updates + 1, hospital.calls
+    stored = next(iter(hospital.rows.values()))
+    assert stored["summary"].get("done") is True and stored["summary"].get("sent") is False, stored["summary"]
+    first.bring_to_front()
+    expect(first.locator(".draft-row[data-source=cloud] [data-testid=draft-sent-badge]")).to_have_count(0, timeout=13000)
+    expect(first.locator(".draft-row[data-source=cloud] [data-testid=draft-done-badge]")).to_have_text("✅ 완료 · 발송 가능")
+    print("PASS · 발송 취소가 클라우드·다른 기기에 반영")
+
+    # 필터 칩으로 발송 대기·발송 완료만 추리기
+    late.bring_to_front()
+    late.click(".draft-filter[data-filter=pending]")
     expect(late.locator(".draft-row[data-source=cloud]")).to_have_count(1)
     late.click(".draft-filter[data-filter=open]")
     expect(late.locator(".draft-row")).to_have_count(0)
     expect(late.locator(".draft-empty")).to_contain_text("작성 중인 보고서가 없습니다")
     late.click(".draft-filter[data-filter=all]")
     expect(late.locator(".draft-row[data-source=cloud]")).to_have_count(1)
-    print("PASS · 완료/작성 중 필터 칩")
+    print("PASS · 발송 대기/발송 완료/작성 중 필터 칩")
 
     # 새로고침·재접속 후에도 클라우드에서 유지
     late.reload()
@@ -347,7 +389,7 @@ def check(browser, hospital):
     expect(late.locator(".draft-row[data-source=cloud] [data-testid=draft-done]")).to_have_text("완료")
     expect(late.locator("#btnTempSave")).to_be_enabled()
     stored = next(iter(hospital.rows.values()))
-    assert stored["summary"].get("done") is False
+    assert stored["summary"].get("done") is False and stored["summary"].get("sent") is False, stored["summary"]
     first.bring_to_front()
     expect(first.locator(".draft-row[data-source=cloud] [data-testid=draft-done-badge]")).to_have_count(0, timeout=13000)
     print("PASS · 완료 취소가 클라우드·다른 기기에 반영")

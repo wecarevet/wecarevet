@@ -1,5 +1,5 @@
-import { ageFromBirth } from './core.js?v=20261228-4';
-import { hospitalCloud } from './cloud.js?v=20261228-4';
+import { ageFromBirth } from './core.js?v=20261228-5';
+import { hospitalCloud } from './cloud.js?v=20261228-5';
 
 // 임시저장 목록은 현재 편집본의 자동저장과 독립적이다.
 // 목록을 열 때 초음파 사진까지 모두 읽지 않도록 색인과 본문을 같은 트랜잭션에 저장한다.
@@ -59,23 +59,37 @@ function summary(s) {
 }
 
 // 저장 목록 검색·필터 — 순수 함수 (단위 테스트 공용)
-// 완료 표시는 클라우드 summary jsonb 와 로컬 색인 행의 `done` 으로만 보관한다(스키마 변경 없음).
+// 완료·발송 표시는 클라우드 summary jsonb 와 로컬 색인 행의 `done`·`sent`·`sentAt` 으로만 보관한다(스키마 변경 없음).
 export function draftSummary(s) { return summary(s); }
 export function draftIsDone(row) { return Boolean(row && row.done); }
+export function draftIsSent(row) { return Boolean(row && row.done && row.sent); }
 export function filterDraftRows(rows, query = '', filter = 'all') {
   const q = clean(query).toLowerCase();
   const list = Array.isArray(rows) ? rows : [];
   const exact = q ? list.filter(row => clean(row.chartNo).toLowerCase() === q) : [];
   let out = exact.length ? [...exact].sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))) : [...list];
-  if (filter === 'done') out = out.filter(row => draftIsDone(row));
+  if (filter === 'pending') out = out.filter(row => draftIsDone(row) && !draftIsSent(row));
+  else if (filter === 'sent') out = out.filter(row => draftIsSent(row));
+  else if (filter === 'done') out = out.filter(row => draftIsDone(row));
   else if (filter === 'open') out = out.filter(row => !draftIsDone(row));
   if (q && !exact.length) out = out.filter(row => [label(row), row.date, row.sex].join(' ').toLowerCase().includes(q));
   return out;
 }
 export function draftDoneCounts(rows) {
   const list = Array.isArray(rows) ? rows : [];
-  const done = list.filter(row => draftIsDone(row)).length;
-  return { all: list.length, done, open: list.length - done };
+  const done = list.filter(row => draftIsDone(row));
+  const sent = done.filter(row => draftIsSent(row)).length;
+  return { all: list.length, done: done.length, pending: done.length - sent, sent, open: list.length - done.length };
+}
+// 저장 목록을 완료 · 발송 가능 / 작성 중 두 구역으로 나눈다.
+// 완료 구역은 발송 대기(미발송)를 항상 위에, 발송 완료를 아래에 둔다 — 각각의 순서는 유지한다.
+export function groupDraftRows(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const done = list.filter(row => draftIsDone(row));
+  return {
+    done: [...done.filter(row => !draftIsSent(row)), ...done.filter(row => draftIsSent(row))],
+    open: list.filter(row => !draftIsDone(row)),
+  };
 }
 
 // 검사일·나이·품종 등은 편집 대상이다. 이 탭에서 직접 저장하거나 연 초안의
@@ -127,14 +141,14 @@ function accessDraft(row, remove = false) {
   });
 }
 
-// 완료 표시는 본문(payload)을 바꾸지 않고 색인 행의 done 만 바꿔 한 트랜잭션으로 저장한다.
-function markLocalDone(row, done) {
+// 완료·발송 상태는 본문(payload)을 바꾸지 않고 색인 행의 필드만 바꿔 한 트랜잭션으로 저장한다.
+function markLocalState(row, patch) {
   return transact('readwrite', (index, _, ok) => {
     const req = index.get(row.id);
     req.onsuccess = () => {
       const current = req.result;
       if (!current || current.revision !== row.revision) return ok(null);
-      const next = { ...current, done: !!done };
+      const next = { ...current, ...patch };
       index.put(next);
       ok(next);
     };
@@ -153,6 +167,13 @@ function label(row) {
   const species = row.species === 'cat' ? '고양이' : '강아지';
   return [row.name || '이름 미입력', row.chartNo && '#' + row.chartNo, row.breed || species,
     row.age || ageFromBirth(row.birth, row.date ? new Date(row.date) : new Date()), row.owner && '보호자 ' + row.owner].filter(Boolean).join(' · ');
+}
+
+function sentTime(ts) {
+  const d = new Date(Number(ts) || 0);
+  if (!Number.isFinite(d.getTime()) || !ts) return '';
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 function download(row, payload) {
@@ -186,9 +207,10 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
       <button class="abtn sm" type="button" data-act="close">닫기</button></div>
     <p class="draft-note" role="status"></p>
     <input type="search" class="draft-search" autocomplete="off" aria-label="임시저장 검색" placeholder="환자명, 차트번호, 보호자명으로 검색">
-    <div class="draft-filters" role="group" aria-label="완료 상태로 거르기">
+    <div class="draft-filters" role="group" aria-label="완료·발송 상태로 거르기">
       <button type="button" class="draft-filter" data-filter="all" aria-pressed="true">전체 <b>0</b></button>
-      <button type="button" class="draft-filter" data-filter="done" aria-pressed="false">완료 <b>0</b></button>
+      <button type="button" class="draft-filter" data-filter="pending" aria-pressed="false">발송 대기 <b>0</b></button>
+      <button type="button" class="draft-filter" data-filter="sent" aria-pressed="false">발송 완료 <b>0</b></button>
       <button type="button" class="draft-filter" data-filter="open" aria-pressed="false">작성 중 <b>0</b></button>
     </div>
     <div class="draft-list"></div>
@@ -243,60 +265,107 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     chartHistory.textContent = found?.length ? `차트 #${chart} · 저장 기록 ${found.length}건 · 재진 시작` : '';
   }
 
+  function rowNode(row, current) {
+    const title = label(row);
+    const done = draftIsDone(row);
+    const sent = draftIsSent(row);
+    const sentBadge = sent ? `📨 발송 완료${sentTime(row.sentAt) ? ' · ' + sentTime(row.sentAt) : ''}` : '';
+    const node = document.createElement('div');
+    node.className = 'draft-row' + (done ? ' is-done' : '') + (sent ? ' is-sent' : '');
+    node.dataset.draft = row.id;
+    node.dataset.source = row.remote ? 'cloud' : 'local';
+    node.dataset.done = String(done);
+    node.dataset.sent = String(sent);
+    const badge = sent ? `<span class="draft-sent-badge" data-testid="draft-sent-badge">${sentBadge}</span>`
+      : done ? '<span class="draft-done-badge" data-testid="draft-done-badge">✅ 완료 · 발송 가능</span>' : '';
+    const sentBtn = done ? `<button type="button" class="abtn sm sent" data-act="${sent ? 'unsent' : 'sent'}" data-testid="draft-sent">${sent ? '발송 취소' : '발송 완료'}</button>` : '';
+    node.innerHTML = `
+      <div class="draft-info"><strong></strong>${badge}<small></small><small></small></div>
+      <div class="draft-actions">
+        <button type="button" class="abtn sm done" data-act="${done ? 'undone' : 'done'}" data-testid="draft-done">${done ? '완료 취소' : '완료'}</button>
+        ${sentBtn}
+        <button type="button" class="abtn sm primary" data-act="followup">재진 시작</button>
+        <button type="button" class="abtn sm" data-act="load">불러오기</button>
+        <button type="button" class="abtn sm" data-act="export" title="JSON 파일 내려받기">JSON</button>
+        <button type="button" class="abtn sm danger" data-act="delete">삭제</button>
+      </div>`;
+    if (row.remote) node.querySelector('[data-act=delete]').textContent = '클라우드에서 삭제';
+    if (!row.remote && !row.sample) {
+      const push = document.createElement('button');
+      push.type = 'button';
+      push.className = 'abtn sm';
+      push.dataset.act = 'sync';
+      push.textContent = row.pending ? '저장 재시도' : '클라우드에 저장';
+      node.querySelector('.draft-actions').prepend(push);
+    }
+    node.querySelector('strong').textContent = title;
+    const [info, time] = node.querySelectorAll('small');
+    info.textContent = `검사일 ${row.date || '미정'} · ${row.visitIds.length}회차 · 사진 ${row.photos}장`;
+    const selected = matches(row, active, current);
+    node.classList.toggle('is-active', !!selected);
+    time.textContent = (row.remote ? '☁️ 클라우드 · ' : row.pending ? '저장 대기 · ' : '이 기기 · ') + (selected ? '편집 중 · ' : '') + new Date(row.at).toLocaleString('ko-KR') + ' 저장';
+    return node;
+  }
+
+  function emptyNode(text) {
+    const p = document.createElement('p');
+    p.className = 'draft-empty';
+    p.textContent = text;
+    return p;
+  }
+
+  // 완료 · 발송 가능 / 작성 중 — 두 구역을 머리글이 있는 별도 상자로 나눠 보여 준다.
+  function sectionNode(kind, title, items, current, emptyText) {
+    const sec = document.createElement('section');
+    sec.className = 'draft-section draft-section-' + kind;
+    sec.dataset.section = kind;
+    sec.setAttribute('data-testid', kind === 'done' ? 'draft-done-section' : 'draft-open-section');
+    const head = document.createElement('h3');
+    head.className = 'draft-section-head';
+    const name = document.createElement('span');
+    name.className = 'draft-section-title';
+    name.textContent = title;
+    const count = document.createElement('b');
+    count.className = 'draft-section-count';
+    count.textContent = `(${items.length}건)`;
+    head.append(name, count);
+    const body = document.createElement('div');
+    body.className = 'draft-section-body';
+    if (items.length) for (const row of items) body.append(rowNode(row, current));
+    else body.append(emptyNode(emptyText));
+    sec.append(head, body);
+    return sec;
+  }
+
   function render() {
     list.replaceChildren();
     const query = search.value.trim().toLowerCase();
     const current = summary(getState());
     const counts = draftDoneCounts(rows);
-    for (const key of ['all', 'done', 'open']) {
+    for (const key of ['all', 'pending', 'sent', 'open']) {
       const btn = dialog.querySelector(`.draft-filter[data-filter="${key}"]`);
       if (!btn) continue;
       btn.querySelector('b').textContent = String(counts[key]);
       btn.setAttribute('aria-pressed', String(filter === key));
     }
     const filtered = filterDraftRows(rows, search.value, filter);
-    for (const row of filtered) {
-      const title = label(row);
-      const done = draftIsDone(row);
-      const node = document.createElement('div');
-      node.className = 'draft-row' + (done ? ' is-done' : '');
-      node.dataset.draft = row.id;
-      node.dataset.source = row.remote ? 'cloud' : 'local';
-      node.dataset.done = String(done);
-      node.innerHTML = `
-        <div class="draft-info"><strong></strong>${done ? '<span class="draft-done-badge" data-testid="draft-done-badge">✅ 완료 · 발송 가능</span>' : ''}<small></small><small></small></div>
-        <div class="draft-actions">
-          <button type="button" class="abtn sm done" data-act="${done ? 'undone' : 'done'}" data-testid="draft-done">${done ? '완료 취소' : '완료'}</button>
-          <button type="button" class="abtn sm primary" data-act="followup">재진 시작</button>
-          <button type="button" class="abtn sm" data-act="load">불러오기</button>
-          <button type="button" class="abtn sm" data-act="export" title="JSON 파일 내려받기">JSON</button>
-          <button type="button" class="abtn sm danger" data-act="delete">삭제</button>
-        </div>`;
-      if (row.remote) node.querySelector('[data-act=delete]').textContent = '클라우드에서 삭제';
-      if (!row.remote && !row.sample) {
-        const push = document.createElement('button');
-        push.type = 'button';
-        push.className = 'abtn sm';
-        push.dataset.act = 'sync';
-        push.textContent = row.pending ? '저장 재시도' : '클라우드에 저장';
-        node.querySelector('.draft-actions').prepend(push);
-      }
-      node.querySelector('strong').textContent = title;
-      const [info, time] = node.querySelectorAll('small');
-      info.textContent = `검사일 ${row.date || '미정'} · ${row.visitIds.length}회차 · 사진 ${row.photos}장`;
-      const selected = matches(row, active, current);
-      node.classList.toggle('is-active', !!selected);
-      time.textContent = (row.remote ? '☁️ 클라우드 · ' : row.pending ? '저장 대기 · ' : '이 기기 · ') + (selected ? '편집 중 · ' : '') + new Date(row.at).toLocaleString('ko-KR') + ' 저장';
-      list.append(node);
+    const groups = groupDraftRows(filtered);
+    const emptyText = unavailable ? '저장소를 열 수 없습니다. 브라우저의 사이트 데이터 설정을 확인하세요.'
+      : !rows.length ? '아직 임시저장한 심장 보고서가 없습니다.'
+      : query ? '검색 결과가 없습니다.'
+      : filter === 'pending' ? '발송 대기 중인 보고서가 없습니다.'
+      : filter === 'sent' ? '발송 완료한 보고서가 없습니다.'
+      : filter === 'open' ? '작성 중인 보고서가 없습니다.'
+      : '완료로 표시한 보고서가 없습니다.';
+    // 완료 0건이면 전체 보기에서 완료 구역을 숨긴다(필터를 '발송 대기'·'발송 완료'로 고른 경우에는 0건 안내와 함께 보인다).
+    const showDone = filter !== 'open' && (groups.done.length > 0 || filter === 'pending' || filter === 'sent');
+    const showOpen = (filter === 'all' || filter === 'open') && (groups.open.length > 0 || filter === 'open');
+    if (!showDone && !showOpen) {
+      list.append(emptyNode(emptyText));
+      return;
     }
-    if (!list.childElementCount) {
-      const empty = document.createElement('p');
-      empty.className = 'draft-empty';
-      empty.textContent = unavailable ? '저장소를 열 수 없습니다. 브라우저의 사이트 데이터 설정을 확인하세요.'
-        : rows.length ? (query ? '검색 결과가 없습니다.' : filter === 'done' ? '완료로 표시한 보고서가 없습니다.' : '작성 중인 보고서가 없습니다.')
-        : '아직 임시저장한 심장 보고서가 없습니다.';
-      list.append(empty);
-    }
+    if (showDone) list.append(sectionNode('done', '✅ 완료 · 발송 가능', groups.done, current, emptyText));
+    if (showOpen) list.append(sectionNode('open', '📝 작성 중', groups.open, current, emptyText));
   }
 
   async function localList() {
@@ -317,7 +386,8 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     const next = [...synced, ...(local.value || []).filter(r => !byRevision.has(r.revision))];
     next.sort((a, b) => b.at - a.at);
     const changed = rows.length !== next.length || next.some((r, i) =>
-      r.id !== rows[i].id || r.revision !== rows[i].revision || !!r.remote !== !!rows[i].remote || !!r.done !== !!rows[i].done);
+      r.id !== rows[i].id || r.revision !== rows[i].revision || !!r.remote !== !!rows[i].remote
+      || !!r.done !== !!rows[i].done || !!r.sent !== !!rows[i].sent);
     rows = next;
     unavailable = local.status === 'rejected' && (!account || remote.status === 'rejected');
     count.textContent = unavailable ? '–' : String(rows.length);
@@ -410,12 +480,15 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     }
     const account = snapshot.sample ? '' : cloud.user();
     const row = { ...summary(snapshot), id: uuid(), revision: uuid(), at: Date.now(),
-      sample: !!snapshot.sample, pending: account, done: false };
+      sample: !!snapshot.sample, pending: account, done: false, sent: false, sentAt: 0 };
     if (previous?.remote && matches(source, previous, row)) {
       row.target = { id: previous.id, revision: previous.revision };
     }
-    // 이미 완료로 표시한 보고서를 이어서 저장할 때는 완료 표시를 유지한다.
-    if (previous && source && matches(source, previous, row) && draftIsDone(source)) row.done = true;
+    // 이미 완료·발송 완료로 표시한 보고서를 이어서 저장할 때는 그 상태를 유지한다.
+    if (previous && source && matches(source, previous, row) && draftIsDone(source)) {
+      row.done = true;
+      if (draftIsSent(source)) { row.sent = true; row.sentAt = source.sentAt || 0; }
+    }
     // 로그인 중에도 전송에 앞서 기기에 보관해 두어 네트워크 장애나 탭 종료에 대비한다.
     let saved = null, failed = '';
     try { saved = await putDraft(snapshot, previous?.remote ? null : previous, row); }
@@ -476,25 +549,35 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
       if (active?.id === row.id) select(null);
       await refresh();
       message('임시저장본을 삭제했습니다. 현재 편집 화면은 유지됩니다.');
-    } else if (action === 'done' || action === 'undone') {
-      const done = action === 'done';
+    } else if (action === 'done' || action === 'undone' || action === 'sent' || action === 'unsent') {
+      // 완료 → 발송 완료 → 발송 취소 → 완료 취소. 발송 상태는 완료된 보고서에만 붙는다.
+      if ((action === 'sent' || action === 'unsent') && !draftIsDone(row)) return;
+      const now = Date.now();
+      const state = action === 'done' ? { done: true, sent: false, sentAt: 0 }
+        : action === 'undone' ? { done: false, sent: false, sentAt: 0 }
+        : action === 'sent' ? { done: true, sent: true, sentAt: now }
+        : { done: true, sent: false, sentAt: 0 };
+      const stateMsg = action === 'done' ? '✅ 완료로 표시했습니다'
+        : action === 'undone' ? '완료 표시를 취소했습니다'
+        : action === 'sent' ? '📨 발송 완료로 표시했습니다' : '📨 발송 완료를 취소했습니다';
+      const failMsg = action === 'sent' || action === 'unsent' ? '발송 상태를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.' : '완료 표시를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.';
       if (!row.remote) {
-        const next = await markLocalDone(row, done);
+        const next = await markLocalState(row, state);
         if (!next) { await refresh(); return message('다른 창에서 변경되었거나 삭제된 항목입니다. 새 목록을 확인하세요.'); }
         await refresh();
-        message(done ? `✅ 완료로 표시했습니다 · ${label(row)}` : `완료 표시를 취소했습니다 · ${label(row)}`);
+        message(`${stateMsg} · ${label(row)}`);
       } else {
         const account = cloud.user();
         if (!account) return message(cloud.error({ code: 401 }));
         const nextRevision = uuid();
         let written;
         try {
-          written = await cloud.write({ ...row, revision: nextRevision, done }, payload, { id: row.id, revision: row.revision }, account);
+          written = await cloud.write({ ...row, revision: nextRevision, ...state }, payload, { id: row.id, revision: row.revision }, account);
         } catch (err) { return message(cloud.error(err)); }
-        if (!written) return message('완료 표시를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        if (!written) return message(failMsg);
         if (active?.id === row.id && active.revision === row.revision) select({ id: row.id, revision: nextRevision, remote: true });
         await refresh();
-        message(done ? `✅ 완료로 표시했습니다 · ${label(row)} — 다른 기기에도 반영됩니다` : `완료 표시를 취소했습니다 · ${label(row)} — 다른 기기에도 반영됩니다`);
+        message(`${stateMsg} · ${label(row)} — 다른 기기에도 반영됩니다`);
       }
     } else if (action === 'sync' && !row.remote) {
       if (payload.sample) return message('예시는 클라우드에 저장하지 않습니다.');

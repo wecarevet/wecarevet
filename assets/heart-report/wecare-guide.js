@@ -1,6 +1,6 @@
 // 위케어 상세 안내. 이전 심장보고서(3cdbba8)의 병기별 멘트를 선택해 쓸 수 있도록 보존한다.
 // 검사 간격은 본문만 제안한다. 치료 목적은 원래 문구를 쓰고 예후 비율은 단정하지 않는다.
-import { applyGuideTokens, guidanceContext, PHILOSOPHY } from './core.js?v=20261228-4';
+import { applyGuideTokens, guidanceContext, PHILOSOPHY } from './core.js?v=20261228-5';
 
 export const WECARE_PURPOSE = {
   quote: '“심장병은 완치라는 것보다는 관리라는 말이 어울리는 질환입니다. 계속 진행하는 질환일 수 있지만, 적절한 상황에서의 적절한 약물의 처방 및 제외를 통해 올바른 약물 처방을 추구하며 아이를 항상 편안하게 만드는 것이 목적입니다.”',
@@ -34,7 +34,7 @@ export const WECARE_CAT_NORMAL_PURPOSE = {
 
 const STAGE_GUIDE = {
   N: {
-    label: '정상', title: '심장 구조와 기능이 정상 범위 — 이상 소견 없음', recheck: '12개월',
+    label: '정상', title: '심장 구조와 기능이 정상 범위 — 이상 소견 없음', recheck: '',
     bullets: [
       '{name} 아이의 이번 심장초음파 검사에서 심장 크기와 판막, 수축 기능이 모두 정상 범위로 평가됩니다.',
       '{measurements}',
@@ -51,7 +51,7 @@ const STAGE_GUIDE = {
         '기침이 잦아지거나 활동량이 줄고 쉽게 지치면 병원에 알려 주세요. 숨쉬기 힘들어하거나 갑자기 쓰러지는 경우에는 바로 진료받아 주세요.',
       ] },
       { q: '재검은 언제 필요한가요?', a: [
-        '특별한 소견이 없으면 약 12개월 뒤 정기 검진 때 심장 소리를 확인합니다. 심잡음이나 호흡 관련 증상이 새로 생기면 예정된 검사일을 기다리지 말고 내원해 주세요.',
+        '특별한 소견이 없으면 별도 심장 재검은 필요하지 않습니다. 정기 검진 때 심장 소리를 확인하고, 심잡음이나 호흡 관련 증상이 새로 생기면 예정된 검사일을 기다리지 말고 내원해 주세요.',
       ] },
     ],
   },
@@ -196,7 +196,7 @@ const STAGE_GUIDE = {
 /** 고양이 심근병증(HCM·DCM·RCM) 단계별 안내 멘트 · Q&A — {diseaseShort} {diseaseLabel} {diseaseIntro} {wallMax} {wallGrade} 토큰 사용 */
 const CAT_STAGE_GUIDE = {
   N: {
-    label: '정상', title: '심장 구조와 기능이 정상 범위 — 이상 소견 없음', recheck: '12개월',
+    label: '정상', title: '심장 구조와 기능이 정상 범위 — 이상 소견 없음', recheck: '',
     bullets: [
       '{name} 아이의 이번 심장초음파 검사에서 심근 두께와 좌심방 크기, 수축 기능이 모두 정상 범위로 평가됩니다.',
       '{measurements}',
@@ -213,7 +213,7 @@ const CAT_STAGE_GUIDE = {
         '입을 벌리고 숨 쉬는 모습(개구호흡), 갑자기 뒷다리를 못 쓰거나 심한 통증·발이 차가워짐(동맥혈전색전증)이 보이면 즉시 내원해 주세요. 고양이는 증상을 잘 드러내지 않으므로 숨는 행동·활동량·식욕 변화도 함께 살펴 주세요.',
       ] },
       { q: '재검은 언제 필요한가요?', a: [
-        '특별한 소견이 없으면 약 12개월 뒤 정기 검진 때 심장 소리를 확인합니다. 품종이나 가족력상 위험이 있거나 변화가 보이면 더 일찍 심장초음파를 시행합니다.',
+        '특별한 소견이 없으면 별도 심장 재검은 필요하지 않습니다. 정기 검진 때 심장 소리를 확인하고, 품종이나 가족력상 위험이 있거나 변화가 보이면 더 일찍 심장초음파를 시행합니다.',
       ] },
     ],
   },
@@ -356,9 +356,10 @@ export function wecareGuide(stage, modelOrCtx) {
   const tokens = {
     ...ctx,
     recheck,
-    interval: scheduled ? '정기적으로' : recheck + ' 간격으로',
-    intervalPrefix: scheduled ? '' : recheck + ' 간격의 ',
-    echoPlan: scheduled ? '' : `다음 심초음파는 ${recheck} 뒤로 안내드립니다.`,
+    /* 재검 간격이 없는 단계(정상 N)는 '간격'·'뒤로 안내' 같은 자동 일정 문구를 만들지 않는다 */
+    interval: scheduled || !recheck ? '정기적으로' : recheck + ' 간격으로',
+    intervalPrefix: scheduled || !recheck ? '' : recheck + ' 간격의 ',
+    echoPlan: scheduled || !recheck ? '' : `다음 심초음파는 ${recheck} 뒤로 안내드립니다.`,
     measurements: measured.length ? `이번 검사 수치 · ${measured.join(' · ')}` : '',
     valveNote: ctx.valves ? `이번 검사에서 판막 소견은 ${ctx.valves}입니다.` : '',
     sizeCriteria: ctx.laAo && ctx.lviddn ? '(LA/Ao 1.6 이상, LVIDDn 1.7 이상)' : '',

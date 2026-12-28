@@ -997,19 +997,23 @@ const CAT_ROWS = [
   match('정상 요약 — 정상 범위', mN.conclusion.headline, /심장 구조와 기능이 정상 범위입니다/);
   match('정상 요약 — 소견 없음', mN.conclusion.headline, /심장병을 의심할 소견은 보이지 않았/);
   match('정상 결론 정기 검진 안내', mN.conclusion.points.join(' '), /정기 검진.*심장 소리/);
-  eq('정상 다음 검사 12개월', mN.meta.months, 12);
+  eq('정상은 자동 재검 간격 없음(null)', mN.meta.months, null);
   eq('정상은 자동 재진일 없음', mN.meta.nextDue, '');
   eq('정상 파일명', C.heartReportFilename(mN), '테스트환자_심장보고서_2026-12-12_정상.html');
   const gN = C.defaultGuide('N', mN);
   ok('정상 기본 멘트 있음', Boolean(gN));
   eq('정상 라벨', gN.label, '정상');
-  eq('정상 재검 주기', gN.recheck, '12개월');
+  eq('정상 재검 주기 비움', gN.recheck, '');
   match('정상 안내 제목', gN.title, /심장 구조와 기능이 정상 범위/);
   match('정상 안내 — 구조·기능 정상', gN.bullets.join(' '), /심장 크기와 판막, 수축 기능이 모두 정상 범위/);
-  match('정상 안내 — 12개월마다', gN.bullets.join(' '), /12개월마다/);
+  match('정상 안내 — 정기적으로 심장 소리 확인', gN.bullets.join(' '), /정기적으로 심장 소리를 확인/);
+  noMatch('정상 안내 — 12개월 자동 일정 없음', gN.bullets.join(' ') + ' ' + gN.qa.map(x => x.a.join(' ')).join(' '), /12개월/);
+  ok('정상 Q&A — 별도 심장 재검 필요 없음 · 정기 건강검진 안내',
+    gN.qa[2].a.join(' ').includes('별도 심장 재검은 필요하지 않습니다') && gN.qa[2].a.join(' ').includes('정기 건강검진 때')
+    && gN.qa[2].a.join(' ').includes('새 심잡음이 들리거나 호흡·활동량이 달라지면'));
   ok('정상 Q&A 3개', gN.qa.length === 3 && gN.qa.every((x) => x.q && x.a.length >= 1));
   noMatch('정상 안내에 토큰 없음', gN.bullets.join(' '), /[{][a-zA-Z]+[}]/);
-  eq('정상 guideTemplateInfo (개)', C.guideTemplateInfo('N', mN), { label: '정상', recheck: '12개월', useCat: false });
+  eq('정상 guideTemplateInfo (개)', C.guideTemplateInfo('N', mN), { label: '정상', recheck: '', useCat: false });
   const htmlN = C.heartReportHtml(mN, { today: '2026-12-28' });
   match('정상 병기 배지', htmlN, /data-testid="heart-stage-chip">\s*정상\s*</);
   match('정상 판정 카드 green', htmlN, /class="card verdict tone-green"/);
@@ -1070,12 +1074,15 @@ const CAT_ROWS = [
   match('고양이 정상 심벽 두께 안내', catN.conclusion.paragraphs.join(' '), /심장 근육이 가장 두꺼운 곳은 5\.2 mm입니다\. 정상 범위입니다\./);
   match('고양이 정상 정기 검진 안내', catN.conclusion.points.join(' '), /정기 검진.*심장 소리/);
   ok('고양이 정상 수면호흡 30회 기준 유지', catN.conclusion.points.join(' ').includes('1분에 30회'));
-  eq('고양이 정상 다음 검사 12개월', catN.meta.months, 12);
+  eq('고양이 정상 자동 재검 간격 없음(null)', catN.meta.months, null);
   const gCatN = C.defaultGuide('N', catN);
   eq('고양이 정상 라벨', gCatN.label, '정상');
-  eq('고양이 정상 재검', gCatN.recheck, '12개월');
+  eq('고양이 정상 재검 주기 비움', gCatN.recheck, '');
+  noMatch('고양이 정상 안내 — 12개월 자동 일정 없음', gCatN.bullets.join(' ') + ' ' + gCatN.qa.map(x => x.a.join(' ')).join(' '), /12개월/);
+  ok('고양이 정상 Q&A — 별도 심장 재검 필요 없음 · 품종·가족력 안내',
+    gCatN.qa[2].a.join(' ').includes('별도 심장 재검은 필요하지 않습니다') && gCatN.qa[2].a.join(' ').includes('품종·가족력상 위험이 있거나 변화가 보이면'));
   match('고양이 정상 안내 문구', gCatN.bullets.join(' '), /심근 두께와 좌심방 크기, 수축 기능이 모두 정상 범위/);
-  eq('고양이 정상 guideTemplateInfo', C.guideTemplateInfo('N', catN), { label: '정상', recheck: '12개월', useCat: true });
+  eq('고양이 정상 guideTemplateInfo', C.guideTemplateInfo('N', catN), { label: '정상', recheck: '', useCat: true });
   const htmlCatN = C.heartReportHtml(catN, { today: '2026-12-28' });
   match('고양이 정상 병기 배지', htmlCatN, /data-testid="heart-stage-chip">\s*정상\s*</);
   match('고양이 정상 단계 안내 N', htmlCatN, /data-testid="heart-guide" data-stage="N"/);
@@ -1098,7 +1105,8 @@ const CAT_ROWS = [
   eq('정상 미선택 시 기존 자동 병기 유지 (고양이)', C.buildHeartReport({ patient: catPatient(), pacs: catVisits([
     { date: '2026-11-20', la: 15, ao: 12, wall1: 5.1 },
   ]) }).stage, 'A');
-  eq('정상 병기 간격 12개월', C.nextIntervalMonths('N'), 12);
+  eq('정상 병기 간격 없음(null)', C.nextIntervalMonths('N'), null);
+  ok('정상 — 수동 12개월 재진일은 그대로 표시', C.nextDueInfo('2027-12', { examDate: '2026-12-28', months: 12 }).label === '2027년 12월 (12개월 뒤)');
   eq('NORMAL_PURPOSE 제목', C.NORMAL_PURPOSE.kicker, '정상 심장 관리의 목적');
   eq('CAT_NORMAL_PURPOSE 30회 안내', /30번/.test(C.CAT_NORMAL_PURPOSE.notes.join(' ')), true);
 }
@@ -1108,7 +1116,7 @@ const CAT_ROWS = [
 // ═══════════════════════════════════════════════════════════════
 {
   const hrDir = new URL('../assets/heart-report/', import.meta.url);
-  for (const f of ['core.js', 'cloud.js', 'drafts.js']) {
+  for (const f of ['core.js', 'cloud.js', 'drafts.js', 'wecare-guide.js']) {
     fs.writeFileSync(path.join(tmpDir, f), fs.readFileSync(new URL(f, hrDir), 'utf8').replace(/\?v=[0-9-]+/g, ''));
   }
   const D = await import(pathToFileURL(path.join(tmpDir, 'drafts.js')).href);
@@ -1120,24 +1128,75 @@ const CAT_ROWS = [
   eq('draftSummary 기본 필드', [s.name, s.chartNo, s.date, s.visitIds.length, s.photos], ['나비', '012345', '2026-12-01', 2, 2]);
   ok('draftSummary 는 완료 표시를 스스로 켜지 않음(작성 중 기본)', !s.done && !D.draftIsDone(s));
   const rows = [
-    { id: 'a', name: '나비', chartNo: '012345', date: '2026-12-01', at: 3, done: true },
+    { id: 'a', name: '나비', chartNo: '012345', date: '2026-12-01', at: 3, done: true, sent: false },
     { id: 'b', name: '초코', chartNo: '000999', date: '2026-11-20', at: 2 },
-    { id: 'c', name: '보리', chartNo: '012345', date: '2026-10-24', at: 1, done: true },
+    { id: 'c', name: '보리', chartNo: '012345', date: '2026-10-24', at: 1, done: true, sent: true, sentAt: 111 },
   ];
-  eq('완료 개수', D.draftDoneCounts(rows), { all: 3, done: 2, open: 1 });
+  eq('완료·발송 개수', D.draftDoneCounts(rows), { all: 3, done: 2, pending: 1, sent: 1, open: 1 });
   eq('전체 필터', D.filterDraftRows(rows, '', 'all').map((r) => r.id), ['a', 'b', 'c']);
-  eq('완료 필터', D.filterDraftRows(rows, '', 'done').map((r) => r.id), ['a', 'c']);
+  eq('완료 필터(전체)', D.filterDraftRows(rows, '', 'done').map((r) => r.id), ['a', 'c']);
+  eq('발송 대기 필터', D.filterDraftRows(rows, '', 'pending').map((r) => r.id), ['a']);
+  eq('발송 완료 필터', D.filterDraftRows(rows, '', 'sent').map((r) => r.id), ['c']);
   eq('작성 중 필터', D.filterDraftRows(rows, '', 'open').map((r) => r.id), ['b']);
   eq('차트번호 정확 일치 + 날짜 최신순', D.filterDraftRows(rows, '012345', 'all').map((r) => r.id), ['a', 'c']);
   eq('검색어 + 완료 필터', D.filterDraftRows(rows, '012345', 'done').map((r) => r.id), ['a', 'c']);
+  eq('검색어 + 발송 대기 필터', D.filterDraftRows(rows, '012345', 'pending').map((r) => r.id), ['a']);
+  eq('검색어 + 발송 완료 필터', D.filterDraftRows(rows, '012345', 'sent').map((r) => r.id), ['c']);
   eq('검색어 + 작성 중 필터', D.filterDraftRows(rows, '012345', 'open').map((r) => r.id), []);
   eq('이름 검색', D.filterDraftRows(rows, '초코', 'all').map((r) => r.id), ['b']);
-  eq('옛 초안(done 없음)은 작성 중', D.draftDoneCounts([{ id: 'old' }]), { all: 1, done: 0, open: 1 });
+  eq('옛 초안(done 없음)은 작성 중', D.draftDoneCounts([{ id: 'old' }]), { all: 1, done: 0, pending: 0, sent: 0, open: 1 });
+  eq('done 없는 sent 값은 무시(작성 중)', D.draftDoneCounts([{ id: 'x', sent: true }]), { all: 1, done: 0, pending: 0, sent: 0, open: 1 });
+  eq('구역 분리 — 완료(발송 대기 → 발송 완료)', D.groupDraftRows(rows).done.map((r) => r.id), ['a', 'c']);
+  eq('구역 분리 — 작성 중', D.groupDraftRows(rows).open.map((r) => r.id), ['b']);
+  eq('구역 분리 — 빈 목록', D.groupDraftRows([]), { done: [], open: [] });
+  eq('구역 분리 — 발송 완료가 섮여도 발송 대기가 항상 위', D.groupDraftRows([
+    { id: 's1', done: true, sent: true, sentAt: 9 }, { id: 'p1', done: true }, { id: 's2', done: true, sent: true, sentAt: 5 }, { id: 'p2', done: true }, { id: 'o1' },
+  ]).done.map((r) => r.id), ['p1', 'p2', 's1', 's2']);
+  eq('구역 분리 — 필터·정렬 순서 유지', D.groupDraftRows(D.filterDraftRows(rows, '012345', 'all')).done.map((r) => r.id), ['a', 'c']);
+  eq('구역 분리 — 검색 결과 작성 중 없음', D.groupDraftRows(D.filterDraftRows(rows, '012345', 'all')).open.map((r) => r.id), []);
   const draftsSrc = fs.readFileSync(new URL('drafts.js', hrDir), 'utf8');
   match('완료 버튼 라벨', draftsSrc, /done \? '완료 취소' : '완료'/);
   match('완료 배지 문구', draftsSrc, /✅ 완료 · 발송 가능/);
-  match('필터 칩 — 전체/완료/작성 중', draftsSrc, /data-filter="all"[\s\S]*?data-filter="done"[\s\S]*?data-filter="open"/);
-  ok('완료 표시는 색인 행의 done 만 바꿈(본문·스키마 변경 없음)', /const next = \{ \.\.\.current, done: !!done \}/.test(draftsSrc));
+  match('발송 완료 배지 문구', draftsSrc, /📨 발송 완료/);
+  match('발송 버튼 라벨 — 발송 완료 / 발송 취소', draftsSrc, /sent \? '발송 취소' : '발송 완료'/);
+  match('필터 칩 — 전체/발송 대기/발송 완료/작성 중', draftsSrc, /data-filter="all"[\s\S]*?data-filter="pending"[\s\S]*?data-filter="sent"[\s\S]*?data-filter="open"/);
+  match('목록 구역 — ✅ 완료 · 발송 가능 머리글', draftsSrc, /sectionNode\('done', '✅ 완료 · 발송 가능'/);
+  match('목록 구역 — 📝 작성 중 머리글', draftsSrc, /sectionNode\('open', '📝 작성 중'/);
+  match('목록 구역 — 완료 구역이 위, 작성 중 구역이 아래', draftsSrc, /if \(showDone\) list\.append[\s\S]*?if \(showOpen\) list\.append/);
+  match('목록 구역 — (N건) 머리글 수', draftsSrc, /count\.textContent = `\(\$\{items\.length\}건\)`/);
+  ok('완료 0건이면 전체 보기에서 완료 구역 숨김', /const showDone = filter !== 'open' && \(groups\.done\.length > 0 \|\| filter === 'pending' \|\| filter === 'sent'\)/.test(draftsSrc));
+  ok('검색어가 한쪽에만 걸리면 그 구역만 표시', /const showOpen = \(filter === 'all' \|\| filter === 'open'\) && \(groups\.open\.length > 0 \|\| filter === 'open'\)/.test(draftsSrc) && /'검색 결과가 없습니다\.'/.test(draftsSrc));
+  match('발송 완료 행 — is-sent 클래스', draftsSrc, /\(sent \? ' is-sent' : ''\)/);
+  match('완료 취소는 발송 표시도 함께 지움', draftsSrc, /action === 'undone' \? \{ done: false, sent: false, sentAt: 0 \}/);
+  ok('완료·발송 표시는 색인 행 필드만 바꿈(본문·스키마 변경 없음)', /const next = \{ \.\.\.current, \.\.\.patch \}/.test(draftsSrc) && /markLocalState\(row, state\)/.test(draftsSrc));
+}
+
+// ══════════════════════════════════════════════════════════════
+// 4.9b 정상(N) — 위케어 기존 멘트도 자동 12개월 재검 일정 없음
+// ══════════════════════════════════════════════════════════════
+{
+  const W = await import(pathToFileURL(path.join(tmpDir, 'wecare-guide.js')).href);
+  const mN = C.buildHeartReport({ patient, pacs: visits([
+    { date: '2026-12-12', weight: 7.55, laAo: 1.20, lviddn: 1.40, fs: 55, e: 0.70, murmur: 0, stage: 'N' },
+  ]) }, { today: '2026-12-28' });
+  const wN = W.wecareGuide('N', mN);
+  eq('위케어 정상 재검 주기 비움', wN.recheck, '');
+  noMatch('위케어 정상 안내 — 12개월 자동 일정 없음', wN.bullets.join(' ') + ' ' + wN.qa.map(x => x.a.join(' ')).join(' '), /12개월/);
+  noMatch('위케어 정상 안내 — “ 간격의” 빈 간격 없음', wN.bullets.join(' '), /^\s*간격의|\s간격의/);
+  ok('위케어 정상 안내 — 정기 검진에서 심장 소리 확인', wN.bullets.join(' ').includes('정기 검진에서 심장 소리와 건강 상태를 확인'));
+  ok('위케어 정상 Q&A — 별도 심장 재검 필요 없음', wN.qa[2].a.join(' ').includes('별도 심장 재검은 필요하지 않습니다')
+    && wN.qa[2].a.join(' ').includes('정기 검진 때 심장 소리를 확인하고'));
+  const catN = C.buildHeartReport({ patient: catPatient(), pacs: catVisits([{
+    date: '2026-11-20', la: 15.0, ao: 12.0, lvidd: 15.5, lvids: 9.0, e: 0.7, a: 0.5, wall1: 5.1, wall2: 4.8, wall3: 5.2, murmur: 0, stage: 'N',
+  }]) }, { today: '2026-12-28' });
+  const wCatN = W.wecareGuide('N', catN);
+  eq('위케어 고양이 정상 재검 주기 비움', wCatN.recheck, '');
+  noMatch('위케어 고양이 정상 안내 — 12개월 자동 일정 없음', wCatN.bullets.join(' ') + ' ' + wCatN.qa.map(x => x.a.join(' ')).join(' '), /12개월/);
+  ok('위케어 고양이 정상 Q&A — 별도 심장 재검 필요 없음', wCatN.qa[2].a.join(' ').includes('별도 심장 재검은 필요하지 않습니다'));
+  // 다른 병기(A)는 기존처럼 간격 문구를 유지한다.
+  const mA = C.buildHeartReport({ patient, pacs: visits([{ date: '2026-12-12', weight: 7.55, laAo: 1.30, lviddn: 1.40, murmur: 1 }]) }, { today: '2026-12-28' });
+  const wA = W.wecareGuide('A', mA);
+  ok('위케어 A 간격 문구 유지', wA.recheck === '6~12개월' && wA.bullets.join(' ').includes('6~12개월 간격의'));
 }
 
 // ═══════════════════════════════════════════════════════════════
@@ -1233,8 +1292,8 @@ const CAT_ROWS = [
   match('상태 — normalizeState 옛 초안 호환', appSrc, /const ve = \(raw && raw\.verdictEdit && typeof raw\.verdictEdit === 'object'\) \? raw\.verdictEdit : \{\}/);
   match('모델 — buildModel 이 verdictEdit 전달', appSrc, /verdictEdit: state\.verdictEdit/);
   match('저장 — 기본 문구 복원 시 verdictEdit 초기화', appSrc, /state\.verdictEdit = \{ lead: '', body: '', bullets: '' \}/);
-  match('캐시 버스터 20261228-4', pageSrc, /app\.js\?v=20261228-4/);
-  noMatch('캐시 버스터 20261228-3 잔존 없음', pageSrc, /\?v=20261228-3/);
+  match('캐시 버스터 20261228-5', pageSrc, /app\.js\?v=20261228-5/);
+  noMatch('캐시 버스터 20261228-4 잔존 없음', pageSrc, /\?v=20261228-4/);
 }
 
 // ══════════════════════════════════════════════════════════════

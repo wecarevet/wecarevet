@@ -415,6 +415,31 @@ html.touch-ui #echoPaste kbd{display:none}
 
 /* 임시저장 완료 표시 — 원장 작성 완료 → 직원 발송 가능 */
 .draft-filters{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 4px}
+/* 완료 · 발송 가능 / 작성 중 목록 분리 */
+.draft-section{margin:0;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.draft-section + .draft-section{margin-top:14px}
+.draft-section-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0;padding:9px 14px;font-size:14px;font-weight:800;letter-spacing:-.01em;line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+.draft-section-title{min-width:0}
+.draft-section-count{flex:none;font-variant-numeric:tabular-nums;font-weight:800;font-size:13px;white-space:nowrap}
+.draft-section-body{display:flex;flex-direction:column}
+.draft-section-body .draft-row:last-child{border-bottom:0}
+.draft-section-body .draft-empty{padding:22px 10px}
+.draft-section-done{border-color:#93d1b5;background:#f3fbf7;box-shadow:0 2px 8px #2f8b6c14}
+.draft-section-done .draft-section-head{background:#d9f2e5;color:#0f6047;border-bottom:1px solid #a9dcc4}
+.draft-section-done .draft-section-count{color:#0f6047}
+.draft-section-done .draft-row{border-bottom-color:#cfe9dc}
+.draft-section-open .draft-section-head{background:#f2f6fb;color:var(--navy);border-bottom:1px solid var(--line)}
+.draft-section-open .draft-section-count{color:var(--muted)}
+/* 완료 칸 안의 발송 완료 — 차분한 회색·파란 톤(is-sent)으로 구분하고 발송 대기 아래에 둔다.
+   .draft-row.is-done 규칙보다 우선하도록 is-done.is-sent 를 함께 쓴다 */
+.draft-row.is-done.is-sent{background:#f1f4f8;box-shadow:inset 4px 0 0 #7c93ad}
+.draft-row.is-done.is-sent.is-active{background:#e5ecf4}
+.draft-row.is-done.is-sent .draft-info strong{color:#38536e}
+.draft-sent-badge{display:inline-flex;align-items:center;gap:4px;margin:0 0 5px;padding:2px 10px;border-radius:999px;background:#e4ecf5;border:1px solid #a9bfd4;color:#35536f;font-size:12.5px;font-weight:800;letter-spacing:-.01em;line-height:1.5;font-variant-numeric:tabular-nums}
+.draft-actions [data-act=sent]{color:#1d5ea6;border-color:#a5c6e6;font-weight:750}
+.draft-actions [data-act=sent]:hover{background:#e8f2fb;border-color:#6aa5da}
+.draft-row.is-sent .draft-actions [data-act=sent]{color:var(--muted);border-color:var(--line);font-weight:650}
+.draft-row.is-sent .draft-actions [data-act=sent]:hover{background:#fff;color:var(--amber);border-color:#efd097}
 .draft-filter{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--mid);font-size:13px;font-weight:700}
 .draft-filter b{font-variant-numeric:tabular-nums;font-weight:800;color:var(--muted)}
 .draft-filter:hover{border-color:#9bbadd;background:#f3f8ff}
@@ -427,4 +452,4 @@ html.touch-ui #echoPaste kbd{display:none}
 .draft-actions [data-act=done]:hover{background:#ebf7f1;border-color:#6fbf9c}
 .draft-row.is-done .draft-actions [data-act=done]{color:var(--muted);border-color:var(--line);font-weight:650}
 .draft-row.is-done .draft-actions [data-act=done]:hover{background:#fff;color:var(--red);border-color:#eed3d3}
-@media(max-width:720px){.draft-actions [data-act=done]{min-height:38px}.draft-filter{min-height:36px;padding-inline:13px}}
+@media(max-width:720px){.draft-actions [data-act=done]{min-height:38px}.draft-filter{min-height:36px;padding-inline:13px}.draft-section-head{font-size:13.5px;padding:8px 12px}}

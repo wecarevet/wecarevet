@@ -35,6 +35,25 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 
 버전을 올리지 않으면 브라우저·CDN 캐시(최대 10분)에 남은 옛 화면을 원장님이 계속 보게 된다.
 
+## ✅ 검진·심장보고서 완료·발송 완료 목록 분리 · 정상(N) 12개월 자동 멘트 제거 (2026-12-28 · heart-report ?v=20261228-5 · checkup v20261228-1)
+
+- **저장 목록 3단계 워크플로(두 페이지 공통)** — `작성 중` → `완료` → `✅ 완료 · 발송 가능`(발송 대기, 초록 상자) → `발송 완료` → `📨 발송 완료`(차분한 회색·파란 톤, 발송 시각 배지) → `발송 취소` → `완료 취소`(작성 중, `done:false, sent:false`).
+  - 완료 칸 안에서는 **발송 대기(미발송)가 항상 위, 발송 완료가 아래** — 섞여도 선생님들이 아직 안 보낸 건을 바로 찾는다. 발송 완료 행은 `is-sent` + `📨 발송 완료` 배지, 버튼 `발송 취소`.
+  - 상단 필터 칩: **`전체 N` / `발송 대기 N` / `발송 완료 N` / `작성 중 N`** (검색어와 함께 동작). 검색이 한쪽에만 걸리면 그 구역만 보이고, 완료 0건이면 전체 보기에서 완료 구역을 숨김.
+  - **심장보고서** `heart-report.html`·`assets/heart-report/drafts.js`·`editor.css`: `summary` jsonb 의 `done`·`sent`·`sentAt`(DB 스키마 변경 없음), 로컬 IndexedDB 색인 행 `markLocalState(patch)`. `groupDraftRows`·`filterDraftRows`·`draftDoneCounts({all,done,pending,sent,open})`·`draftIsSent`.
+  - **검진서** `checkup.html`·`checkup-version.json`: 각 임시저장 행(`!rec.auto`, 로컬·클라우드 전용 줄 모두)에 `완료`/`발송 완료` 버튼, `✅ 완료 · 발송 가능(초록)` → `📝 임시저장 (작성 중)` → `이 기기 자동저장(기본 접힘)` 3단.
+    상태는 IndexedDB 레코드와 클라우드 `memo` JSON 최상위 `done/doneAt/sent/sentAt` 에 저장(`cloudStateDoc`, PATCH memo — 본문·사진 그대로, 경량 행은 누른 1건만 내려받음).
+    경량 목록 RPC `public.checkup_draft_list(integer)` 에 `done boolean, done_at bigint, sent boolean, sent_at bigint` 추가 — **2026-12-28 16:39 KST 운영 적용 완료**(`migrations/checkup_draft_list_done_20261228.sql`). 옛 RPC(컬럼 없음) 응답이면 기기가 알던 상태를 유지.
+  - 완료·발송 완료 상태로 다시 저장해도 유지. `downloads/위케어_건강검진결과서_편집기.html` 사본 갱신.
+- **정상(N) 12개월 자동 재검 멘트 제거** — 원장 지시(정상 선택 시 자동 멘트에 12개월이 붙던 것).
+  `nextIntervalMonths('N')` → `null`, `STAGE_GUIDE.N`·`CAT_STAGE_GUIDE.N`·`wecare-guide.js` N 의 `recheck:''`.
+  N Q&A 답변은 `특별한 증상이나 이상 소견이 없다면 별도 심장 재검은 필요하지 않습니다. 정기 건강검진 때 심장 소리를 확인하거나 …` 로 교체, `everyCheck`·`usualCheck`·`echoPlan`·`interval`·`intervalPrefix` 는 `recheck` 가 없으면 `정기적으로`·빈 값으로 처리해 `마다`·`간격의` 잔여 문구 없음.
+  **원장이 `1/3/6/12개월 뒤` 버튼으로 직접 정한 재진일은 정상에서도 그대로 표시**된다.
+- **index.html** — ChatGPT Business Hub 소유권 인증 `<meta name="business-profile-verification" content="9776pW81CkKB19kybUMSAIDB0BB8G7WuMnGcUChtSFg">` 추가(기존 태그 유지).
+- **테스트** — `heart_report_test.mjs` 939 · `e2e_heart_report.py` 744 · `e2e_heart_device.py` PASS(완료·발송 완료 클라우드 `summary.sent`/`sentAt` 전파·발송 취소 포함) · `e2e_pretendard_fonts.py` 223 ·
+  `e2e_checkup_done.py` 신규 103(완료→발송 완료→발송 취소→완료 취소·발송 대기 우선 정렬·필터·검색·새로고침·클라우드 PATCH/RPC·레이아웃) · `e2e_checkup_cloud.py` 128 · `e2e_checkup_cloud_lite.py` 79 · `e2e_checkup_drafts_split.py` 43 · `e2e_checkup_version.py` 19 · `e2e_checkup_docfit.py` 69 · `checkup_logic_test.mjs` 84 · `checkup_cloud_meta_test.mjs` 45.
+  캡처: `/workspace/downloads/heart-done-section.png` · `/workspace/downloads/checkup-done-section.png`
+
 ## 🫀 심장 보고서 보호자 문구 전수 다듬기 · 다음 재진일 개월 버튼 (2026-12-28 · heart-report ?v=20261228-4)
 
 - **폐고혈압 카드(`trphCard`) 교정** — `아래 표에서 ‘높음’은 … 병이 얼마나 심한지는 알 수 없습니다` 처럼 지칭·중복이 겹치던 문구를

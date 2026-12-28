@@ -1049,9 +1049,10 @@ function deltaOf(metric, visits) {
 const speciesLabel = (s) => ({ dog: '강아지', cat: '고양이', rabbit: '토끼', bird: '조류', hamster: '햄스터' }[s] || s || '');
 const sexLabel = (s) => ({ M: '수컷', F: '암컷', MN: '중성화 수컷', FS: '중성화 암컷', ME: '중성화 수컷', FE: '중성화 암컷' }[String(s || '').toUpperCase()] || s || '');
 
-/** 다음 심초음파 권장 간격(개월) — 고양이 심근병증(cat)은 C·D 에서 더 짧게, B2 는 항상 3개월 */
+/** 다음 심초음파 권장 간격(개월) — 고양이 심근병증(cat)은 C·D 에서 더 짧게, B2 는 항상 3개월.
+ *  정상(N)은 자동 재검 일정을 정하지 않는다(null) — 원장이 1/3/6/12개월 뒤 버튼으로 직접 정한 다음 재진일만 표시된다. */
 function nextIntervalMonths(stage, { advanced = false, worsening = false, signs = false, cat = false } = {}) {
-  if (stage === 'N') return 12;
+  if (stage === 'N') return null;
   if (stage === 'D') return cat ? 1 : 3;
   if (signs || stage === 'C') return cat ? 2 : 3;
   if (stage === 'HCM') return 6;
@@ -2505,7 +2506,7 @@ const STAGE_LIST = [
 
 const STAGE_GUIDE = {
   N: {
-    label: '정상', title: '심장 구조와 기능이 정상 범위입니다 — 이상 소견 없음', recheck: '12개월',
+    label: '정상', title: '심장 구조와 기능이 정상 범위입니다 — 이상 소견 없음', recheck: '',
     bullets: [
       '{name}의 이번 심장초음파 검사에서 심장 크기와 판막, 수축 기능이 모두 정상 범위였습니다.',
       '심장병을 의심할 소견(심잡음, 좌심방·좌심실 확장, 심근 비대)은 보이지 않았습니다.',
@@ -2521,7 +2522,7 @@ const STAGE_GUIDE = {
         '기침이 잦아지거나 산책 중 쉽게 지치고, 숨쉬기 힘들어하거나 갑자기 쓰러지면 바로 병원에 알려 주세요.',
       ] },
       { q: '다음 검사는 언제 받아야 하나요?', a: [
-        '특별한 소견이 없으면 약 12개월 뒤 정기 검진 때 심장 소리를 확인하는 것으로 충분합니다. 새 심잡음이 들리거나 호흡·활동량이 달라지면 더 일찍 심장초음파를 시행합니다.',
+        '특별한 증상이나 이상 소견이 없다면 별도 심장 재검은 필요하지 않습니다. 정기 건강검진 때 심장 소리를 확인하거나, 새 심잡음이 들리거나 호흡·활동량이 달라지면 내원해 주세요.',
       ] },
     ],
   },
@@ -2651,7 +2652,7 @@ const STAGE_GUIDE = {
 
 const CAT_STAGE_GUIDE = {
   N: {
-    label: '정상', title: '심장 구조와 기능이 정상 범위입니다 — 이상 소견 없음', recheck: '12개월',
+    label: '정상', title: '심장 구조와 기능이 정상 범위입니다 — 이상 소견 없음', recheck: '',
     bullets: [
       '{name}의 이번 심장초음파 검사에서 심근 두께와 좌심방 크기, 수축 기능이 모두 정상 범위였습니다.',
       '심근병증을 의심할 소견(심장 근육 비대, 좌심방 확장)은 보이지 않았습니다.',
@@ -2667,7 +2668,7 @@ const CAT_STAGE_GUIDE = {
         '입을 벌리고 숨 쉬거나 갑자기 뒷다리를 못 쓰고 심하게 아파할 때는 즉시 병원으로 오세요.',
       ] },
       { q: '다음 검사는 언제 받아야 하나요?', a: [
-        '특별한 소견이 없으면 약 12개월 뒤 정기 검진 때 심장 소리를 확인합니다. 품종·가족력상 위험이 있거나 변화가 보이면 더 일찍 심장초음파를 시행합니다.',
+        '특별한 증상이나 이상 소견이 없다면 별도 심장 재검은 필요하지 않습니다. 정기 건강검진 때 심장 소리를 확인하거나, 품종·가족력상 위험이 있거나 변화가 보이면 내원해 주세요.',
       ] },
     ],
   },
@@ -2901,9 +2902,10 @@ function defaultGuide(stage, modelOrCtx) {
     ...ctx,
     name: ctx.name || '아이',
     recheck,
-    everyCheck: scheduled ? '정기적으로' : `${recheck}마다`,
-    usualCheck: scheduled ? '정기적으로' : `보통 ${recheck}마다`,
-    echoPlan: scheduled ? '' : `다음 심장초음파 검사는 ${recheck} 뒤에 권합니다.`,
+    /* 재검 간격이 없는 단계(정상 N)는 '마다'·'뒤에 권합니다' 같은 자동 일정 문구를 만들지 않는다 */
+    everyCheck: scheduled || !recheck ? '정기적으로' : `${recheck}마다`,
+    usualCheck: scheduled || !recheck ? '정기적으로' : `보통 ${recheck}마다`,
+    echoPlan: scheduled || !recheck ? '' : `다음 심장초음파 검사는 ${recheck} 뒤에 권합니다.`,
     laB1: ctx.laAo && Number(ctx.laAo) <= 1.5 ? ' · 좌심방 크기는 정상 범위입니다' : '',
     laB2: ctx.laAo && Number(ctx.laAo) >= 1.6 ? ' · 좌심방이 커졌습니다' : '',
     scoreFollowUp: ctx.laAo && ctx.lviddn && ctx.e ? '와 초음파 점수의 변화' : ' 변화',
