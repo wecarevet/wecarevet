@@ -376,3 +376,19 @@ html.touch-ui #echoPaste kbd{display:none}
 .comorbid-add .abtn{min-height:38px;flex:none}
 @media(max-width:720px){.comorbid-add input{font-size:16px!important}.comorbid-title small{display:block;margin-left:0;margin-top:1px}}
 @media(max-width:535px){.comorbid-box{padding:10px}.comorbid-chip{min-height:36px;padding:6px 11px}.comorbid-chip.on{padding-right:15px}.comorbid-chip .cx{font-size:14px;line-height:1.2}}
+
+/* 임시저장 완료 표시 — 원장 작성 완료 → 직원 발송 가능 */
+.draft-filters{display:flex;flex-wrap:wrap;gap:6px;margin:-2px 0 4px}
+.draft-filter{display:inline-flex;align-items:center;gap:5px;min-height:32px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--mid);font-size:13px;font-weight:700}
+.draft-filter b{font-variant-numeric:tabular-nums;font-weight:800;color:var(--muted)}
+.draft-filter:hover{border-color:#9bbadd;background:#f3f8ff}
+.draft-filter[aria-pressed=true]{background:var(--navy);border-color:var(--navy);color:#fff}
+.draft-filter[aria-pressed=true] b{color:#dbeafc}
+.draft-row.is-done{background:#edf8f2;border-radius:8px;box-shadow:inset 4px 0 0 #2f8b6c}
+.draft-row.is-done.is-active{background:#e0f2e8}
+.draft-done-badge{display:inline-flex;align-items:center;gap:4px;margin:0 0 5px;padding:2px 10px;border-radius:999px;background:#d5f0e2;border:1px solid #93d1b5;color:#0f6047;font-size:12.5px;font-weight:800;letter-spacing:-.01em;line-height:1.5}
+.draft-actions [data-act=done]{color:var(--green);border-color:#9fd6bd;font-weight:750}
+.draft-actions [data-act=done]:hover{background:#ebf7f1;border-color:#6fbf9c}
+.draft-row.is-done .draft-actions [data-act=done]{color:var(--muted);border-color:var(--line);font-weight:650}
+.draft-row.is-done .draft-actions [data-act=done]:hover{background:#fff;color:var(--red);border-color:#eed3d3}
+@media(max-width:720px){.draft-actions [data-act=done]{min-height:38px}.draft-filter{min-height:36px;padding-inline:13px}}

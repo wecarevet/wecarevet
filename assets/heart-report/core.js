@@ -937,6 +937,7 @@ const HEART_TRENDS = [
 ];
 
 const STAGE_DESC = {
+  N: '정상 — 심장 구조·기능 정상 범위 (이상 소견 없음)',
   A: 'A — 심잡음·심장 크기 변화 없음 (위험군 · 소인)',
   B1: 'B1 — 심잡음은 있지만 심장 크기는 아직 정상 범위',
   B2: 'B2 — 심장이 커진 단계, 아직 임상 증상은 없음',
@@ -1049,6 +1050,7 @@ const sexLabel = (s) => ({ M: '수컷', F: '암컷', MN: '중성화 수컷', FS:
 
 /** 다음 심초음파 권장 간격(개월) — 고양이 심근병증(cat)은 C·D 에서 더 짧게, B2 는 항상 3개월 */
 function nextIntervalMonths(stage, { advanced = false, worsening = false, signs = false, cat = false } = {}) {
+  if (stage === 'N') return 12;
   if (stage === 'D') return cat ? 1 : 3;
   if (signs || stage === 'C') return cat ? 2 : 3;
   if (stage === 'HCM') return 6;
@@ -1108,7 +1110,7 @@ function buildHeartReport({ patient = {}, pacs = [], soaps = [], manualNextDue =
   const vhs = lastVhs && lastVhs.date === latest?.date ? lastVhs : null;
   const mine = latest?.mine?.complete && ['B1','B2'].includes(latest.stage) && !isCM ? latest.mine : null;
   const stage = latest ? latest.stage : '-';
-  const hasMmvd = !isCM && stage !== 'A' && (['B1', 'B2', 'C', 'D'].includes(stage) || Boolean(latest && latest.mrGrade));
+  const hasMmvd = !isCM && stage !== 'A' && stage !== 'N' && (['B1', 'B2', 'C', 'D'].includes(stage) || Boolean(latest && latest.mrGrade));
   const highRiskB2 = isHighRiskB2(stage, mine);
   // 동반 진단 — 최근 회차에 선택된 항목 + 기록(TR·PH 평가)과 연동된 항목
   const comorbidities = sortComorbidities(latest ? latest.comorbidities : []);
@@ -1220,6 +1222,7 @@ function buildHeartReport({ patient = {}, pacs = [], soaps = [], manualNextDue =
 /** 주 병기 표기 — MMVD: B2 · 심근병증: HCM B2 / HCM */
 function diagnosisMainLabel(stage, { isCM = false, disease = '' } = {}) {
   if (!stage || stage === '-') return '';
+  if (stage === 'N') return '정상';
   if (isCM) return stage === 'HCM' ? 'HCM' : `${disease} ${stage}`;
   if (stage === 'HCM') return 'HCM';
   return stage;
@@ -1229,6 +1232,8 @@ function diagnosisMainLabel(stage, { isCM = false, disease = '' } = {}) {
 function heartTitle({ patient = {}, stage = '-', latest = null, disease = '', isCM = false, comorbidities = [] } = {}) {
   const title = (patient.name ? patient.name + '의 ' : '') + '심장 검사 결과';
   const comorb = sortComorbidities(comorbidities);
+  // 정상 — 병명(승모판 질환·심근병증)을 붙이지 않고, 동반 진단이 있으면 ‘정상 + 동반 진단’으로 표시한다.
+  if (stage === 'N') return comorb.length ? [title, ['정상', ...comorb].join(' + ')].join(' · ') : title;
   if (comorb.length) {
     const cm = Boolean(isCM || (disease && CM_DISEASES[disease]) || stage === 'HCM');
     const diseasePhrase = cm ? ((CM_DISEASES[disease] && CM_DISEASES[disease].name) || '비대성 심근증(HCM)') : (stage === 'A' ? '' : '승모판 질환');
@@ -1248,6 +1253,7 @@ function conclusionOf(model) {
   const stage = meta.stage;
   const cat = model.patient.species === 'cat';
   const descriptions = {
+    N: '심장 구조와 기능이 정상 범위입니다. 심장병을 의심할 소견은 보이지 않았습니다.',
     A: '현재 심장병의 뚜렷한 징후는 없습니다. 앞으로 변화가 생기는지 정기적으로 확인합니다.',
     B1: isCM
       ? '심장에 변화가 있지만 아직 심부전 증상은 없습니다. 정기 검사로 변화를 살펴봅니다.'
@@ -1273,7 +1279,8 @@ function conclusionOf(model) {
   };
   if (isCM && latest.wallMax) {
     const messages = { high: '많이 두꺼워져 더 자주 살펴봐야 합니다.', suspect: '근육이 두꺼워졌을 가능성이 있습니다.', border: '다음 검사에서 두께가 변하는지 확인합니다.' };
-    const note = cat ? messages[wallGradeOf(latest.wallMax).key] : '';
+    const gradeKey = wallGradeOf(latest.wallMax).key;
+    const note = cat ? (stage === 'N' && gradeKey === 'normal' ? '정상 범위입니다.' : messages[gradeKey]) : '';
     paragraphs.push('심장 근육이 가장 두꺼운 곳은 ' + fx(latest.wallMax, 1) + ' mm입니다.' + (note ? ' ' + note : ''));
   }
   if (isCM && cat && latest.laAo > 1.5 && latest.laAo < 1.6) {
@@ -1297,6 +1304,8 @@ function conclusionOf(model) {
     points.push('처방받은 약은 정해진 시간에 먹여 주세요. 약을 줄이거나 끊기 전에 꼭 병원과 상의해 주세요.');
   } else if (stage === 'B2') {
     points.push('진료 때 정한 치료와 검사 일정을 지켜 주세요.');
+  } else if (stage === 'N') {
+    points.push('정기 검진 때마다 심장 소리를 확인해 주세요. 아이 컨디션이 평소와 달라 보이면 진료를 받아 주세요.');
   }
   if (latest.meds) points.push('처방받은 약 · ' + latest.meds);
   points.push('아이가 깊이 잠들었을 때 1분 동안 숨 쉬는 횟수를 세어 보세요. ' + sleepAdvice(model));
@@ -1309,7 +1318,8 @@ function conclusionOf(model) {
 function heartReportFilename(model, { today = todayISO() } = {}) {
   const name = String((model && model.patient && model.patient.name) || '환자').replace(/[\\/:*?"<>|\s]+/g, '');
   const date = model && model.latest ? model.latest.date : today;
-  const diag = String((model && model.diagnosis) || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 60);
+  const rawDiag = (model && model.diagnosis) || (model && model.stage === 'N' ? '정상' : '');
+  const diag = String(rawDiag || '').replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 60);
   return `${name || '환자'}_심장보고서_${date}${diag ? '_' + diag : ''}.html`;
 }
 
@@ -1319,7 +1329,7 @@ function heartReportPlainText(model, { clinic = DEFAULT_CLINIC.name, today = tod
   const c = model.conclusion;
   const diagnosisLine = model.diagnosis
     ? ' · ' + model.diagnosis
-    : (['A','B1','B2','C','D'].includes(model.stage) ? ' · ' + model.stage + '단계' : '');
+    : (model.stage === 'N' ? ' · 정상' : (['A','B1','B2','C','D'].includes(model.stage) ? ' · ' + model.stage + '단계' : ''));
   const lines = [
     '[' + clinic + '] ' + model.title,
     fmtDate(model.latest.date) + diagnosisLine,
@@ -1752,8 +1762,8 @@ function comparisonTable(model) {
   const body = rows.map(row => {
     const cells = row.values.map(raw => {
       if (row.text) {
-        const tone = /^[CD]$/.test(raw) ? 't-red' : (/B2|높음|중간/.test(raw) ? 't-amber' : '');
-        const text = row.key === 'stage' && raw ? `${raw}단계` : raw;
+        const tone = /^[CD]$/.test(raw) ? 't-red' : (/B2|높음|중간/.test(raw) ? 't-amber' : (raw === 'N' ? 't-green' : ''));
+        const text = row.key === 'stage' && raw ? (raw === 'N' ? '정상' : `${raw}단계`) : raw;
         return `<td class="${tone}">${h(text || '')}</td>`;
       }
       const tone = row.key === 'mine' && raw >= 7 ? 't-red' : (model.isCM ? '' : cmpTone(row.key, raw, model.patient.species));
@@ -2183,11 +2193,11 @@ function heartReportHtml(model, opts = {}) {
   const guideHtml = resolvedGuide ? hrGuideSectionHtml(resolvedGuide) : '';
   const philosophyHtml = resolvedGuide ? hrPhilosophyHtml(resolvedGuide) : '';
   const qaHtml = resolvedGuide ? hrQaSectionHtml(resolvedGuide) : '';
-  const prognosisHtml = (resolvedGuide && resolvedGuide.prognosis && model.isCM && model.disease === 'HCM' && p.species === 'cat') ? hrPrognosisHtml() : '';
+  const prognosisHtml = (resolvedGuide && resolvedGuide.prognosis && model.stage !== 'N' && model.isCM && model.disease === 'HCM' && p.species === 'cat') ? hrPrognosisHtml() : '';
   const epigraphHtml = isCat ? hrCatEpigraphHtml() : '';
   const imagesHtml = hrEchoImagesHtml(images, v.laAo);
   const comparison = comparisonTable(model);
-  const criteria = hcm ? hcmCard(model) : (model.hasMmvd ? criteriaCard(model) + mineCard(model) : '');
+  const criteria = model.stage === 'N' ? '' : (hcm ? hcmCard(model) : (model.hasMmvd ? criteriaCard(model) + mineCard(model) : ''));
   const trends = (opts.trends ?? model.trends).filter(t => t.filled >= 2 && t.last.date === v.date);
   const directorLine = [c.director ? `대표원장 ${c.director}` : '', (c.doctor && c.doctor !== c.director) ? `담당의 ${c.doctor}` : ''].filter(Boolean).join(' · ');
   const weightTxt = m.weightFrom && m.weightTo && Number(m.weightFrom) !== Number(m.weightTo)
@@ -2199,8 +2209,9 @@ function heartReportHtml(model, opts = {}) {
     weightTxt,
   ].filter(Boolean);
   const combinedDiag = model.diagnosis || '';
-  const stageChipBase = model.highRiskB2 ? 'B2단계 · 초음파 점수 높음'
-    : (model.isCM ? (model.stage === 'HCM' ? 'HCM' : (model.stage === '-' ? '단계 확인 필요' : `${model.disease} ${model.stage}단계`)) : (model.stage === '-' ? '단계 확인 필요' : `${model.stage}단계`));
+  const stageChipBase = model.stage === 'N' ? '정상'
+    : (model.highRiskB2 ? 'B2단계 · 초음파 점수 높음'
+    : (model.isCM ? (model.stage === 'HCM' ? 'HCM' : (model.stage === '-' ? '단계 확인 필요' : `${model.disease} ${model.stage}단계`)) : (model.stage === '-' ? '단계 확인 필요' : `${model.stage}단계`)));
   const stageChipText = combinedDiag ? `${combinedDiag}${model.highRiskB2 ? ' · 초음파 점수 높음' : ''}` : stageChipBase;
   const stageChip = `<span class="stage-chip chip-${model.conclusion.tone === 'none' ? 'blue' : model.conclusion.tone}" data-testid="heart-stage-chip">
       ${h(stageChipText)}
@@ -2245,7 +2256,7 @@ ${HR_FONT_LINK}
   ${philosophyHtml}
 
   <section class="flow">
-  <h2 class="sec-title">${hcm ? '정상 심장의 혈액 흐름' : (model.hasMmvd ? '판막 사이로 피가 왜 새나요?' : '심장에서 피가 흐르는 모습')}</h2>
+  <h2 class="sec-title">${hcm || model.stage === 'N' ? '정상 심장의 혈액 흐름' : (model.hasMmvd ? '판막 사이로 피가 왜 새나요?' : '심장에서 피가 흐르는 모습')}</h2>
   <p class="sec-sub">${hcm || !model.hasMmvd ? '심장 안에서 혈액이 흐르는 방향을 움직이는 그림으로 보여 드립니다.' : '판막은 피가 한 방향으로 흐르도록 여닫히는 문입니다. 노란색은 거꾸로 새는 피를 보여 줍니다.'}</p>
   ${figuresSection(model)}
   </section>
@@ -2275,7 +2286,7 @@ ${HR_FONT_LINK}
     ${c.phone ? `Tel. ${h(c.phone)}` : ''}${c.phone && c.email ? ' · ' : ''}${c.email ? `E-mail ${h(c.email)}` : ''}<br />
     ${h(directorLine)}
     <div class="note">검사 결과나 약에 대해 궁금한 점이 있으면 병원으로 연락해 주세요. · 작성일 ${h(fmtDate(today))}</div>
-    <div class="note">${hcm ? '심근병증은 심장초음파 판독지를 함께 확인해 주세요.' : !model.hasMmvd ? '' : `ACVIM MMVD consensus (2019)${model.mine ? ' · MINE score 2 (Vezzosi et al., 2025)' : ''}`}${model.hasTrPh ? ' · ACVIM PH (2020)' : ''}</div>
+    <div class="note">${hcm && model.stage !== 'N' ? '심근병증은 심장초음파 판독지를 함께 확인해 주세요.' : !model.hasMmvd ? '' : `ACVIM MMVD consensus (2019)${model.mine ? ' · MINE score 2 (Vezzosi et al., 2025)' : ''}`}${model.hasTrPh ? ' · ACVIM PH (2020)' : ''}</div>
   </div>
   </section>
 </main>
@@ -2301,6 +2312,24 @@ const PHILOSOPHY = {
 };
 const CAT_PHILOSOPHY = {
   quote: PHILOSOPHY.quote,
+  notes: [
+    '고양이는 아파도 티를 잘 내지 않습니다. 평소보다 자주 숨거나 밥을 덜 먹는다면 알려 주세요.',
+    '잠잘 때 숨을 1분에 30번 넘게 쉬면 병원에 연락해 주세요. 입을 벌리고 숨 쉬거나 갑자기 뒷다리를 못 쓰면 바로 응급 진료를 받으세요.',
+  ],
+};
+
+// 정상 병기 전용 — 심장병이 있다는 전제(치료 목적) 대신 긍정적인 예방·정기 검진 메시지를 보여 준다.
+const NORMAL_PURPOSE = {
+  kicker: '정상 심장 관리의 목적',
+  quote: '이번 검사에서 심장 구조와 기능이 정상 범위였습니다. 지금처럼 건강한 생활을 유지하고, 정기 검진으로 변화를 조기에 확인하는 것이 가장 좋은 관리입니다.',
+  notes: [
+    '심장 상태는 나이와 함께 달라질 수 있습니다. 정기 검진에서 심장 소리와 몸 상태를 함께 확인하겠습니다.',
+    '기침이나 활동량 변화, 숨이 차는 모습이 보이면 검사일을 기다리지 말고 병원에 알려 주세요.',
+  ],
+};
+const CAT_NORMAL_PURPOSE = {
+  kicker: NORMAL_PURPOSE.kicker,
+  quote: NORMAL_PURPOSE.quote,
   notes: [
     '고양이는 아파도 티를 잘 내지 않습니다. 평소보다 자주 숨거나 밥을 덜 먹는다면 알려 주세요.',
     '잠잘 때 숨을 1분에 30번 넘게 쉬면 병원에 연락해 주세요. 입을 벌리고 숨 쉬거나 갑자기 뒷다리를 못 쓰면 바로 응급 진료를 받으세요.',
@@ -2373,6 +2402,7 @@ const HCM_PROGNOSIS = {
 };
 
 const STAGE_LIST = [
+  { key: 'N', label: '정상 · 이상 소견 없음' },
   { key: 'A', label: 'ACVIM A · 소인/위험군' },
   { key: 'B1', label: 'ACVIM B1 · 심잡음만' },
   { key: 'B2', label: 'ACVIM B2 · 심비대' },
@@ -2382,6 +2412,27 @@ const STAGE_LIST = [
 ];
 
 const STAGE_GUIDE = {
+  N: {
+    label: '정상', title: '심장 구조와 기능이 정상 범위입니다 — 이상 소견 없음', recheck: '12개월',
+    bullets: [
+      '{name}의 이번 심장초음파 검사에서 심장 크기와 판막, 수축 기능이 모두 정상 범위였습니다.',
+      '심장병을 의심할 소견(심잡음, 좌심방·좌심실 확장, 심근 비대)은 보이지 않았습니다.',
+      '{everyCheck} 심장 소리를 확인하고, 필요하면 심장초음파로 다시 살펴봅니다.',
+      '적정 체중 유지, 양치질, 예방접종, 심장사상충 예방을 꾸준히 해 주세요.',
+    ],
+    questions: [
+      { q: '심장은 완전히 괜찮은 건가요?', a: [
+        '이번 검사에서 확인한 구조와 기능은 모두 정상 범위입니다. 다만 나이가 들거나 다른 질환이 생기면 심장에도 변화가 나타날 수 있어 정기적으로 확인하는 것이 좋습니다.',
+      ] },
+      { q: '집에서 무엇을 살펴보면 될까요?', a: [
+        '평소처럼 잘 먹고 잘 지내는지 살펴보고, 깊이 잠들었을 때 1분 동안 숨 쉬는 횟수를 가끔 세어 평소 값을 알아 두세요.',
+        '기침이 잦아지거나 산책 중 쉽게 지치고, 숨쉬기 힘들어하거나 갑자기 쓰러지면 바로 병원에 알려 주세요.',
+      ] },
+      { q: '다음 검사는 언제 받아야 하나요?', a: [
+        '특별한 소견이 없으면 약 12개월 뒤 정기 검진 때 심장 소리를 확인하는 것으로 충분합니다. 새 심잡음이 들리거나 호흡·활동량이 달라지면 더 일찍 심장초음파를 시행합니다.',
+      ] },
+    ],
+  },
   A: {
     label: 'ACVIM A', title: '지금은 심장병이 보이지 않습니다', recheck: '6~12개월',
     bullets: [
@@ -2507,6 +2558,27 @@ const STAGE_GUIDE = {
 };
 
 const CAT_STAGE_GUIDE = {
+  N: {
+    label: '정상', title: '심장 구조와 기능이 정상 범위입니다 — 이상 소견 없음', recheck: '12개월',
+    bullets: [
+      '{name}의 이번 심장초음파 검사에서 심근 두께와 좌심방 크기, 수축 기능이 모두 정상 범위였습니다.',
+      '심근병증을 의심할 소견(심장 근육 비대, 좌심방 확장)은 보이지 않았습니다.',
+      '{everyCheck} 심장 소리를 확인하고, 필요하면 심장초음파로 다시 살펴봅니다.',
+      '고양이는 아파도 티를 잘 내지 않으므로 평소의 식욕·활동량·숨는 행동의 변화를 살펴봐 주세요.',
+    ],
+    questions: [
+      { q: '심장은 완전히 괜찮은 건가요?', a: [
+        '이번 검사에서 확인한 심장 근육 두께와 좌심방 크기, 수축 기능은 모두 정상 범위입니다. 다만 나이가 들거나 품종·가족력상 위험이 있으면 정기적으로 확인하는 것이 좋습니다.',
+      ] },
+      { q: '집에서 무엇을 살펴봐야 하나요?', a: [
+        '깊이 잠들었을 때 1분 동안 숨을 몇 번 쉬는지 평소 값을 알아 두세요. 30회를 넘는 일이 반복되거나 평소보다 계속 빨라지면 병원에 연락해 주세요.',
+        '입을 벌리고 숨 쉬거나 갑자기 뒷다리를 못 쓰고 심하게 아파할 때는 즉시 병원으로 오세요.',
+      ] },
+      { q: '다음 검사는 언제 받아야 하나요?', a: [
+        '특별한 소견이 없으면 약 12개월 뒤 정기 검진 때 심장 소리를 확인합니다. 품종·가족력상 위험이 있거나 변화가 보이면 더 일찍 심장초음파를 시행합니다.',
+      ] },
+    ],
+  },
   A: {
     label: '{diseaseShort} A', title: '정기검사로 심장에 변화가 생기는지 살펴봅니다', recheck: '6~12개월',
     bullets: [
@@ -2655,7 +2727,7 @@ function catStageOf(m = {}) {
 /** 현재 모델에 맞는 단계 템플릿 정보(라벨·재검 주기) — 고양이 심근병증이면 CAT_STAGE_GUIDE */
 function guideTemplateInfo(stage, model) {
   const ctx = model && model.patient ? guidanceContext(model) : (model || {});
-  const useCat = Boolean(ctx.feline && ctx.diseaseCode && ctx.diseaseCode !== 'MMVD');
+  const useCat = Boolean(ctx.feline && (stage === 'N' || (ctx.diseaseCode && ctx.diseaseCode !== 'MMVD')));
   const tpl = (useCat ? CAT_STAGE_GUIDE : STAGE_GUIDE)[stage] || null;
   if (!tpl) return null;
   return { label: applyGuideTokens(tpl.label, ctx), recheck: stage === ctx.stage && ctx.recheck || tpl.recheck, useCat };
@@ -2669,7 +2741,7 @@ function guidanceContext(model) {
   const stage = model && model.stage ? model.stage : '-';
   const diseaseCode = (model && model.disease) || 'MMVD';
   const cm = model && model.isCM && CM_DISEASES[diseaseCode] ? CM_DISEASES[diseaseCode] : null;
-  const def = (p.species === 'cat' && cm ? CAT_STAGE_GUIDE : STAGE_GUIDE)[stage] || null;
+  const def = ((p.species === 'cat' && (cm || stage === 'N')) ? CAT_STAGE_GUIDE : STAGE_GUIDE)[stage] || null;
   const mr = latest && latest.mrGrade ? latest.mrGrade : '';
   const tr = Boolean(latest && (latest.trPresent || (latest.comorbidities || []).includes('삼첨판 부전')));
   let valves = '';
@@ -2727,7 +2799,7 @@ function applyGuideTokens(text, ctx, fallback = '—') {
  */
 function defaultGuide(stage, modelOrCtx) {
   const ctx = modelOrCtx && modelOrCtx.patient ? guidanceContext(modelOrCtx) : (modelOrCtx || {});
-  const useCat = Boolean(ctx.feline && ctx.diseaseCode && ctx.diseaseCode !== 'MMVD');
+  const useCat = Boolean(ctx.feline && (stage === 'N' || (ctx.diseaseCode && ctx.diseaseCode !== 'MMVD')));
   const tpl = (useCat ? CAT_STAGE_GUIDE : STAGE_GUIDE)[stage];
   if (!tpl) return null;
   // 실제 수치는 아래 검사표에 모아 보여 준다. 안내에서는 의미만 설명한다.
@@ -2758,17 +2830,19 @@ function defaultGuide(stage, modelOrCtx) {
 /** heartReportHtml 로 넘어온 guide 를 정리한다 — undefined 면 현재 병기의 기본 멘트, null 이면 생략 */
 function hrResolveGuide(guide, model) {
   const cat = Boolean(model && model.patient && model.patient.species === 'cat');
+  const normal = Boolean(model && model.stage === 'N');
+  const defaultPhil = normal ? (cat ? CAT_NORMAL_PURPOSE : NORMAL_PURPOSE) : (cat ? CAT_PHILOSOPHY : PHILOSOPHY);
   if (guide === null || guide === false) return null;
   if (guide && typeof guide === 'object') {
     const g = { ...guide };
-    if (!g.philosophy) g.philosophy = cat ? CAT_PHILOSOPHY : PHILOSOPHY;
-    if (g.prognosis === undefined) g.prognosis = true;
+    if (!g.philosophy) g.philosophy = defaultPhil;
+    if (g.prognosis === undefined) g.prognosis = !normal;
     return g;
   }
   const stage = model && model.stage ? model.stage : '';
   if (!stage || !model || model.empty) return null;
   const d = defaultGuide(stage, model);
-  if (d) { d.philosophy = cat ? CAT_PHILOSOPHY : PHILOSOPHY; d.prognosis = true; }
+  if (d) { d.philosophy = defaultPhil; d.prognosis = !normal; }
   return d;
 }
 
@@ -2780,7 +2854,7 @@ function hrGuideSectionHtml(guide) {
     : `<li>${escapeHtml(b)}</li>`);
   return `<section class="card guide" data-testid="heart-guide" data-stage="${escapeHtml(guide.stage || '')}">
     <h2 class="sec-title">앞으로 어떻게 관리하나요?</h2>
-    <div class="guide-head"><span class="stage-chip chip-blue">${escapeHtml((guide.label || guide.stage || '').replace(/^ACVIM ([ABCD][12]?)$/, '$1단계'))}</span><b>${escapeHtml(guide.title || '')}</b></div>
+    <div class="guide-head"><span class="stage-chip chip-${guide.stage === 'N' ? 'green' : 'blue'}">${escapeHtml((guide.label || guide.stage || '').replace(/^ACVIM ([ABCD][12]?)$/, '$1단계'))}</span><b>${escapeHtml(guide.title || '')}</b></div>
     <ul class="guide-list">${items.join('')}</ul>
   </section>`;
 }
@@ -2790,7 +2864,7 @@ function hrPhilosophyHtml(guide) {
   const quote = phi.quote || PHILOSOPHY.quote;
   const notes = (phi.notes && phi.notes.length ? phi.notes : PHILOSOPHY.notes).filter(Boolean);
   return `<section class="card philosophy" data-testid="heart-philosophy">
-    <div class="phi-kicker">심장병 치료의 목적</div>
+    <div class="phi-kicker">${escapeHtml(phi.kicker || '심장병 치료의 목적')}</div>
     <blockquote>${escapeHtml(quote)}</blockquote>
     ${notes.map((n) => `<p>${escapeHtml(n)}</p>`).join('')}
     <div class="phi-sign">— ${escapeHtml(DEFAULT_CLINIC.name)}</div>
@@ -3109,4 +3183,4 @@ export const { assessVhs, vhsLimit, VHS_LIMIT } = HRImaging;
 export const { heartFigureSvg, HEART_FIGURE_CSS } = HRFigure;
 export const { shortDate, xLabelIndices, trendGeometry, measurementTrend, validNextDue, heartVisitsOf, latestVhs, nextIntervalMonths, buildHeartReport, heartTitle, diagnosisMainLabel, conclusionOf, heartReportFilename, heartReportPlainText, HEART_TRENDS } = HRReport;
 export const { heartReportHtml, HEART_REPORT_CSS } = HRHtml;
-export { DEFAULT_CLINIC, PHILOSOPHY, CAT_PHILOSOPHY, CM_DISEASES, CAT_EPIGRAPH, HCM_PROGNOSIS, STAGE_LIST, STAGE_GUIDE, CAT_STAGE_GUIDE, guidanceContext, applyGuideTokens, defaultGuide, guideTemplateInfo, wallGradeOf, catStageOf, hrResolveGuide, ocrNum, ocrLengthMm, parseEchoOverlayText, parseEchoDate, describeOcrResult, ocrVisitPatch };
+export { DEFAULT_CLINIC, PHILOSOPHY, CAT_PHILOSOPHY, NORMAL_PURPOSE, CAT_NORMAL_PURPOSE, CM_DISEASES, CAT_EPIGRAPH, HCM_PROGNOSIS, STAGE_LIST, STAGE_GUIDE, CAT_STAGE_GUIDE, guidanceContext, applyGuideTokens, defaultGuide, guideTemplateInfo, wallGradeOf, catStageOf, hrResolveGuide, ocrNum, ocrLengthMm, parseEchoOverlayText, parseEchoDate, describeOcrResult, ocrVisitPatch };

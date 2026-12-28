@@ -295,6 +295,64 @@ def check(browser, hospital):
     assert "insert" not in hospital.actions("isolated")
     print("PASS · late approval on list open keeps earlier local-only records private")
 
+    # 완료 표시 — 원장 작성 완료 → 직원 발송 가능 (summary.done · 새 revision · 스키마 변경 없음)
+    late.bring_to_front()
+    if not late.locator("#draftDialog").evaluate("d => d.open"):
+        late.click("#btnTempList")
+    cloud_row = late.locator(".draft-row[data-source=cloud]")
+    expect(cloud_row).to_have_count(1)
+    expect(cloud_row.locator("[data-testid=draft-done]")).to_have_text("완료")
+    expect(cloud_row.locator("[data-testid=draft-done-badge]")).to_have_count(0)
+    expect(late.locator(".draft-filter[data-filter=done]")).to_contain_text("완료 0")
+    done_updates = sum(1 for pc, op, _ in hospital.calls if pc == "late" and op == "update")
+    cloud_row.locator("[data-testid=draft-done]").click()
+    expect(late.locator(".draft-row[data-source=cloud] [data-testid=draft-done-badge]")).to_have_text("✅ 완료 · 발송 가능", timeout=8000)
+    expect(late.locator(".draft-row[data-source=cloud] [data-testid=draft-done]")).to_have_text("완료 취소")
+    expect(late.locator(".draft-filter[data-filter=done]")).to_contain_text("완료 1")
+    expect(late.locator(".draft-filter[data-filter=open]")).to_contain_text("작성 중 0")
+    expect(late.locator("#btnTempSave")).to_be_enabled()
+    assert sum(1 for pc, op, _ in hospital.calls if pc == "late" and op == "update") == done_updates + 1, hospital.calls
+    assert sum(1 for pc, op, _ in hospital.calls if pc == "late" and op == "get") >= 1
+    stored = next(iter(hospital.rows.values()))
+    assert stored["summary"]["done"] is True and stored["payload"]["patient"]["name"] == PATIENT
+    print("PASS · 완료 표시가 클라우드 summary.done 으로 저장된다")
+
+    # 다른 기기(열린 목록)에 자동 반영 — 발송하는 직원이 한눈에 본다
+    first.bring_to_front()
+    expect(first.locator(".draft-row[data-source=cloud] [data-testid=draft-done-badge]")).to_have_text("✅ 완료 · 발송 가능", timeout=13000)
+    expect(first.locator(".draft-row[data-source=cloud] [data-testid=draft-done]")).to_have_text("완료 취소")
+    print("PASS · 다른 기기의 열린 목록에 완료 배지가 자동 반영")
+
+    # 필터 칩으로 발송할 건만 추리기
+    late.bring_to_front()
+    late.click(".draft-filter[data-filter=done]")
+    expect(late.locator(".draft-row[data-source=cloud]")).to_have_count(1)
+    late.click(".draft-filter[data-filter=open]")
+    expect(late.locator(".draft-row")).to_have_count(0)
+    expect(late.locator(".draft-empty")).to_contain_text("작성 중인 보고서가 없습니다")
+    late.click(".draft-filter[data-filter=all]")
+    expect(late.locator(".draft-row[data-source=cloud]")).to_have_count(1)
+    print("PASS · 완료/작성 중 필터 칩")
+
+    # 새로고침·재접속 후에도 클라우드에서 유지
+    late.reload()
+    connected(late)
+    late.click("#btnTempList")
+    expect(late.locator(".draft-row[data-source=cloud] [data-testid=draft-done-badge]")).to_have_text("✅ 완료 · 발송 가능")
+    print("PASS · 완료 표시가 새로고침 후에도 유지")
+
+    # 완료 취소 — 다른 기기에서도 풀린다
+    late.locator(".draft-row[data-source=cloud] [data-testid=draft-done]").click()
+    expect(late.locator(".draft-row[data-source=cloud] [data-testid=draft-done-badge]")).to_have_count(0, timeout=8000)
+    expect(late.locator(".draft-row[data-source=cloud] [data-testid=draft-done]")).to_have_text("완료")
+    expect(late.locator("#btnTempSave")).to_be_enabled()
+    stored = next(iter(hospital.rows.values()))
+    assert stored["summary"].get("done") is False
+    first.bring_to_front()
+    expect(first.locator(".draft-row[data-source=cloud] [data-testid=draft-done-badge]")).to_have_count(0, timeout=13000)
+    print("PASS · 완료 취소가 클라우드·다른 기기에 반영")
+    late.click('#draftDialog [data-act="close"]')
+
 
 def main():
     with ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietFiles, directory=str(SITE))) as server:

@@ -134,6 +134,26 @@ def main():
             check_true("3-3 미리보기 iframe — 본문 글꼴 Pretendard", "Pretendard" in (finfo.get("body") or ""), str(finfo.get("body")))
             check_true("3-4 미리보기 iframe — Arial 하드코딩 없음", "Arial" not in (finfo.get("body") or ""), str(finfo))
 
+            # 3-5~3-8 정상(N) 병기 보고서에서도 같은 Pretendard·ui.css 를 쓴다
+            page.select_option("#guideStage", "N")
+            page.wait_for_timeout(900)
+            ninfo = page.evaluate("""async () => {
+                const f = document.getElementById('preview');
+                const d = f.contentDocument;
+                if (!d) return { err: 'no-doc' };
+                const a = await d.fonts.load('400 16px Pretendard', '위케어 심장 보고서 정상');
+                const b = await d.fonts.load('700 16px Pretendard', '보호자 안내 정상');
+                const link = d.querySelector('link[href*="fonts/checkup/ui.css"]');
+                const chip = d.querySelector('[data-testid="heart-stage-chip"]');
+                const guide = d.querySelector('[data-testid="heart-guide"]');
+                return { a: a.length, b: b.length, link: link ? link.getAttribute('href') : '', body: getComputedStyle(d.body).fontFamily,
+                         chip: chip ? chip.textContent.trim() : '', stage: guide ? guide.getAttribute('data-stage') : '' };
+            }""")
+            check_true("3-5 정상 병기 미리보기 — 배지 정상·단계 N", ninfo.get("chip", "").startswith("정상") and "ACVIM" not in ninfo.get("chip", "") and ninfo.get("stage") == "N", str(ninfo))
+            check_true("3-6 정상 병기 미리보기 — ui.css 링크(상대 경로)", ninfo.get("link") == "fonts/checkup/ui.css", str(ninfo))
+            check_true("3-7 정상 병기 미리보기 — Pretendard 로드", ninfo.get("a", 0) > 0 and ninfo.get("b", 0) > 0, str(ninfo))
+            check_true("3-8 정상 병기 미리보기 — 본문 글꼴 Pretendard", "Pretendard" in (ninfo.get("body") or ""), str(ninfo.get("body")))
+
             ctx.close()
             browser.close()
 

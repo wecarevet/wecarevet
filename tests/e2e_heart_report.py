@@ -810,6 +810,340 @@ def check_echo_layout(browser):
     ctx.close()
 
 
+def check_normal(browser):
+    print('17) 정상 병기 — 심장병 소견 없음 (개·고양이·동반 진단·저장/불러오기·파일명)')
+    out = Path('/workspace/downloads')
+    out.mkdir(parents=True, exist_ok=True)
+    ctx = browser.new_context(viewport={'width': 1440, 'height': 1000}, accept_downloads=True)
+    ctx.grant_permissions(['clipboard-read', 'clipboard-write'], origin=BASE)
+    page = ctx.new_page()
+    page.set_default_timeout(7000)
+    w = Watch(page)
+    page.goto(BASE + '/heart-report.html', wait_until='networkidle')
+    page.evaluate('() => localStorage.removeItem("wc_heart_report_v1")')
+    page.reload(wait_until='networkidle')
+    wait_settle(page, 400)
+    page.uncheck('#keepHistory')
+
+    page.fill('#pName', '정상이')
+    page.fill('#pChart', '00077700')
+    page.fill('#pOwner', '정상보호자')
+    page.fill('#pBreed', '말티즈')
+    page.select_option('#pSex', 'MN')
+    page.fill('#pAgeText', '6세')
+    page.fill('[data-testid=visit-date]', '2026-12-20')
+    page.fill('[data-field=weight]', '6.20')
+    page.fill('[data-field=la]', '19.0')
+    page.fill('[data-field=ao]', '15.0')
+    page.fill('[data-field=lvidd]', '24.8')
+    page.fill('[data-field=lvids]', '11.2')
+    page.fill('[data-field=e]', '0.72')
+    page.fill('[data-field=a]', '0.55')
+    wait_settle(page, 400)
+
+    opts = [t.strip() for t in page.locator('[data-testid=guide-stage] option').all_inner_texts()]
+    check('정상: #guideStage 선택지 맨 앞(자동 판정 다음)',
+          opts[0] == '자동 판정 (수치로 계산)' and opts[1] == '정상 — 심장 구조·기능 정상 범위 (이상 소견 없음)', opts[:3])
+    vopts = [t.strip() for t in page.locator('[data-testid=visit-stage]').first.locator('option').all_inner_texts()]
+    check('정상: 03 회차 병기 선택지에도 정상', vopts[0] == '자동 판정' and vopts[1] == '정상 (이상 소견 없음)', vopts[:3])
+    check('정상: 수동 선택 전에는 기존 자동 판정 유지(기준 미해당)', page.evaluate('window.__hrApp.getModel().stage') == '-', page.evaluate('window.__hrApp.getModel().stage'))
+
+    page.select_option('[data-testid=guide-stage]', 'N')
+    wait_settle(page, 450)
+    fr = frame_of(page)
+    check('정상(개): 상태 저장', page.evaluate('window.__hrApp.getState().visits[0].stageOverride') == 'N')
+    check('정상(개): 회차 병기 칩 정상 green', page.locator('[data-visit-stage]').inner_text().strip() == '정상'
+          and 'green' in (page.locator('[data-visit-stage]').get_attribute('class') or ''), page.locator('[data-visit-stage]').inner_text())
+    check('정상(개): 회차 요약 — 병기 정상(수동)', '병기 정상 (수동)' in page.locator('[data-visit-summary]').inner_text(), page.locator('[data-visit-summary]').inner_text())
+    pv_stage = page.locator('[data-testid=pv-stage]')
+    check('정상(개): 작성기 배지 정상 green', pv_stage.inner_text().strip() == '정상' and 'green' in (pv_stage.get_attribute('class') or ''), page.inner_text('#pvBadges'))
+    check('정상(개): 작성기 배지에 ACVIM 없음', 'ACVIM' not in page.inner_text('#pvBadges') and 'B1' not in page.inner_text('#pvBadges'), page.inner_text('#pvBadges'))
+    check('정상(개): 미리보기 탭 점 정상', page.inner_text('#tabStageDot').strip() == '정상', page.inner_text('#tabStageDot'))
+    gtitle = page.locator('[data-testid=guide-title]').inner_text()
+    check('정상(개): 안내 편집기 제목', gtitle.startswith('정상 — ') and '심장 구조와 기능이 정상 범위' in gtitle, gtitle)
+    gtext = page.input_value('#guideText')
+    check('정상(개): 기본 안내 멘트', '심장 크기와 판막, 수축 기능이 모두 정상 범위' in gtext and '12개월마다 심장 소리를 확인' in gtext
+          and '적정 체중 유지' in gtext, gtext[:140])
+    ginfo = page.inner_text('[data-testid=guide-stage-info]')
+    check('정상(개): 안내 정보 — 정상 수동 선택', '정상' in ginfo and '수동 선택' in ginfo, ginfo)
+    check('정상(개): Q&A 3장', page.locator('#qaList .qa-edit').count() == 3
+          and page.locator('[data-qa-q]').first.input_value() == '심장은 완전히 괜찮은 건가요?')
+    phi = page.input_value('#phiText')
+    check('정상(개): 치료 목적 대신 정상 심장 관리 목적', '지금처럼 건강한 생활' in phi and '심장병이 진행하는 속도' not in phi, phi[:120])
+
+    check('정상(개): 보고서 병기 배지 정상', fr.locator('[data-testid=heart-stage-chip]').inner_text().strip() == '정상', fr.locator('[data-testid=heart-stage-chip]').inner_text())
+    check('정상(개): 보고서 제목에 병명 없음', fr.locator('h1').inner_text() == '정상이의 심장 검사 결과', fr.locator('h1').inner_text())
+    vtext = fr.locator('[data-testid=heart-verdict]').inner_text()
+    check('정상(개): 판정 카드 — 정상 범위 요약', '심장 구조와 기능이 정상 범위입니다' in vtext and '심장병을 의심할 소견은 보이지 않았습니다' in vtext, vtext[:120])
+    check('정상(개): 판정 카드 green', 'tone-green' in (fr.locator('[data-testid=heart-verdict]').get_attribute('class') or ''))
+    check('정상(개): 수치 카드 모두 정상', '확장' not in fr.locator('.metrics').inner_text() and '저하' not in fr.locator('.metrics').inner_text(), fr.locator('.metrics').inner_text())
+    check('정상(개): ACVIM·위험군 라벨 없음', 'ACVIM' not in fr.locator('html').inner_text() and '위험군' not in fr.locator('html').inner_text())
+    check('정상(개): 정상 심장 그림만 (MMVD 그림 없음)', fr.locator('[data-testid=heart-figure-normal]').count() == 1 and fr.locator('[data-testid=heart-figure-mmvd]').count() == 0)
+    check('정상(개): MMVD 기준표·MINE 표 없음', fr.locator('[data-testid=heart-b2-criteria], [data-testid=heart-mine-table]').count() == 0)
+    check('정상(개): 단계 안내 data-stage=N · 칩 정상 green', fr.locator('[data-testid=heart-guide]').get_attribute('data-stage') == 'N'
+          and fr.locator('[data-testid=heart-guide] .stage-chip').inner_text().strip() == '정상'
+          and 'chip-green' in (fr.locator('[data-testid=heart-guide] .stage-chip').get_attribute('class') or ''))
+    philo = fr.locator('[data-testid=heart-philosophy]').inner_text()
+    check('정상(개): 철학 카드 — 정상 심장 관리 목적·서명 유지', '정상 심장 관리의 목적' in philo and '심장병 치료의 목적' not in philo
+          and '— 위케어동물의료센터' in philo and '심장진료팀' not in philo, philo[:80])
+    check('정상(개): Q&A 카드 3장', fr.locator('[data-testid=heart-qa]').count() == 3)
+    check('정상(개): 자동 재진일 없음', not fr.locator('[data-testid=heart-next-due]').count() and not page.input_value('#manualNextDue'))
+    check('정상(개): 수면호흡 기준 35회 유지', '1분에 35회' in fr.locator('[data-testid=heart-srr]').inner_text())
+    check('정상(개): 결과표 단계 행 정상', fr.locator('[data-testid=heart-comparison] tr[data-row=stage] td').first.inner_text().strip() == '정상', fr.locator('[data-testid=heart-comparison] tr[data-row=stage]').inner_text())
+    check('정상(개): 결과표에 N단계 없음', 'N단계' not in fr.locator('html').inner_text())
+    check('정상(개): 1440 가로 넘침 없음', overflow(page) == 0, overflow(page))
+
+    # 스크린샷 — 작성기(정상 선택 · 안내 편집기)
+    page.locator('#guidePanel').scroll_into_view_if_needed()
+    wait_settle(page, 350)
+    page.screenshot(path=str(out / 'heart-normal-editor.png'))
+    # 스크린샷 — 보호자용 보고서(전체 렌더)
+    html_now = page.evaluate('window.__hrApp.getHtml()')
+    rep = ctx.new_page()
+    rep.set_viewport_size({'width': 900, 'height': 1200})
+    rep.set_content(html_now.replace('href="fonts/checkup/ui.css"', 'href="' + BASE + '/fonts/checkup/ui.css"'), wait_until='load')
+    rep.wait_for_timeout(700)
+    rep.screenshot(path=str(out / 'heart-normal-report.png'), full_page=True)
+    rep.close()
+
+    # 동반 진단 — 정상 + 폐고혈압
+    page.locator('#comorbidChips [data-comorbid="폐고혈압"]').click()
+    wait_settle(page, 450)
+    fr = frame_of(page)
+    check('정상+폐고혈압: 진단 표시', page.evaluate('window.__hrApp.getModel().diagnosis') == '정상 + 폐고혈압', page.evaluate('window.__hrApp.getModel().diagnosis'))
+    check('정상+폐고혈압: 작성기 배지', '정상 + 폐고혈압' in page.inner_text('#pvBadges'), page.inner_text('#pvBadges'))
+    check('정상+폐고혈압: 회차 칩', page.locator('[data-visit-stage]').inner_text().strip() == '정상 + 폐고혈압', page.locator('[data-visit-stage]').inner_text())
+    check('정상+폐고혈압: 보고서 배지', fr.locator('[data-testid=heart-stage-chip]').inner_text().strip() == '정상 + 폐고혈압')
+    check('정상+폐고혈압: 보고서 제목', fr.locator('h1').inner_text() == '정상이의 심장 검사 결과 · 정상 + 폐고혈압', fr.locator('h1').inner_text())
+    check('정상+폐고혈압: 동반 진단 배지', '폐고혈압' in fr.locator('[data-testid=heart-comorbid-summary]').inner_text())
+    check('정상+폐고혈압: MMVD 그림 없음 · TRPH 카드 있음', fr.locator('[data-testid=heart-figure-mmvd]').count() == 0 and fr.locator('[data-testid=heart-trph-card]').count() == 1)
+    with page.expect_download(timeout=8000) as dlc:
+        page.click('[data-testid=btn-save-html]')
+    check('정상+폐고혈압: HTML 파일명', dlc.value.suggested_filename == '정상이_심장보고서_2026-12-20_정상+폐고혈압.html', dlc.value.suggested_filename)
+    page.click('[data-testid=btn-copy]')
+    wait_settle(page, 400)
+    copied = page.evaluate('() => navigator.clipboard.readText()')
+    check('정상+폐고혈압: 카톡 단계 줄', '\n2026.12.20 · 정상 + 폐고혈압\n' in copied, copied[:140])
+    check('정상+폐고혈압: 카톡에 ACVIM·위험군 없음', 'ACVIM' not in copied and '위험군' not in copied, copied[:140])
+    page.locator('#comorbidChips [data-comorbid="폐고혈압"]').click()
+    wait_settle(page, 450)
+    check('정상: 동반 진단 해제 후 정상', page.evaluate('window.__hrApp.getModel().diagnosis') == ''
+          and frame_of(page).locator('[data-testid=heart-stage-chip]').inner_text().strip() == '정상')
+
+    # HTML 저장 — 파일명·내용·카톡 문구
+    with page.expect_download(timeout=8000) as dl2:
+        page.click('[data-testid=btn-save-html]')
+    d2 = dl2.value
+    check('정상(개): HTML 파일명 ..._정상.html', d2.suggested_filename == '정상이_심장보고서_2026-12-20_정상.html', d2.suggested_filename)
+    html = d2.path().read_text(encoding='utf-8')
+    check('정상(개): 저장 HTML — 정상 배지·제목', bool(re.search(r'heart-stage-chip"[^>]*>\s*정상\s*<', html))
+          and '<title>정상이의 심장 검사 결과</title>' in html, html[:120])
+    check('정상(개): 저장 HTML — ACVIM 없음 · 정상 관리 목적', 'ACVIM' not in html and '정상 심장 관리의 목적' in html and '심장병 치료의 목적' not in html)
+    check('정상(개): 저장 HTML — 정상 그림만 · MMVD 기준 없음', 'heart-figure-normal' in html and 'heart-figure-mmvd' not in html
+          and 'heart-b2-criteria' not in html and 'heart-mine-table' not in html and 'heart-prognosis' not in html)
+    check('정상(개): 저장 HTML — 단계 안내 N', 'data-testid="heart-guide" data-stage="N"' in html)
+    page.click('[data-testid=btn-copy]')
+    wait_settle(page, 400)
+    copied = page.evaluate('() => navigator.clipboard.readText()')
+    check('정상(개): 카톡 단계 줄', '\n2026.12.20 · 정상\n' in copied, copied[:140])
+    check('정상(개): 카톡 요약', '심장 구조와 기능이 정상 범위입니다' in copied and '정기 검진' in copied and 'ACVIM' not in copied)
+
+    # localStorage 자동저장 → 새로고침 복원
+    page.wait_for_timeout(500)
+    stored = page.evaluate("() => localStorage.getItem('wc_heart_report_v1') || ''")
+    check('정상(개): localStorage 에 stageOverride N 저장', '"stageOverride":"N"' in stored)
+    page.reload(wait_until='networkidle')
+    wait_settle(page, 500)
+    check('정상(개): 새로고침 후 정상 복원', page.evaluate('window.__hrApp.getModel().stage') == 'N'
+          and page.locator('[data-testid=guide-title]').inner_text().startswith('정상 — ')
+          and page.input_value('#guideText') == gtext)
+
+    # JSON 백업에도 그대로
+    with page.expect_download(timeout=8000) as jdl:
+        page.click('#extra summary')
+        page.click('#btnJsonSave')
+    jdata = json.loads(Path(jdl.value.path()).read_text(encoding='utf-8'))
+    check('정상(개): JSON 백업에 stageOverride N', jdata['visits'][0].get('stageOverride') == 'N', jdata['visits'][0].get('stageOverride'))
+    page.click('#extra summary')
+
+    # IndexedDB 임시저장 → 새 환자 → 불러오기
+    page.click('#btnTempSave')
+    page.wait_for_function("document.querySelector('#tempCount').textContent === '1'")
+    page.wait_for_selector('#cloudDialog[open]')
+    close_cloud_login(page)
+    page.once('dialog', lambda d: d.accept())
+    page.click('#btnNew')
+    wait_settle(page, 350)
+    page.click('#btnTempList')
+    page.wait_for_selector('.draft-row')
+    page.once('dialog', lambda d: d.accept())
+    page.locator('.draft-row').first.locator('[data-act=load]').click()
+    page.wait_for_selector('#draftDialog', state='hidden')
+    wait_settle(page, 450)
+    check('정상(개): 임시저장 불러오기 — 정상·안내문 복원', page.evaluate('window.__hrApp.getModel().stage') == 'N'
+          and page.locator('[data-testid=guide-title]').inner_text().startswith('정상 — ')
+          and page.input_value('#guideText') == gtext and frame_of(page).locator('[data-testid=heart-stage-chip]').inner_text().strip() == '정상')
+
+    # 고양이 정상
+    page.once('dialog', lambda d: d.accept())
+    page.click('#btnNew')
+    wait_settle(page, 350)
+    page.select_option('#pSpecies', 'cat')
+    wait_settle(page, 300)
+    page.fill('#pName', '정상냥')
+    page.fill('#pChart', '00077701')
+    page.fill('[data-field=date]', '2026-12-21')
+    page.fill('[data-field=weight]', '4.30')
+    page.fill('[data-field=la]', '15.0')
+    page.fill('[data-field=ao]', '12.0')
+    page.fill('[data-field=lvidd]', '15.5')
+    page.fill('[data-field=lvids]', '9.0')
+    page.fill('[data-testid=visit-wall1]', '5.1')
+    page.fill('[data-testid=visit-wall2]', '4.8')
+    wait_settle(page, 450)
+    check('고양이: 정상 선택 전 자동 병기는 A(기존 동작 유지)', page.evaluate('window.__hrApp.getModel().stage') == 'A', page.evaluate('window.__hrApp.getModel().stage'))
+    check('고양이: 정상 선택 전 HCM 예후 토글 보임', page.locator('#prognosisRow').is_visible())
+    copts = [t.strip() for t in page.locator('[data-testid=guide-stage] option').all_inner_texts()]
+    check('고양이: 정상 선택지 맨 앞 · HCM 선택지 없음', copts[1] == '정상 — 심장 구조·기능 정상 범위 (이상 소견 없음)' and 'HCM' not in ' '.join(copts), copts[:3])
+    page.select_option('[data-testid=guide-stage]', 'N')
+    wait_settle(page, 450)
+    cfr = frame_of(page)
+    check('고양이 정상: 제목 — 심근병증 병명 없음', cfr.locator('h1').inner_text() == '정상냥의 심장 검사 결과', cfr.locator('h1').inner_text())
+    check('고양이 정상: 보고서·작성기 배지 정상', cfr.locator('[data-testid=heart-stage-chip]').inner_text().strip() == '정상'
+          and page.locator('[data-testid=pv-stage]').inner_text().strip() == '정상' and 'HCM' not in page.inner_text('#pvBadges'))
+    check('고양이 정상: HCM 예후 토글 숨김 · 예후 카드 없음', page.locator('#prognosisRow').is_hidden() and cfr.locator('[data-testid=heart-prognosis]').count() == 0)
+    check('고양이 정상: HCM 참고 기준 없음 · 정상 그림만', cfr.locator('[data-testid=heart-hcm-criteria]').count() == 0
+          and cfr.locator('[data-testid=heart-figure-normal]').count() == 1 and cfr.locator('[data-testid=heart-figure-mmvd]').count() == 0)
+    cg = page.input_value('#guideText')
+    check('고양이 정상: 기본 안내 멘트', '심근 두께와 좌심방 크기, 수축 기능이 모두 정상 범위' in cg and '심근병증을 의심할 소견' in cg and '12개월마다' in cg, cg[:140])
+    check('고양이 정상: 안내 편집기 제목', page.locator('[data-testid=guide-title]').inner_text().startswith('정상 — '))
+    check('고양이 정상: 수면호흡 30회 유지', '1분에 30회' in cfr.locator('[data-testid=heart-srr]').inner_text())
+    cphi = page.input_value('#phiText')
+    check('고양이 정상: 정상 심장 관리 목적', '지금처럼 건강한 생활' in cphi and '고양이는 아파도 티를 잘 내지 않습니다' in cphi and '심장병이 진행하는 속도' not in cphi, cphi[:120])
+    cphilo = cfr.locator('[data-testid=heart-philosophy]').inner_text()
+    check('고양이 정상: 철학 카드 — 정상 심장 관리 목적', '정상 심장 관리의 목적' in cphilo and '심장병 치료의 목적' not in cphilo)
+    check('고양이 정상: 고양이 인용구 유지', cfr.locator('[data-testid=heart-cat-quote]').count() == 1)
+    check('고양이 정상: 심벽 두께 정상 안내', '정상 범위입니다' in cfr.locator('[data-testid=heart-verdict]').inner_text())
+    with page.expect_download(timeout=8000) as cdl:
+        page.click('[data-testid=btn-save-html]')
+    check('고양이 정상: HTML 파일명 ..._정상.html', cdl.value.suggested_filename == '정상냥_심장보고서_2026-12-21_정상.html', cdl.value.suggested_filename)
+    page.select_option('[data-testid=guide-stage]', 'B1')
+    wait_settle(page, 450)
+    check('고양이: 정상에서 다른 병기로 돌아가면 기존 동작 복귀', page.locator('#prognosisRow').is_visible()
+          and '비대성 심근증(HCM)' in frame_of(page).locator('h1').inner_text()
+          and frame_of(page).locator('[data-testid=heart-guide]').get_attribute('data-stage') == 'B1')
+    w.clean('정상 병기')
+    ctx.close()
+
+
+def check_drafts_done(browser):
+    print('18) 임시저장 완료 표시 — 완료 토글·배지·필터·새로고침 유지')
+    out = Path('/workspace/downloads')
+    out.mkdir(parents=True, exist_ok=True)
+    ctx = browser.new_context(viewport={'width': 1440, 'height': 950}, accept_downloads=True)
+    page = ctx.new_page()
+    page.set_default_timeout(7000)
+    w = Watch(page)
+    page.goto(BASE + '/heart-report.html', wait_until='networkidle')
+    page.evaluate('() => localStorage.removeItem("wc_heart_report_v1")')
+    page.reload(wait_until='networkidle')
+    wait_settle(page, 350)
+    page.uncheck('#keepHistory')
+
+    def flat(text):
+        return re.sub(r'\s+', ' ', text).strip()
+
+    def flt(key):
+        return page.locator(f'.draft-filter[data-filter={key}]')
+
+    for name, chart, date in [('완료환자', '00010001', '2026-12-10'), ('작성환자', '00010002', '2026-12-11')]:
+        page.fill('#pName', name)
+        page.fill('#pChart', chart)
+        page.fill('[data-field=date]', date)
+        page.fill('[data-field=la]', '20.0')
+        page.fill('[data-field=ao]', '14.0')
+        page.select_option('#guideStage', 'B1')
+        wait_settle(page, 300)
+        page.click('#btnTempSave')
+        page.wait_for_selector('#cloudDialog[open]')
+        close_cloud_login(page)
+        wait_settle(page, 400)
+    check('완료 표시: 초안 2건 저장', page.inner_text('#tempCount') == '2', page.inner_text('#tempCount'))
+
+    page.click('#btnTempList')
+    page.wait_for_selector('.draft-row')
+    wait_settle(page, 350)
+    check('완료 표시: 필터 칩 — 전체/완료/작성 중', flat(flt('all').inner_text()) == '전체 2' and flat(flt('done').inner_text()) == '완료 0'
+          and flat(flt('open').inner_text()) == '작성 중 2', (flat(flt('all').inner_text()), flat(flt('done').inner_text()), flat(flt('open').inner_text())))
+    check('완료 표시: 초기 행 — 완료 버튼 · 배지 없음', page.locator('.draft-row [data-testid=draft-done]').first.inner_text().strip() == '완료'
+          and page.locator('.draft-row [data-testid=draft-done-badge]').count() == 0)
+
+    row = page.locator('.draft-row', has_text='작성환자')
+    row.locator('[data-testid=draft-done]').click()
+    wait_settle(page, 450)
+    done_row = page.locator('.draft-row', has_text='작성환자')
+    check('완료 표시: 완료 버튼 → 배지 표시', done_row.locator('[data-testid=draft-done-badge]').inner_text().strip() == '✅ 완료 · 발송 가능'
+          and 'is-done' in (done_row.get_attribute('class') or ''), done_row.inner_text()[:120])
+    check('완료 표시: 완료된 행 — 버튼 라벨 완료 취소', done_row.locator('[data-testid=draft-done]').inner_text().strip() == '완료 취소')
+    check('완료 표시: 카운트 갱신', flat(flt('done').inner_text()) == '완료 1' and flat(flt('open').inner_text()) == '작성 중 1', (flat(flt('done').inner_text()), flat(flt('open').inner_text())))
+    check('완료 표시: 완료 행 배경 구분', done_row.evaluate('el => getComputedStyle(el).backgroundColor') in ('rgb(237, 248, 242)', 'rgb(224, 242, 232)'), done_row.evaluate('el => getComputedStyle(el).backgroundColor'))
+
+    flt('done').click()
+    wait_settle(page, 250)
+    check('완료 필터: 완료된 행만', page.locator('.draft-row').count() == 1 and '작성환자' in page.inner_text('.draft-list')
+          and flt('done').get_attribute('aria-pressed') == 'true')
+    flt('open').click()
+    wait_settle(page, 250)
+    check('작성 중 필터: 작성 중 행만', page.locator('.draft-row').count() == 1 and '완료환자' in page.inner_text('.draft-list'))
+    flt('all').click()
+    wait_settle(page, 250)
+    check('전체 필터: 2건', page.locator('.draft-row').count() == 2)
+    page.screenshot(path=str(out / 'heart-drafts-done-badge.png'))
+    page.click('#draftDialog [data-act=close]')
+
+    # 새로고침 후 유지 (IndexedDB 색인)
+    page.reload(wait_until='networkidle')
+    wait_settle(page, 450)
+    page.click('#btnTempList')
+    page.wait_for_selector('.draft-row')
+    wait_settle(page, 350)
+    done_row = page.locator('.draft-row', has_text='작성환자')
+    check('완료 표시: 새로고침 후 유지', done_row.locator('[data-testid=draft-done-badge]').count() == 1
+          and 'is-done' in (done_row.get_attribute('class') or '') and done_row.locator('[data-testid=draft-done]').inner_text().strip() == '완료 취소')
+    check('완료 표시: 새로고침 후 카운트 유지', flat(flt('done').inner_text()) == '완료 1')
+
+    # 완료 취소
+    done_row.locator('[data-testid=draft-done]').click()
+    wait_settle(page, 450)
+    undone = page.locator('.draft-row', has_text='작성환자')
+    check('완료 취소: 배지 사라짐 · 버튼 완료', undone.locator('[data-testid=draft-done-badge]').count() == 0
+          and undone.locator('[data-testid=draft-done]').inner_text().strip() == '완료' and flat(flt('done').inner_text()) == '완료 0')
+
+    # 완료된 초안을 다시 저장해도 완료 표시 유지
+    undone.locator('[data-testid=draft-done]').click()
+    wait_settle(page, 400)
+    page.click('#draftDialog [data-act=close]')
+    page.click('#btnTempList')
+    page.wait_for_selector('.draft-row')
+    wait_settle(page, 350)
+    page.once('dialog', lambda d: d.accept())
+    page.locator('.draft-row', has_text='작성환자').locator('[data-act=load]').click()
+    page.wait_for_selector('#draftDialog', state='hidden')
+    wait_settle(page, 400)
+    page.click('#btnTempSave')
+    page.wait_for_selector('#cloudDialog[open]')
+    close_cloud_login(page)
+    wait_settle(page, 500)
+    page.click('#btnTempList')
+    page.wait_for_selector('.draft-row')
+    wait_settle(page, 350)
+    check('완료 표시: 완료된 초안을 다시 저장해도 완료 유지', page.locator('.draft-row', has_text='작성환자').locator('[data-testid=draft-done-badge]').count() == 1
+          and page.inner_text('#tempCount') == '2')
+    page.click('#draftDialog [data-act=close]')
+    w.clean('임시저장 완료 표시')
+    ctx.close()
+
+
 def run():
     SHOT_DIR.mkdir(parents=True, exist_ok=True)
     tmp = Path(tempfile.mkdtemp(prefix='wc-heart-report-'))
@@ -1553,6 +1887,8 @@ def run():
         check_ui_polish(browser)
         check_comorbid(browser)
         check_echo_layout(browser)
+        check_normal(browser)
+        check_drafts_done(browser)
         browser.close()
     srv.shutdown()
 

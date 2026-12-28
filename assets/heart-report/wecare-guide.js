@@ -1,6 +1,6 @@
 // 위케어 상세 안내. 이전 심장보고서(3cdbba8)의 병기별 멘트를 선택해 쓸 수 있도록 보존한다.
 // 검사 간격은 본문만 제안한다. 치료 목적은 원래 문구를 쓰고 예후 비율은 단정하지 않는다.
-import { applyGuideTokens, guidanceContext, PHILOSOPHY } from './core.js?v=20261228-1';
+import { applyGuideTokens, guidanceContext, PHILOSOPHY } from './core.js?v=20261228-2';
 
 export const WECARE_PURPOSE = {
   quote: '“심장병은 완치라는 것보다는 관리라는 말이 어울리는 질환입니다. 계속 진행하는 질환일 수 있지만, 적절한 상황에서의 적절한 약물의 처방 및 제외를 통해 올바른 약물 처방을 추구하며 아이를 항상 편안하게 만드는 것이 목적입니다.”',
@@ -16,7 +16,45 @@ export const WECARE_CAT_PURPOSE = {
   ],
 };
 
+/** 정상 병기 — 심장병이 있다는 전제의 치료 목적 대신 긍정적인 예방·정기 검진 목적 */
+export const WECARE_NORMAL_PURPOSE = {
+  quote: '“이번 검사에서 심장 구조와 기능은 정상 범위입니다. 지금의 건강한 상태를 오래 유지하는 것이 가장 좋은 관리이며, 정기 검진으로 작은 변화도 일찍 확인하는 것이 목적입니다.”',
+  notes: [
+    '심장 상태는 나이와 함께 달라질 수 있습니다. 정기 검진에서 심장 소리와 몸 상태를 함께 살펴보겠습니다.',
+    '기침이나 활동량 변화, 숨이 차는 모습이 보이면 검사일을 기다리지 말고 병원에 알려 주세요.',
+  ],
+};
+export const WECARE_CAT_NORMAL_PURPOSE = {
+  quote: WECARE_NORMAL_PURPOSE.quote,
+  notes: [
+    '고양이는 아파도 티를 잘 내지 않습니다. 평소보다 자주 숨거나 밥을 덜 먹는다면 알려 주세요.',
+    '잠잘 때 숨을 1분에 30번 넘게 쉬면 병원에 연락해 주세요. 입을 벌리고 숨 쉬거나 갑자기 뒷다리를 못 쓰면 바로 응급 진료를 받으세요.',
+  ],
+};
+
 const STAGE_GUIDE = {
+  N: {
+    label: '정상', title: '심장 구조와 기능이 정상 범위 — 이상 소견 없음', recheck: '12개월',
+    bullets: [
+      '{name} 아이의 이번 심장초음파 검사에서 심장 크기와 판막, 수축 기능이 모두 정상 범위로 평가됩니다.',
+      '{measurements}',
+      '현재 심잡음이나 심장 구조의 변화가 확인되지 않아 심장약은 일반적으로 필요하지 않습니다.',
+      '{intervalPrefix}정기 검진에서 심장 소리와 건강 상태를 확인하며, 변화가 보이면 더 이른 심장초음파를 시행합니다.',
+      '적정 체중 유지, 정기 예방접종과 심장사상충 예방, 구강 관리를 꾸준히 해 주세요.',
+    ],
+    questions: [
+      { q: '심장은 완전히 괜찮은 건가요?', a: [
+        '이번 검사에서 확인한 심장 구조와 기능은 모두 정상 범위입니다. 다만 나이가 들거나 다른 질환이 생기면 심장에도 변화가 나타날 수 있으므로 정기적인 검진으로 확인하는 것이 좋습니다.',
+      ] },
+      { q: '집에서는 어떤 변화를 살펴봐야 하나요?', a: [
+        '평소 잘 먹고 잘 지내는지 살펴보고, 잠들었을 때 가슴이 오르내리는 횟수를 1분 동안 세어 평소 값을 알아 두세요.',
+        '기침이 잦아지거나 활동량이 줄고 쉽게 지치면 병원에 알려 주세요. 숨쉬기 힘들어하거나 갑자기 쓰러지는 경우에는 바로 진료받아 주세요.',
+      ] },
+      { q: '재검은 언제 필요한가요?', a: [
+        '특별한 소견이 없으면 약 12개월 뒤 정기 검진 때 심장 소리를 확인합니다. 심잡음이나 호흡 관련 증상이 새로 생기면 예정된 검사일을 기다리지 말고 내원해 주세요.',
+      ] },
+    ],
+  },
   A: {
     label: 'ACVIM A', title: '심장병 위험군(소인) — 아직 심잡음·구조 변화 없음', recheck: '6~12개월',
     bullets: [
@@ -157,6 +195,28 @@ const STAGE_GUIDE = {
 
 /** 고양이 심근병증(HCM·DCM·RCM) 단계별 안내 멘트 · Q&A — {diseaseShort} {diseaseLabel} {diseaseIntro} {wallMax} {wallGrade} 토큰 사용 */
 const CAT_STAGE_GUIDE = {
+  N: {
+    label: '정상', title: '심장 구조와 기능이 정상 범위 — 이상 소견 없음', recheck: '12개월',
+    bullets: [
+      '{name} 아이의 이번 심장초음파 검사에서 심근 두께와 좌심방 크기, 수축 기능이 모두 정상 범위로 평가됩니다.',
+      '{measurements}',
+      '현재 심근 비대나 좌심방 확장이 확인되지 않아 심장약은 일반적으로 필요하지 않습니다.',
+      '{intervalPrefix}정기 검진에서 심장 소리와 건강 상태를 확인하며, 변화가 보이면 더 이른 심장초음파를 시행합니다.',
+      '고양이는 아파도 티를 잘 내지 않으므로 평소의 식욕·활동량·숨는 행동의 변화를 살펴봐 주세요.',
+    ],
+    questions: [
+      { q: '심장은 완전히 괜찮은 건가요?', a: [
+        '이번 검사에서 확인한 심장 근육 두께와 좌심방 크기, 수축 기능은 모두 정상 범위입니다. 다만 나이가 들거나 품종·가족력상 위험이 있으면 정기적으로 확인하는 것이 좋습니다.',
+      ] },
+      { q: '집에서는 어떤 변화를 살펴봐야 하나요?', a: [
+        '잠잘 때의 호흡수를 평소처럼 알아두세요. 30초 동안 숨 쉬는 횟수를 세어 두 배로 계산하거나 1분 동안 세면 됩니다. 분당 30회를 넘는 상태가 반복되거나 평소보다 지속적으로 증가하면 병원에 연락해 주세요.',
+        '입을 벌리고 숨 쉬는 모습(개구호흡), 갑자기 뒷다리를 못 쓰거나 심한 통증·발이 차가워짐(동맥혈전색전증)이 보이면 즉시 내원해 주세요. 고양이는 증상을 잘 드러내지 않으므로 숨는 행동·활동량·식욕 변화도 함께 살펴 주세요.',
+      ] },
+      { q: '재검은 언제 필요한가요?', a: [
+        '특별한 소견이 없으면 약 12개월 뒤 정기 검진 때 심장 소리를 확인합니다. 품종이나 가족력상 위험이 있거나 변화가 보이면 더 일찍 심장초음파를 시행합니다.',
+      ] },
+    ],
+  },
   A: {
     label: '{diseaseShort} A', title: '{diseaseLabel} 위험군(소인)', recheck: '6~12개월',
     bullets: [
@@ -279,7 +339,7 @@ const CAT_STAGE_GUIDE = {
 
 export function wecareGuide(stage, modelOrCtx) {
   const ctx = modelOrCtx && modelOrCtx.patient ? guidanceContext(modelOrCtx) : (modelOrCtx || {});
-  const useCat = Boolean(ctx.feline && ctx.diseaseCode && ctx.diseaseCode !== 'MMVD');
+  const useCat = Boolean(ctx.feline && (stage === 'N' || (ctx.diseaseCode && ctx.diseaseCode !== 'MMVD')));
   const tpl = (useCat ? CAT_STAGE_GUIDE : STAGE_GUIDE)[stage];
   if (!tpl) return null;
   // 수치를 넣은 항목만 단위와 함께 조합한다. 직접 편집한 문구에는 적용하지 않는다.

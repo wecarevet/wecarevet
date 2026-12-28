@@ -355,8 +355,8 @@ eq('E/A', C.eaRatio(0.9, 0.6), 1.5);
 // 4. ACVIM A 확장 · 단계별 안내 멘트 · 토큰 치환
 // ═══════════════════════════════════════════════════════════════
 {
-  eq('STAGE_GUIDE 단계 목록', Object.keys(C.STAGE_GUIDE), ['A', 'B1', 'B2', 'C', 'D', 'HCM']);
-  eq('STAGE_LIST 6단계', C.STAGE_LIST.map((s) => s.key), ['A', 'B1', 'B2', 'C', 'D', 'HCM']);
+  eq('STAGE_GUIDE 단계 목록', Object.keys(C.STAGE_GUIDE), ['N', 'A', 'B1', 'B2', 'C', 'D', 'HCM']);
+  eq('STAGE_LIST 7단계', C.STAGE_LIST.map((s) => s.key), ['N', 'A', 'B1', 'B2', 'C', 'D', 'HCM']);
 
   const mB2 = C.buildHeartReport({ patient, pacs: SEVEN }, { today: '2026-12-14' });
   // 단계별 재검 주기 (안내용)
@@ -972,6 +972,167 @@ const CAT_ROWS = [
   const evilHtml = C.heartReportHtml(evilC);
   ok('동반 진단 HTML 이스케이프', !evilHtml.includes('<b>위험</b>') && evilHtml.includes('&lt;b&gt;위험&lt;/b&gt;'));
   eq('동반 진단 파일명 안전 문자', C.heartReportFilename(evilC), '테스트환자_심장보고서_2026-12-12_B2+b위험b.html');
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 4.8 정상 병기 (N) — 심장병 소견 없음 (개 · 고양이 · 동반 진단 · 파일명 · 안내문)
+// ═══════════════════════════════════════════════════════════════
+{
+  const mN = C.buildHeartReport({ patient, pacs: visits([
+    { date: '2026-12-12', weight: 7.55, laAo: 1.20, lviddn: 1.40, fs: 55, e: 0.70, murmur: 0, stage: 'N' },
+  ]) }, { today: '2026-12-28' });
+  eq('정상 병기 N', mN.stage, 'N');
+  eq('정상 병기 설명', mN.stageDesc, '정상 — 심장 구조·기능 정상 범위 (이상 소견 없음)');
+  eq('정상 제목 — 병명 없음', mN.title, '테스트 환자의 심장 검사 결과');
+  eq('정상 주 진단명', mN.diagnosisMain, '정상');
+  eq('정상 동반 진단 없음', mN.diagnosis, '');
+  eq('정상 hasMmvd false', mN.hasMmvd, false);
+  eq('정상 MINE 없음', mN.mine, null);
+  eq('정상 톤 green', mN.conclusion.tone, 'green');
+  match('정상 요약 — 정상 범위', mN.conclusion.headline, /심장 구조와 기능이 정상 범위입니다/);
+  match('정상 요약 — 소견 없음', mN.conclusion.headline, /심장병을 의심할 소견은 보이지 않았/);
+  match('정상 결론 정기 검진 안내', mN.conclusion.points.join(' '), /정기 검진.*심장 소리/);
+  eq('정상 다음 검사 12개월', mN.meta.months, 12);
+  eq('정상은 자동 재진일 없음', mN.meta.nextDue, '');
+  eq('정상 파일명', C.heartReportFilename(mN), '테스트환자_심장보고서_2026-12-12_정상.html');
+  const gN = C.defaultGuide('N', mN);
+  ok('정상 기본 멘트 있음', Boolean(gN));
+  eq('정상 라벨', gN.label, '정상');
+  eq('정상 재검 주기', gN.recheck, '12개월');
+  match('정상 안내 제목', gN.title, /심장 구조와 기능이 정상 범위/);
+  match('정상 안내 — 구조·기능 정상', gN.bullets.join(' '), /심장 크기와 판막, 수축 기능이 모두 정상 범위/);
+  match('정상 안내 — 12개월마다', gN.bullets.join(' '), /12개월마다/);
+  ok('정상 Q&A 3개', gN.qa.length === 3 && gN.qa.every((x) => x.q && x.a.length >= 1));
+  noMatch('정상 안내에 토큰 없음', gN.bullets.join(' '), /[{][a-zA-Z]+[}]/);
+  eq('정상 guideTemplateInfo (개)', C.guideTemplateInfo('N', mN), { label: '정상', recheck: '12개월', useCat: false });
+  const htmlN = C.heartReportHtml(mN, { today: '2026-12-28' });
+  match('정상 병기 배지', htmlN, /data-testid="heart-stage-chip">\s*정상\s*</);
+  match('정상 판정 카드 green', htmlN, /class="card verdict tone-green"/);
+  noMatch('정상 — ACVIM A 라벨 없음', htmlN, /ACVIM/);
+  noMatch('정상 — 승모판 질환명 없음', htmlN, /승모판 질환/);
+  noMatch('정상 — MMVD 그림 없음', htmlN, /heart-figure-mmvd/);
+  match('정상 — 정상 심장 그림', htmlN, /heart-figure-normal/);
+  noMatch('정상 — MMVD 기준표·MINE 표 없음', htmlN, /heart-b2-criteria|heart-mine-table/);
+  match('정상 — 단계 안내 N', htmlN, /data-testid="heart-guide" data-stage="N"/);
+  match('정상 — 안내 칩 green', htmlN, /<span class="stage-chip chip-green">정상<\/span>/);
+  match('정상 — 정상 심장 관리 목적', htmlN, /정상 심장 관리의 목적/);
+  noMatch('정상 — 심장병 치료 목적 없음', htmlN, /심장병 치료의 목적/);
+  noMatch('정상 — HCM 예후 없음', htmlN, /heart-prognosis/);
+  match('정상 — 서명 병원명 유지', htmlN, /<div class="phi-sign">— 위케어동물의료센터<\/div>/);
+  noMatch('정상 — 심장진료팀 없음', htmlN, /심장진료팀/);
+  noMatch('정상 — 위험군·소인 라벨 없음', htmlN, /위험군|소인/);
+  match('정상 비교표 — 정상 표기', htmlN, /data-row="stage">.*?>정상<\/td>/);
+  noMatch('정상 비교표 — N단계 없음', htmlN, /N단계/);
+  match('정상 카톡 단계 줄', C.heartReportPlainText(mN, { today: '2026-12-28' }), /\n2026\.12\.12 · 정상\n/);
+
+  // 정상 + 동반 진단
+  const mNC = C.buildHeartReport({ patient, pacs: visits([
+    { date: '2026-12-12', weight: 7.55, laAo: 1.20, lviddn: 1.40, murmur: 0, stage: 'N', ph: '중간' },
+  ]) }, { today: '2026-12-28' });
+  eq('정상 + 폐고혈압 목록', mNC.comorbidities, ['폐고혈압']);
+  eq('정상 복합 진단', mNC.diagnosis, '정상 + 폐고혈압');
+  eq('정상 복합 제목', mNC.title, '테스트 환자의 심장 검사 결과 · 정상 + 폐고혈압');
+  eq('정상 복합 파일명', C.heartReportFilename(mNC), '테스트환자_심장보고서_2026-12-12_정상+폐고혈압.html');
+  const htmlNC = C.heartReportHtml(mNC, { today: '2026-12-28' });
+  match('정상 복합 배지', htmlNC, /data-testid="heart-stage-chip">\s*정상 \+ 폐고혈압\s*</);
+  match('정상 복합 동반 진단 배지', htmlNC, /data-testid="heart-comorbid-summary"[\s\S]*?폐고혈압/);
+  match('정상 복합 TRPH 카드', htmlNC, /data-testid="heart-trph-card"/);
+  match('정상 복합 카톡 줄', C.heartReportPlainText(mNC), /\n2026\.12\.12 · 정상 \+ 폐고혈압\n/);
+  noMatch('정상 복합 MMVD 그림 없음', htmlNC, /heart-figure-mmvd/);
+  noMatch('정상 복합 승모판 질환명 없음', htmlNC, /승모판 질환/);
+
+  // 정상 + 삼첨판 역류(TR) — 기존 로직대로 TR 그림·동반 진단만 안전하게
+  const mNTr = C.buildHeartReport({ patient, pacs: visits([
+    { date: '2026-12-12', weight: 7.55, laAo: 1.20, lviddn: 1.40, murmur: 0, stage: 'N', tr: true, trVmax: 3.0 },
+  ]) }, { today: '2026-12-28' });
+  eq('정상 + TR 동반 진단', mNTr.comorbidities, ['삼첨판 부전']);
+  ok('정상 + TR — TRPG 로 폐고혈압 자동 단정 안 함', !mNTr.diagnosis.includes('폐고혈압'), mNTr.diagnosis);
+  const htmlNTr = C.heartReportHtml(mNTr, { today: '2026-12-28' });
+  match('정상 + TR 그림', htmlNTr, /heart-figure-tr/);
+  noMatch('정상 + TR MMVD 그림 없음', htmlNTr, /heart-figure-mmvd/);
+  match('정상 + TR 배지', htmlNTr, /data-testid="heart-stage-chip">\s*정상 \+ 삼첨판 부전\s*</);
+
+  // 고양이 정상
+  const catN = C.buildHeartReport({ patient: catPatient(), pacs: catVisits([{
+    date: '2026-11-20', la: 15.0, ao: 12.0, lvidd: 15.5, lvids: 9.0, e: 0.7, a: 0.5, wall1: 5.1, wall2: 4.8, wall3: 5.2, murmur: 0, stage: 'N',
+  }]) }, { today: '2026-12-28' });
+  eq('고양이 정상 병기', catN.stage, 'N');
+  eq('고양이 정상 제목 — 심근병증 없음', catN.title, '고양이 환자의 심장 검사 결과');
+  eq('고양이 정상 hasMmvd false', catN.hasMmvd, false);
+  eq('고양이 정상 MINE 없음', catN.mine, null);
+  eq('고양이 정상 톤 green', catN.conclusion.tone, 'green');
+  match('고양이 정상 요약', catN.conclusion.headline, /심장 구조와 기능이 정상 범위/);
+  match('고양이 정상 심벽 두께 안내', catN.conclusion.paragraphs.join(' '), /심장 근육이 가장 두꺼운 곳은 5\.2 mm입니다\. 정상 범위입니다\./);
+  match('고양이 정상 정기 검진 안내', catN.conclusion.points.join(' '), /정기 검진.*심장 소리/);
+  ok('고양이 정상 수면호흡 30회 기준 유지', catN.conclusion.points.join(' ').includes('1분에 30회'));
+  eq('고양이 정상 다음 검사 12개월', catN.meta.months, 12);
+  const gCatN = C.defaultGuide('N', catN);
+  eq('고양이 정상 라벨', gCatN.label, '정상');
+  eq('고양이 정상 재검', gCatN.recheck, '12개월');
+  match('고양이 정상 안내 문구', gCatN.bullets.join(' '), /심근 두께와 좌심방 크기, 수축 기능이 모두 정상 범위/);
+  eq('고양이 정상 guideTemplateInfo', C.guideTemplateInfo('N', catN), { label: '정상', recheck: '12개월', useCat: true });
+  const htmlCatN = C.heartReportHtml(catN, { today: '2026-12-28' });
+  match('고양이 정상 병기 배지', htmlCatN, /data-testid="heart-stage-chip">\s*정상\s*</);
+  match('고양이 정상 단계 안내 N', htmlCatN, /data-testid="heart-guide" data-stage="N"/);
+  noMatch('고양이 정상 — HCM 예후 카드 자동 숨김', htmlCatN, /heart-prognosis/);
+  noMatch('고양이 정상 — HCM 참고 기준 없음', htmlCatN, /heart-hcm-criteria/);
+  noMatch('고양이 정상 — HCM 병기 없음', htmlCatN, /HCM [ABCD]/);
+  match('고양이 정상 — 정상 심장 혈액 흐름', htmlCatN, /정상 심장의 혈액 흐름/);
+  match('고양이 정상 — 정상 심장 관리 목적', htmlCatN, /정상 심장 관리의 목적/);
+  noMatch('고양이 정상 — 심장병 치료 목적 없음', htmlCatN, /심장병 치료의 목적/);
+  match('고양이 정상 — 고양이 인용구 유지', htmlCatN, /heart-cat-quote/);
+  eq('고양이 정상 파일명', C.heartReportFilename(catN), '고양이환자_심장보고서_2026-11-20_정상.html');
+  match('고양이 정상 카톡 줄', C.heartReportPlainText(catN, { today: '2026-12-28' }), /\n2026\.11\.20 · 정상\n/);
+  const catNForced = C.heartReportHtml(catN, { guide: { ...C.defaultGuide('N', catN), philosophy: C.CAT_NORMAL_PURPOSE, prognosis: true } });
+  noMatch('고양이 정상 — prognosis 를 켜도 예후 카드 없음', catNForced, /heart-prognosis/);
+
+  // 정상은 수동 선택지 — 기존 자동 판정·기본 동작은 바꾸지 않는다
+  eq('정상 미선택 시 기존 자동 병기 유지 (개)', C.buildHeartReport({ patient, pacs: visits([
+    { date: '2026-12-12', weight: 7.55, laAo: 1.30, lviddn: 1.40, murmur: 0 },
+  ]) }).stage, '-');
+  eq('정상 미선택 시 기존 자동 병기 유지 (고양이)', C.buildHeartReport({ patient: catPatient(), pacs: catVisits([
+    { date: '2026-11-20', la: 15, ao: 12, wall1: 5.1 },
+  ]) }).stage, 'A');
+  eq('정상 병기 간격 12개월', C.nextIntervalMonths('N'), 12);
+  eq('NORMAL_PURPOSE 제목', C.NORMAL_PURPOSE.kicker, '정상 심장 관리의 목적');
+  eq('CAT_NORMAL_PURPOSE 30회 안내', /30번/.test(C.CAT_NORMAL_PURPOSE.notes.join(' ')), true);
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 4.9 임시저장 완료 표시 — summary · 필터 순수 함수 (스키마 변경 없이 summary.done)
+// ═══════════════════════════════════════════════════════════════
+{
+  const hrDir = new URL('../assets/heart-report/', import.meta.url);
+  for (const f of ['core.js', 'cloud.js', 'drafts.js']) {
+    fs.writeFileSync(path.join(tmpDir, f), fs.readFileSync(new URL(f, hrDir), 'utf8').replace(/\?v=[0-9-]+/g, ''));
+  }
+  const D = await import(pathToFileURL(path.join(tmpDir, 'drafts.js')).href);
+  const snap = {
+    patient: { name: '나비', chartNo: '012345', ownerName: '예시인', birth: '2018-01-02', ageText: '', sex: 'FS', species: 'cat', breed: '코리안숏헤어' },
+    visits: [{ id: 'v1', date: '2026-10-24' }, { id: 'v2', date: '2026-12-01' }], historyCount: 1, images: [{}, {}],
+  };
+  const s = D.draftSummary(snap);
+  eq('draftSummary 기본 필드', [s.name, s.chartNo, s.date, s.visitIds.length, s.photos], ['나비', '012345', '2026-12-01', 2, 2]);
+  ok('draftSummary 는 완료 표시를 스스로 켜지 않음(작성 중 기본)', !s.done && !D.draftIsDone(s));
+  const rows = [
+    { id: 'a', name: '나비', chartNo: '012345', date: '2026-12-01', at: 3, done: true },
+    { id: 'b', name: '초코', chartNo: '000999', date: '2026-11-20', at: 2 },
+    { id: 'c', name: '보리', chartNo: '012345', date: '2026-10-24', at: 1, done: true },
+  ];
+  eq('완료 개수', D.draftDoneCounts(rows), { all: 3, done: 2, open: 1 });
+  eq('전체 필터', D.filterDraftRows(rows, '', 'all').map((r) => r.id), ['a', 'b', 'c']);
+  eq('완료 필터', D.filterDraftRows(rows, '', 'done').map((r) => r.id), ['a', 'c']);
+  eq('작성 중 필터', D.filterDraftRows(rows, '', 'open').map((r) => r.id), ['b']);
+  eq('차트번호 정확 일치 + 날짜 최신순', D.filterDraftRows(rows, '012345', 'all').map((r) => r.id), ['a', 'c']);
+  eq('검색어 + 완료 필터', D.filterDraftRows(rows, '012345', 'done').map((r) => r.id), ['a', 'c']);
+  eq('검색어 + 작성 중 필터', D.filterDraftRows(rows, '012345', 'open').map((r) => r.id), []);
+  eq('이름 검색', D.filterDraftRows(rows, '초코', 'all').map((r) => r.id), ['b']);
+  eq('옛 초안(done 없음)은 작성 중', D.draftDoneCounts([{ id: 'old' }]), { all: 1, done: 0, open: 1 });
+  const draftsSrc = fs.readFileSync(new URL('drafts.js', hrDir), 'utf8');
+  match('완료 버튼 라벨', draftsSrc, /done \? '완료 취소' : '완료'/);
+  match('완료 배지 문구', draftsSrc, /✅ 완료 · 발송 가능/);
+  match('필터 칩 — 전체/완료/작성 중', draftsSrc, /data-filter="all"[\s\S]*?data-filter="done"[\s\S]*?data-filter="open"/);
+  ok('완료 표시는 색인 행의 done 만 바꿈(본문·스키마 변경 없음)', /const next = \{ \.\.\.current, done: !!done \}/.test(draftsSrc));
 }
 
 console.log(`\n${fail ? 'FAILED' : 'PASS'} — ${pass} passed, ${fail} failed`);

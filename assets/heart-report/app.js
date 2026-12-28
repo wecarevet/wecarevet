@@ -3,17 +3,17 @@
 // 이 파일은 폼·미리보기·저장·사진 OCR(브라우저 안에서만)을 다룬다.
 import {
   buildHeartReport, heartReportHtml, heartReportFilename, heartReportPlainText,
-  PHILOSOPHY, CAT_PHILOSOPHY, defaultGuide, guideTemplateInfo,
+  PHILOSOPHY, CAT_PHILOSOPHY, NORMAL_PURPOSE, CAT_NORMAL_PURPOSE, defaultGuide, guideTemplateInfo,
   catStageOf, wallGradeOf,
   parseEchoOverlayText, parseEchoDate, describeOcrResult, ocrVisitPatch,
   echoAssessment, mineScore2, trpgFromVmax, fmtDate, todayISO, escapeHtml, ageFromBirth,
   ECHO_LIMITS, PH_GRADES, validNextDue,
   COMORBID_PRESETS, normalizeComorbidityLabel, normalizeComorbidities, sortComorbidities, visitComorbidities,
-} from './core.js?v=20261228-1';
-import { renderComparison, reportTrends } from './comparison.js?v=20261228-1';
-import { wecareGuide, WECARE_PURPOSE, WECARE_CAT_PURPOSE } from './wecare-guide.js?v=20261228-1';
-import { initPatientCapture } from './patient-capture.js?v=20261228-1';
-import { initDrafts } from './drafts.js?v=20261228-1';
+} from './core.js?v=20261228-2';
+import { renderComparison, reportTrends } from './comparison.js?v=20261228-2';
+import { wecareGuide, WECARE_PURPOSE, WECARE_CAT_PURPOSE, WECARE_NORMAL_PURPOSE, WECARE_CAT_NORMAL_PURPOSE } from './wecare-guide.js?v=20261228-2';
+import { initPatientCapture } from './patient-capture.js?v=20261228-2';
+import { initDrafts } from './drafts.js?v=20261228-2';
 
 const STORAGE_KEY = 'wc_heart_report_v1';
 const MAX_IMAGES = 2;
@@ -54,13 +54,21 @@ function blankVisit(date = '') {
 function guideFor(stage, model) {
   return state.guide.style === 'wecare' ? wecareGuide(stage, model) : defaultGuide(stage, model);
 }
-function purposeFor(species) {
-  if (state.guide.style === 'wecare') return species === 'cat' ? WECARE_CAT_PURPOSE : WECARE_PURPOSE;
-  return species === 'cat' ? CAT_PHILOSOPHY : PHILOSOPHY;
+function purposeFor(species, stage = '') {
+  const normal = stage === 'N';
+  if (state.guide.style === 'wecare') {
+    return species === 'cat' ? (normal ? WECARE_CAT_NORMAL_PURPOSE : WECARE_CAT_PURPOSE)
+      : (normal ? WECARE_NORMAL_PURPOSE : WECARE_PURPOSE);
+  }
+  return species === 'cat' ? (normal ? CAT_NORMAL_PURPOSE : CAT_PHILOSOPHY) : (normal ? NORMAL_PURPOSE : PHILOSOPHY);
 }
-function phiTextDefaultFor(species) {
-  const phi = purposeFor(species);
+function phiTextDefaultFor(species, stage = '') {
+  const phi = purposeFor(species, stage);
   return [phi.quote, ...phi.notes].join('\n\n');
+}
+function currentStage() {
+  const lv = latestVisit();
+  return lv ? visitCalc(lv).stage : '-';
 }
 function isCat() { return state.patient.species === 'cat'; }
 function catDisease() { return ['HCM', 'DCM', 'RCM'].includes(state.patient.heartDisease) ? state.patient.heartDisease : 'HCM'; }
@@ -280,20 +288,20 @@ function ensureStageGuide(stage, model) {
   if (!Array.isArray(st.emphasis)) st.emphasis = guideEmphasis(guideLines(st.text), def.bullets);
   return { st, changed: false };
 }
-function philosophyFromState() {
-  const base = purposeFor(state.patient.species);
+function philosophyFromState(stage = '') {
+  const base = purposeFor(state.patient.species, stage);
   const text = String(state.guide.common.text || '').trim();
-  if (!text) return { quote: base.quote, notes: base.notes.slice() };
+  if (!text) return { kicker: base.kicker, quote: base.quote, notes: base.notes.slice() };
   const parts = text.split(/\n\s*\n/).map((s) => s.trim()).filter(Boolean);
-  return { quote: parts[0] || base.quote, notes: parts.slice(1) };
+  return { kicker: base.kicker, quote: parts[0] || base.quote, notes: parts.slice(1) };
 }
-function ensurePhilosophy() {
+function ensurePhilosophy(stage = currentStage()) {
   const c = state.guide.common;
   if (!c.edited) {
-    const def = phiTextDefaultFor(state.patient.species || 'dog');
+    const def = phiTextDefaultFor(state.patient.species || 'dog', stage);
     if (c.text !== def) c.text = def;
   } else if (!c.text) {
-    c.text = phiTextDefaultFor(state.patient.species || 'dog');
+    c.text = phiTextDefaultFor(state.patient.species || 'dog', stage);
   }
   const ta = $('#phiText');
   if (ta && document.activeElement !== ta && ta.value !== (c.text || '')) ta.value = c.text || '';
@@ -315,12 +323,12 @@ function currentGuide(model) {
       q: String(x.q || '').trim(),
       a: String(x.a || '').split('\n').map((s) => s.trim()).filter(Boolean),
     })),
-    philosophy: philosophyFromState(),
-    prognosis: state.guide.prognosis !== false,
+    philosophy: philosophyFromState(stage),
+    prognosis: state.guide.prognosis !== false && stage !== 'N',
   };
 }
 function isCatHcm(model) {
-  return Boolean(model && model.isCM && model.disease === 'HCM' && model.patient && model.patient.species === 'cat');
+  return Boolean(model && model.isCM && model.disease === 'HCM' && model.patient && model.patient.species === 'cat' && model.stage !== 'N');
 }
 
 // ── 환자 입력칸 ─────────────────────────────────────────────
@@ -343,8 +351,8 @@ function fillPatientInputs() {
 function guideStageOptionsHtml(cur) {
   const c = cur || '';
   const list = isCat()
-    ? [['', '자동 판정 (수치로 계산)'], ['A', 'A · 위험군/소인'], ['B1', 'B1 · 심근 변화, 좌심방 정상'], ['B2', 'B2 · 좌심방 확장'], ['C', 'C · 울혈성 심부전 경험'], ['D', 'D · 난치성 심부전']]
-    : [['', '자동 판정 (수치로 계산)'], ['A', 'ACVIM A · 소인/위험군'], ['B1', 'ACVIM B1 · 심잡음만'], ['B2', 'ACVIM B2 · 심비대'], ['C', 'ACVIM C · 울혈성 심부전 경험'], ['D', 'ACVIM D · 난치성 심부전'], ['HCM', 'HCM · 비대성 심근증']];
+    ? [['', '자동 판정 (수치로 계산)'], ['N', '정상 — 심장 구조·기능 정상 범위 (이상 소견 없음)'], ['A', 'A · 위험군/소인'], ['B1', 'B1 · 심근 변화, 좌심방 정상'], ['B2', 'B2 · 좌심방 확장'], ['C', 'C · 울혈성 심부전 경험'], ['D', 'D · 난치성 심부전']]
+    : [['', '자동 판정 (수치로 계산)'], ['N', '정상 — 심장 구조·기능 정상 범위 (이상 소견 없음)'], ['A', 'ACVIM A · 소인/위험군'], ['B1', 'ACVIM B1 · 심잡음만'], ['B2', 'ACVIM B2 · 심비대'], ['C', 'ACVIM C · 울혈성 심부전 경험'], ['D', 'ACVIM D · 난치성 심부전'], ['HCM', 'HCM · 비대성 심근증']];
   return list.map(([v, l]) => opt(v, c, l)).join('');
 }
 function syncSpeciesUi() {
@@ -383,8 +391,8 @@ function phOptions(cur) {
 function stageOptions(cur) {
   const c = cur || '';
   const list = isCat()
-    ? [['', '자동 판정'], ['A', 'A (위험군/소인)'], ['B1', 'B1 (심근 변화·좌심방 정상)'], ['B2', 'B2 (좌심방 확장)'], ['C', 'C'], ['D', 'D']]
-    : [['', '자동 판정'], ['A', 'ACVIM A (소인·위험군)'], ['B1', 'ACVIM B1'], ['B2', 'ACVIM B2'], ['C', 'ACVIM C'], ['D', 'ACVIM D'], ['HCM', 'HCM']];
+    ? [['', '자동 판정'], ['N', '정상 (이상 소견 없음)'], ['A', 'A (위험군/소인)'], ['B1', 'B1 (심근 변화·좌심방 정상)'], ['B2', 'B2 (좌심방 확장)'], ['C', 'C'], ['D', 'D']]
+    : [['', '자동 판정'], ['N', '정상 (이상 소견 없음)'], ['A', 'ACVIM A (소인·위험군)'], ['B1', 'ACVIM B1'], ['B2', 'ACVIM B2'], ['C', 'ACVIM C'], ['D', 'ACVIM D'], ['HCM', 'HCM']];
   return list.map(([v, l]) => opt(v, c, l)).join('');
 }
 function visitCardHtml(v, idx) {
@@ -520,7 +528,7 @@ function linkedComorbid(v, label) {
 function stageTone(stage) {
   if (stage === 'C' || stage === 'D') return 'red';
   if (stage === 'B2') return 'amber';
-  if (stage === 'A' || stage === 'HCM') return 'green';
+  if (stage === 'N' || stage === 'A' || stage === 'HCM') return 'green';
   return '';
 }
 function updateVisitSummaries() {
@@ -534,7 +542,7 @@ function updateVisitSummaries() {
     const parts = [];
     const chip = $('[data-visit-stage]', card);
     if (chip) {
-      const baseChip = stage === '-' ? (hasFindings(v) ? '병기 확인 필요' : '입력 대기') : (cat ? `${catDisease()} ${stage}` : `ACVIM ${stage}`);
+      const baseChip = stage === 'N' ? '정상' : (stage === '-' ? (hasFindings(v) ? '병기 확인 필요' : '입력 대기') : (cat ? `${catDisease()} ${stage}` : `ACVIM ${stage}`));
       chip.textContent = comorbidities.length
         ? (stage !== '-' ? `${baseChip} + ${comorbidities.join(' + ')}` : `${baseChip} · ${comorbidities.join(' · ')}`)
         : baseChip;
@@ -567,7 +575,7 @@ function updateVisitSummaries() {
       if (sum) sum.innerHTML = `<span>심초음파 수치를 입력하면 계산 결과가 여기에 표시됩니다.</span>`;
       return;
     }
-    if (stage !== '-') parts.push(`병기 <b>${escapeHtml(stage)}</b>${v.stageOverride ? ' (수동)' : ' (자동)'}`);
+    if (stage !== '-') parts.push(`병기 <b>${escapeHtml(stage === 'N' ? '정상' : stage)}</b>${v.stageOverride ? ' (수동)' : ' (자동)'}`);
     if (comorbidities.length) parts.push(`동반 진단 <b>${escapeHtml(comorbidities.join(' + '))}</b>`);
     if (sum) sum.innerHTML = parts.join(' · ');
   });
@@ -730,7 +738,8 @@ function updateBadges(model) {
   if (!model.empty) {
     const diag = model.diagnosis || '';
     let stageText;
-    if (model.highRiskB2) stageText = diag ? `${model.isCM ? diag : 'ACVIM ' + diag} · MINE 고위험` : 'B2 · MINE 고위험';
+    if (model.stage === 'N') stageText = diag || '정상';
+    else if (model.highRiskB2) stageText = diag ? `${model.isCM ? diag : 'ACVIM ' + diag} · MINE 고위험` : 'B2 · MINE 고위험';
     else if (model.stage === '-') stageText = diag || '병기 확인 필요';
     else if (model.isCM) stageText = diag || (model.stage === 'HCM' ? 'HCM' : `${model.disease} ${model.stage}`);
     else stageText = diag ? `ACVIM ${diag}` : `ACVIM ${model.stage}`;
@@ -742,7 +751,7 @@ function updateBadges(model) {
   if (state.sample) chips.push(`<span class="badge sample" data-testid="pv-sample">예시 데이터</span>`);
   box.innerHTML = chips.join('');
   const dot = $('#tabStageDot');
-  if (dot) dot.textContent = model.empty || model.stage === '-' ? '' : model.stage;
+  if (dot) dot.textContent = model.empty || model.stage === '-' ? '' : (model.stage === 'N' ? '정상' : model.stage);
 }
 // ── 동반 진단 칩 ─────────────────────────────────────────────
 function renderComorbidBox(model = lastModel) {
@@ -1534,7 +1543,7 @@ function onGuideReset() {
   const stage = model.stage;
   const tpl = guideTemplateInfo(stage, model);
   state.guide.common.edited = false;
-  state.guide.common.text = phiTextDefaultFor(state.patient.species || 'dog');
+  state.guide.common.text = phiTextDefaultFor(state.patient.species || 'dog', stage);
   const phi = $('#phiText');
   if (phi) phi.value = state.guide.common.text;
   if (!tpl) {

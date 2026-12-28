@@ -1,5 +1,5 @@
-import { ageFromBirth } from './core.js?v=20261228-1';
-import { hospitalCloud } from './cloud.js?v=20261228-1';
+import { ageFromBirth } from './core.js?v=20261228-2';
+import { hospitalCloud } from './cloud.js?v=20261228-2';
 
 // 임시저장 목록은 현재 편집본의 자동저장과 독립적이다.
 // 목록을 열 때 초음파 사진까지 모두 읽지 않도록 색인과 본문을 같은 트랜잭션에 저장한다.
@@ -58,6 +58,26 @@ function summary(s) {
   };
 }
 
+// 저장 목록 검색·필터 — 순수 함수 (단위 테스트 공용)
+// 완료 표시는 클라우드 summary jsonb 와 로컬 색인 행의 `done` 으로만 보관한다(스키마 변경 없음).
+export function draftSummary(s) { return summary(s); }
+export function draftIsDone(row) { return Boolean(row && row.done); }
+export function filterDraftRows(rows, query = '', filter = 'all') {
+  const q = clean(query).toLowerCase();
+  const list = Array.isArray(rows) ? rows : [];
+  const exact = q ? list.filter(row => clean(row.chartNo).toLowerCase() === q) : [];
+  let out = exact.length ? [...exact].sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))) : [...list];
+  if (filter === 'done') out = out.filter(row => draftIsDone(row));
+  else if (filter === 'open') out = out.filter(row => !draftIsDone(row));
+  if (q && !exact.length) out = out.filter(row => [label(row), row.date, row.sex].join(' ').toLowerCase().includes(q));
+  return out;
+}
+export function draftDoneCounts(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const done = list.filter(row => draftIsDone(row)).length;
+  return { all: list.length, done, open: list.length - done };
+}
+
 // 검사일·나이·품종 등은 편집 대상이다. 이 탭에서 직접 저장하거나 연 초안의
 // 버전과 편집 회차로 연결하고, 공통된 과거 회차만으로는 재진 기록을 합치지 않는다.
 function matches(row, active, next) {
@@ -107,6 +127,20 @@ function accessDraft(row, remove = false) {
   });
 }
 
+// 완료 표시는 본문(payload)을 바꾸지 않고 색인 행의 done 만 바꿔 한 트랜잭션으로 저장한다.
+function markLocalDone(row, done) {
+  return transact('readwrite', (index, _, ok) => {
+    const req = index.get(row.id);
+    req.onsuccess = () => {
+      const current = req.result;
+      if (!current || current.revision !== row.revision) return ok(null);
+      const next = { ...current, done: !!done };
+      index.put(next);
+      ok(next);
+    };
+  });
+}
+
 function hasContent(s) {
   return ['name', 'chartNo', 'ownerName', 'birth', 'ageText', 'sex', 'breed'].some(key => clean(s.patient[key]))
     || s.patient.species === 'cat' || s.images.length || s.visits.length > 1 || s.guide.common?.edited
@@ -152,12 +186,18 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
       <button class="abtn sm" type="button" data-act="close">닫기</button></div>
     <p class="draft-note" role="status"></p>
     <input type="search" class="draft-search" autocomplete="off" aria-label="임시저장 검색" placeholder="환자명, 차트번호, 보호자명으로 검색">
+    <div class="draft-filters" role="group" aria-label="완료 상태로 거르기">
+      <button type="button" class="draft-filter" data-filter="all" aria-pressed="true">전체 <b>0</b></button>
+      <button type="button" class="draft-filter" data-filter="done" aria-pressed="false">완료 <b>0</b></button>
+      <button type="button" class="draft-filter" data-filter="open" aria-pressed="false">작성 중 <b>0</b></button>
+    </div>
     <div class="draft-list"></div>
     <div class="draft-foot"><button class="abtn sm" type="button" data-act="copy">현재 보고서를 새 사본으로 저장</button></div>`;
   const list = dialog.querySelector('.draft-list');
   const note = dialog.querySelector('.draft-note');
   const search = dialog.querySelector('.draft-search');
   let rows = [], active = null, activeRow = null, busy = false, unavailable = false;
+  let filter = 'all';
   let generation = 0, lastSync = 0, retry = false, requested = null;
   const cloud = hospitalCloud(async signedIn => {
     rows = [];
@@ -207,18 +247,26 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     list.replaceChildren();
     const query = search.value.trim().toLowerCase();
     const current = summary(getState());
-    const exact = query ? rows.filter(row => clean(row.chartNo).toLowerCase() === query) : [];
-    const filtered = exact.length ? exact.sort((a, b) => b.date.localeCompare(a.date)) : rows;
+    const counts = draftDoneCounts(rows);
+    for (const key of ['all', 'done', 'open']) {
+      const btn = dialog.querySelector(`.draft-filter[data-filter="${key}"]`);
+      if (!btn) continue;
+      btn.querySelector('b').textContent = String(counts[key]);
+      btn.setAttribute('aria-pressed', String(filter === key));
+    }
+    const filtered = filterDraftRows(rows, search.value, filter);
     for (const row of filtered) {
       const title = label(row);
-      if (query && ![title, row.date, row.sex].join(' ').toLowerCase().includes(query)) continue;
+      const done = draftIsDone(row);
       const node = document.createElement('div');
-      node.className = 'draft-row';
+      node.className = 'draft-row' + (done ? ' is-done' : '');
       node.dataset.draft = row.id;
       node.dataset.source = row.remote ? 'cloud' : 'local';
+      node.dataset.done = String(done);
       node.innerHTML = `
-        <div class="draft-info"><strong></strong><small></small><small></small></div>
+        <div class="draft-info"><strong></strong>${done ? '<span class="draft-done-badge" data-testid="draft-done-badge">✅ 완료 · 발송 가능</span>' : ''}<small></small><small></small></div>
         <div class="draft-actions">
+          <button type="button" class="abtn sm done" data-act="${done ? 'undone' : 'done'}" data-testid="draft-done">${done ? '완료 취소' : '완료'}</button>
           <button type="button" class="abtn sm primary" data-act="followup">재진 시작</button>
           <button type="button" class="abtn sm" data-act="load">불러오기</button>
           <button type="button" class="abtn sm" data-act="export" title="JSON 파일 내려받기">JSON</button>
@@ -245,7 +293,8 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
       const empty = document.createElement('p');
       empty.className = 'draft-empty';
       empty.textContent = unavailable ? '저장소를 열 수 없습니다. 브라우저의 사이트 데이터 설정을 확인하세요.'
-        : rows.length ? '검색 결과가 없습니다.' : '아직 임시저장한 심장 보고서가 없습니다.';
+        : rows.length ? (query ? '검색 결과가 없습니다.' : filter === 'done' ? '완료로 표시한 보고서가 없습니다.' : '작성 중인 보고서가 없습니다.')
+        : '아직 임시저장한 심장 보고서가 없습니다.';
       list.append(empty);
     }
   }
@@ -268,7 +317,7 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     const next = [...synced, ...(local.value || []).filter(r => !byRevision.has(r.revision))];
     next.sort((a, b) => b.at - a.at);
     const changed = rows.length !== next.length || next.some((r, i) =>
-      r.id !== rows[i].id || r.revision !== rows[i].revision || !!r.remote !== !!rows[i].remote);
+      r.id !== rows[i].id || r.revision !== rows[i].revision || !!r.remote !== !!rows[i].remote || !!r.done !== !!rows[i].done);
     rows = next;
     unavailable = local.status === 'rejected' && (!account || remote.status === 'rejected');
     count.textContent = unavailable ? '–' : String(rows.length);
@@ -279,8 +328,10 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
       const reloaded = active.reloaded;
       select(linked);
       active.reloaded = reloaded;
-    } else if (active?.remote && !activeRow) {
-      activeRow = synced.find(r => r.id === active.id && r.revision === active.revision);
+    } else if (active) {
+      // 완료 표시처럼 색인만 갱신된 경우에도 지금 편집 중인 행을 최신 목록의 행으로 맞춰 둔다.
+      const fresh = next.find(r => r.id === active.id && r.revision === active.revision && !!r.remote === !!active.remote);
+      if (fresh) activeRow = fresh;
     }
     // 이 계정에 저장을 요청한 사본만 서버에서 같은 버전이 확인되면 정리한다.
     for (const row of local.value || []) {
@@ -359,10 +410,12 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     }
     const account = snapshot.sample ? '' : cloud.user();
     const row = { ...summary(snapshot), id: uuid(), revision: uuid(), at: Date.now(),
-      sample: !!snapshot.sample, pending: account };
+      sample: !!snapshot.sample, pending: account, done: false };
     if (previous?.remote && matches(source, previous, row)) {
       row.target = { id: previous.id, revision: previous.revision };
     }
+    // 이미 완료로 표시한 보고서를 이어서 저장할 때는 완료 표시를 유지한다.
+    if (previous && source && matches(source, previous, row) && draftIsDone(source)) row.done = true;
     // 로그인 중에도 전송에 앞서 기기에 보관해 두어 네트워크 장애나 탭 종료에 대비한다.
     let saved = null, failed = '';
     try { saved = await putDraft(snapshot, previous?.remote ? null : previous, row); }
@@ -423,6 +476,26 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
       if (active?.id === row.id) select(null);
       await refresh();
       message('임시저장본을 삭제했습니다. 현재 편집 화면은 유지됩니다.');
+    } else if (action === 'done' || action === 'undone') {
+      const done = action === 'done';
+      if (!row.remote) {
+        const next = await markLocalDone(row, done);
+        if (!next) { await refresh(); return message('다른 창에서 변경되었거나 삭제된 항목입니다. 새 목록을 확인하세요.'); }
+        await refresh();
+        message(done ? `✅ 완료로 표시했습니다 · ${label(row)}` : `완료 표시를 취소했습니다 · ${label(row)}`);
+      } else {
+        const account = cloud.user();
+        if (!account) return message(cloud.error({ code: 401 }));
+        const nextRevision = uuid();
+        let written;
+        try {
+          written = await cloud.write({ ...row, revision: nextRevision, done }, payload, { id: row.id, revision: row.revision }, account);
+        } catch (err) { return message(cloud.error(err)); }
+        if (!written) return message('완료 표시를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+        if (active?.id === row.id && active.revision === row.revision) select({ id: row.id, revision: nextRevision, remote: true });
+        await refresh();
+        message(done ? `✅ 완료로 표시했습니다 · ${label(row)} — 다른 기기에도 반영됩니다` : `완료 표시를 취소했습니다 · ${label(row)} — 다른 기기에도 반영됩니다`);
+      }
     } else if (action === 'sync' && !row.remote) {
       if (payload.sample) return message('예시는 클라우드에 저장하지 않습니다.');
       if (!account) { requested = row; return cloud.open(); }
@@ -460,6 +533,7 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
   function openList(query = '') {
     note.textContent = help;
     search.value = query;
+    filter = 'all';
     list.replaceChildren();
     dialog.showModal();
     if (busy) refresh(); else reconnect();
@@ -469,6 +543,8 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
   chartHistory.addEventListener('click', () => openList(clean(getState().patient.chartNo)));
   search.addEventListener('input', render);
   dialog.addEventListener('click', event => {
+    const fbtn = event.target.closest('.draft-filter');
+    if (fbtn) { filter = fbtn.dataset.filter || 'all'; render(); return; }
     const btn = event.target.closest('button[data-act]');
     if (!btn) return;
     const action = btn.dataset.act;

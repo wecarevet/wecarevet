@@ -1,7 +1,7 @@
 # tests — 검진서 작성기 자동 검사
 
-    python3 tests/e2e_heart_report.py        # 🫀 심장 보고서 독립 페이지 — 개 MMVD·고양이 HCM/DCM/RCM·동반 진단 칩·사진 OCR·HTML/PDF·모바일 1440/673/360 (517항목)
-    node tests/heart_report_test.mjs         # 🫀 심장 보고서 계산(TRPG·MINE·ACVIM·고양이 병기·심벽 두께)·동반 진단·문서·단계별 멘트·OCR 파서 (676항목)
+    python3 tests/e2e_heart_report.py        # 🫀 심장 보고서 독립 페이지 — 개 MMVD·고양이 HCM/DCM/RCM·동반 진단 칩·사진 OCR·HTML/PDF·모바일 1440/673/360 · 정상 병기 · 임시저장 완료 표시 (605항목)
+    node tests/heart_report_test.mjs         # 🫀 심장 보고서 계산(TRPG·MINE·ACVIM·고양이 병기·심벽 두께)·동반 진단·문서·단계별 멘트·정상 병기·완료 표시·OCR 파서 (778항목)
     python3 tests/e2e_stocks_rebalance.py     # stocks 리밸런싱·배당 캘린더 · PC/모바일 (144항목)
     python3 tests/e2e_checkup_version.py     # 접속 시 자동 최신버전 갱신 (19항목)
     python3 tests/e2e_checkup_inline_buttons.py
@@ -34,6 +34,26 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 4. `downloads/위케어_건강검진결과서_편집기.html` 사본도 같이 복사한다.
 
 버전을 올리지 않으면 브라우저·CDN 캐시(최대 10분)에 남은 옛 화면을 원장님이 계속 보게 된다.
+
+## 🫀 심장 보고서 '정상' 병기 추가 · 임시저장 '완료' 표시 (2026-12-28 · heart-report ?v=20261228-2)
+
+- **정상 병기 `N`** — 04 보호자 안내 `최근 회차 병기(#guideStage)` 와 03 회차 카드 병기 선택지 맨 앞에
+  `정상 — 심장 구조·기능 정상 범위 (이상 소견 없음)` 추가(수동 선택). 기존 자동 판정(`mmvdStage`·`catStageOf`)은 그대로 둔다 —
+  정상 수치여도 예전처럼 자동으로 '정상'이 되지 않는다.
+  - 보고서: 초록 판정 카드·배지 `정상`(동반 진단이 있으면 `정상 + 폐고혈압`), 제목에서 `승모판 질환`·`비대성 심근증` 병명 제거,
+    `ACVIM A`·위험군 라벨 없음, MMVD 그림·B2 기준표·MINE 표 없음(정상 심장 그림만. TR·삼첨판 부전은 기존처럼 TR 그림·TRPH 카드).
+  - 안내문: `쉬운 설명`·`위케어 기존 멘트` 모두 정상 전용 불릿 4 + Q&A 3(다음 정기 검진 12개월). 정상에서는 `심장병 치료의 목적` 대신
+    `정상 심장 관리의 목적` 카드(`— 위케어동물의료센터` 서명 유지).
+  - 고양이: HCM 예후 안내 토글 자동 숨김·예후 카드 없음, HCM 참고 기준·심근병증 병명 없음, 수면호흡 30회 유지.
+  - 파일명 `..._정상.html` / `..._정상+폐고혈압.html`, 카톡 요약 `2026.12.20 · 정상`, 비교표 `정상`(초록), 다음 검사 간격 12개월.
+- **임시저장 `완료` 표시** — 저장 목록 각 행 `완료`/`완료 취소` 버튼, 완료 행 초록 배지 `✅ 완료 · 발송 가능` + `is-done` 배경,
+  상단 필터 칩 `전체 N` / `완료 N` / `작성 중 N`.
+  - 상태는 **기존 `summary` jsonb 의 `done`** 한 필드로만 전달한다(DB 스키마 변경 없음, 기존 초안은 `작성 중`).
+    로컬 IndexedDB 는 색인 행만 갱신, 클라우드는 새 `revision` 으로 `summary.done` 갱신(기기 API·직원 RLS 그대로) →
+    다른 PC 의 열린 목록에도 자동 반영. 완료된 초안을 다시 저장해도 완료 표시 유지, `sample` 은 로컬에만.
+- **테스트** — `heart_report_test.mjs` 778 통과(정상 병기·완료 필터 102항목 추가) · `e2e_heart_report.py` 605 통과(17 정상 · 18 완료) ·
+  `e2e_pretendard_fonts.py` 219 통과(3-5~3-8 정상 병기 iframe) · `e2e_heart_device.py` 완료 표시 기기 간 공유·해지 PASS.
+  캡처: `/workspace/downloads/heart-normal-editor.png` · `/workspace/downloads/heart-normal-report.png` · `/workspace/downloads/heart-drafts-done-badge.png`
 
 ## 🫀 심장초음파 사진 카드 검정 틈 제거 · 서명 '심장진료팀' 제거 (2026-12-28 · heart-report ?v=20261228-1)
 
