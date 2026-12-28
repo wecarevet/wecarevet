@@ -6,6 +6,7 @@
     python3 tests/e2e_checkup_version.py     # 접속 시 자동 최신버전 갱신 (19항목)
     python3 tests/e2e_staff_edit_print.py   # 🖨️ 원내 동의서·A5 안내문·인사 서식·임상 계산기 — 빈칸 입력·문구 수정·초기화·인쇄 CSS (98항목)
     python3 tests/e2e_staff_pending_alert.py # 🔔 스태프 메인 발송 대기 알림 — 검진서·심장보고서 배너·카드 배지·탭 제목·30초 폴링 (66항목)
+    python3 tests/e2e_guardian_portal.py    # 🐾 마이 위케어(보호자용 앱 guardian.html + 스태프 관리 staff-guardian.html) — 링크+뒤4자리 로그인·5회 잠금·보고서/접종/보험서류·심장보고서 클라우드 가져오기·보안·반응형 (118항목)
     python3 tests/e2e_checkup_inline_buttons.py
     python3 tests/e2e_checkup_automation.py
     python3 tests/e2e_checkup_pdf.py
@@ -343,3 +344,20 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
   토큰 만료 임박 시 공용 Web Lock(`wecare-cloud-auth-v1`) 안에서 `refresh_token` 갱신. **수가 새로 늘었을 때만** 배너 `.new-alert` 반짝임 + 조용한 토스트 1회.
 - **검증**: `python3 tests/e2e_staff_pending_alert.py` (66항목 · Supabase 목킹 · 가짜 시계로 30초 폴링).
   스크린샷 `/workspace/downloads/staff-pending-alert-1440.png`.
+
+## 🐾 마이 위케어 — 보호자용 앱 1단계 (2026-12-28 · guardian.html · staff-guardian.html)
+
+- **구조**: `guardian.html` + `assets/guardian/guardian.js`·`guardian.css`·`icon-*.png` + `manifest-guardian.webmanifest`(PWA, noindex)
+  · 스태프 관리 `staff-guardian.html` + `assets/guardian/staff.js`·`staff.css`·`heart-import.js` · `staff.html` 에 ‘마이 위케어 관리’ 카드 1개 · `robots.txt` 11그룹에 `guardian.html`·`staff-guardian.html`·`manifest-guardian.webmanifest` 차단 추가.
+- **인증**: 병원이 발급한 전용 링크(`guardian.html?t=<48자 hex>`) + 등록된 휴대폰 **뒤 4자리** → 30일 세션(기기 `localStorage['wc_guardian_portal_v1']`).
+  5회 오입력 시 15분 잠금(서버 `locked_until`), 토큰 불일치/비활성은 같은 일반 오류. `다른 아이 · 로그아웃` 버튼.
+  직원 관리는 기존 로그인 세션(`wecare-checkup-cloud-v1`/`wecare-heart-cloud-v1`) + `is_staff()` 확인 뒤에만 열림.
+- **Supabase** (`migrations/guardian_portal_20261228.sql` · 운영 적용·검증 완료): 신규 `guardian_pets`·`guardian_sessions`·`guardian_reports`·`guardian_records`·`guardian_docs`
+  — 모두 RLS ENABLE + `public.is_staff()` 정책, **anon 테이블 권한 0**. 보호자는 SECURITY DEFINER RPC 5종(`guardian_verify`·`guardian_portal_load`·`guardian_get_report`·`guardian_get_doc`·`guardian_logout`)로만 자기 데이터(소유 `pet_id` 일치)에 닿는다.
+  직원 RPC `guardian_staff_create_pet`·`guardian_staff_rotate_token`·`guardian_staff_set_pin`·`guardian_staff_set_active`(authenticated 전용).
+  PIN 은 pgcrypto bcrypt, 세션은 sha256 해시만 저장, 파일은 DB base64(최대 10MB · 13.3MB 응답 실서버 확인). `access_token`/`pin_hash` 는 authenticated 에게 SELECT 만(직접 UPDATE 불가).
+- **화면**: 보호자 4탭(홈 D-day·최근 보고서/서류 · 보고서 HTML sandbox iframe/PDF 뷰어·다운로드·공유 · 접종·내원 타임라인 · 보험 서류 이미지/PDF 뷰어) / 360·673·1440.
+  스태프: 보호자 등록·링크/카톡 안내문 복사·재발급·뒤4자리 변경·비활성화 · 보고서(클라우드 완료 심장보고서는 `heart-import.js` 가 작성기 `core.js` 로 **같은 HTML** 생성 + HTML/PDF 파일 업로드) · 접종·내원 CRUD · 보험 서류 업로드(이미지 최대 2000px 자동 리사이즈 옵션).
+  검진서 클라우드 완료 목록은 `checkup.html` 열기 링크 + PDF 저장 후 업로드 안내(작성기에서 단독 HTML 저장 기능이 없어 PDF 경로).
+- **검증**: `python3 tests/e2e_guardian_portal.py` (118항목 · Supabase 목킹 · 외부 요청 0 · 보안·반응형·스크린샷).
+  스크린샷 `/workspace/downloads/guardian-login-360.png` · `guardian-home-360.png` · `guardian-reports-360.png` · `guardian-docs-360.png` · `staff-guardian-1440.png`.

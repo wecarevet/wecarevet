@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow">
+<title>마이 위케어 관리 · 위케어동물의료센터</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#10335E">
+<meta name="description" content="위케어동물의료센터 원내 전용 — 마이 위케어(보호자용 앱) 관리">
+<link rel="stylesheet" href="fonts/checkup/ui.css?v=20261227-1">
+<link rel="stylesheet" href="assets/guardian/staff.css?v=20261228-1">
+</head>
+<body>
+
+<header class="st-top">
+  <div class="st-top-inner">
+    <a class="st-back" href="staff.html">← 스태프</a>
+    <div class="st-brand">
+      <img src="logo-mark.png" alt="" width="34" height="34">
+      <div><b>마이 위케어 관리</b><small>보호자용 앱 · 전용 링크 발급 · 심장보고서 · 접종내역 · 보험 서류</small></div>
+    </div>
+    <span class="st-who" id="staffWho" hidden></span>
+  </div>
+</header>
+
+<main class="st-main">
+
+  <section class="st-gate" id="authGate" aria-live="polite">
+    <h2>직원 확인 중…</h2>
+    <p>원내 직원 로그인으로 마이 위케어 관리 화면을 엽니다.</p>
+  </section>
+
+  <section class="st-gate" id="noAuth" hidden>
+    <h2>직원 로그인이 필요합니다</h2>
+    <p>이 화면은 원내 직원만 사용할 수 있습니다. <b>스태프 허브</b>에서 검진서·심장보고서 로그인(직원 계정)으로 먼저 로그인해 주세요. 로그인 후 이 화면을 새로고침하면 바로 열립니다.</p>
+    <a class="st-btn" href="staff.html">← 스태프 허브로</a>
+  </section>
+
+  <section id="staffApp" hidden>
+    <div class="st-layout">
+
+      <aside class="st-side" aria-label="보호자 목록">
+        <div class="st-side-head">
+          <h2>보호자 · 반려동물</h2>
+          <button type="button" class="st-btn sm" id="newPetBtn">＋ 새로 등록</button>
+        </div>
+        <input id="petSearch" class="st-input" type="search" placeholder="이름 · 보호자 호칭 · 차트번호 검색" autocomplete="off" aria-label="보호자 검색">
+        <div class="st-pets" id="petList"><div class="st-side-empty">불러오는 중…</div></div>
+      </aside>
+
+      <section class="st-detail" aria-label="선택한 반려동물 관리">
+        <div class="st-empty" id="petEmpty">
+          <b>보호자를 선택하거나 새로 등록해 주세요</b>
+          반려동물을 등록하면 전용 링크가 발급되고, 보고서 · 접종내역 · 보험 서류를 올려 보호자에게 공개할 수 있습니다.
+        </div>
+
+        <div id="petPanel" hidden>
+          <div class="st-card st-pet-head">
+            <div class="st-pet-top">
+              <div class="st-pet-title">
+                <h2 id="selPetName">—</h2>
+                <span class="st-pill" id="selPetStatus">활성</span>
+              </div>
+              <div class="st-pet-actions">
+                <button type="button" class="st-btn" id="copyLinkBtn">🔗 링크 복사</button>
+                <button type="button" class="st-btn" id="copyKakaoBtn">💬 카톡 안내문 복사</button>
+                <button type="button" class="st-btn ghost" id="editPetBtn">✏️ 정보 수정</button>
+                <button type="button" class="st-btn ghost" id="changePinBtn">🔑 뒤 4자리 변경</button>
+                <button type="button" class="st-btn ghost" id="rotateTokenBtn">♻️ 링크 재발급</button>
+                <button type="button" class="st-btn danger" id="toggleActiveBtn">비활성화</button>
+              </div>
+            </div>
+            <div class="st-pet-meta" id="selPetMeta"></div>
+            <div class="st-link-row"><span>전용 링크</span><code id="linkBox"></code></div>
+          </div>
+
+          <nav class="st-tabs" role="tablist" aria-label="자료 관리">
+            <button type="button" role="tab" id="stabReports" data-stab="reports" aria-selected="true">📋 보고서</button>
+            <button type="button" role="tab" id="stabRecords" data-stab="records" aria-selected="false">💉 접종·내원</button>
+            <button type="button" role="tab" id="stabDocs" data-stab="docs" aria-selected="false">📑 보험 서류</button>
+          </nav>
+
+          <!-- 보고서 -->
+          <div class="st-panel" id="stPanelReports" role="tabpanel">
+            <section class="st-card">
+              <h3>공개된 보고서 <span class="cnt" id="reportCount">0</span></h3>
+              <div class="st-list" id="staffReportList"></div>
+            </section>
+
+            <section class="st-card">
+              <h3>보고서 올리기</h3>
+              <div class="st-cloud" aria-label="클라우드에서 가져오기">
+                <div class="st-cloud-head">
+                  <b>☁️ 클라우드에서 가져오기</b>
+                  <button type="button" class="st-btn sm ghost" id="refreshCloudBtn">↻ 새로고침</button>
+                </div>
+                <p class="st-note">‘완료’로 표시된 심장보고서는 누르면 <b>작성기와 같은 HTML 보고서</b>로 바로 만들어집니다. 건강검진 결과서는 작성기에서 <b>🖨 인쇄/PDF 저장</b>한 PDF를 아래 ‘파일’에서 올려 주세요.</p>
+                <h4>심장보고서 (완료 <span id="heartCloudCount">0</span>)</h4>
+                <div class="st-cloud-list" id="heartCloudList"></div>
+                <h4>건강검진 (완료 <span id="checkupCloudCount">0</span>)</h4>
+                <div class="st-cloud-list" id="checkupCloudList"></div>
+              </div>
+
+              <form class="st-form" id="reportForm" novalidate>
+                <div class="st-two">
+                  <label>종류
+                    <select id="reportKind">
+                      <option value="heart">심장보고서</option>
+                      <option value="checkup">건강검진 결과서</option>
+                      <option value="other">기타 보고서</option>
+                    </select>
+                  </label>
+                  <label>검사일
+                    <input id="reportDate" type="date">
+                  </label>
+                </div>
+                <label>제목
+                  <input id="reportTitle" type="text" maxlength="160" placeholder="예: 코코 심장보고서" autocomplete="off">
+                </label>
+                <label>한 줄 요약 (보호자에게 목록에 보입니다)
+                  <input id="reportSummary" type="text" maxlength="200" placeholder="예: MMVD B2 · 6개월 후 재검" autocomplete="off">
+                </label>
+                <label>파일 올리기 — HTML 또는 PDF (최대 10MB)
+                  <input id="reportFile" type="file" accept=".html,.htm,text/html,application/pdf">
+                </label>
+                <div class="st-pending" id="reportPending" hidden>
+                  <div class="st-pending-head">
+                    <b id="reportPendingName"></b>
+                    <button type="button" class="st-btn sm ghost" id="reportPendingClear">빼기</button>
+                  </div>
+                  <iframe id="reportPreview" title="보고서 미리보기" sandbox=""></iframe>
+                  <p class="st-note" id="reportPdfNote" hidden></p>
+                </div>
+                <div class="st-form-msg" id="reportMsg" role="status" aria-live="polite"></div>
+                <div class="st-form-actions">
+                  <button type="button" class="st-btn ghost" id="reportReset">비우기</button>
+                  <button type="submit" class="st-btn primary" id="reportSubmit">보고서 공개</button>
+                </div>
+              </form>
+            </section>
+          </div>
+
+          <!-- 접종·내원 -->
+          <div class="st-panel" id="stPanelRecords" role="tabpanel" hidden>
+            <section class="st-card">
+              <h3>접종 · 심장사상충 · 내원 기록 <span class="cnt" id="recordCount">0</span></h3>
+              <div class="st-list" id="staffRecordList"></div>
+            </section>
+
+            <section class="st-card" id="recordFormCard">
+              <h3 id="recordFormTitle">기록 추가</h3>
+              <form class="st-form" id="recordForm" novalidate>
+                <input type="hidden" id="recordEditId">
+                <div class="st-two">
+                  <label>종류
+                    <select id="recordKind">
+                      <option value="vaccine">예방접종</option>
+                      <option value="heartworm">심장사상충</option>
+                      <option value="visit">내원</option>
+                    </select>
+                  </label>
+                  <label>날짜
+                    <input id="recordDate" type="date">
+                  </label>
+                </div>
+                <label>내용 (항목 이름)
+                  <input id="recordTitle" type="text" maxlength="120" placeholder="예: 종합백신 (DHPPL) · 심장사상충 예방 · 정기 재진" autocomplete="off">
+                </label>
+                <label>다음 예정일 (선택 — 보호자 앱에 D-day 로 표시됩니다)
+                  <input id="recordNext" type="date">
+                </label>
+                <label>메모 (선택)
+                  <textarea id="recordMemo" maxlength="500" placeholder="예: 연 1회 · 다음 달 5일까지"></textarea>
+                </label>
+                <div class="st-form-msg" id="recordMsg" role="status" aria-live="polite"></div>
+                <div class="st-form-actions">
+                  <button type="button" class="st-btn ghost" id="recordCancel" hidden>수정 취소</button>
+                  <button type="submit" class="st-btn primary" id="recordSubmit">기록 추가</button>
+                </div>
+              </form>
+            </section>
+          </div>
+
+          <!-- 보험 서류 -->
+          <div class="st-panel" id="stPanelDocs" role="tabpanel" hidden>
+            <section class="st-card">
+              <h3>보험 서류 <span class="cnt" id="docCount">0</span></h3>
+              <div class="st-list" id="staffDocList"></div>
+            </section>
+
+            <section class="st-card">
+              <h3>보험 서류 올리기</h3>
+              <form class="st-form" id="docForm" novalidate>
+                <div class="st-two">
+                  <label>종류
+                    <select id="docType">
+                      <option value="receipt">진료비 영수증</option>
+                      <option value="detail">세부내역서</option>
+                      <option value="opinion">소견서</option>
+                      <option value="diagnosis">진단서</option>
+                      <option value="other">기타 서류</option>
+                    </select>
+                  </label>
+                  <label>발행일
+                    <input id="docDate" type="date">
+                  </label>
+                </div>
+                <label>제목
+                  <input id="docTitle" type="text" maxlength="160" placeholder="예: 12월 진료비 영수증" autocomplete="off">
+                </label>
+                <label>메모 (선택)
+                  <input id="docMemo" type="text" maxlength="200" placeholder="예: 보험 청구용" autocomplete="off">
+                </label>
+                <label>파일 — PDF · JPG · PNG · WEBP (최대 10MB)
+                  <input id="docFile" type="file" accept=".pdf,application/pdf,image/jpeg,image/png,image/webp">
+                </label>
+                <label class="st-check"><input type="checkbox" id="docResize" checked>큰 사진은 자동으로 줄여서 올리기 (최대 2000px · JPEG)</label>
+                <div class="st-form-msg" id="docMsg" role="status" aria-live="polite"></div>
+                <div class="st-form-actions">
+                  <button type="button" class="st-btn ghost" id="docReset">비우기</button>
+                  <button type="submit" class="st-btn primary" id="docSubmit">서류 올리기</button>
+                </div>
+              </form>
+            </section>
+          </div>
+
+        </div>
+      </section>
+    </div>
+  </section>
+</main>
+
+<!-- 보호자 · 반려동물 등록/수정 -->
+<dialog class="st-dialog" id="petDialog" aria-labelledby="petDialogTitle">
+  <div class="st-dialog-inner">
+    <h2 id="petDialogTitle">새 보호자 · 반려동물 등록</h2>
+    <p class="st-note">등록하면 32자 이상의 전용 링크가 자동으로 만들어집니다. 보호자는 링크 + 휴대폰 뒤 4자리로 들어옵니다.</p>
+    <form class="st-form" id="petForm" novalidate>
+      <input type="hidden" id="petEditId">
+      <div class="st-two">
+        <label>보호자 호칭 (선택)
+          <input id="pfGuardian" type="text" maxlength="60" placeholder="예: 코코 엄마" autocomplete="off">
+        </label>
+        <label id="pfLast4Row">휴대폰 뒤 4자리
+          <input id="pfLast4" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="숫자 4자리" autocomplete="off">
+        </label>
+      </div>
+      <div class="st-two">
+        <label>반려동물 이름
+          <input id="pfName" type="text" maxlength="80" placeholder="예: 코코" autocomplete="off">
+        </label>
+        <label>종
+          <select id="pfSpecies">
+            <option value="dog">강아지</option>
+            <option value="cat">고양이</option>
+          </select>
+        </label>
+      </div>
+      <div class="st-two">
+        <label>품종
+          <input id="pfBreed" type="text" maxlength="60" placeholder="예: 말티즈" autocomplete="off">
+        </label>
+        <label>생년 (예: 2019 또는 2019-05)
+          <input id="pfBirth" type="text" maxlength="10" placeholder="2019" autocomplete="off">
+        </label>
+      </div>
+      <div class="st-two">
+        <label>성별
+          <select id="pfSex">
+            <option value="">선택 안 함</option>
+            <option value="남아">남아</option>
+            <option value="여아">여아</option>
+            <option value="중성화 수컷">중성화 수컷</option>
+            <option value="중성화 암컷">중성화 암컷</option>
+          </select>
+        </label>
+        <label>차트번호 (선택)
+          <input id="pfChart" type="text" maxlength="40" placeholder="예: 0001" autocomplete="off">
+        </label>
+      </div>
+      <div class="st-form-msg" id="pfError" role="alert"></div>
+      <div class="st-dialog-actions">
+        <button type="button" class="st-btn ghost" id="pfCancel">취소</button>
+        <button type="submit" class="st-btn primary" id="pfSubmit">등록하고 링크 발급</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<!-- 휴대폰 뒤 4자리 변경 -->
+<dialog class="st-dialog" id="pinDialog" aria-labelledby="pinDialogTitle">
+  <div class="st-dialog-inner">
+    <h2 id="pinDialogTitle">휴대폰 뒤 4자리 변경</h2>
+    <p class="st-note" id="pinPetLabel"></p>
+    <form class="st-form" id="pinChangeForm" novalidate>
+      <label>새 휴대폰 뒤 4자리
+        <input id="pinNew" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="숫자 4자리" autocomplete="off">
+      </label>
+      <p class="st-note">변경하면 이미 로그인해 둔 기기의 보호자 세션도 모두 해제됩니다.</p>
+      <div class="st-form-msg" id="pinError" role="alert"></div>
+      <div class="st-dialog-actions">
+        <button type="button" class="st-btn ghost" id="pinCancel">취소</button>
+        <button type="submit" class="st-btn primary" id="pinSubmit">변경</button>
+      </div>
+    </form>
+  </div>
+</dialog>
+
+<div class="st-toast" id="staffToast" role="status" aria-live="polite"></div>
+
+<script type="module" src="assets/guardian/staff.js?v=20261228-1"></script>
+<noscript><p style="padding:24px;text-align:center">이 화면은 JavaScript가 필요합니다.</p></noscript>
+</body>
+</html>

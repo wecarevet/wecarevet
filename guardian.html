@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<meta name="robots" content="noindex, nofollow">
+<title>마이 위케어 · 위케어동물의료센터</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest-guardian.webmanifest">
+<meta name="theme-color" content="#10335E">
+<meta name="application-name" content="마이 위케어">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="마이 위케어">
+<meta name="description" content="위케어동물의료센터 보호자용 마이 위케어">
+<link rel="stylesheet" href="fonts/checkup/ui.css?v=20261227-1">
+<link rel="stylesheet" href="assets/guardian/guardian.css?v=20261228-1">
+</head>
+<body>
+<div class="g-shell">
+
+  <header class="g-top" id="gTop" hidden>
+    <div class="g-top-inner">
+      <div class="g-brand">
+        <img src="logo-mark.png" alt="" width="34" height="34">
+        <div><b>마이 위케어</b><small>위케어동물의료센터</small></div>
+      </div>
+      <button type="button" class="g-logout" id="logoutBtn" aria-label="다른 아이 또는 로그아웃">다른 아이 · 로그아웃</button>
+    </div>
+  </header>
+
+  <main class="g-main" id="gMain">
+
+    <!-- 불러오는 중 -->
+    <section class="screen" id="scrLoading" aria-live="polite">
+      <div class="g-center"><div class="g-loading"><div class="g-spin" aria-hidden="true"></div>불러오는 중입니다…</div></div>
+    </section>
+
+    <!-- 링크 없이 접속 -->
+    <section class="screen" id="scrLinkNeeded" hidden>
+      <div class="g-center">
+        <div class="g-welcome">
+          <img class="g-logo" src="logo-mark.png" alt="위케어동물의료센터" width="84" height="84">
+          <h1>마이 위케어</h1>
+          <div class="g-clinic">위케어동물의료센터 보호자용</div>
+          <p class="g-lead">병원에서 안내드린 <b>전용 링크</b>로 접속해 주세요.<br>링크를 열면 우리 아이의 심장보고서·접종내역·보험 서류를 확인하실 수 있습니다.</p>
+          <div class="g-actions-col">
+            <a class="g-btn" href="tel:031-994-6346">📞 병원에 전화하기 · 031-994-6346</a>
+            <a class="g-btn ghost" href="index.html">위케어동물의료센터 홈페이지</a>
+          </div>
+          <p class="g-hint">전용 링크를 잃어버리셨다면 병원(031-994-6346)으로 연락해 주세요. 다시 안내해 드리겠습니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 뒷 4자리 확인 -->
+    <section class="screen" id="scrLogin" hidden>
+      <div class="g-center">
+        <div class="g-welcome">
+          <img class="g-logo" src="logo-mark.png" alt="위케어동물의료센터" width="84" height="84">
+          <h1>마이 위케어</h1>
+          <div class="g-clinic">위케어동물의료센터 보호자용</div>
+          <p class="g-lead">등록하신 휴대폰 번호의<br><b>뒷 4자리</b>를 입력해 주세요.</p>
+          <form class="g-card g-login-card" id="pinForm" novalidate>
+            <label class="g-pin-label" for="pin0">휴대폰 번호 뒷 4자리</label>
+            <div class="g-pin-row" id="pinRow">
+              <input class="g-pin-box" id="pin0" data-pin-index="0" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="one-time-code" aria-label="뒷 4자리 첫 번째 숫자">
+              <input class="g-pin-box" data-pin-index="1" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="뒷 4자리 두 번째 숫자">
+              <input class="g-pin-box" data-pin-index="2" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="뒷 4자리 세 번째 숫자">
+              <input class="g-pin-box" data-pin-index="3" type="tel" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="뒷 4자리 네 번째 숫자">
+            </div>
+            <button type="submit" class="g-btn" id="pinSubmit" disabled>확인</button>
+            <div class="g-msg" id="loginMsg" role="alert" aria-live="assertive"></div>
+          </form>
+          <p class="g-hint">뒷 4자리가 기억나지 않으시면 <a href="tel:031-994-6346">031-994-6346</a>으로 전화해 주세요.<br>5번 잘못 입력하시면 15분 동안 잠시 잠깁니다.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 포털 -->
+    <section class="screen" id="scrPortal" hidden>
+
+      <div class="panel" id="panelHome" role="tabpanel" aria-label="홈">
+        <section class="hero-card" aria-label="반려동물 정보">
+          <div class="pet-avatar" id="petAvatar" aria-hidden="true">🐾</div>
+          <div class="pet-txt">
+            <h1 id="petName">—</h1>
+            <p id="petMeta"></p>
+            <div class="pet-tags" id="petTags"></div>
+          </div>
+        </section>
+
+        <div class="home-cols">
+          <div>
+            <h2 class="g-h2">📅 다가오는 일정</h2>
+            <div class="due-cards" id="dueCards"></div>
+
+            <h2 class="g-h2">📋 최근 보고서</h2>
+            <div id="homeReport"></div>
+
+            <h2 class="g-h2">📑 최근 보험 서류</h2>
+            <div id="homeDoc"></div>
+          </div>
+          <div>
+            <h2 class="g-h2">🏥 병원 안내</h2>
+            <section class="clinic-card" aria-label="위케어동물의료센터 연락처와 길찾기">
+              <b>위케어동물의료센터</b>
+              <p>경기도 고양시 일산동구 위시티4로 46</p>
+              <p>진료 문의 031-994-6346</p>
+              <div class="clinic-actions">
+                <a class="primary" href="tel:031-994-6346">📞 전화하기</a>
+                <a href="https://map.naver.com/p/search/%EC%9C%84%EC%BC%80%EC%96%B4%EB%8F%99%EB%AC%BC%EC%9D%98%EB%A3%8C%EC%84%BC%ED%84%B0" target="_blank" rel="noopener noreferrer">🧭 길찾기</a>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel" id="panelReports" role="tabpanel" aria-label="보고서" hidden>
+        <h2 class="g-h2">📋 보고서</h2>
+        <p class="g-sub">원장님이 공개한 심장보고서와 건강검진 결과서입니다. 누르면 전체 내용을 보실 수 있습니다.</p>
+        <div class="list single" id="reportList"></div>
+      </div>
+
+      <div class="panel" id="panelRecords" role="tabpanel" aria-label="접종·내원" hidden>
+        <h2 class="g-h2">💉 접종·내원</h2>
+        <p class="g-sub">예방접종 · 심장사상충 · 내원 기록을 날짜 순으로 보여 드립니다.</p>
+        <div class="due-cards" id="nextDueCards" style="margin-bottom:18px"></div>
+        <h2 class="g-h2">🗂 전체 기록</h2>
+        <div class="tl single" id="recordList"></div>
+      </div>
+
+      <div class="panel" id="panelDocs" role="tabpanel" aria-label="보험 서류" hidden>
+        <h2 class="g-h2">📑 보험 서류</h2>
+        <p class="g-sub">진료비 영수증 · 세부내역서 · 소견서 · 진단서를 누르면 바로 보거나 내려받을 수 있습니다.</p>
+        <div class="list single" id="docList"></div>
+      </div>
+
+    </section>
+  </main>
+
+  <nav class="g-tabs" id="gTabs" hidden aria-label="마이 위케어 메뉴">
+    <div class="g-tabs-inner" role="tablist">
+      <button type="button" class="g-tab" role="tab" data-tab="home" id="tabBtnHome" aria-selected="true" aria-controls="panelHome"><span class="ico" aria-hidden="true">🏠</span>홈</button>
+      <button type="button" class="g-tab" role="tab" data-tab="reports" id="tabBtnReports" aria-selected="false" aria-controls="panelReports"><span class="ico" aria-hidden="true">📋</span>보고서</button>
+      <button type="button" class="g-tab" role="tab" data-tab="records" id="tabBtnRecords" aria-selected="false" aria-controls="panelRecords"><span class="ico" aria-hidden="true">💉</span>접종·내원</button>
+      <button type="button" class="g-tab" role="tab" data-tab="docs" id="tabBtnDocs" aria-selected="false" aria-controls="panelDocs"><span class="ico" aria-hidden="true">📑</span>보험 서류</button>
+    </div>
+  </nav>
+</div>
+
+<!-- 전체 보기 -->
+<div class="viewer" id="viewer" hidden role="dialog" aria-modal="true" aria-labelledby="viewerTitle">
+  <div class="viewer-bar">
+    <button type="button" class="v-btn" id="viewerClose">← 닫기</button>
+    <div class="v-title" id="viewerTitle">보고서</div>
+    <button type="button" class="v-btn" id="viewerShare">공유</button>
+    <button type="button" class="v-btn primary" id="viewerDownload">다운로드</button>
+  </div>
+  <div class="viewer-body" id="viewerBody"></div>
+</div>
+
+<div class="g-toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="assets/guardian/guardian.js?v=20261228-1"></script>
+<noscript><p style="padding:24px;text-align:center">이 페이지는 JavaScript가 필요합니다.</p></noscript>
+</body>
+</html>
