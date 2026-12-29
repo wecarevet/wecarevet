@@ -1,18 +1,24 @@
 #!/usr/bin/env python3
-"""스태프 메인 허브(staff.html) 발송 대기 알림 — 검진서·심장보고서 완료(발송 대기) 배너·카드 배지·탭 제목·30초 폴링.
+"""스태프 메인 허브(staff.html) 발송 대기 알림 — 검진서·심장보고서 완료(발송 대기) 배너·카드 배지·탭 제목·30초 폴링·고대비 강조.
 
 python3 tests/e2e_staff_pending_alert.py
 로컬 http 서버 + Playwright Chromium. Supabase 는 가짜 서버로 가로챈다(실제 외부 요청 없음).
 
 확인 항목
  1) 검진 2건(done & !sent) + 심장 1건(done & !sent) + 발송 완료 1건 + 작성 중 1건
-    → 배너 합계 3건(검진 2 · 심장 1), 환자명 미리보기(발송 완료·작성 중 이름은 제외), 카드 배지(2, 1), 탭 제목 (3)
+    → 배너 합계 3건(검진 2 · 심장 1), 큰 숫자 배지 3, 환자명 미리보기(발송 완료·작성 중 이름은 제외), 카드 배지(2, 1), 탭 제목 (3)
     → 경량 조회만: 검진 RPC checkup_draft_list(p_limit 200) · 심장 select=id,revision,summary (payload·memo 없음)
- 2) 30초 폴링에서 0건으로 바뀌면 배너·배지 숨김, 탭 제목 복원
+    → 고대비 경고 톤: 배너 3px 빨간 테두리·빨강/주황 헤더·22px 제목·라이브 점·지속 펄스, 44px 열기 버튼, 카드 .has-pending(3px)
+    → 스크롤 따라오는 sticky 스트립(#pendingSticky) — 총건수·종류별·열기 링크
+    → 모든 텍스트 WCAG AA 대비 ≥ 4.5:1
+ 2) 30초 폴링에서 0건으로 바뀌면 배너·배지·sticky 숨김, .has-pending 제거, 탭 제목 복원
  3) 폴링에서 대기 건수가 1 → 2 로 늘면 new-alert 강조 + 토스트 1회 (같은 수가 유지되면 다시 울리지 않음)
  4) 로그아웃 상태(토큰 없음) → 콘솔 오류 0 · 알림 숨김 · Supabase 요청 0
  5) API 실패(500) → 페이지 정상 동작(검색 OK) · pageerror 0 · 콘솔 오류 폭발 없음 · 알림 숨김
  6) 360 / 673 / 1440 가로 넘침 0 · 이름 7건은 5명 + '외 2명' · 스크린샷 downloads/staff-pending-alert-1440.png
+ 7) 심장만 발송 대기 → 심장 카드만 .has-pending · sticky 열기 링크 heart-report.html
+ 8) 스크롤 고정(sticky top = topbar bottom 59px, 겹침 0) · 스트립 클릭 → 맨 위 배너로 · 인쇄 숨김 · prefers-reduced-motion 펄스 중지
+ 9) 강조 스크린샷 downloads/staff-pending-loud-1440.png / staff-pending-loud-360.png
 """
 import json
 import threading
@@ -193,6 +199,130 @@ def wait_for(page, predicate, timeout=4.0):
     return predicate()
 
 
+def rgb(hex_color):
+    h = hex_color.lstrip("#")
+    return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+
+
+def luminance(c):
+    def lin(v):
+        v = v / 255.0
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+    return 0.2126 * lin(c[0]) + 0.7152 * lin(c[1]) + 0.0722 * lin(c[2])
+
+
+def contrast(a, b):
+    la, lb = luminance(a), luminance(b)
+    return (max(la, lb) + 0.05) / (min(la, lb) + 0.05)
+
+
+# 배경 그라데이션은 가장 밝은 끝(대비가 가장 낮아지는 끝)까지 모두 검사한다.
+BANNER_HEADER_BG = ["#dc2626", "#c2410c"]
+CARD_BG = ["#c2410c", "#b91c1c", "#991b1b"]
+STICKY_BG = ["#991b1b", "#b91c1c", "#a12a10"]
+CONTRAST_PAIRS = [
+    ("배너 제목", "#pendingTotal", "color", BANNER_HEADER_BG),
+    ("배너 환자명 칩", ".pa-names", "color", ["#ffffff"]),
+    ("배너 종류 라벨", ".pa-kind-label", "color", ["#ffffff"]),
+    ("배너 검진 건수", "#pendingCheckupCount", "color", ["#ffffff"]),
+    ("배너 심장 건수", "#pendingHeartCount", "color", ["#ffffff"]),
+    ("배너 열기 버튼", ".pa-open", "color", ["#b91c1c"]),
+    ("배너 큰 숫자", "#pendingBigNum", "color", ["#ffffff"]),
+    ("배너 새로고침", ".pa-refresh", "color", ["#ffffff"]),
+    ("카드 검진 배지", '[data-pending-badge="checkup"]', "color", ["#dc2626"]),
+    ("카드 심장 배지", '[data-pending-badge="heart"]', "color", ["#dc2626"]),
+    ("검진 카드 제목", '.primary-tools a[href="checkup.html"] b', "color", CARD_BG),
+    ("검진 카드 설명", '.primary-tools a[href="checkup.html"] small', "color", CARD_BG),
+    ("심장 카드 제목", ".primary-tools a.heart-report b", "color", CARD_BG),
+    ("심장 카드 설명", ".primary-tools a.heart-report small", "color", CARD_BG),
+    ("sticky 총건수", "#pendingStickyTotal", "color", STICKY_BG),
+    ("sticky 종류별", "#pendingStickyDetail", "color", STICKY_BG),
+    ("sticky 열기 버튼", ".ps-open", "color", ["#ffffff"]),
+]
+
+
+def check_contrast(page):
+    def parse(c):
+        return [int(float(x)) for x in c.replace("rgb(", "").replace(")", "").split(",")[:3]]
+    for label, sel, prop, bgs in CONTRAST_PAIRS:
+        got = page.evaluate("""([sel, prop]) => { const e = document.querySelector(sel);
+            if (!e) return null; const c = getComputedStyle(e); const r = e.getBoundingClientRect();
+            return { v: c[prop], w: r.width, h: r.height }; }""", [sel, prop])
+        if not got:
+            check(label + " 대비 요소 보임", False, True)
+            continue
+        # display:none 인 요소(예: 모바일에서 숨는 카드 설명)도 선언된 색은 계산할 수 있으므로 그대로 검사한다.
+        fg = parse(got["v"])
+        worst = min(contrast(fg, rgb(bg)) for bg in bgs)
+        check_true(label + " WCAG AA 대비 ≥ 4.5", worst >= 4.5, "%.2f %s" % (worst, got["v"]))
+
+
+def loud_checks(page, width):
+    """고대비 경고 강조 — 배너·카드 .has-pending·배지·sticky 스트립."""
+    banner_css = page.eval_on_selector("#pendingAlert", """el => { const c = getComputedStyle(el); return {
+        border: c.borderTopWidth, borderColor: c.borderTopColor, bg: c.backgroundColor,
+        shadow: c.boxShadow, anim: c.animationName, pos: c.position }; }""")
+    check("%d 배너 3px 테두리" % width, banner_css["border"], "3px")
+    check("%d 배너 빨강 테두리(#b91c1c)" % width, banner_css["borderColor"], "rgb(185, 28, 28)")
+    check("%d 배너 경고 배경(#fff4ee — 연노랑 탈피)" % width, banner_css["bg"], "rgb(255, 244, 238)")
+    check_true("%d 배너 그림자" % width, "px" in banner_css["shadow"] and banner_css["shadow"] != "none", banner_css["shadow"])
+    check_true("%d 배너 지속 글로우 펄스" % width, "paGlow" in banner_css["anim"], banner_css["anim"])
+
+    head_css = page.eval_on_selector("#pendingAlert .pa-top", "el => { const c = getComputedStyle(el); return [c.backgroundImage, c.color]; }")
+    check_true("%d 헤더 빨강~주황 그라데이션" % width, "rgb(220, 38, 38)" in head_css[0] and "rgb(194, 65, 12)" in head_css[0], head_css[0])
+    check("%d 헤더 글씨 흰색" % width, head_css[1], "rgb(255, 255, 255)")
+
+    live = page.eval_on_selector(".pa-live", "el => { const c = getComputedStyle(el); const a = getComputedStyle(el, '::after'); return [c.width, c.height, c.borderRadius, a.animationName, a.borderTopColor]; }")
+    check_true("%d 라이브 점 원형 + 깜빡임 펄스" % width, live[0] == "14px" and live[2] == "50%" and live[3] == "paLive" and live[4] == "rgb(255, 255, 255)", str(live))
+
+    big = page.eval_on_selector("#pendingBigNum", "el => { const c = getComputedStyle(el); return [el.textContent, c.fontSize, c.fontWeight, c.color]; }")
+    check("%d 큰 숫자 값" % width, big[0], "3")
+    check_true("%d 큰 숫자 24~28px 굵게" % width, 24 <= float(big[1].replace("px", "")) <= 28 and int(big[2]) >= 800, str(big))
+    check("%d 큰 숫자 흰 배지 위 빨강" % width, big[3], "rgb(185, 28, 28)")
+
+    tot = page.eval_on_selector("#pendingTotal", "el => { const c = getComputedStyle(el); return [c.fontSize, c.fontWeight]; }")
+    tot_px = float(tot[0].replace("px", ""))
+    check_true("%d 제목 %s 굵게(데스크톱 22 / 모바일 20)" % (width, tot[0]),
+               int(tot[1]) >= 800 and (19 <= tot_px <= 20 if width <= 520 else 22 <= tot_px <= 24), str(tot))
+
+    names = page.eval_on_selector("#pendingNames", "el => { const c = getComputedStyle(el); return [c.backgroundColor, c.color, c.fontWeight]; }")
+    check_true("%d 환자명 흰 칩 + 진한 빨강 글씨" % width, names[0] == "rgb(255, 255, 255)" and names[1] == "rgb(127, 29, 29)" and int(names[2]) >= 700, str(names))
+
+    opens = page.eval_on_selector_all(".pa-open", "els => els.map(a => { const r = a.getBoundingClientRect(); const c = getComputedStyle(a); return [Math.round(r.height), parseFloat(c.minHeight), c.fontSize, c.fontWeight, c.backgroundColor, c.color]; })")
+    check_true("%d 열기 버튼 44px 이상 · 굵은 흰 글씨 · 빨강 배경" % width,
+               len(opens) == 2 and all(o[0] >= 44 and o[1] >= 44 and int(o[3]) >= 800 and o[4] == "rgb(185, 28, 28)" and o[5] == "rgb(255, 255, 255)" for o in opens), str(opens))
+
+    # 카드 .has-pending — 발송 대기가 있는 두 카드에만
+    cards = page.evaluate("""() => [...document.querySelectorAll('.primary-tools>a')].map(a => {
+        const c = getComputedStyle(a); return [a.getAttribute('href'), a.classList.contains('has-pending'), c.borderTopWidth, c.borderTopColor, c.backgroundImage, c.animationName]; })""")
+    pending_cards = [c for c in cards if c[1]]
+    check_true("%d .has-pending 정확히 검진·심장 두 카드" % width, sorted(c[0] for c in pending_cards) == ["checkup.html", "heart-report.html"], str([c[0] for c in pending_cards]))
+    check_true("%d .has-pending 카드 3px 주황 테두리 + 뜨거운 그라데이션 + 글로우" % width,
+               all(c[2] == "3px" and c[3] == "rgb(253, 186, 116)" and "linear-gradient" in c[4] and "rgb(194, 65, 12)" in c[4] and "cardGlow" in c[5] for c in pending_cards),
+               str(pending_cards))
+    plain = [c for c in cards if not c[1]]
+    check_true("%d 대기 없는 카드는 그대로(1px 테두리 유지)" % width, len(plain) >= 2 and all(c[2] == "1px" for c in plain), str([(c[0], c[2]) for c in plain]))
+
+    badges = page.eval_on_selector_all("[data-pending-badge]", """els => els.map(b => { const c = getComputedStyle(b); const r = b.getBoundingClientRect(); return [b.textContent, c.fontSize, c.fontWeight, c.backgroundColor, c.color, c.paddingTop + ' ' + c.paddingLeft, Math.round(r.height), c.borderRadius]; })""")
+    check_true("%d 카드 배지 고대비 빨강+흰 글씨 14px 800 넉넉한 패딩" % width,
+               len(badges) == 2 and all(b[1] == "14px" and int(b[2]) >= 800 and b[3] == "rgb(220, 38, 38)" and b[4] == "rgb(255, 255, 255)" and b[5] == "6px 14px" and b[6] >= 28 and b[7] == "999px" for b in badges), str(badges))
+    check("%d 배지 문구" % width, sorted(b[0] for b in badges), ["발송 대기 1", "발송 대기 2"])
+
+    # sticky 스트립
+    st = page.eval_on_selector("#pendingSticky", """el => { const c = getComputedStyle(el); const r = el.getBoundingClientRect(); return {
+        hidden: el.hidden, pos: c.position, top: c.top, z: c.zIndex, bg: c.backgroundImage, total: document.getElementById('pendingStickyTotal').textContent,
+        detail: document.getElementById('pendingStickyDetail').textContent, open: document.getElementById('pendingStickyOpen').getAttribute('href'),
+        w: r.width, h: r.height, overflow: el.scrollWidth - el.clientWidth }; }""")
+    check("%d sticky 표시" % width, st["hidden"], False)
+    check("%d sticky position:sticky · top 59px(topbar 아래) · z 190" % width, [st["pos"], st["top"], st["z"]], ["sticky", "59px", "190"])
+    check("%d sticky 총건수" % width, st["total"], "발송 대기 보고서 3건")
+    check("%d sticky 종류별" % width, st["detail"], "검진 2건 · 심장 1건")
+    check("%d sticky 열기 링크(검진 우선)" % width, st["open"], "checkup.html")
+    check("%d sticky 가로 넘침 0" % width, st["overflow"], 0)
+    check_true("%d sticky 빨강 스트립 배경" % width, "rgb(153, 27, 27)" in st["bg"] and "rgb(185, 28, 28)" in st["bg"], st["bg"])
+    check_contrast(page)
+
+
 def pending_three(fake):
     fake.checkup = [
         checkup_row("c1", "뽀삐", True, False, 1766898000000, "2026-12-28T08:00:00Z"),
@@ -236,6 +366,7 @@ def scenario_main(browser, origin):
                b_heart.inner_text() if b_heart.count() else "missing")
     title = page.title()
     check_true("탭 제목 (3)", title == "(3) " + TITLE, title)
+    loud_checks(page, 1440)
 
     rpc = [c for c in fake.calls if c["path"] == "/rest/v1/rpc/checkup_draft_list"]
     hr = [c for c in fake.calls if c["path"] == "/rest/v1/heart_report_drafts"]
@@ -258,6 +389,9 @@ def scenario_main(browser, origin):
     check_true("30초 폴링이 다시 조회함", fake.count("/rest/v1/rpc/checkup_draft_list") > before)
     check("0건 — 배너 숨김", banner.is_visible(), False)
     check("0건 — 카드 배지 숨김", [b_checkup.is_visible(), b_heart.is_visible()], [False, False])
+    check("0건 — .has-pending 제거", page.locator(".primary-tools>a.has-pending").count(), 0)
+    check("0건 — sticky 숨김", page.locator("#pendingSticky").is_visible(), False)
+    check("0건 — 큰 숫자 0", page.inner_text("#pendingBigNum"), "0")
     check("0건 — 탭 제목 복원", page.title(), TITLE)
     check("2) pageerror 없음", page_errors(logs), [])
     ctx.close()
@@ -283,6 +417,9 @@ def scenario_increase(browser, origin):
     check_true("폴링 뒤 2건", fake.count("/rest/v1/rpc/checkup_draft_list") > before)
     check("배지 2", page.locator('[data-pending-badge="checkup"]').inner_text().strip(), "발송 대기 2")
     check("탭 제목 (2)", page.title(), "(2) " + TITLE)
+    check("큰 숫자 2", page.inner_text("#pendingBigNum"), "2")
+    check("sticky 총건수 2건", page.inner_text("#pendingStickyTotal"), "발송 대기 보고서 2건")
+    check("sticky 종류별 — 검진만", page.inner_text("#pendingStickyDetail"), "검진 2건")
     check_true("new-alert 강조 클래스", "new-alert" in (banner.get_attribute("class") or ""), banner.get_attribute("class"))
     check_true("토스트 표시", "show" in (page.get_attribute("#toast", "class") or "")
                and "2건" in page.inner_text("#toast") and "늘었" in page.inner_text("#toast"), page.inner_text("#toast"))
@@ -308,6 +445,8 @@ def scenario_logged_out(browser, origin):
     page.wait_for_timeout(900)
     check("알림 숨김", page.locator("#pendingAlert").is_visible(), False)
     check("카드 배지 숨김", page.locator("[data-pending-badge]:visible").count(), 0)
+    check("로그아웃 — sticky 숨김", page.locator("#pendingSticky").is_visible(), False)
+    check("로그아웃 — .has-pending 없음", page.locator(".has-pending").count(), 0)
     check("탭 제목 원래대로", page.title(), TITLE)
     check("Supabase 요청 0", fake.calls, [])
     check("pageerror 0", page_errors(logs), [])
@@ -328,6 +467,8 @@ def scenario_failure(browser, origin):
     page.wait_for_timeout(500)
     check("500 — 알림 숨김", page.locator("#pendingAlert").is_visible(), False)
     check("500 — 카드 배지 숨김", page.locator("[data-pending-badge]:visible").count(), 0)
+    check("500 — sticky 숨김", page.locator("#pendingSticky").is_visible(), False)
+    check("500 — .has-pending 없음", page.locator(".has-pending").count(), 0)
     check("500 — 탭 제목 원래대로", page.title(), TITLE)
     check("pageerror 0", page_errors(logs), [])
     check("스크립트 콘솔 오류 0", script_errors(logs), [])
@@ -356,6 +497,11 @@ def scenario_widths(browser, origin):
         badge_ok = page.evaluate("""() => [...document.querySelectorAll('[data-pending-badge]')].every(b => {
             const r = b.getBoundingClientRect(); return b.hidden || (r.left >= -1 && r.right <= innerWidth + 1); })""")
         check_true("%d 카드 배지 화면 안" % width, badge_ok)
+        st_box = page.eval_on_selector("#pendingSticky", "el => { const r = el.getBoundingClientRect(); return [r.left, r.right, r.top]; }")
+        check_true("%d sticky 화면 안(가로)" % width, st_box[0] >= -1 and st_box[1] <= iw + 1, str(st_box))
+        card_ok = page.evaluate("""() => [...document.querySelectorAll('.has-pending')].every(a => {
+            const r = a.getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1; })""")
+        check_true("%d 강조 카드 화면 안" % width, card_ok)
         check("%d 콘솔 오류 없음" % width, script_errors(logs), [])
         if width == 1440:
             DOWNLOADS.mkdir(parents=True, exist_ok=True)
@@ -378,6 +524,104 @@ def scenario_widths(browser, origin):
         ctx.close()
 
 
+def scenario_heart_only(browser, origin):
+    print("\n7) 심장보고서만 발송 대기 → 심장 카드만 .has-pending · sticky 링크 heart-report")
+    fake = FakeSupabase(origin)
+    fake.checkup = [checkup_row("c3", "몽이", True, True, 1766896000000, "2026-12-28T07:40:00Z")]  # 발송 완료
+    fake.heart = [heart_row(11, "보리", True, False, 1766899000000)]
+    ctx, page, logs = open_page(browser, fake)
+    expect(page.locator("#pendingAlert")).to_be_visible()
+    check("심장만 — 총 1건", page.inner_text("#pendingTotal"), "발송 대기 보고서 1건")
+    check("심장만 — 큰 숫자 1", page.inner_text("#pendingBigNum"), "1")
+    check_true("심장만 — 심장 카드만 .has-pending", page.evaluate("""() => [...document.querySelectorAll('.primary-tools>a.has-pending')].map(a => a.getAttribute('href'))""") == ["heart-report.html"])
+    check("심장만 — 검진 배지 숨김", page.locator('[data-pending-badge="checkup"]').is_visible(), False)
+    check_true("심장만 — 검진 배지 남지 않음", page.inner_text('[data-pending-badge="checkup"]') == "" if page.locator('[data-pending-badge="checkup"]').count() else True)
+    check("심장만 — sticky 종류별", page.inner_text("#pendingStickyDetail"), "심장 1건")
+    check("심장만 — sticky 열기 → heart-report.html", page.get_attribute("#pendingStickyOpen", "href"), "heart-report.html")
+    check_true("심장만 — 검진 종류 행 숨김", page.locator('#pendingAlert [data-pending-kind="checkup"]').is_hidden())
+    check("심장만 — console 오류 없음", script_errors(logs), [])
+    ctx.close()
+
+
+def scenario_sticky(browser, origin):
+    print("\n8) 스크롤 고정 sticky · 클릭 점프 · 인쇄 숨김 · reduced-motion · 강조 스크린샷")
+    fake = FakeSupabase(origin)
+    pending_three(fake)
+    ctx, page, logs = open_page(browser, fake, width=1440, height=920)
+    expect(page.locator("#pendingAlert")).to_be_visible()
+    DOWNLOADS.mkdir(parents=True, exist_ok=True)
+    shot = DOWNLOADS / "staff-pending-loud-1440.png"
+    page.screenshot(path=str(shot))
+    check_true("데스크톱 강조 스크린샷 저장", shot.is_file() and shot.stat().st_size > 10000, str(shot))
+
+    page.evaluate("window.scrollTo({ top: 1400, behavior: 'instant' })")
+    page.wait_for_timeout(250)
+    geo = page.evaluate("""() => { const t = document.querySelector('.topbar').getBoundingClientRect();
+        const s = document.querySelector('#pendingSticky').getBoundingClientRect();
+        const b = document.querySelector('#pendingAlert').getBoundingClientRect();
+        return { topbarBottom: t.bottom, stickyTop: s.top, stickyBottom: s.bottom, bannerBottom: b.bottom, scrollY: scrollY, vh: innerHeight }; }""")
+    check_true("스크롤 1400 — 배너는 화면 밖", geo["scrollY"] > 1000 and geo["bannerBottom"] < 0, str(geo))
+    check("스티키 top = topbar bottom(59)", round(geo["stickyTop"]), 59)
+    check_true("스티키가 topbar와 겹치지 않고 화면 안", geo["stickyTop"] >= geo["topbarBottom"] - 0.5 and geo["stickyBottom"] < geo["vh"], str(geo))
+    check_true("스크롤 중에도 sticky 텍스트 보임", page.locator("#pendingStickyTotal").is_visible() and "3건" in page.inner_text("#pendingStickyTotal"))
+    sticky_shot = DOWNLOADS / "staff-pending-loud-1440-scrolled.png"
+    page.screenshot(path=str(sticky_shot))
+
+    page.click("#pendingStickyJump")
+    jumped = wait_for(page, lambda: page.evaluate("window.scrollY") == 0, timeout=3.0)
+    check_true("sticky 글자 클릭 → 맨 위로 이동", jumped, page.evaluate("window.scrollY"))
+    check_true("맨 위 — 배너 다시 보임", page.locator("#pendingAlert").is_visible() and page.eval_on_selector("#pendingAlert", "el => el.getBoundingClientRect().top") >= 59)
+    check_true("배너로 포커스 이동", page.evaluate("document.activeElement && document.activeElement.id") == "pendingAlert", page.evaluate("document.activeElement && document.activeElement.id"))
+
+    page.emulate_media(media="print")
+    check_true("인쇄 — 배너·배지·sticky 숨김",
+               page.locator("#pendingAlert").is_hidden() and page.locator("#pendingSticky").is_hidden()
+               and page.locator('[data-pending-badge="checkup"]').is_hidden())
+    page.emulate_media(media="screen")
+    check("8) pageerror 없음", page_errors(logs), [])
+    check("8) 콘솔 오류 없음", script_errors(logs), [])
+    ctx.close()
+
+    # 모바일 360 강조 스크린샷
+    fake = FakeSupabase(origin)
+    pending_three(fake)
+    ctx, page, logs = open_page(browser, fake, width=360, height=780)
+    expect(page.locator("#pendingAlert")).to_be_visible()
+    shot360 = DOWNLOADS / "staff-pending-loud-360.png"
+    page.screenshot(path=str(shot360))
+    check_true("모바일 강조 스크린샷 저장", shot360.is_file() and shot360.stat().st_size > 10000, str(shot360))
+    loud_checks(page, 360)
+    page.evaluate("window.scrollTo({ top: 1300, behavior: 'instant' })")
+    page.wait_for_timeout(250)
+    geo = page.evaluate("""() => { const t = document.querySelector('.topbar').getBoundingClientRect();
+        const s = document.querySelector('#pendingSticky').getBoundingClientRect();
+        return { topbarBottom: t.bottom, stickyTop: s.top, stickyBottom: s.bottom, vh: innerHeight, sw: document.documentElement.scrollWidth, iw: innerWidth }; }""")
+    check("360 스크롤 — 스티키 top 59", round(geo["stickyTop"]), 59)
+    check_true("360 스크롤 — 스티키 겹침 0 · 가로 넘침 0", geo["stickyTop"] >= geo["topbarBottom"] - 0.5 and geo["stickyBottom"] < geo["vh"] and geo["sw"] <= geo["iw"], str(geo))
+    page.screenshot(path=str(DOWNLOADS / "staff-pending-loud-360-scrolled.png"))
+    check("360 pageerror 없음", page_errors(logs), [])
+    ctx.close()
+
+    # prefers-reduced-motion: reduce → 지속 펄스 정지
+    fake = FakeSupabase(origin)
+    pending_three(fake)
+    ctx = browser.new_context(viewport={"width": 1440, "height": 920}, service_workers="block", reduced_motion="reduce")
+    ctx.route("**/*", fake.intercept)
+    ctx.route_web_socket("wss://" + SUPA_HOST + "/**", lambda ws: None)
+    ctx.add_init_script(session_script())
+    page = ctx.new_page()
+    page.goto(fake.origin + "/staff.html", wait_until="load")
+    expect(page.locator("#pendingAlert")).to_be_visible()
+    anim = page.evaluate("""() => {
+        const a = getComputedStyle(document.getElementById('pendingAlert')).animationName;
+        const b = getComputedStyle(document.querySelector('.primary-tools>a.has-pending')).animationName;
+        const c = getComputedStyle(document.querySelector('.pa-live'), '::after');
+        const d = getComputedStyle(document.querySelector('.ps-live')).animationName;
+        return [a, b, c.animationName, d]; }""")
+    check("reduced-motion — 배너·카드·라이브점·sticky 점 펄스 정지", anim, ["none", "none", "none", "none"])
+    ctx.close()
+
+
 def main():
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), partial(Quiet, directory=str(ROOT)))
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
@@ -390,6 +634,8 @@ def main():
             scenario_logged_out(browser, origin)
             scenario_failure(browser, origin)
             scenario_widths(browser, origin)
+            scenario_heart_only(browser, origin)
+            scenario_sticky(browser, origin)
             browser.close()
     finally:
         httpd.shutdown()

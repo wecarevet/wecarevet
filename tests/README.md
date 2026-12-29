@@ -5,7 +5,7 @@
     python3 tests/e2e_stocks_rebalance.py     # stocks 리밸런싱·배당 캘린더 · PC/모바일 (144항목)
     python3 tests/e2e_checkup_version.py     # 접속 시 자동 최신버전 갱신 (19항목)
     python3 tests/e2e_staff_edit_print.py   # 🖨️ 원내 동의서·A5 안내문·인사 서식·임상 계산기 — 빈칸 입력·문구 수정·초기화·인쇄 CSS (98항목)
-    python3 tests/e2e_staff_pending_alert.py # 🔔 스태프 메인 발송 대기 알림 — 검진서·심장보고서 배너·카드 배지·탭 제목·30초 폴링 (66항목)
+    python3 tests/e2e_staff_pending_alert.py # 🔔 스태프 메인 발송 대기 알림 — 검진서·심장보고서 고대비 경고 배너·.has-pending 카드·sticky 스트립·배지·탭 제목·30초 폴링·AA 대비·reduced-motion (193항목)
     python3 tests/e2e_guardian_portal.py    # 🐾 마이 위케어(보호자용 앱 guardian.html + 스태프 관리 staff-guardian.html) — 링크+뒤4자리 로그인·5회 잠금·보고서/접종/보험서류·심장보고서 클라우드 가져오기·보안·반응형 (118항목)
     python3 tests/e2e_checkup_inline_buttons.py
     python3 tests/e2e_checkup_automation.py
@@ -38,6 +38,14 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 4. `downloads/위케어_건강검진결과서_편집기.html` 사본도 같이 복사한다.
 
 버전을 올리지 않으면 브라우저·CDN 캐시(최대 10분)에 남은 옛 화면을 원장님이 계속 보게 된다.
+
+## 🔔 스태프 발송 대기 알림 강조 — 빨강·주황 경고 배너 · .has-pending 카드 · sticky 스트립 (2026-12-29 · staff-pending.js ?v=20261229-1)
+
+- **배너 `#pendingAlert` 고대비 경고 톤** — 3px `#b91c1c` 테두리 + 빨강→주황 헤더(`#dc2626→#c2410c`) + 흰 글씨, `#fff4ee` 본문. 라이브 점(`.pa-live`)이 깜빡이고, 큰 숫자 배지(`#pendingBigNum`, 28px · 모바일 26px) + `발송 대기 보고서 N건`(22px · 모바일 20px) + 흰 칩 환자명(`#pendingNames`), `열기 →`(`.pa-open`) 44px 빨강 버튼. 1건 이상이면 은은한 테두리 글로우(`paGlow`) 지속, `prefers-reduced-motion: reduce` 면 정지.
+- **카드 `.has-pending`** — 발송 대기 종류의 카드(`a[href="checkup.html"]`, `a.heart-report`)에만 `staff-pending.js` 가 토글: 3px `#fdba74` 테두리 + 뜨거운 그라데이션(`#c2410c→#b91c1c→#991b1b`) + 주황 글로우(`cardGlow`). `.pending-badge` 는 `#dc2626`+흰 글씨 14px 800, `6px 14px` 패딩, 흰 링.
+- **sticky 스트립 `#pendingSticky`** — `<main>` 머리, `position:sticky; top:59px`(topbar 59px 바로 아래, z 190). `발송 대기 보고서 N건 · 검진 N건 · 심장 N건` + `열기 →`(`#pendingStickyOpen`, 검진 우선·없으면 heart-report). 글자(`#pendingStickyJump`)를 누르면 맨 위로 올라가 배너에 포커스. 0건·로그아웃·실패 시 숨김.
+- **유지** — 기존 id/셀렉터·경량 조회·30초 폴링·`new-alert` 펄스+토스트·탭 제목·`@media print` 숨김(배너·배지·스트립). 모든 텍스트 WCAG AA ≥ 4.5:1 (테스트가 계산해 확인).
+- **검증** — `python3 tests/e2e_staff_pending_alert.py` (193항목, 360/673/1440 · 대비 · reduced-motion · 인쇄 · 클릭 점프). 스크린샷 `downloads/staff-pending-loud-1440.png`, `staff-pending-loud-360.png` (+ `-scrolled`).
 
 ## 🖨️ 원내 동의서·A5 안내문·인사 서식·계산기 — 빈칸 입력 · 문구 수정 · 바로 인쇄/PDF (2026-12-28 · staff-a5/consents ?v=1228a1)
 

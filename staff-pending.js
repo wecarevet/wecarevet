@@ -2,7 +2,8 @@
    · 기존 로그인 세션(localStorage 'wecare-checkup-cloud-v1' / 'wecare-heart-cloud-v1')을 그대로 쓴다. 새 키·비밀값 없음.
    · 경량 목록만 읽는다 — 검진서는 checkup_draft_list RPC(본문 memo·사진 없음),
      심장보고서는 heart_report_drafts 의 id·revision·summary 만 읽는다(payload 없음).
-   · 로그아웃 상태이거나 is_staff 가 아니면 조용히 숨긴다(로그인 팝업·강제 이동 없음). */
+   · 로그아웃 상태이거나 is_staff 가 아니면 조용히 숨긴다(로그인 팝업·강제 이동 없음).
+   · 화면: 히어로 고대비 경고 배너(#pendingAlert) · 발송 대기 카드에 .has-pending · 스크롤 따라오는 sticky 스트립(#pendingSticky). */
 (function (root) {
   'use strict';
 
@@ -20,18 +21,26 @@
   if (!banner) return;
   var baseTitle = document.title;
   var elTotal = document.getElementById('pendingTotal');
+  var elBigNum = document.getElementById('pendingBigNum');
   var elNames = document.getElementById('pendingNames');
   var elRefresh = document.getElementById('pendingRefresh');
+  var sticky = document.getElementById('pendingSticky');
+  var elStickyTotal = document.getElementById('pendingStickyTotal');
+  var elStickyDetail = document.getElementById('pendingStickyDetail');
+  var elStickyOpen = document.getElementById('pendingStickyOpen');
+  var elStickyJump = document.getElementById('pendingStickyJump');
   var kinds = {
     checkup: {
       box: banner.querySelector('[data-pending-kind="checkup"]'),
       count: document.getElementById('pendingCheckupCount'),
-      badge: document.querySelector('[data-pending-badge="checkup"]')
+      badge: document.querySelector('[data-pending-badge="checkup"]'),
+      card: document.querySelector('.primary-tools a[href="checkup.html"]')
     },
     heart: {
       box: banner.querySelector('[data-pending-kind="heart"]'),
       count: document.getElementById('pendingHeartCount'),
-      badge: document.querySelector('[data-pending-badge="heart"]')
+      badge: document.querySelector('[data-pending-badge="heart"]'),
+      card: document.querySelector('.primary-tools a.heart-report')
     }
   };
   var toastEl = document.getElementById('toast');
@@ -204,15 +213,32 @@
       kind.badge.hidden = count === 0;
       kind.badge.textContent = count ? '발송 대기 ' + count : '';
     }
+    if (kind.card) kind.card.classList.toggle('has-pending', count > 0);
   }
 
   function clearView() {
     banner.hidden = true;
     banner.classList.remove('new-alert');
     clearTimeout(flashTimer);
+    if (elBigNum) elBigNum.textContent = '0';
     setKind('checkup', 0);
     setKind('heart', 0);
+    if (sticky) sticky.hidden = true;
+    if (elStickyTotal) elStickyTotal.textContent = '발송 대기 보고서 0건';
+    if (elStickyDetail) elStickyDetail.textContent = '';
     document.title = baseTitle;
+  }
+
+  // 스크롤 중에도 놓치지 않게 따라오는 컴팩트 스트립 — 총 건수는 #pendingStickyTotal, 종류별은 #pendingStickyDetail
+  function renderSticky(checkup, heart, total) {
+    if (!sticky) return;
+    sticky.hidden = false;
+    if (elStickyTotal) elStickyTotal.textContent = '발송 대기 보고서 ' + total + '건';
+    var parts = [];
+    if (checkup > 0) parts.push('검진 ' + checkup + '건');
+    if (heart > 0) parts.push('심장 ' + heart + '건');
+    if (elStickyDetail) elStickyDetail.textContent = parts.join(' · ');
+    if (elStickyOpen) elStickyOpen.setAttribute('href', checkup > 0 ? 'checkup.html' : 'heart-report.html');
   }
 
   function render(canHeart) {
@@ -221,10 +247,12 @@
     var total = checkup + heart;
     if (!total) { clearView(); return total; }
     banner.hidden = false;
+    if (elBigNum) elBigNum.textContent = String(total);
     elTotal.textContent = '발송 대기 보고서 ' + total + '건';
     elNames.textContent = namesLine(lists.checkup.concat(canHeart ? lists.heart : []));
     setKind('checkup', checkup);
     setKind('heart', heart);
+    renderSticky(checkup, heart, total);
     document.title = '(' + total + ') ' + baseTitle;
     return total;
   }
@@ -311,6 +339,13 @@
   }
 
   if (elRefresh) elRefresh.addEventListener('click', function () { check(true); });
+  // 스트립의 글자를 누르면 맨 위 알림 배너로 — 배너는 헤어로 첫 머리라 최상단으로 올라가면 보인다.
+  if (elStickyJump) elStickyJump.addEventListener('click', function (event) {
+    event.preventDefault();
+    var reduce = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (root.scrollTo) root.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
+    try { banner.focus({ preventScroll: true }); } catch (e) {}
+  });
 
   // 30초 자동 갱신 — 탭이 숨겨져 있으면 쉬고, 돌아오면(visibilitychange·focus) 즉시 1회 확인.
   setInterval(function () { if (!document.hidden) check(false); }, POLL_MS);
