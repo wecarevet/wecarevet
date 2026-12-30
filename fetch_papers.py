@@ -174,6 +174,12 @@ def build_prompt(title, abstract, corrections=()):
             "백분율은 원문에 명시된 값만 옮긴다. 임의 계산한 값은 넣지 않는다. "
             "각 항목은 짧은 한 문단으로, JSON 문자열 안의 줄바꿈은 \\n으로 쓴다.\n"
         )
+        if set(corrections) & {"unparsed-dose", "dose-unit-rate", "drug_dose_route", "interval"}:
+            feedback += ("원문에 쓰인 단위 표기를 그대로 유지한다(예: mL/cat, mEq/L). "
+                         "투여 간격과 기간은 용량과 구별하고 기재되지 않은 용량은 추정하지 않는다.\n")
+        if set(corrections) & {"percentage", "sample-size", "numbers_groups"}:
+            feedback += ("총수와 군별 수를 구별하고 영문 수사도 확인한다. "
+                         "근거가 불명확한 부차적 수치는 제외하고 주요 결과의 분모와 비교 방향을 유지한다.\n")
     return (
         "제공된 논문 또는 소개문을 한국어로 요약해줘.\n"
         "설명이나 인사말 없이, 아래 형식의 JSON 객체 하나만 출력해.\n\n"
@@ -412,19 +418,37 @@ def call_claude(payload, attempts=SUMMARY_ATTEMPTS):
     raise last if last else RuntimeError("요약 호출 실패")
 
 
+def request_json(payload):
+    """Use constrained output when available and keep the same local checks on fallback."""
+    try:
+        return call_claude(payload)
+    except urllib.error.HTTPError as exc:
+        if exc.code != 400:
+            raise
+        request = json.loads(payload)
+        if not request.pop("output_config", None):
+            raise
+        print("  구조화 요청 HTTP 400, 일반 JSON으로 재요청 후 동일 기준으로 검증")
+        return call_claude(json.dumps(request).encode())
+
+
 def summarize_ko(title, abstract, *, corrections=()):
     """(한국어 스터디 노트, 진료과목 태그 목록)을 돌려준다."""
     fallback_tags = guess_specialties(f"{title} {abstract}")
     if not ANTHROPIC_API_KEY or not abstract:
         return "", fallback_tags
     try:
+        prompt = build_prompt(title, abstract, corrections)
+        props = {"specialty": {"type": "array", "items": {"type": "string", "enum": SPECIALTY_TAGS}},
+                 "summary_ko": {"type": "string"}}
         payload = json.dumps({
             "model": SUMMARY_MODEL,
+            "output_config": guard.output_config(props),
             # 700이면 긴 논문에서 응답이 중간에 잘려 JSON이 깨졌다(2026-11-23 확인).
             "max_tokens": 1800 if corrections else 1200,
-            "messages": [{"role": "user", "content": build_prompt(title, abstract, corrections)}]
+            "messages": [{"role": "user", "content": prompt}]
         }).encode()
-        data = call_claude(payload)
+        data = request_json(payload)
         text = "".join(
             block.get("text", "") for block in data.get("content", [])
             if isinstance(block, dict) and block.get("type") == "text"
@@ -439,6 +463,10 @@ def summarize_ko(title, abstract, *, corrections=()):
         parsed = json.loads(_strip_fences(text), object_pairs_hook=guard.unique_keys)
         if (summary and isinstance(parsed, dict) and isinstance(parsed.get("summary_ko"), str)
                 and summary == clean_summary(parsed["summary_ko"])):
+            # Normalize only unambiguous label boundaries, never the clinical text.
+            if all(summary.count(label) == 1 for label in guard.LABELS):
+                for label in guard.LABELS[1:]:
+                    summary = re.sub(r"\s*" + re.escape(label), "\n" + label, summary)
             return summary, (tags or fallback_tags)
         return "", fallback_tags
     except urllib.error.HTTPError:
@@ -701,7 +729,7 @@ def review_note(p, note):
     for attempt in range(REVIEW_ATTEMPTS):
         payload = guard.review_payload(SUMMARY_MODEL, p.get("title") or "", p["abstract"], note, attempt=attempt)
         try:
-            response = call_claude(payload)
+            response = request_json(payload)
             flags = guard.review_issues(response)
             if flags == ["review-incomplete"]:
                 reason = response.get("stop_reason")
@@ -718,7 +746,38 @@ def review_note(p, note):
     return flags
 
 
-def checked_summary(p):
+def section_summary(title, abstract, reasons):
+    """Final recovery: generate separate fields, then run all normal checks on the joined note."""
+    fields = ("conclusion", "methods_results", "clinical_limits")
+    prompt = (
+        "논문 초록 또는 소개문을 한국어로 다시 읽고 JSON 각 필드에 짧은 한 문단씩 쓴다. "
+        "conclusion은 핵심 결론, methods_results는 대상 및 군별 수와 주요 결과, "
+        "clinical_limits는 중요한 부작용, 한계와 적용 범위다. "
+        "표제어 없이 각 150자 이내로 쓴다. 소개문만 있으면 그 범위를 명시한다. "
+        "원문에 없는 백분율, 환산 용량, 표본수를 계산하지 않는다. "
+        + guard.INSTRUCTIONS
+    )
+    source = {"title": title, "abstract": abstract, "check_again": reasons}
+    payload = {"model": SUMMARY_MODEL, "max_tokens": 1800,
+               "output_config": guard.output_config({k: {"type": "string"} for k in fields}),
+               "system": prompt, "messages": [{"role": "user", "content": json.dumps(source, ensure_ascii=False)}]}
+    try:
+        response = request_json(json.dumps(payload).encode())
+        blocks = response["content"]
+        if (response["stop_reason"] != "end_turn" or len(blocks) != 1 or blocks[0]["type"] != "text"):
+            return ""
+        parts = json.loads(_strip_fences(blocks[0]["text"]), object_pairs_hook=guard.unique_keys)
+        if not isinstance(parts, dict) or set(parts) != set(fields):
+            return ""
+        if any(not isinstance(v, str) or not v.strip() or any(k in v for k in guard.LABELS)
+               for v in parts.values()):
+            return ""
+        return "\n".join(label + " " + parts[k].strip() for label, k in zip(guard.LABELS, fields))
+    except (ValueError, KeyError, TypeError, AttributeError, OSError):
+        return ""
+
+
+def checked_summary(p, *, recover=False):
     """Validate each new note before it is eligible for the site or copy actions."""
     title = p.get("title") or ""
     abstract = p.get("abstract") or ""
@@ -748,18 +807,26 @@ def checked_summary(p):
         if key in rejected:
             flags = rejected[key]
             continue
-        flags = guard.issues(title, abstract, note)
+        flags = guard.issues(title, abstract, note) or review_note(p, note)
         if not flags:
-            flags = review_note(p, note)
+            return note, tags or fallback, []
+        if flags == ["review-format"]:
+            break
+        if flags[0] in SERVICE_ERRORS:
+            return "", tags or fallback, flags
+        rejected[key] = flags
+
+    if recover:
+        print(f"  누락 방지 항목별 재작성 {paper_key(p)}")
+        note = section_summary(title, abstract, [f for f in flags if f in allowed])
+        if note and _digest(note) not in rejected:
+            flags = guard.issues(title, abstract, note) or review_note(p, note)
             if not flags:
                 return note, tags or fallback, []
-            if flags[0] in SERVICE_ERRORS:
-                break
-        rejected[key] = flags
     return "", tags or fallback, flags
 
 
-def summarize_papers(papers, label=""):
+def summarize_papers(papers, label="", *, recover=False):
     """원문과 일치하는 기존 요약은 유지하고, 신규·변경·재시도 대상만 생성·검증한다."""
     todo = []
     for p in papers:
@@ -785,7 +852,7 @@ def summarize_papers(papers, label=""):
     print(f"  {label}요약 {len(todo)}편 (동시 {SUMMARY_WORKERS})")
     done = 0
     with ThreadPoolExecutor(max_workers=max(1, SUMMARY_WORKERS)) as ex:
-        futures = {ex.submit(checked_summary, p): p for p in todo}
+        futures = {ex.submit(checked_summary, p, recover=recover): p for p in todo}
         for fut in as_completed(futures):
             p = futures[fut]
             try:
@@ -1488,7 +1555,7 @@ def fetch_clinicians_brief():
     # 기존에 저장돼 있던 CB 글을 모두 유지하고 새 글만 위에 병합한다
     merged, added = merge_cb_articles(cards_out, list(previous.values()))
     repair_paper_summaries(merged, publish=True)
-    summarize_papers(merged, "CB ")
+    summarize_papers(merged, "CB ", recover=True)
     merged.sort(key=paper_sort_key, reverse=True)
     print(f"  → Clinician's Brief {len(merged)}편 (기존 {len(merged) - added}편 + 신규 {added}편)")
     return merged
@@ -1543,7 +1610,7 @@ def main():
 
     if ANTHROPIC_API_KEY:
         restore_held_abstracts(all_papers)
-    summarize_papers(all_papers, "PubMed ")
+    summarize_papers(all_papers, "PubMed ", recover=True)
     trim_abstracts(all_papers)
 
     all_papers = sort_papers(all_papers)
