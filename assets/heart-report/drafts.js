@@ -310,11 +310,16 @@ export function initDrafts({ getState, onLoad, onFollowUp, toast }) {
     const badge = sent ? `<span class="draft-sent-badge" data-testid="draft-sent-badge">${sentBadge}</span>`
       : done ? '<span class="draft-done-badge" data-testid="draft-done-badge">✅ 완료 · 발송 가능</span>' : '';
     const sentBtn = done ? `<button type="button" class="abtn sm sent" data-act="${sent ? 'unsent' : 'sent'}" data-testid="draft-sent">${sent ? '발송 취소' : '발송 완료'}</button>` : '';
+    // 완료된 클라우드 보고서는 마이 위케어 관리 화면에서 보호자 앱에 바로 공개할 수 있다(새 탭).
+    const guardianLink = done && row.remote
+      ? `<a class="abtn sm" data-testid="draft-guardian" href="staff-guardian.html?heart=${encodeURIComponent(row.id)}" target="_blank" rel="noopener" title="마이 위케어 보호자 앱에 이 보고서를 공개합니다">마이 위케어 ↗</a>`
+      : '';
     node.innerHTML = `
       <div class="draft-info"><strong></strong>${badge}<small></small><small></small></div>
       <div class="draft-actions">
         <button type="button" class="abtn sm done" data-act="${done ? 'undone' : 'done'}" data-testid="draft-done">${done ? '완료 취소' : '완료'}</button>
         ${sentBtn}
+        ${guardianLink}
         <button type="button" class="abtn sm primary" data-act="followup">재진 시작</button>
         <button type="button" class="abtn sm" data-act="load">불러오기</button>
         <button type="button" class="abtn sm" data-act="export" title="JSON 파일 내려받기">JSON</button>

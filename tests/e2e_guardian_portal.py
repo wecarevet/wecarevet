@@ -407,10 +407,14 @@ class FakeSupabase:
         if table == "guardian_reports":
             if m == "GET":
                 pid = eqpet(q)
-                rows = [r for r in self.reports.values() if r["pet_id"] == pid]
+                rows = [r for r in self.reports.values() if not pid or r["pet_id"] == pid]
+                sr = (q.get("source_ref") or [""])[0]
+                if sr.startswith("like."):
+                    pat = sr[5:]
+                    rows = [r for r in rows if (str(r.get("source_ref") or "").startswith(pat[:-1]) if pat.endswith("*") else r.get("source_ref") == pat)]
                 rows.sort(key=lambda r: (r["exam_date"] or "9999", r["created_at"]), reverse=True)
-                return self.reply(route, 200, [{k: r[k] for k in ("id", "kind", "title", "summary", "exam_date", "content_type",
-                                                                "file_name", "mime_type", "file_size", "source_ref", "created_at")} for r in rows])
+                return self.reply(route, 200, [{k: r.get(k) for k in ("id", "pet_id", "kind", "title", "summary", "exam_date", "content_type",
+                                                                     "file_name", "mime_type", "file_size", "source_ref", "created_at")} for r in rows])
             if m == "POST":
                 rid = str(uuid.uuid4())
                 r = {"id": rid, "pet_id": body["pet_id"], "kind": body["kind"], "title": body["title"],
@@ -429,14 +433,17 @@ class FakeSupabase:
                 return self.reply(route, 204, None)
         if table == "guardian_records":
             if m == "GET":
-                rows = [r for r in self.records.values() if r["pet_id"] == eqpet(q)]
+                pid = eqpet(q)
+                rows = [r for r in self.records.values() if not pid or r["pet_id"] == pid]
                 rows.sort(key=lambda r: (r["record_date"], r["created_at"]), reverse=True)
-                return self.reply(route, 200, [{k: r[k] for k in ("id", "kind", "title", "record_date", "next_due", "memo", "created_at")} for r in rows])
+                return self.reply(route, 200, [{k: r.get(k) for k in ("id", "pet_id", "kind", "title", "record_date", "next_due", "memo", "created_at")} for r in rows])
             if m == "POST":
-                rid = str(uuid.uuid4())
-                self.records[rid] = {"id": rid, "pet_id": body["pet_id"], "kind": body["kind"], "title": body["title"],
-                                     "record_date": body["record_date"], "next_due": body.get("next_due"),
-                                     "memo": body.get("memo", ""), "created_at": now_iso}
+                items = body if isinstance(body, list) else [body]
+                for item in items:
+                    rid = str(uuid.uuid4())
+                    self.records[rid] = {"id": rid, "pet_id": item["pet_id"], "kind": item["kind"], "title": item["title"],
+                                         "record_date": item["record_date"], "next_due": item.get("next_due"),
+                                         "memo": item.get("memo", ""), "created_at": now_iso}
                 return self.reply(route, 201, None)
             if m == "PATCH":
                 rid = eqid(q)
@@ -496,6 +503,80 @@ def make_png_bytes(w, h, color=(200, 60, 60)):
         return buf.getvalue()
     except Exception:
         return None
+
+
+def xl_serial(d):
+    return (d - date(1899, 12, 30)).days
+
+
+def make_xlsx(rows):
+    """rows: [[(value, 's'|'n'), ...], ...] → 최소 .xlsx 바이트 (deflate). 브라우저의 최소 XLSX 리더 검증용."""
+    import zipfile
+    from xml.sax.saxutils import escape as xesc
+    shared = []
+
+    def sidx(v):
+        if v not in shared:
+            shared.append(v)
+        return shared.index(v)
+
+    sheet_rows = []
+    for r_i, row in enumerate(rows, start=1):
+        cells = []
+        for c_i, (val, typ) in enumerate(row):
+            n = c_i
+            ref = ""
+            while True:
+                ref = chr(65 + (n % 26)) + ref
+                n = n // 26 - 1
+                if n < 0:
+                    break
+            if typ == "n":
+                cells.append('<c r="%s%d"><v>%s</v></c>' % (ref, r_i, val))
+            else:
+                cells.append('<c r="%s%d" t="s"><v>%d</v></c>' % (ref, r_i, sidx(str(val))))
+        sheet_rows.append('<row r="%d">%s</row>' % (r_i, "".join(cells)))
+    ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    sheet = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+             '<worksheet xmlns="%s"><sheetData>%s</sheetData></worksheet>' % (ns, "".join(sheet_rows)))
+    ss = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+          '<sst xmlns="%s" count="%d" uniqueCount="%d">%s</sst>'
+          % (ns, len(shared), len(shared), "".join("<si><t>%s</t></si>" % xesc(v) for v in shared)))
+    wb = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+          '<workbook xmlns="%s" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+          '<sheets><sheet name="Sheet1" sheetId="1" r:id="rId1"/></sheets></workbook>' % ns)
+    rels = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+            '</Relationships>')
+    ct = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+          '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+          '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+          '<Default Extension="xml" ContentType="application/xml"/>'
+          '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+          '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+          '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>'
+          '</Types>')
+    root_rels = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+                 '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+                 '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+                 '</Relationships>')
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", ct)
+        z.writestr("_rels/.rels", root_rels)
+        z.writestr("xl/workbook.xml", wb)
+        z.writestr("xl/_rels/workbook.xml.rels", rels)
+        z.writestr("xl/sharedStrings.xml", ss)
+        z.writestr("xl/worksheets/sheet1.xml", sheet)
+    return buf.getvalue()
+
+
+def heart_draft_payload2():
+    p = heart_draft_payload()
+    p["visits"][-1]["date"] = "2026-12-20"
+    p["visits"][-1]["la"] = "31.0"
+    return p
 
 
 def main():
@@ -1058,6 +1139,276 @@ def main():
             check_true("B11 로그아웃 → 링크 안내 화면", pg.is_visible("#scrLinkNeeded") and not pg.is_visible("#scrPortal"))
             check_true("B11 로그아웃 시 저장소 삭제·세션 폐기", pg.evaluate("localStorage.getItem('wc_guardian_portal_v1')") is None
                        and fake.sessions.get(sess_before) is None)
+
+            # ══════════════════════════════════════════════════════════
+            # F. 2단계 — 원클릭 게시 · 일괄 가져오기 · 보호자 홈 마감
+            # ══════════════════════════════════════════════════════════
+            HEART2 = "11111111-1111-4111-8111-111111111113"
+            fake.heart.append({
+                "id": HEART2, "revision": "22222222-2222-4222-8222-222222222224",
+                "summary": {"name": "코코", "date": "2026-12-20", "species": "dog", "breed": "말티즈",
+                            "owner": "테스트 엄마", "done": True, "sent": False},
+                "payload": heart_draft_payload2(),
+            })
+            ps.bring_to_front()
+            ps.click("#stabReports")
+            ps.click("#refreshCloudBtn")
+            ps.wait_for_selector('[data-heart-row="%s"]' % HEART2)
+            row_old = ps.locator('[data-heart-row="11111111-1111-4111-8111-111111111111"]')
+            check_true("F1 이미 공개된 초안(폼 게시분)은 공개됨으로 표시 · 게시 버튼 없음",
+                       "공개됨" in row_old.inner_text() and row_old.locator("[data-heart-publish]").count() == 0, row_old.inner_text()[:120])
+            row2 = ps.locator('[data-heart-row="%s"]' % HEART2)
+            check_true("F1 완료 초안이 보호자와 자동 매칭", "마이 위케어 일치: 코코 (테스트 엄마)" in row2.inner_text(), row2.inner_text()[:160])
+            pub_btn = row2.locator("[data-heart-publish]")
+            check_true("F1 원클릭 공개 버튼에 대상 아이 이름", pub_btn.count() == 1 and pub_btn.get_attribute("data-pet-id") == petA["id"]
+                       and "코코 앱에 공개" in pub_btn.inner_text(), pub_btn.inner_text() if pub_btn.count() else "")
+            pub_btn.click()
+            ps.wait_for_selector("#publishDone", state="visible")
+            ps.wait_for_function("(n) => document.querySelector('#reportCount').textContent === n", arg="4")
+            pub_rep = next((r for r in fake.reports.values() if r.get("source_ref") == "heart:" + HEART2), None)
+            check_true("F1 게시 = guardian_reports 1건(html·heart·exam_date·source_ref)",
+                       pub_rep is not None and pub_rep["pet_id"] == petA["id"] and pub_rep["kind"] == "heart"
+                       and pub_rep["content_type"] == "html" and pub_rep["title"] == "코코 심장보고서"
+                       and pub_rep["exam_date"] == "2026-12-20" and "MMVD" in pub_rep["summary"]
+                       and len(pub_rep["html_content"]) > 20000 and "MMVD" in pub_rep["html_content"],
+                       (pub_rep or {}).get("exam_date"))
+            done_txt = ps.inner_text("#publishDone")
+            link_now = ps.inner_text("#linkBox")
+            check_true("F1 결과 카드 — 공개 완료·전용 링크·카톡·앱 열기 원스톱",
+                       "코코" in done_txt and "공개했습니다" in done_txt and "심장보고서" in done_txt
+                       and ps.get_attribute("#pubOpenApp", "href") == link_now, done_txt[:160])
+            ps.click("#pubCopyLink")
+            wait_text(ps, "#staffToast", "전용 링크를 복사했습니다")
+            check("F1 게시 직후 전용 링크 복사", ps.evaluate("navigator.clipboard.readText()"), link_now)
+            ps.click("#pubCopyKakao")
+            wait_text(ps, "#staffToast", "카톡 안내문을 복사했습니다")
+            kakao2 = ps.evaluate("navigator.clipboard.readText()")
+            check_true("F1 게시 직후 카톡 안내문(표준 병원 톤)",
+                       kakao2.startswith("[위케어동물의료센터] 코코의 심장보고서가 마이 위케어에 올라왔습니다.")
+                       and link_now in kakao2 and "031-994-6346" in kakao2 and "!!" not in kakao2, kakao2[:120])
+            ps.wait_for_selector('[data-heart-row="%s"] .cloud-pub-done' % HEART2)
+            check_true("F1 게시 후 행이 공개됨으로 바뀜 · 중복 게시 버튼 제거",
+                       ps.locator('[data-heart-row="%s"] [data-heart-publish]' % HEART2).count() == 0
+                       and "✓ 코코 (테스트 엄마) 마이 위케어에 공개됨" in ps.locator('[data-heart-row="%s"]' % HEART2).inner_text())
+            ps.wait_for_timeout(200)
+            ps.screenshot(path=str(DOWNLOADS / "staff-guardian-stage3-published-1440.png"))
+
+            # 새로고침 후에도 이미 공개됨(중복 게시 방지) — publishedRefs 를 서버에서 다시 읽는다
+            ps.reload(wait_until="load")
+            ps.wait_for_selector("#staffApp", state="visible")
+            ps.click('[data-pet-id="%s"]' % petA["id"])
+            ps.wait_for_selector("#petPanel", state="visible")
+            ps.wait_for_selector('[data-heart-row="%s"]' % HEART2)
+            check_true("F1 새로고침 후에도 공개됨 표시 유지(중복 게시 버튼 없음)",
+                       "공개됨" in ps.locator('[data-heart-row="%s"]' % HEART2).inner_text()
+                       and ps.locator('[data-heart-row="%s"] [data-heart-publish]' % HEART2).count() == 0)
+
+            # F2 작성기(heart-report)에서 ‘마이 위케어 ↗’ 딥링크로 들어온 경우 — 해당 초안 찾기
+            ps.goto(origin + "/staff-guardian.html?heart=" + HEART2, wait_until="load")
+            ps.wait_for_selector("#staffApp", state="visible")
+            ps.wait_for_function("(id) => { const el = document.querySelector('[data-heart-row=\"' + id + '\"]'); return !!el && el.classList.contains('is-focus'); }", arg=HEART2)
+            check_true("F2 딥링크(?heart=) — 매칭된 보호자 선택·보고서 행 강조", ps.inner_text("#selPetName") == "코코"
+                       and ps.is_visible("#stPanelReports"))
+            check_true("F2 딥링크 안내 토스트", "찾았습니다" in ps.inner_text("#staffToast"), ps.inner_text("#staffToast"))
+
+            # F3 검진서 — 완료 초안 매칭 · PDF 올리기 준비 · 일치하지 않는 초안은 차단
+            fake.checkups.append({"id": "ck3", "row_name": "코코", "draft_name": "코코", "age": "6세", "date_key": "2026-12-15",
+                                  "chart_no": "0001", "done": True, "sent": False, "photo_count": 3})
+            ps.click("#refreshCloudBtn")
+            ps.wait_for_selector('[data-checkup-row="ck3"]')
+            ck3_row = ps.locator('[data-checkup-row="ck3"]')
+            check_true("F3 완료 검진서도 보호자 자동 매칭", "마이 위케어 일치: 코코 (테스트 엄마)" in ck3_row.inner_text(), ck3_row.inner_text()[:160])
+            ck1_row = ps.locator('[data-checkup-row="ck1"]')
+            check_true("F3 일치하는 보호자 없는 검진서는 경고 표시", "일치하는 보호자가 없습니다" in ck1_row.inner_text(), ck1_row.inner_text()[:160])
+            ps.fill("#reportTitle", "")
+            ck1_row.locator("[data-checkup-publish]").click()
+            wait_text(ps, "#staffToast", "일치하는 마이 위케어 보호자가 없습니다")
+            check_true("F3 매칭 안 되는 검진서는 폼을 채우지 않음(잘못 게시 방지)", ps.input_value("#reportKind") == "heart"
+                       and ps.input_value("#reportTitle") == "" and ps.input_value("#reportDate") == "")
+            ck3_row.locator("[data-checkup-publish]").click()
+            ps.wait_for_function("document.querySelector('#reportKind').value === 'checkup' && document.querySelector('#reportTitle').value === '코코 건강검진 결과서'")
+            check_true("F3 검진서 PDF 올리기 — 종류·날짜·제목·안내 자동 준비", ps.input_value("#reportDate") == "2026-12-15"
+                       and "검진서를 코코의 마이 위케어에 올립니다" in ps.inner_text("#reportMsg"), ps.inner_text("#reportMsg"))
+            ps.set_input_files("#reportFile", {"name": "코코검진.pdf", "mimeType": "application/pdf", "buffer": PDF_BYTES})
+            ps.wait_for_selector("#reportPdfNote", state="visible")
+            ps.click("#reportSubmit")
+            ps.wait_for_function("document.querySelector('#reportCount').textContent === '5'")
+            ps.wait_for_function("document.querySelector('#publishDoneTitle').textContent.includes('건강검진 결과서')")
+            ck_rep = next((r for r in fake.reports.values() if r["title"] == "코코 건강검진 결과서"), None)
+            check_true("F3 검진서 PDF 게시 — checkup·pdf·exam_date·pet",
+                       ck_rep is not None and ck_rep["pet_id"] == petA["id"] and ck_rep["kind"] == "checkup"
+                       and ck_rep["content_type"] == "pdf" and ck_rep["exam_date"] == "2026-12-15"
+                       and ck_rep["file_name"] == "코코검진.pdf", (ck_rep or {}).get("title"))
+            check_true("F3 게시 결과 카드에 검진서·코코", "코코" in ps.inner_text("#publishDoneTitle") and "건강검진 결과서" in ps.inner_text("#publishDoneTitle"))
+            ps.evaluate("window.scrollTo(0,0)")
+            ps.wait_for_function("!document.querySelector('#staffToast').classList.contains('show')")
+            ps.wait_for_timeout(200)
+            ps.screenshot(path=str(DOWNLOADS / "staff-guardian-stage2-1440.png"))
+            check_true("F3 staff-guardian 1440 가로 넘침 0(2단계 UI)", ps.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+
+            # F4 일괄 가져오기 — CSV 붙여넣기 · 컬럼 매핑 · 미리보기 · 중복/경고 · 저장
+            ps.click("#impOpenSideBtn")
+            ps.wait_for_selector("#importDialog[open]")
+            csv_text = "\n".join([
+                "반려동물,차트번호,보호자,날짜,구분,항목,다음예정일,메모",
+                "코코,0001,테스트 엄마,2026-12-01,예방접종,종합백신 (DHPPL),2027-12-01,연 1회",
+                "코코,0001,테스트 엄마,2027-02-01,예방접종,종합백신 부스터,2028-02-01,1년 뒤",
+                "코코,0001,테스트 엄마,2027-03-10,심장사상충,심장사상충 예방,2027-04-10,",
+                "코코,0001,테스트 엄마,2027-03-15,내원,정기 재진,,혈액검사",
+                "없는아이,9999,,2027-01-01,내원,없는 아이 기록,,",
+                "코코,0001,테스트 엄마,잘못된날짜,내원,날짜 오류,,",
+            ])
+            ps.fill("#impText", csv_text)
+            ps.click("#impParse")
+            ps.wait_for_selector("#impPreviewCard", state="visible")
+            ps.wait_for_function("document.querySelectorAll('#impRows tr').length === 6")
+            check_true("F4 머리글 자동 매핑(이름·차트·보호자·날짜·구분·항목·다음·메모)",
+                       [ps.input_value(s) for s in ("#impMapName", "#impMapChart", "#impMapOwner", "#impMapDate", "#impMapKind", "#impMapTitle", "#impMapNext", "#impMapMemo")]
+                       == ["0", "1", "2", "3", "4", "5", "6", "7"],
+                       [ps.input_value(s) for s in ("#impMapName", "#impMapChart", "#impMapOwner", "#impMapDate", "#impMapKind", "#impMapTitle", "#impMapNext", "#impMapMemo")])
+            summ = ps.inner_text("#impSummary")
+            check_true("F4 미리보기 요약 — 총 6행 · 신규 3 · 중복 1 · 건너뜀 2",
+                       "총 6행" in summ and "신규 3건 (저장 선택 3건)" in summ and "중복 1건" in summ and "건너뜀 2건" in summ, summ)
+            r0 = ps.locator('#impRows tr').nth(0).inner_text()
+            r1 = ps.locator('#impRows tr').nth(1).inner_text()
+            r4 = ps.locator('#impRows tr').nth(4).inner_text()
+            r5 = ps.locator('#impRows tr').nth(5).inner_text()
+            check_true("F4 기존 기록과 중복 자동 표시", "중복 — 이미 있음" in r0 and "종합백신 (DHPPL)" in r0, r0)
+            check_true("F4 신규 행은 대상·구분·날짜·다음예정·메모·신규 배지", "코코 (테스트 엄마)" in r1 and "예방접종" in r1
+                       and "2027-02-01" in r1 and "2028-02-01" in r1 and "1년 뒤" in r1 and "신규" in r1, r1)
+            check_true("F4 매칭 안 되는 행·날짜 오류 행은 건너뜀", "건너뜀" in r4 and "없는아이" in r4 and "건너뜀" in r5 and "날짜 오류" in r5, (r4, r5))
+            warn_txt = ps.inner_text("#impWarn")
+            check_true("F4 경고 상자에 누락 사유 표시(조용한 오류 없음)", ps.is_visible("#impWarn") and "없는아이" in warn_txt
+                       and "찾지 못했습니다" in warn_txt and "날짜를 읽지 못했습니다" in warn_txt, warn_txt)
+            check_true("F4 저장 버튼 3건 · 포함 체크박스 해제 시 2건", ps.inner_text("#impSave") == "3건 저장"
+                       and ps.locator('[data-imp-inc="0"]').is_disabled() and ps.locator('[data-imp-inc="1"]').is_checked())
+            ps.uncheck('[data-imp-inc="1"]')
+            ps.wait_for_function("document.querySelector('#impSave').textContent === '2건 저장'")
+            check("F4 행 제외 → 2건 저장으로 변경", ps.inner_text("#impSave"), "2건 저장")
+            ps.check('[data-imp-inc="1"]')
+            ps.wait_for_function("document.querySelector('#impSave').textContent === '3건 저장'")
+            ps.wait_for_timeout(150)
+            ps.screenshot(path=str(DOWNLOADS / "staff-guardian-stage2-import-1440.png"))
+            ps.click("#impSave")
+            ps.wait_for_function("document.querySelector('#impSaveMsg').textContent.includes('3건을 저장했습니다')")
+            recs_a = [r for r in fake.records.values() if r["pet_id"] == petA["id"]]
+            check("F4 저장 후 코코 기록 5건(2+3)", len(recs_a), 5)
+            rb = next((r for r in recs_a if r["title"] == "종합백신 부스터"), None)
+            check_true("F4 저장 내용 — 종류·날짜·다음예정·메모", rb is not None and rb["kind"] == "vaccine" and rb["record_date"] == "2027-02-01"
+                       and rb["next_due"] == "2028-02-01" and rb["memo"] == "1년 뒤", rb)
+            rw = next((r for r in recs_a if r["record_date"] == "2027-03-10"), None)
+            check_true("F4 구분값으로 심장사상충 인식 · 다음예정", rw is not None and rw["kind"] == "heartworm" and rw["next_due"] == "2027-04-10", rw)
+            rv = next((r for r in recs_a if r["record_date"] == "2027-03-15"), None)
+            check_true("F4 내원 기록 · 다음예정 없음 · 메모", rv is not None and rv["kind"] == "visit" and rv["next_due"] is None and rv["memo"] == "혈액검사", rv)
+            check("F4 중복 행은 다시 저장되지 않음(종합백신 1건 유지)", sum(1 for r in recs_a if r["title"] == "종합백신 (DHPPL)"), 1)
+            ps.wait_for_function("document.querySelector('#impSummary').textContent.includes('신규 0건')")
+            check_true("F4 저장 후 미리보기 재계산 — 모두 중복·저장 버튼 비활성", ps.is_disabled("#impSave")
+                       and ps.inner_text("#impSave") == "저장할 신규 기록 없음" and "중복 4건" in ps.inner_text("#impSummary"), ps.inner_text("#impSummary"))
+            check_true("F4 CSV 저장 요청은 배열 1회 POST(return=minimal)",
+                       any(c["method"] == "POST" and c["path"] == "/rest/v1/guardian_records" and c["prefer"] == "return=minimal"
+                           and isinstance(json.loads(c["body"]), list) for c in fake.calls_from("staff")))
+
+            # F5 XLSX 파일 — 최소 리더로 읽기(압축 해제·공유 문자열·엑셀 날짜 일련번호)
+            xlsx_bytes = make_xlsx([
+                [("반려동물", "s"), ("차트번호", "s"), ("날짜", "s"), ("구분", "s"), ("항목", "s"), ("다음 예정일", "s"), ("메모", "s")],
+                [("코코", "s"), ("0001", "s"), (xl_serial(date(2027, 5, 1)), "n"), ("예방접종", "s"),
+                 ("켄넬코프 백신", "s"), (xl_serial(date(2027, 6, 1)), "n"), ("엑셀 테스트", "s")],
+            ])
+            ps.set_input_files("#impFile", {"name": "plusvet_기록.xlsx",
+                                              "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                              "buffer": xlsx_bytes})
+            ps.wait_for_function("document.querySelectorAll('#impRows tr').length === 1 && document.querySelector('#impRows').textContent.includes('켄넬코프 백신')")
+            xrow = ps.locator('#impRows tr').nth(0).inner_text()
+            check_true("F5 XLSX 읽기 — 날짜 일련번호 변환·자동 매핑·신규", "코코 (테스트 엄마)" in xrow and "예방접종" in xrow
+                       and "2027-05-01" in xrow and "켄넬코프 백신" in xrow and "2027-06-01" in xrow and "신규" in xrow, xrow)
+            check("F5 XLSX 저장 버튼", ps.inner_text("#impSave"), "1건 저장")
+            ps.click("#impSave")
+            ps.wait_for_function("document.querySelector('#impSaveMsg').textContent.includes('1건을 저장했습니다')")
+            recs_a = [r for r in fake.records.values() if r["pet_id"] == petA["id"]]
+            check("F5 XLSX 저장 후 코코 기록 6건", len(recs_a), 6)
+            rx = next((r for r in recs_a if r["title"] == "켄넬코프 백신"), None)
+            check_true("F5 XLSX 저장 내용", rx is not None and rx["kind"] == "vaccine" and rx["record_date"] == "2027-05-01"
+                       and rx["next_due"] == "2027-06-01" and rx["memo"] == "엑셀 테스트", rx)
+
+            # TSV 붙여넣기 · 대상 매칭 안 됨 → 현재 선택한 아이에게만 추가 옵션
+            ps.fill("#impText", "반려동물\t차트번호\t날짜\t구분\t항목\n다른이름\t\t2027-06-15\t내원\tTSV 내원 기록")
+            ps.click("#impParse")
+            ps.wait_for_function("document.querySelectorAll('#impRows tr').length === 1 && document.querySelector('#impRows').textContent.includes('TSV 내원 기록')")
+            check_true("F5 TSV 구분자 인식 · 모르는 이름은 건너뜀", "건너뜀" in ps.locator('#impRows tr').nth(0).inner_text()
+                       and ps.is_disabled("#impSave"), ps.locator('#impRows tr').nth(0).inner_text())
+            ps.check("#impCurrentOnly")
+            ps.wait_for_function("document.querySelector('#impRows').textContent.includes('코코 (테스트 엄마)')")
+            check_true("F5 현재 선택한 아이에게만 추가 옵션 — 코코 신규 1건", "신규" in ps.locator('#impRows tr').nth(0).inner_text()
+                       and ps.inner_text("#impSave") == "1건 저장", ps.inner_text("#impSummary"))
+            check("F5 옵션 켜도 아직 저장 전(기록 6건 유지)", len([r for r in fake.records.values() if r["pet_id"] == petA["id"]]), 6)
+            ps.click("#impClear")
+            ps.wait_for_selector("#impPreviewCard", state="hidden")
+            ps.click("#impClose")
+            ps.wait_for_function("!document.querySelector('#importDialog').open")
+            ps.click("#stabRecords")
+            ps.wait_for_selector("#stPanelRecords", state="visible")
+            check("F5 직원 접종·내원 탭 기록 6건", ps.inner_text("#recordCount"), "6")
+            check_true("F5 일괄 등록 기록이 목록에 표시", "종합백신 부스터" in ps.inner_text("#staffRecordList")
+                       and "켄넬코프 백신" in ps.inner_text("#staffRecordList") and "TSV 내원 기록" not in ps.inner_text("#staffRecordList"))
+
+            # F6 보호자 화면 — 홈 ‘최근 업데이트’ · ‘다음 예정’ · 새 자료 NEW 표시
+            pg.bring_to_front()
+            pg.set_viewport_size({"width": 360, "height": 800})
+            pg.goto(origin + "/guardian.html?t=" + token2, wait_until="load")
+            pg.wait_for_selector("#scrLogin", state="visible")
+            pg.locator(".g-pin-box").nth(0).click()
+            pg.keyboard.type("9753")
+            pg.wait_for_selector("#scrPortal", state="visible")
+            check("F6 홈 최근 업데이트 카드 4건", pg.locator("#homeUpdates .upd-card").count(), 4)
+            upd_txt = pg.inner_text("#homeUpdates")
+            check_true("F6 최근 업데이트에 새로 등록된 접종·내원 내역과 NEW 배지",
+                       ("예방접종" in upd_txt or "심장사상충" in upd_txt or "내원" in upd_txt)
+                       and pg.locator("#homeUpdates .new-pill").count() >= 1, upd_txt[:220])
+            check_true("F6 홈 섹션 제목 — 최근 업데이트 · 다음 예정", pg.locator(".g-h2", has_text="최근 업데이트").count() == 1
+                       and pg.locator(".g-h2", has_text="다음 예정").count() == 1)
+            tags_txt = pg.inner_text("#petTags")
+            check_true("F6 프로필 태그 — 보호자 호칭 + 자료 요약", "테스트 엄마 보호자" in tags_txt and "보고서 5건 · 기록 6건" in tags_txt, tags_txt)
+            due_txt = pg.inner_text("#dueCards")
+            check_true("F6 다음 예정 — 가장 가까운 2027.01.05 먼저", pg.locator("#dueCards .due-card").count() == 3
+                       and pg.locator("#dueCards .due-card").first.inner_text().find("2027.01.05") >= 0
+                       and "심장사상충" in pg.locator("#dueCards .due-card").first.inner_text(), due_txt[:200])
+            check_true("F6 홈 360 가로 넘침 0", pg.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+            # 최근 업데이트 카드 → 접종·내원 탭으로 이동
+            pg.locator("#homeUpdates .upd-card", has_text="켄넬코프 백신").click()
+            pg.wait_for_selector("#panelRecords", state="visible")
+            check_true("F6 업데이트 카드 클릭 → 접종·내원 탭 · 기록 6건 · NEW 배지", pg.locator("#recordList .rec-card").count() == 6
+                       and "켄넬코프 백신" in pg.inner_text("#recordList") and pg.locator("#recordList .badge.fresh").count() >= 1,
+                       pg.locator("#recordList .rec-card").count())
+            check_true("F6 기록 탭 360 가로 넘침 0", pg.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+            pg.click('#gTabs [data-tab="home"]')
+            pg.wait_for_selector("#panelHome", state="visible")
+            pg.wait_for_function("!document.querySelector('#toast').classList.contains('show')")
+            pg.wait_for_timeout(250)
+            pg.screenshot(path=str(DOWNLOADS / "guardian-stage2-home-360.png"))
+            # 보고서 탭 — 원클릭 게시 심장보고서 + 검진서 PDF
+            pg.click('#gTabs [data-tab="reports"]')
+            pg.wait_for_selector("#panelReports", state="visible")
+            check("F6 보호자 보고서 5건", pg.locator("#reportList .item-card").count(), 5)
+            rep_txt = pg.inner_text("#reportList")
+            check_true("F6 원클릭 게시 심장보고서·검진서 PDF 가 목록에", "코코 심장보고서" in rep_txt and "2026.12.20" in rep_txt
+                       and "코코 건강검진 결과서" in rep_txt and "2026.12.15" in rep_txt and rep_txt.count("NEW") >= 5, rep_txt[:200])
+            pg.locator("#reportList .item-card").first.click()
+            pg.wait_for_selector("#viewer", state="visible")
+            pg.wait_for_function("(document.querySelector('#viewerFrame') && (document.querySelector('#viewerFrame').srcdoc || '').length > 20000)")
+            check_true("F6 원클릭 게시 심장보고서 열림(HTML·MMVD)", "코코 심장보고서" in pg.inner_text("#viewerTitle")
+                       and "MMVD" in pg.evaluate("document.querySelector('#viewerFrame').srcdoc"))
+            pg.click("#viewerClose")
+            pg.wait_for_selector("#viewer", state="hidden")
+            pg.click('#gTabs [data-tab="docs"]')
+            pg.wait_for_selector("#panelDocs", state="visible")
+            check("F6 보험 서류는 그대로 3건", pg.locator("#docList .item-card").count(), 3)
+            pg.click('#gTabs [data-tab="home"]')
+            pg.wait_for_selector("#panelHome", state="visible")
+            # 1440 보호자 홈도 깔끔(넘침 0)
+            pg.set_viewport_size({"width": 1440, "height": 900})
+            pg.wait_for_timeout(120)
+            check_true("F6 보호자 1440 홈 가로 넘침 0", pg.evaluate("document.documentElement.scrollWidth <= innerWidth"))
+            pg.set_viewport_size({"width": 360, "height": 800})
 
             # E. 사이트 밖 요청·잘못된 apikey·콘솔/페이지 오류
             check("E1 예상 밖 호스트·잘못된 요청 0", fake.bad, [])

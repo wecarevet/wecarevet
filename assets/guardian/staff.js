@@ -149,6 +149,9 @@ let cloudLoaded = false;
 let pendingReport = null; // { mode:'html'|'pdf', html, file_b64, file_name, mime_type, file_size, source_ref, label }
 let editingRecordId = null;
 let activeStab = 'reports';
+let publishedRefs = new Map(); // source_ref → guardian_reports 행 (이미 공개된 보고서)
+let publishDone = null;        // { pet, title, kindLabel } — 방금 공개한 보고서
+let allRecordsCache = null;    // 일괄 가져오기 중복 확인용 전체 기록 메타
 
 const PET_COLS = 'id,pet_name,species,breed,birth_year,sex,guardian_label,chart_no,active,created_at,access_token';
 const REPORT_META = 'id,kind,title,summary,exam_date,content_type,file_name,mime_type,file_size,source_ref,created_at';
@@ -170,6 +173,71 @@ function kakaoText(pet) {
   return `[위케어동물의료센터] ${pet.pet_name}의 마이 위케어 링크가 준비됐습니다.\n\n` +
     `아래 링크를 열고 등록하신 휴대폰 번호 뒤 4자리를 입력하시면 심장보고서·접종내역·보험 서류를 확인하실 수 있습니다.\n\n` +
     `${guardianLink(pet)}\n\n문의 ${CLINIC_TEL}`;
+}
+function gaParticle(word) {
+  // 받침이 있으면 ‘이’, 없으면 ‘가’ — “심장보고서가”, “건강검진 결과서가”
+  const w = String(word || '').trim();
+  const ch = w.charCodeAt(w.length - 1);
+  if (ch < 0xac00 || ch > 0xd7a3) return '이';
+  return (ch - 0xac00) % 28 > 0 ? '이' : '가';
+}
+function reportKakaoText(pet, kindLabel) {
+  const label = kindLabel || '보고서';
+  return `[위케어동물의료센터] ${pet.pet_name}의 ${label}${gaParticle(label)} 마이 위케어에 올라왔습니다.\n\n` +
+    `아래 링크를 열고 등록하신 휴대폰 번호 뒤 4자리를 입력하시면 바로 확인하실 수 있습니다.\n\n` +
+    `${guardianLink(pet)}\n\n문의 ${CLINIC_TEL}`;
+}
+
+// ── 보호자 매칭 (반려동물 이름 · 차트번호 · 보호자 호칭) ──────
+const MATCH_JUNK = /[\s\u00b7.,'"`~()\[\]{}<>\/\\_\-:;!?]/g;
+function normKey(v) {
+  return String(v == null ? '' : v).toLowerCase().normalize('NFC').replace(MATCH_JUNK, '');
+}
+function matchPetsTo(info) {
+  const name = normKey(info && info.name);
+  const chart = normKey(info && info.chartNo);
+  const owner = normKey(info && info.owner);
+  const scored = pets.map((p) => {
+    let s = 0;
+    if (chart && p.chart_no && normKey(p.chart_no) === chart) s += 100;
+    if (name && normKey(p.pet_name) === name) s += 40;
+    if (owner && p.guardian_label && normKey(p.guardian_label) === owner) s += 15;
+    return { pet: p, score: s };
+  }).filter((x) => x.score >= 40);
+  scored.sort((a, b) => (b.score - a.score) || ((b.pet.active ? 1 : 0) - (a.pet.active ? 1 : 0)));
+  const strong = scored.filter((x) => x.score >= 100);
+  let best = null;
+  let ambiguous = false;
+  if (strong.length === 1) best = strong[0].pet;
+  else if (strong.length > 1) {
+    const narrowed = strong.filter((x) => x.score >= 140);
+    if (narrowed.length === 1) best = narrowed[0].pet;
+    else ambiguous = true;
+  } else if (scored.length === 1) best = scored[0].pet;
+  else if (scored.length > 1) {
+    if (scored[0].score > scored[1].score) best = scored[0].pet;
+    else ambiguous = true;
+  }
+  return { best, ambiguous, candidates: scored.map((x) => x.pet) };
+}
+function heartDraftInfo(row) {
+  const s = (row && row.summary) || {};
+  const p = (row && row.payload && row.payload.patient) || {};
+  return {
+    name: String(s.name || p.name || '').trim(),
+    chartNo: String(p.chartNo || s.chart_no || '').trim(),
+    owner: String(s.owner || p.ownerName || '').trim(),
+  };
+}
+function checkupRowInfo(row) {
+  return {
+    name: String(row.row_name || row.draft_name || '').trim(),
+    chartNo: String(row.chart_no || '').trim(),
+    owner: '',
+  };
+}
+function petLabelOf(p) {
+  return `${p.pet_name}${p.guardian_label ? ' (' + p.guardian_label + ')' : ''}${p.active ? '' : ' · 비활성'}`;
 }
 
 // ── 화면 그리기 ──────────────────────────────────────────────
@@ -282,29 +350,90 @@ function renderDocs() {
   $$('[data-del-doc]', host).forEach((el) => el.addEventListener('click', () => deleteDoc(el.dataset.delDoc)));
 }
 
+function heartCloudRowHtml(r) {
+  const s = r.summary || {};
+  const sentTxt = s.sent ? '발송 완료' : '발송 대기';
+  const info = heartDraftInfo(r);
+  const m = matchPetsTo(info);
+  const ref = `heart:${r.id}`;
+  const pub = publishedRefs.get(ref);
+  const sub = [s.breed, s.species === 'cat' ? '고양이' : '강아지', s.owner].filter(Boolean).join(' · ');
+  let matchLine;
+  let actions;
+  if (pub) {
+    const pp = pets.find((p) => p.id === pub.pet_id);
+    matchLine = `<span class="cloud-match ok">✓ ${esc(pp ? petLabelOf(pp) : '보호자')} 마이 위케어에 공개됨</span>`;
+    actions = `<span class="cloud-pub-done">공개됨</span><button type="button" class="st-btn sm" data-heart-import="${esc(r.id)}">가져오기</button>`;
+  } else if (m.best) {
+    matchLine = `<span class="cloud-match ok">마이 위케어 일치: ${esc(petLabelOf(m.best))}</span>`;
+    actions = `<button type="button" class="st-btn sm primary" data-heart-publish="${esc(r.id)}" data-pet-id="${esc(m.best.id)}">→ ${esc(m.best.pet_name)} 앱에 공개</button>`
+      + `<button type="button" class="st-btn sm" data-heart-import="${esc(r.id)}">가져오기</button>`;
+  } else if (m.ambiguous) {
+    matchLine = `<span class="cloud-match warn">같은 이름의 보호자가 ${m.candidates.length}명 — 대상을 골라 주세요</span>`;
+    actions = `<select data-heart-target="${esc(r.id)}" aria-label="게시 대상 선택">${m.candidates.map((p) => `<option value="${esc(p.id)}"${currentPetId === p.id ? ' selected' : ''}>${esc(petLabelOf(p))}</option>`).join('')}</select>`
+      + `<button type="button" class="st-btn sm primary" data-heart-publish="${esc(r.id)}">선택한 아이 앱에 공개</button>`
+      + `<button type="button" class="st-btn sm" data-heart-import="${esc(r.id)}">가져오기</button>`;
+  } else if (pets.length) {
+    const cur = currentPet();
+    const opts = pets.map((p) => `<option value="${esc(p.id)}"${cur && cur.id === p.id ? ' selected' : ''}>${esc(petLabelOf(p))}</option>`).join('');
+    matchLine = '<span class="cloud-match none">일치하는 보호자가 없습니다 — 게시할 대상을 골라 주세요</span>';
+    actions = `<select data-heart-target="${esc(r.id)}" aria-label="게시 대상 선택">${opts}</select>`
+      + `<button type="button" class="st-btn sm primary" data-heart-publish="${esc(r.id)}">선택한 아이 앱에 공개</button>`
+      + `<button type="button" class="st-btn sm" data-heart-import="${esc(r.id)}">가져오기</button>`;
+  } else {
+    matchLine = '<span class="cloud-match none">마이 위케어 보호자를 먼저 등록해 주세요</span>';
+    actions = `<button type="button" class="st-btn sm" data-heart-import="${esc(r.id)}">가져오기</button>`;
+  }
+  return `<div class="cloud-row" data-heart-row="${esc(r.id)}">
+    <div class="cm"><b>${esc(s.name || '(이름 없음)')} · ${esc(s.date || '')}</b>
+      <small>${esc(sub)}${sub ? ' · ' : ''}${esc(sentTxt)}</small>
+      ${matchLine}</div>
+    <div class="cloud-actions">${actions}</div>
+  </div>`;
+}
+
+function checkupCloudRowHtml(r) {
+  const m = matchPetsTo(checkupRowInfo(r));
+  const nm = r.row_name || r.draft_name || '(이름 없음)';
+  const sentTxt = r.sent ? '발송 완료' : '발송 대기';
+  const extra = [r.draft_name && r.draft_name !== r.row_name ? r.draft_name : '', r.age, r.chart_no ? '차트 ' + r.chart_no : ''].filter(Boolean).join(' · ');
+  let matchLine;
+  if (m.best) matchLine = `<span class="cloud-match ok">마이 위케어 일치: ${esc(petLabelOf(m.best))}</span>`;
+  else if (m.ambiguous) matchLine = `<span class="cloud-match warn">같은 이름의 보호자 ${m.candidates.length}명 — 왼쪽에서 대상을 선택한 뒤 올려 주세요</span>`;
+  else matchLine = '<span class="cloud-match none">일치하는 보호자가 없습니다 — 왼쪽에서 대상을 선택하면 그 아이에게 올립니다</span>';
+  return `<div class="cloud-row" data-checkup-row="${esc(r.id)}">
+    <div class="cm"><b>${esc(nm)} · ${esc(r.date_key || '')}</b>
+      <small>${esc(extra)}${extra ? ' · ' : ''}${esc(sentTxt)}</small>
+      ${matchLine}</div>    <div class="cloud-actions">
+      <button type="button" class="st-btn sm primary" data-checkup-publish="${esc(r.id)}">검진서 PDF 올리기</button>
+      <a class="st-btn sm ghost" href="checkup.html" target="_blank" rel="noopener">열기 ↗</a>
+    </div>
+  </div>`;
+}
+
 function renderCloud() {
   const hl = $('#heartCloudList');
   $('#heartCloudCount').textContent = String(heartCloud.length);
-  hl.innerHTML = heartCloud.length ? heartCloud.slice(0, 12).map((r) => {
-    const s = r.summary || {};
-    const sentTxt = s.sent ? '발송 완료' : '발송 대기';
-    return `<div class="cloud-row">
-      <div class="cm"><b>${esc(s.name || '(이름 없음)')} · ${esc(s.date || '')}</b>
-        <small>${esc([s.breed, s.species === 'cat' ? '고양이' : '강아지', s.owner].filter(Boolean).join(' · '))} · ${esc(sentTxt)}</small></div>
-      <button type="button" class="st-btn sm" data-heart-import="${esc(r.id)}">가져오기</button>
-    </div>`;
-  }).join('') + (heartCloud.length > 12 ? `<div class="cloud-more">최근 12건만 표시합니다 (전체 ${heartCloud.length}건).</div>` : '')
+  hl.innerHTML = heartCloud.length ? heartCloud.slice(0, 12).map(heartCloudRowHtml).join('')
+    + (heartCloud.length > 12 ? `<div class="cloud-more">최근 12건만 표시합니다 (전체 ${heartCloud.length}건).</div>` : '')
     : '<div class="st-empty-line" id="heartCloudEmpty">완료된 심장보고서가 없습니다.</div>';
   $$('[data-heart-import]', hl).forEach((el) => el.addEventListener('click', () => importHeartDraft(el.dataset.heartImport)));
+  $$('[data-heart-publish]', hl).forEach((el) => el.addEventListener('click', () => {
+    const id = el.dataset.heartPublish;
+    let petId = el.dataset.petId || '';
+    if (!petId) {
+      const sel = hl.querySelector(`select[data-heart-target="${id}"]`);
+      petId = sel ? sel.value : '';
+    }
+    publishHeartToGuardian(id, petId);
+  }));
 
   const cl = $('#checkupCloudList');
   $('#checkupCloudCount').textContent = String(checkupCloud.length);
-  cl.innerHTML = checkupCloud.length ? checkupCloud.slice(0, 12).map((r) => `<div class="cloud-row">
-      <div class="cm"><b>${esc(r.row_name || r.draft_name || '(이름 없음)')} · ${esc(r.date_key || '')}</b>
-        <small>${esc([r.draft_name && r.draft_name !== r.row_name ? r.draft_name : '', r.age, r.chart_no ? '차트 ' + r.chart_no : ''].filter(Boolean).join(' · '))} · ${r.sent ? '발송 완료' : '발송 대기'}</small></div>
-      <a class="st-btn sm ghost" href="checkup.html" target="_blank" rel="noopener">열기 ↗</a>
-    </div>`).join('') + (checkupCloud.length > 12 ? `<div class="cloud-more">최근 12건만 표시합니다 (전체 ${checkupCloud.length}건).</div>` : '')
+  cl.innerHTML = checkupCloud.length ? checkupCloud.slice(0, 12).map(checkupCloudRowHtml).join('')
+    + (checkupCloud.length > 12 ? `<div class="cloud-more">최근 12건만 표시합니다 (전체 ${checkupCloud.length}건).</div>` : '')
     : '<div class="st-empty-line" id="checkupCloudEmpty">완료된 건강검진 결과서가 없습니다.</div>';
+  $$('[data-checkup-publish]', cl).forEach((el) => el.addEventListener('click', () => openCheckupPublish(el.dataset.checkupPublish)));
 }
 
 // ── 불러오기 ────────────────────────────────────────────────
@@ -394,6 +523,112 @@ async function importHeartDraft(id) {
     console.error(err);
     toast('심장보고서를 만들지 못했습니다. 초안 내용을 확인해 주세요.');
   }
+}
+
+// ── 2단계: 완료 보고서 → 마이 위케어 원클릭 게시 ─────────────
+async function loadPublishedRefs() {
+  try {
+    const rows = await api('/rest/v1/guardian_reports?select=id,pet_id,source_ref,title&source_ref=like.heart:*&limit=1000');
+    publishedRefs = new Map((rows || []).filter((r) => r && r.source_ref).map((r) => [r.source_ref, r]));
+  } catch { /* 목록을 못 읽어도 게시는 가능 — 중복 확인만 다음에 */ }
+}
+
+function showPublishDone(pet, title, kindLabel) {
+  if (!pet) return;
+  publishDone = { pet, title, kindLabel: kindLabel || '보고서' };
+  const box = $('#publishDone');
+  $('#publishDoneTitle').textContent = `✅ ‘${title}’ — ${pet.pet_name} 보호자 앱에 공개했습니다.`;
+  $('#publishDoneSub').textContent = `${pet.pet_name}${pet.guardian_label ? ' · ' + pet.guardian_label : ''} · ${publishDone.kindLabel} · 보호자 앱 [보고서] 탭에 바로 보입니다.`;
+  const link = guardianLink(pet);
+  const open = $('#pubOpenApp');
+  open.href = link;
+  open.setAttribute('data-link', link);
+  box.hidden = false;
+  try { box.scrollIntoView({ block: 'nearest' }); } catch {}
+}
+function hidePublishDone() {
+  publishDone = null;
+  const box = $('#publishDone');
+  if (box) box.hidden = true;
+}
+$('#publishDoneClose').addEventListener('click', hidePublishDone);
+$('#pubCopyLink').addEventListener('click', async () => {
+  if (!publishDone) return;
+  const ok = await copyText(guardianLink(publishDone.pet));
+  toast(ok ? '전용 링크를 복사했습니다.' : '복사하지 못했습니다. 링크를 길게 눌러 직접 복사해 주세요.');
+});
+$('#pubCopyKakao').addEventListener('click', async () => {
+  if (!publishDone) return;
+  const ok = await copyText(reportKakaoText(publishDone.pet, publishDone.kindLabel));
+  toast(ok ? '카톡 안내문을 복사했습니다.' : '복사하지 못했습니다. 안내문을 직접 복사해 주세요.');
+});
+
+async function publishHeartToGuardian(id, petId) {
+  const row = heartCloud.find((r) => r.id === id);
+  const pet = pets.find((p) => p.id === petId);
+  if (!row || !pet) { toast('게시할 보고서와 보호자를 확인해 주세요.'); return; }
+  if (!pet.active) { toast(`${pet.pet_name}은(는) 비활성 상태입니다. 먼저 ‘다시 활성화’를 눌러 주세요.`); return; }
+  const ref = `heart:${id}`;
+  if (publishedRefs.has(ref)) { toast('이미 마이 위케어에 공개된 보고서입니다.'); return; }
+  let res;
+  try {
+    res = heartReportFromDraft(row.payload);
+    if (!res || !res.model || res.model.empty) {
+      toast('이 초안에는 보고서로 만들 검사값이 없습니다.');
+      return;
+    }
+  } catch (err) {
+    console.error(err);
+    toast('심장보고서를 만들지 못했습니다. 초안 내용을 확인해 주세요.');
+    return;
+  }
+  const btn = document.querySelector(`[data-heart-publish="${id}"]`);
+  if (btn) btn.disabled = true;
+  try {
+    await api('/rest/v1/guardian_reports', {
+      method: 'POST', prefer: 'return=minimal', timeoutMs: 120000,
+      body: {
+        pet_id: pet.id, kind: 'heart', title: res.title, summary: res.summary || '',
+        exam_date: res.examDate || null, content_type: 'html', html_content: res.html,
+        file_name: res.filename || `${res.title}.html`, mime_type: 'text/html;charset=utf-8',
+        file_size: res.html.length, source_ref: ref,
+      },
+    });
+    await loadPublishedRefs();
+    if (currentPetId === pet.id) await loadPetData(pet.id);
+    renderCloud();
+    showPublishDone(pet, res.title, '심장보고서');
+    toast(`${pet.pet_name}의 마이 위케어에 심장보고서를 공개했습니다.`);
+  } catch (err) {
+    if (btn) btn.disabled = false;
+    toast(err && err.status === 401 ? '직원 로그인이 만료되었습니다. 다시 로그인해 주세요.' : '보고서를 공개하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+  }
+}
+
+// 검진서 — 완료된 검진서 초안의 대상 아이를 선택하고 PDF 공개 폼을 바로 준비한다.
+async function openCheckupPublish(id) {
+  const row = checkupCloud.find((r) => r.id === id);
+  if (!row) return;
+  const m = matchPetsTo(checkupRowInfo(row));
+  const pet = m.best;
+  if (!pet) {
+    toast(m.ambiguous
+      ? '같은 이름의 마이 위케어 보호자가 여러 명입니다. 보호자를 구분해 등록한 뒤 다시 시도해 주세요.'
+      : '일치하는 마이 위케어 보호자가 없습니다. 먼저 보호자를 등록해 주세요.');
+    return;
+  }
+  if (!pet.active) { toast(`${pet.pet_name}은(는) 비활성 상태입니다. 먼저 ‘다시 활성화’를 눌러 주세요.`); return; }
+  if (currentPetId !== pet.id) await selectPet(pet.id);
+  setStab('reports');
+  resetReportForm();
+  const nm = row.row_name || row.draft_name || pet.pet_name;
+  $('#reportKind').value = 'checkup';
+  $('#reportDate').value = String(row.date_key || '').slice(0, 10);
+  $('#reportTitle').value = `${nm} 건강검진 결과서`;
+  $('#reportSummary').value = '';
+  msg($('#reportMsg'), `‘${nm}’ 검진서를 ${pet.pet_name}의 마이 위케어에 올립니다. 작성기에서 🖨 인쇄/PDF 저장한 파일을 아래 ‘파일 올리기’에서 선택해 주세요.`, true);
+  try { $('#reportForm').scrollIntoView({ block: 'nearest' }); $('#reportFile').focus({ preventScroll: true }); } catch {}
+  toast(`${pet.pet_name}의 마이 위케어에 검진서를 올릴 준비를 했습니다.`);
 }
 
 // ── 보호자 등록·수정·관리 ────────────────────────────────────
@@ -681,6 +916,9 @@ reportForm.addEventListener('submit', async (e) => {
     await api('/rest/v1/guardian_reports', { method: 'POST', body, prefer: 'return=minimal', timeoutMs: 120000 });
     resetReportForm(false);
     await loadPetData(pet.id);
+    if (String(body.source_ref || '').startsWith('heart:')) await loadPublishedRefs();
+    renderCloud();
+    showPublishDone(pet, title, KIND_LABEL[body.kind] || '보고서');
     msg(msgEl, '보고서를 공개했습니다. 보호자 앱 [보고서] 탭에 바로 보입니다.', true);
     toast('보고서를 공개했습니다.');
   } catch (err) {
@@ -697,6 +935,8 @@ async function deleteReport(id) {
   if (!window.confirm(`‘${row ? row.title : '보고서'}’를 보호자 앱에서 삭제할까요?`)) return;
   try {
     await api(`/rest/v1/guardian_reports?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+    if (row && String(row.source_ref || '').startsWith('heart:')) { await loadPublishedRefs(); renderCloud(); }
+    if (publishDone && publishDone.pet.id === pet.id && publishDone.title === (row ? row.title : '')) hidePublishDone();
     await loadPetData(pet.id);
     toast('보고서를 삭제했습니다.');
   } catch { toast('삭제하지 못했습니다.'); }
@@ -762,6 +1002,7 @@ recordForm.addEventListener('submit', async (e) => {
       await api('/rest/v1/guardian_records', { method: 'POST', body, prefer: 'return=minimal' });
     }
     resetRecordForm();
+    allRecordsCache = null;
     await loadPetData(pet.id);
     msg(msgEl, wasEdit ? '기록을 수정했습니다.' : '기록을 추가했습니다.', true);
     toast('접종·내원 기록을 저장했습니다.');
@@ -777,6 +1018,7 @@ async function deleteRecord(id) {
   if (!window.confirm(`‘${r ? r.title : '기록'}’을 삭제할까요?`)) return;
   try {
     await api(`/rest/v1/guardian_records?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE' });
+    allRecordsCache = null;
     if (editingRecordId === id) resetRecordForm();
     await loadPetData(pet.id);
     toast('기록을 삭제했습니다.');
@@ -911,6 +1153,485 @@ async function deleteDoc(id) {
   } catch { toast('삭제하지 못했습니다.'); }
 }
 
+// ── 2단계: 접종 · 내원 기록 일괄 가져오기 (XLSX · CSV · TSV) ──────
+const impDialog = $('#importDialog');
+let impRawAll = [];      // 원본 2D (머리글 포함)
+let impHeaders = [];     // 컬럼 라벨
+let impData = [];        // 데이터 행
+let impPreview = [];     // 미리보기 행들
+let impSeq = 0;          // 비동기 미리보기 경합 방지
+let impParsed = false;
+
+const IMP_FIELDS = [
+  ['next', /다음|예정|차기|next/i],
+  ['owner', /보호자|견주|소유자|owner/i],
+  ['chart', /차트|등록\s*번호|병원\s*번호|chart/i],
+  ['kind', /구분|종류|분류|type|kind/i],
+  ['memo', /메모|비고|참고|note|memo/i],
+  ['date', /날짜|일자|접종\s*일|진료\s*일|방문\s*일|내원\s*일|시행\s*일|검사\s*일|^date$|일$/i],
+  ['title', /항목|백신|접종\s*명?|내용|처치|시술|제목|item|title/i],
+  ['name', /반려동물|아이\s*이름|환자|동물\s*이름|펫\s*이름|이름|name|pet/i],
+];
+const IMP_SELECTS = [
+  ['#impMapName', 'name'], ['#impMapChart', 'chart'], ['#impMapOwner', 'owner'], ['#impMapDate', 'date'],
+  ['#impMapTitle', 'title'], ['#impMapKind', 'kind'], ['#impMapNext', 'next'], ['#impMapMemo', 'memo'],
+];
+
+function autoDetectMapping(headers) {
+  const out = { name: -1, chart: -1, owner: -1, date: -1, title: -1, kind: -1, next: -1, memo: -1 };
+  headers.forEach((h, i) => {
+    const label = String(h || '').replace(/\s+/g, '');
+    if (!label) return;
+    for (const [field, re] of IMP_FIELDS) {
+      if (out[field] !== -1) continue;
+      if (re.test(label)) { out[field] = i; break; }
+    }
+  });
+  return out;
+}
+function fillMappingSelects(det) {
+  const cols = impHeaders.map((h, i) => `<option value="${i}">${esc(h || ('열 ' + (i + 1)))}</option>`).join('');
+  IMP_SELECTS.forEach(([id, field]) => {
+    const el = $(id);
+    el.innerHTML = '<option value="">— 없음 —</option>' + cols;
+    el.value = det && Number.isInteger(det[field]) && det[field] >= 0 ? String(det[field]) : '';
+  });
+}
+function mappingFromSelects() {
+  const v = (id) => { const raw = $(id).value; return raw === '' ? -1 : Number(raw); };
+  return { name: v('#impMapName'), chart: v('#impMapChart'), owner: v('#impMapOwner'), date: v('#impMapDate'),
+    title: v('#impMapTitle'), kind: v('#impMapKind'), next: v('#impMapNext'), memo: v('#impMapMemo') };
+}
+
+function detectDelimiter(text) {
+  const firstLine = String(text || '').split(/\r?\n/).find((l) => l.trim()) || '';
+  const tabs = (firstLine.match(/\t/g) || []).length;
+  const commas = (firstLine.match(/,/g) || []).length;
+  if (tabs > commas) return '\t';
+  if (commas) return ',';
+  return (/\t/.test(text) ? '\t' : ',');
+}
+function parseDelimited(text, delim) {
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let inQ = false;
+  const s = String(text || '').replace(/^\uFEFF/, '');
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (inQ) {
+      if (ch === '"') { if (s[i + 1] === '"') { cell += '"'; i++; } else inQ = false; }
+      else cell += ch;
+    } else if (ch === '"' && cell === '') inQ = true;
+    else if (ch === delim) { row.push(cell); cell = ''; }
+    else if (ch === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (ch === '\r') { /* \r\n 은 \n 에서 처리 */ }
+    else cell += ch;
+  }
+  if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter((r) => r.some((c) => String(c).trim() !== ''));
+}
+
+// 최소 XLSX 읽기 — 외부 라이브러리 없이 ZIP(중앙 디렉토리) + XML + DecompressionStream('deflate-raw')
+function zipU16(dv, o) { return dv.getUint16(o, true); }
+function zipU32(dv, o) { return dv.getUint32(o, true); }
+async function inflateRawBytes(bytes) {
+  if (typeof DecompressionStream === 'undefined') throw Object.assign(new Error('no-inflate'), { code: 'xlsx-unsupported' });
+  try {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  } catch {
+    throw Object.assign(new Error('inflate'), { code: 'xlsx-unsupported' });
+  }
+}
+async function readZipEntries(buf) {
+  const dv = new DataView(buf);
+  const u8 = new Uint8Array(buf);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) {
+    if (u8[i] === 0x50 && u8[i + 1] === 0x4b && u8[i + 2] === 0x05 && u8[i + 3] === 0x06) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('zip');
+  const total = zipU16(dv, eocd + 10);
+  const cdOff = zipU32(dv, eocd + 16);
+  const entries = new Map();
+  const td = new TextDecoder('utf-8');
+  let p = cdOff;
+  for (let n = 0; n < total; n++) {
+    if (p + 46 > u8.length || zipU32(dv, p) !== 0x02014b50) break;
+    const method = zipU16(dv, p + 10);
+    const csize = zipU32(dv, p + 20);
+    const nameLen = zipU16(dv, p + 28);
+    const extraLen = zipU16(dv, p + 30);
+    const commentLen = zipU16(dv, p + 32);
+    const lho = zipU32(dv, p + 42);
+    const name = td.decode(u8.subarray(p + 46, p + 46 + nameLen));
+    entries.set(name, { method, csize, lho });
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  const read = async (name) => {
+    const e = entries.get(name);
+    if (!e) return null;
+    const lnLen = zipU16(dv, e.lho + 26);
+    const leLen = zipU16(dv, e.lho + 28);
+    const start = e.lho + 30 + lnLen + leLen;
+    const raw = u8.subarray(start, start + e.csize);
+    if (e.method === 0) return raw.slice();
+    if (e.method === 8) return await inflateRawBytes(raw);
+    throw new Error('zip-method');
+  };
+  return { entries, read };
+}
+function colIndexFromRef(ref) {
+  const m = /^([A-Z]+)/i.exec(String(ref || ''));
+  if (!m) return -1;
+  let n = 0;
+  for (const ch of m[1].toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64);
+  return n - 1;
+}
+async function parseXlsx(buffer) {
+  const zip = await readZipEntries(buffer);
+  const dec = new TextDecoder('utf-8');
+  const ssRaw = await zip.read('xl/sharedStrings.xml');
+  const shared = [];
+  if (ssRaw) {
+    const doc = new DOMParser().parseFromString(dec.decode(ssRaw), 'application/xml');
+    for (const si of doc.getElementsByTagName('si')) {
+      let t = '';
+      for (const tn of si.getElementsByTagName('t')) t += tn.textContent || '';
+      shared.push(t);
+    }
+  }
+  let sheetName = null;
+  const wbRaw = await zip.read('xl/workbook.xml');
+  const relRaw = await zip.read('xl/_rels/workbook.xml.rels');
+  if (wbRaw && relRaw) {
+    const wb = new DOMParser().parseFromString(dec.decode(wbRaw), 'application/xml');
+    const rels = new DOMParser().parseFromString(dec.decode(relRaw), 'application/xml');
+    const first = wb.getElementsByTagName('sheet')[0];
+    const rid = first && (first.getAttribute('r:id') || first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id'));
+    const rel = Array.from(rels.getElementsByTagName('Relationship')).find((r) => r.getAttribute('Id') === rid);
+    let target = rel && rel.getAttribute('Target');
+    if (target) {
+      target = target.replace(/^\/+/, '');
+      const cand = target.startsWith('xl/') ? target : 'xl/' + target;
+      if (zip.entries.has(cand)) sheetName = cand;
+    }
+  }
+  if (!sheetName) {
+    sheetName = Array.from(zip.entries.keys())
+      .filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n))
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))[0];
+  }
+  if (!sheetName) throw new Error('sheet');
+  const xml = dec.decode(await zip.read(sheetName));
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const rows = [];
+  for (const r of doc.getElementsByTagName('row')) {
+    const out = [];
+    for (const c of r.getElementsByTagName('c')) {
+      const idx = colIndexFromRef(c.getAttribute('r'));
+      if (idx < 0) continue;
+      const t = c.getAttribute('t');
+      let v = '';
+      if (t === 'inlineStr') {
+        for (const tn of c.getElementsByTagName('t')) v += tn.textContent || '';
+      } else {
+        const vEl = c.getElementsByTagName('v')[0];
+        v = vEl ? (vEl.textContent || '') : '';
+        if (t === 's') v = shared[Number(v)] ?? '';
+        else if (t === 'b') v = v === '1' ? 'TRUE' : 'FALSE';
+      }
+      while (out.length < idx) out.push('');
+      out[idx] = String(v).trim();
+    }
+    rows.push(out);
+  }
+  const clean = rows.filter((r) => r.some((x) => String(x).trim() !== ''));
+  const width = clean.reduce((m, r) => Math.max(m, r.length), 0);
+  return clean.map((r) => { const nr = r.slice(); while (nr.length < width) nr.push(''); return nr; });
+}
+
+function normDate(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return '';
+  // 엑셀 날짜 일련번호 (1900 체계) — 1954~2064 범위만 날짜로 본다
+  if (/^\d{5}(\.\d+)?$/.test(s)) {
+    const n = Math.floor(Number(s));
+    if (n > 20000 && n < 60000) {
+      const d = new Date(Date.UTC(1899, 11, 30) + n * 86400000);
+      return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+    }
+  }
+  let y; let mo; let d;
+  let m = /^(\d{4})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})\s*일?/.exec(s);
+  if (m) { y = Number(m[1]); mo = Number(m[2]); d = Number(m[3]); }
+  else if ((m = /^(\d{4})(\d{2})(\d{2})$/.exec(s))) { y = Number(m[1]); mo = Number(m[2]); d = Number(m[3]); }
+  else if ((m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/.exec(s))) { y = Number(m[3]); mo = Number(m[1]); d = Number(m[2]); }
+  else { const iso = /^(\d{4})-(\d{2})-(\d{2})[T ]/.exec(s); if (iso) { y = Number(iso[1]); mo = Number(iso[2]); d = Number(iso[3]); } else return ''; }
+  if (y < 1990 || y > 2100 || mo < 1 || mo > 12 || d < 1 || d > 31) return '';
+  const dt = new Date(y, mo - 1, d);
+  if (dt.getFullYear() !== y || dt.getMonth() !== mo - 1 || dt.getDate() !== d) return '';
+  return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+function normKind(v) {
+  const s = String(v || '').toLowerCase().replace(/\s+/g, '');
+  if (!s) return '';
+  if (/사상충|heartworm|심장사상/.test(s)) return 'heartworm';
+  if (/예방|백신|접종|vaccin|주사/.test(s)) return 'vaccine';
+  if (/내원|진료|방문|visit|재진|검사|수술|처치|상담/.test(s)) return 'visit';
+  return '';
+}
+function inferKind(kindCell, title) {
+  return normKind(kindCell) || normKind(title) || 'visit';
+}
+
+function buildImportState() {
+  const headerOn = $('#impHeader').checked;
+  const all = impRawAll;
+  if (!all.length) { impHeaders = []; impData = []; return; }
+  const width = all.reduce((m, r) => Math.max(m, r.length), 0);
+  const pad = (r) => { const a = r.slice(); while (a.length < width) a.push(''); return a.map((x) => String(x == null ? '' : x).trim()); };
+  const headers = headerOn ? pad(all[0]) : Array.from({ length: width }, (_, i) => `열 ${i + 1}`);
+  const data = (headerOn ? all.slice(1) : all).map(pad);
+  impHeaders = headers.map((h, i) => h || `열 ${i + 1}`);
+  impData = data.filter((r) => r.some((c) => c !== ''));
+}
+function applyImportTable(rows, keepMap = false) {
+  const prev = keepMap ? mappingFromSelects() : null;
+  impRawAll = (rows || []).map((r) => r.map((x) => String(x == null ? '' : x).trim()));
+  impParsed = impRawAll.length > 0;
+  buildImportState();
+  if (!impData.length) {
+    $('#impMapCard').hidden = true;
+    $('#impPreviewCard').hidden = true;
+    msg($('#impSourceMsg'), impParsed ? '머리글만 있고 데이터 행이 없습니다.' : '읽을 수 있는 표가 없습니다. 파일이나 붙여넣은 내용을 확인해 주세요.');
+    return;
+  }
+  msg($('#impSourceMsg'), `표 ${impData.length}행 · 열 ${impHeaders.length}개를 읽었습니다.`, true);
+  fillMappingSelects(prev || autoDetectMapping(impHeaders));
+  $('#impMapCard').hidden = false;
+  $('#impPreviewCard').hidden = false;
+  msg($('#impSaveMsg'), '');
+  renderImportPreview();
+}
+async function ensureAllRecords() {
+  if (allRecordsCache) return allRecordsCache;
+  try {
+    allRecordsCache = (await api('/rest/v1/guardian_records?select=id,pet_id,kind,title,record_date,next_due,memo&limit=5000')) || [];
+  } catch { allRecordsCache = []; }
+  return allRecordsCache;
+}
+function recKey(petId, kind, date, title) { return `${petId}|${kind}|${date}|${normKey(title)}`; }
+
+async function renderImportPreview() {
+  const seq = ++impSeq;
+  if (!impData.length) { impPreview = []; renderImportTable(); return; }
+  const map = mappingFromSelects();
+  const cur = currentPet();
+  const currentOnly = $('#impCurrentOnly').checked && cur;
+  const existing = await ensureAllRecords();
+  if (seq !== impSeq) return;
+  const dupSet = new Set(existing.map((r) => recKey(r.pet_id, r.kind, r.record_date, r.title)));
+  const fileSet = new Set();
+  const headerOn = $('#impHeader').checked;
+  const out = [];
+  impData.forEach((r, idx) => {
+    const cell = (i) => (i >= 0 && i < r.length ? r[i] : '');
+    const no = idx + (headerOn ? 2 : 1);
+    const name = cell(map.name);
+    const chartNo = cell(map.chart);
+    const owner = cell(map.owner);
+    const rawDate = cell(map.date);
+    const title = cell(map.title).replace(/\s+/g, ' ').trim().slice(0, 120);
+    const date = normDate(rawDate);
+    const next = normDate(cell(map.next));
+    const memo = cell(map.memo).slice(0, 500);
+    const kind = inferKind(cell(map.kind), title);
+    const item = { no, name, chartNo, owner, rawDate, kind, date, title, next, memo, pet: null, status: 'new', reason: '', include: true, key: '' };
+    if (!title) { item.status = 'badtitle'; item.reason = '항목명이 비어 있습니다.'; }
+    else if (!date) { item.status = 'baddate'; item.reason = `날짜를 읽지 못했습니다 (‘${rawDate || ''}’).`; }
+    if (item.status === 'new') {
+      const m = currentOnly ? { best: cur, ambiguous: false, candidates: [cur] } : matchPetsTo({ name, chartNo, owner });
+      item.pet = m.best || null;
+      if (!item.pet) {
+        item.status = 'nomatch';
+        item.reason = m.ambiguous
+          ? `같은 이름의 보호자가 ${m.candidates.length}명(${m.candidates.map((x) => petLabelOf(x)).join(', ')})입니다.`
+          : `‘${name || chartNo || '(대상 없음)'}’ 반려동물을 찾지 못했습니다.`;
+      }
+    }
+    if (item.status === 'new' && item.pet) {
+      const key = recKey(item.pet.id, kind, date, title);
+      item.key = key;
+      if (dupSet.has(key)) { item.status = 'dup'; item.reason = '이미 등록된 기록과 같습니다.'; }
+      else if (fileSet.has(key)) { item.status = 'dupfile'; item.reason = '파일 안에서 같은 기록이 반복됩니다.'; }
+      fileSet.add(key);
+    }
+    item.include = item.status === 'new';
+    out.push(item);
+  });
+  impPreview = out;
+  renderImportTable();
+  msg($('#impSaveMsg'), '');
+}
+function renderImportTable() {
+  const tbody = $('#impRows');
+  const counts = { total: impPreview.length, newTotal: 0, selected: 0, dup: 0, skip: 0 };
+  const warns = [];
+  tbody.innerHTML = impPreview.map((x, i) => {
+    let stLabel = '신규';
+    let stCls = 'new';
+    if (x.status === 'new') { counts.newTotal += 1; if (x.include) counts.selected += 1; }
+    else if (x.status === 'dup' || x.status === 'dupfile') {
+      counts.dup += 1; stCls = 'dup';
+      stLabel = x.status === 'dup' ? '중복 — 이미 있음' : '중복 — 파일 안 반복';
+    } else {
+      counts.skip += 1; stCls = 'skip'; stLabel = '건너뜀';
+      warns.push(`${x.no}행${x.name ? ' ‘' + x.name + '’' : ''} — ${x.reason}`);
+    }
+    const trCls = x.status === 'new' ? '' : ((x.status === 'dup' || x.status === 'dupfile') ? 'is-dup' : 'is-skip');
+    return `<tr class="${trCls}" data-imp-row="${i}">
+      <td class="c"><input type="checkbox" data-imp-inc="${i}" aria-label="${x.no}행 포함"${x.include ? ' checked' : ''}${x.status === 'new' ? '' : ' disabled'}></td>
+      <td class="no">${x.no}</td>
+      <td>${x.pet ? esc(petLabelOf(x.pet)) : esc(x.name || x.chartNo || '—')}</td>
+      <td>${esc(REC_LABEL[x.kind] || x.kind)}</td>
+      <td class="no">${esc(x.date || '—')}</td>
+      <td>${esc(x.title || '—')}</td>
+      <td class="no">${esc(x.next || '—')}</td>
+      <td>${esc(x.memo || '')}</td>
+      <td><span class="st-imp-st ${stCls}">${esc(stLabel)}</span></td>
+    </tr>`;
+  }).join('');
+  $('#impSummary').innerHTML = `총 <b>${counts.total}</b>행 · <span class="ok">신규 ${counts.newTotal}건 (저장 선택 ${counts.selected}건)</span> · <span class="warn">중복 ${counts.dup}건</span> · <span class="bad">건너뜀 ${counts.skip}건</span>`;
+  const warnBox = $('#impWarn');
+  if (warns.length) {
+    warnBox.hidden = false;
+    warnBox.innerHTML = `<b>⚠️ 확인이 필요한 행 ${warns.length}건 — 저장에서 제외됩니다</b><ul>${warns.slice(0, 20).map((w) => `<li>${esc(w)}</li>`).join('')}${warns.length > 20 ? `<li>외 ${warns.length - 20}건</li>` : ''}</ul>`;
+  } else {
+    warnBox.hidden = true;
+    warnBox.innerHTML = '';
+  }
+  const btn = $('#impSave');
+  btn.disabled = counts.selected === 0;
+  btn.textContent = counts.selected ? `${counts.selected}건 저장` : (counts.newTotal ? '저장할 행을 선택하세요' : '저장할 신규 기록 없음');
+  $$('[data-imp-inc]', tbody).forEach((el) => el.addEventListener('change', () => {
+    const i = Number(el.dataset.impInc);
+    if (impPreview[i] && impPreview[i].status === 'new') impPreview[i].include = el.checked;
+    renderImportTable();
+  }));
+}
+async function saveImport() {
+  const picked = impPreview.filter((x) => x.include && x.status === 'new' && x.pet);
+  if (!picked.length) return;
+  const btn = $('#impSave');
+  btn.disabled = true;
+  btn.textContent = '저장 중…';
+  try {
+    const rows = picked.map((x) => ({
+      pet_id: x.pet.id, kind: x.kind, title: x.title.slice(0, 120), record_date: x.date,
+      next_due: x.next || null, memo: (x.memo || '').slice(0, 500),
+    }));
+    await api('/rest/v1/guardian_records', { method: 'POST', body: rows, prefer: 'return=minimal', timeoutMs: 120000 });
+    allRecordsCache = null;
+    if (currentPetId) await loadPetData(currentPetId);
+    await renderImportPreview();
+    msg($('#impSaveMsg'), `✅ ${rows.length}건을 저장했습니다. 보호자 앱 [접종·내원] 탭에 바로 보입니다.`, true);
+    toast(`${rows.length}건을 저장했습니다.`);
+  } catch (err) {
+    msg($('#impSaveMsg'), err && err.status === 401 ? '직원 로그인이 만료되었습니다. 다시 로그인해 주세요.' : '저장하지 못했습니다. 잠시 후 다시 시도해 주세요.');
+    renderImportTable();
+  }
+}
+function resetImport(clearSource = true) {
+  impSeq += 1;
+  impRawAll = []; impHeaders = []; impData = []; impPreview = []; impParsed = false;
+  if (clearSource) {
+    $('#impFile').value = '';
+    $('#impText').value = '';
+    msg($('#impSourceMsg'), '');
+  }
+  $('#impMapCard').hidden = true;
+  $('#impPreviewCard').hidden = true;
+  $('#impRows').innerHTML = '';
+  $('#impWarn').hidden = true;
+  $('#impWarn').innerHTML = '';
+  msg($('#impSaveMsg'), '');
+  $('#impSave').disabled = true;
+  $('#impSave').textContent = '0건 저장';
+}
+function impSampleText() {
+  const p = currentPet();
+  const nm = p ? p.pet_name : '코코';
+  const chart = (p && p.chart_no) ? p.chart_no : '0001';
+  const owner = (p && p.guardian_label) ? p.guardian_label : '테스트 엄마';
+  return ['반려동물,차트번호,보호자,날짜,구분,항목,다음예정일,메모',
+    `${nm},${chart},${owner},2026-12-01,예방접종,종합백신 (DHPPL),2027-12-01,연 1회`,
+    `${nm},${chart},${owner},2026-12-05,심장사상충,심장사상충 예방,2027-01-05,매월 1회`,
+    `${nm},${chart},${owner},2026-12-20,내원,정기 재진,,심초음파 재검`].join('\n');
+}
+function parseImportText(text) {
+  const raw = String(text || '').trim();
+  if (!raw) { msg($('#impSourceMsg'), '붙여넣은 내용이 없습니다.'); return; }
+  applyImportTable(parseDelimited(raw, detectDelimiter(raw)));
+}
+async function parseImportFile(file) {
+  const name = String(file.name || '').toLowerCase();
+  msg($('#impSourceMsg'), '');
+  msg($('#impSaveMsg'), '');
+  try {
+    if (name.endsWith('.xlsx')) {
+      const rows = await parseXlsx(await file.arrayBuffer());
+      $('#impText').value = '';
+      applyImportTable(rows);
+    } else if (name.endsWith('.xls')) {
+      $('#impFile').value = '';
+      msg($('#impSourceMsg'), '구형 엑셀(.xls)은 읽을 수 없습니다. 엑셀에서 .xlsx 또는 CSV로 저장해 올려 주세요.');
+    } else {
+      const text = await file.text();
+      $('#impText').value = '';
+      parseImportText(text);
+    }
+  } catch (err) {
+    $('#impFile').value = '';
+    if (err && err.code === 'xlsx-unsupported') msg($('#impSourceMsg'), '이 브라우저에서는 엑셀(.xlsx)을 직접 읽을 수 없습니다. 엑셀에서 ‘CSV로 저장’한 파일을 올려 주세요.');
+    else msg($('#impSourceMsg'), '파일을 읽지 못했습니다. 파일 형식이나 내용을 확인해 주세요.');
+  }
+}
+function openImportDialog() {
+  const p = currentPet();
+  $('#impCurrentNote').textContent = p
+    ? `현재 선택: ${petLabelOf(p)} — 체크하면 파일의 이름·차트번호와 상관없이 이 아이에게만 추가합니다.`
+    : '현재 선택한 보호자가 없습니다. 파일의 이름 · 차트번호 컬럼으로 자동 매칭됩니다.';
+  $('#impCurrentOnly').disabled = !p;
+  if (!p) $('#impCurrentOnly').checked = false;
+  impDialog.showModal();
+}
+$('#impOpenSideBtn').addEventListener('click', openImportDialog);
+$('#impOpenBtn').addEventListener('click', openImportDialog);
+$('#impClose').addEventListener('click', () => impDialog.close());
+$('#impParse').addEventListener('click', async () => {
+  const f = $('#impFile').files && $('#impFile').files[0];
+  if (f) await parseImportFile(f);
+  else parseImportText($('#impText').value);
+});
+$('#impFile').addEventListener('change', async () => {
+  const f = $('#impFile').files && $('#impFile').files[0];
+  if (f) await parseImportFile(f);
+});
+$('#impSample').addEventListener('click', () => {
+  const txt = impSampleText();
+  $('#impFile').value = '';
+  $('#impText').value = txt;
+  parseImportText(txt);
+});
+$('#impText').addEventListener('input', () => { if ($('#impFile').value) $('#impFile').value = ''; });
+$('#impHeader').addEventListener('change', () => { if (impRawAll.length) applyImportTable(impRawAll, false); });
+$('#impCurrentOnly').addEventListener('change', () => { if (impParsed) renderImportPreview(); });
+IMP_SELECTS.forEach(([id]) => $(id).addEventListener('change', () => { if (impParsed) renderImportPreview(); }));
+$('#impClear').addEventListener('click', () => resetImport(true));
+$('#impSave').addEventListener('click', saveImport);
+
 // ── 시작 ────────────────────────────────────────────────────
 async function boot() {
   try {
@@ -932,6 +1653,37 @@ async function boot() {
     $('#noAuth').hidden = true;
     $('#staffApp').hidden = false;
     await loadPets();
+    await loadPublishedRefs();
+    // 작성기(심장보고서 · 건강검진)의 ‘마이 위케어 ↗’ 링크로 들어온 경우 — 해당 초안을 바로 찾아 준비한다.
+    const params = new URLSearchParams(location.search);
+    const wantHeart = String(params.get('heart') || '').replace(/[^a-zA-Z0-9-]/g, '');
+    const wantCheckup = String(params.get('checkup') || '').replace(/[^a-zA-Z0-9-]/g, '');
+    if (wantHeart || wantCheckup) {
+      await loadCloud(true);
+      if (wantHeart) {
+        const row = heartCloud.find((r) => r.id === wantHeart);
+        if (!row) {
+          toast('클라우드에서 해당 완료 심장보고서를 찾지 못했습니다.');
+        } else {
+          const info = heartDraftInfo(row);
+          const m = matchPetsTo(info);
+          if (m.best && m.best.id !== currentPetId) await selectPet(m.best.id);
+          setStab('reports');
+          renderCloud();
+          const el = document.querySelector(`[data-heart-row="${wantHeart}"]`);
+          if (el) {
+            el.classList.add('is-focus');
+            try { el.scrollIntoView({ block: 'center' }); } catch {}
+          }
+          toast(`‘${info.name || '심장보고서'}’를 찾았습니다. ‘보호자 앱에 공개’를 누르세요.`);
+        }
+      }
+      if (wantCheckup) {
+        const row = checkupCloud.find((r) => r.id === wantCheckup);
+        if (!row) toast('클라우드에서 해당 완료 검진서를 찾지 못했습니다.');
+        else await openCheckupPublish(wantCheckup);
+      }
+    }
   } catch (err) {
     showNoAuth();
   }

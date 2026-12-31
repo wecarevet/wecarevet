@@ -16,7 +16,7 @@
    ?v=<버전> 주소로 한 번만 다시 받아 온다. sessionStorage 로 무한 새로고침을 막고,
    이미 입력을 시작한 화면은 새로고침하지 않고 툴바 버전 배지로만 알린다.
    file:// 로 연 로컬 사본에서는 아무 것도 하지 않는다. */
-window.CHECKUP_BUILD_VERSION = '20261228-2';
+window.CHECKUP_BUILD_VERSION = '20261231-1';
 (function(){
   'use strict';
   var BUILD = window.CHECKUP_BUILD_VERSION;
@@ -1650,6 +1650,8 @@ body.doc-fit-avail #docFitBtn{display:inline-flex}
 #tmpPanel [data-act=sent]:hover{background:#e4f0fb;border-color:#6aa5da}
 #tmpPanel .arc-row.is-sent [data-act=sent]{color:#5a7188;border-color:#c9d8e6;background:#fff;font-weight:650}
 #tmpPanel .arc-row.is-sent [data-act=sent]:hover{background:#fff;color:#a66a12;border-color:#efd097}
+#tmpPanel a.ck-guardian-btn{display:inline-flex;align-items:center;gap:3px;padding:0 10px;height:29px;border-radius:7px;border:1px solid #b7cde3;background:#fff;color:#123a60;font-size:11.5px;font-weight:750;line-height:1.3;letter-spacing:0;white-space:nowrap;text-decoration:none}
+#tmpPanel a.ck-guardian-btn:hover{background:#eaf3fd;border-color:#7ea8d2}
 @media screen and (max-width:520px){#tmpPanel .ck-filter{min-height:34px}}
 #tmpPanel .ck-find-note{color:#567288;font-size:11px;line-height:1.45;margin:0 0 10px;white-space:normal}
 #tmpPanel .arc-auto{margin-top:10px;border-top:1px dashed #c9d8e6;padding-top:8px;min-width:0}
@@ -1877,7 +1879,7 @@ body.doc-fit-avail #docFitBtn{display:inline-flex}
   <span class="appx-how" id="appendixHow">자동 · 품종·검사지 연동</span>
   <div class="tb-status" id="tbStatus"><span class="dot"></span><span class="tb-status-txt" id="tbStatusText" role="status">준비됨</span>
     <button type="button" class="tb-cloud" id="syncCloudBtn" title="클라우드에 연결하면 진료실 PC·폰에서 같은 임시저장 목록을 엽니다 (WeCare EMR 과 같은 계정) — 누르면 연결 설정"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 19a5 5 0 0 1-1-9.9A7 7 0 0 1 19.5 11a4 4 0 0 1-1 8H7Z"/><path class="cloud-check" d="m9.5 13 2 2 4-4"/></svg><span id="cloudBarText">클라우드 미연결</span></button>
-    <button type="button" class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261228-2</button></div>
+    <button type="button" class="tb-ver" id="tbVer" title="지금 열려 있는 검진서 작성기 버전">v20261231-1</button></div>
   <details class="tb-help" id="checkupHelp">
     <summary title="작성 방법"><svg class="wc-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.3 9a2.8 2.8 0 1 1 4.2 2.6c-1.2.7-1.5 1.2-1.5 2M12 17h.01"/></svg><span>사용법</span></summary>
     <div class="tb-tips">
@@ -8155,6 +8157,16 @@ function tempRowNode(it){
       b9.className = 'ck-sent-btn'; b9.textContent = isSent ? '발송 취소' : '발송 완료';
       b9.title = isSent ? '발송 완료를 취소하고 발송 대기로 되돌립니다' : '보호자께 보낸 검진서 — 📨 발송 완료로 표시합니다';
       row.appendChild(b9);
+      /* 완료된 클라우드 검진서는 마이 위케어 관리 화면에서 보호자 앱에 PDF로 올릴 수 있다(새 탭) */
+      if(it.cloud || rec.cloudId){
+        var g9 = doc.createElement('a');
+        g9.className = 'ck-guardian-btn'; g9.setAttribute('data-testid', 'checkup-guardian');
+        g9.href = 'staff-guardian.html?checkup=' + encodeURIComponent(rec.cloudId || rec.id);
+        g9.target = '_blank'; g9.rel = 'noopener';
+        g9.title = '마이 위케어 보호자 앱에 이 검진서 PDF를 올립니다';
+        g9.textContent = '마이 위케어 ↗';
+        row.appendChild(g9);
+      }
     }
   }
   row.appendChild(b1);

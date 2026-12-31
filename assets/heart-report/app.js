@@ -13,7 +13,7 @@ import {
 import { renderComparison, reportTrends } from './comparison.js?v=20261228-6';
 import { wecareGuide, WECARE_PURPOSE, WECARE_CAT_PURPOSE, WECARE_NORMAL_PURPOSE, WECARE_CAT_NORMAL_PURPOSE } from './wecare-guide.js?v=20261228-6';
 import { initPatientCapture } from './patient-capture.js?v=20261228-6';
-import { initDrafts } from './drafts.js?v=20261228-6';
+import { initDrafts } from './drafts.js?v=20261231-1';
 
 const STORAGE_KEY = 'wc_heart_report_v1';
 const MAX_IMAGES = 2;

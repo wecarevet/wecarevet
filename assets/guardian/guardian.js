@@ -376,9 +376,49 @@ function petLine(pet) {
 
 function dueItems() {
   const recs = Array.isArray(loaded.records) ? loaded.records : [];
-  return recs.filter((r) => r.next_due)
-    .slice()
-    .sort((a, b) => String(a.next_due).localeCompare(String(b.next_due)));
+  const today = localMidnight(new Date());
+  const rows = recs.filter((r) => r.next_due).map((r) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(r.next_due));
+    const t = m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).getTime() : NaN;
+    return { r, t };
+  }).filter((x) => Number.isFinite(x.t));
+  // 다가오는 일정이 먼저(가까운 순서), 지난 일정은 뒤에(최근 것부터) — 지난 것이 앞을 막지 않게 한다.
+  const upcoming = rows.filter((x) => x.t >= today).sort((a, b) => a.t - b.t);
+  const past = rows.filter((x) => x.t < today).sort((a, b) => b.t - a.t);
+  return upcoming.concat(past).map((x) => x.r);
+}
+function parseTime(v) {
+  const t = Date.parse(String(v || ''));
+  return Number.isFinite(t) ? t : 0;
+}
+function isNewItem(createdAt, days = 14) {
+  const t = parseTime(createdAt);
+  if (!t) return false;
+  const age = Date.now() - t;
+  return age >= 0 && age <= days * 86400000;
+}
+function recentUpdates(reports, records, docs) {
+  const items = [];
+  reports.forEach((r) => items.push({
+    type: 'report', id: r.id, icon: '📋', fresh: isNewItem(r.created_at),
+    kicker: KIND_LABEL[r.kind] || '보고서', title: r.title,
+    sub: [r.exam_date ? `${fmtDate(r.exam_date)} 검사` : '', r.summary || ''].filter(Boolean).join(' · '),
+    at: parseTime(r.created_at) || parseTime(r.exam_date),
+  }));
+  records.forEach((r) => items.push({
+    type: 'record', id: r.id, icon: REC_ICON[r.kind] || '💉', fresh: isNewItem(r.created_at),
+    kicker: REC_LABEL[r.kind] || '기록', title: r.title,
+    sub: [fmtDate(r.record_date), r.next_due ? `다음 예정 ${fmtDate(r.next_due)}` : ''].filter(Boolean).join(' · '),
+    at: parseTime(r.created_at) || parseTime(r.record_date),
+  }));
+  docs.forEach((d) => items.push({
+    type: 'doc', id: d.id, icon: '📑', fresh: isNewItem(d.created_at),
+    kicker: DOC_LABEL[d.doc_type] || '보험 서류', title: d.title,
+    sub: [fmtDate(d.doc_date), d.memo || ''].filter(Boolean).join(' · '),
+    at: parseTime(d.created_at) || parseTime(d.doc_date),
+  }));
+  items.sort((a, b) => b.at - a.at);
+  return items;
 }
 function dueCardHtml(r) {
   const d = ddayInfo(r.next_due);
@@ -409,10 +449,36 @@ function renderPortal() {
   $('#petMeta').textContent = petLine(pet);
   const tags = [];
   if (pet.guardian_label) tags.push(`${pet.guardian_label} 보호자`);
+  if (reports.length || records.length || docs.length) tags.push(`보고서 ${reports.length}건 · 기록 ${records.length}건`);
   $('#petTags').innerHTML = tags.map((t) => `<span>${esc(t)}</span>`).join('');
   document.title = `${pet.pet_name || '마이 위케어'} · 마이 위케어`;
 
-  // 홈 — 다가오는 일정
+  // 홈 — 최근 업데이트 (새 보고서 · 일괄 등록된 접종/내원 · 보험 서류를 한 줄로)
+  const uh = $('#homeUpdates');
+  const updates = recentUpdates(reports, records, docs);
+  uh.innerHTML = updates.length ? updates.slice(0, 4).map((u) => `<button type="button" class="quick-card upd-card${u.fresh ? ' fresh' : ''}" data-upd-type="${u.type}" data-upd-id="${esc(u.id)}">
+      <span class="quick-ico" aria-hidden="true">${u.icon}</span>
+      <span class="quick-main">
+        <span class="q-k" style="display:block">${u.fresh ? '<span class="new-pill">NEW</span> ' : ''}${esc(u.kicker)}</span>
+        <span class="q-t" style="display:block">${esc(u.title)}</span>
+        <span class="q-d" style="display:block">${esc(u.sub)}</span>
+      </span>
+      <span class="quick-go" aria-hidden="true">›</span>
+    </button>`).join('') + (updates.length > 4 ? `<div class="upd-more">${updates.length - 4}건 더 있음 · 보고서·접종·서류 탭에서 모두 볼 수 있습니다</div>` : '')
+    : '<div class="quick-empty">아직 올라온 내용이 없습니다.</div>';
+  $$('[data-upd-type]', uh).forEach((el) => el.addEventListener('click', () => {
+    const type = el.dataset.updType;
+    const id = el.dataset.updId;
+    if (type === 'report') { setTab('reports'); openReport(id); }
+    else if (type === 'doc') { setTab('docs'); openDoc(id); }
+    else {
+      setTab('records');
+      const card = document.querySelector(`.rec-card[data-rec-id="${id}"]`);
+      if (card) card.scrollIntoView({ block: 'center' });
+    }
+  }));
+
+  // 홈 — 다음 예정
   const dues = dueItems();
   const dueCards = $('#dueCards');
   dueCards.innerHTML = dues.length
@@ -427,7 +493,7 @@ function renderPortal() {
     hr.innerHTML = `<button type="button" class="quick-card" id="homeLatestReport" data-home-report="${esc(r.id)}">
       <span class="quick-ico" aria-hidden="true">📋</span>
       <span class="quick-main">
-        <span class="q-k" style="display:block">${esc(KIND_LABEL[r.kind] || '보고서')}${r.exam_date ? ' · ' + esc(fmtDate(r.exam_date)) : ''}</span>
+        <span class="q-k" style="display:block">${isNewItem(r.created_at) ? '<span class="new-pill">NEW</span> ' : ''}${esc(KIND_LABEL[r.kind] || '보고서')}${r.exam_date ? ' · ' + esc(fmtDate(r.exam_date)) : ''}</span>
         <span class="q-t" style="display:block">${esc(r.title)}</span>
         <span class="q-d" style="display:block">${esc(r.summary || (r.content_type === 'pdf' ? 'PDF 문서' : ''))}</span>
       </span>
@@ -445,7 +511,7 @@ function renderPortal() {
     hd.innerHTML = `<button type="button" class="quick-card" id="homeLatestDoc" data-home-doc="${esc(d.id)}">
       <span class="quick-ico" aria-hidden="true">📑</span>
       <span class="quick-main">
-        <span class="q-k" style="display:block">${esc(DOC_LABEL[d.doc_type] || '보험 서류')}${d.doc_date ? ' · ' + esc(fmtDate(d.doc_date)) : ''}</span>
+        <span class="q-k" style="display:block">${isNewItem(d.created_at) ? '<span class="new-pill">NEW</span> ' : ''}${esc(DOC_LABEL[d.doc_type] || '보험 서류')}${d.doc_date ? ' · ' + esc(fmtDate(d.doc_date)) : ''}</span>
         <span class="q-t" style="display:block">${esc(d.title)}</span>
         <span class="q-d" style="display:block">${esc(fmtBytes(d.file_size))} · ${esc(d.mime_type === 'application/pdf' ? 'PDF' : '이미지')}</span>
       </span>
@@ -464,6 +530,7 @@ function renderPortal() {
       <div class="item-top">
         <span class="badge ${KIND_BADGE[r.kind] || 'gray'}">${esc(KIND_LABEL[r.kind] || '보고서')}</span>
         ${isPdf ? '<span class="badge gray">PDF</span>' : ''}
+        ${isNewItem(r.created_at) ? '<span class="badge fresh">NEW</span>' : ''}
         <span class="item-date">${esc(fmtDate(r.exam_date))}</span>
       </div>
       <div class="item-title">${esc(r.title)}</div>
@@ -480,9 +547,10 @@ function renderPortal() {
   rl2.innerHTML = records.length ? records.map((r) => {
     const badge = REC_BADGE[r.kind] || 'gray';
     const due = r.next_due ? ddayInfo(r.next_due) : null;
-    return `<article class="rec-card">
+    return `<article class="rec-card" data-rec-id="${esc(r.id)}">
       <div class="rec-head">
         <span class="badge ${badge}">${esc(REC_LABEL[r.kind] || '기록')}</span>
+        ${isNewItem(r.created_at) ? '<span class="badge fresh">NEW</span>' : ''}
         <span class="rec-date">${esc(fmtDate(r.record_date))}</span>
       </div>
       <div class="rec-title">${esc(r.title)}</div>
@@ -499,6 +567,7 @@ function renderPortal() {
       <div class="item-top">
         <span class="badge ${DOC_BADGE[d.doc_type] || 'gray'}">${esc(DOC_LABEL[d.doc_type] || '보험 서류')}</span>
         <span class="badge gray">${isPdf ? 'PDF' : '이미지'}</span>
+        ${isNewItem(d.created_at) ? '<span class="badge fresh">NEW</span>' : ''}
         <span class="item-date">${esc(fmtDate(d.doc_date))}</span>
       </div>
       <div class="item-title">${esc(d.title)}</div>
