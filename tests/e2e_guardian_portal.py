@@ -1191,7 +1191,7 @@ def main():
                        ps.locator('[data-heart-row="%s"] [data-heart-publish]' % HEART2).count() == 0
                        and "✓ 코코 (테스트 엄마) 마이 위케어에 공개됨" in ps.locator('[data-heart-row="%s"]' % HEART2).inner_text())
             ps.wait_for_timeout(200)
-            ps.screenshot(path=str(DOWNLOADS / "staff-guardian-stage3-published-1440.png"))
+            ps.screenshot(path=str(DOWNLOADS / "staff-guardian-stage2-published-1440.png"))
 
             # 새로고침 후에도 이미 공개됨(중복 게시 방지) — publishedRefs 를 서버에서 다시 읽는다
             ps.reload(wait_until="load")
