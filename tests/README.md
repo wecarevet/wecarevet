@@ -5,7 +5,7 @@
     python3 tests/e2e_stocks_rebalance.py     # stocks 리밸런싱·배당 캘린더 · PC/모바일 (144항목)
     python3 tests/e2e_checkup_version.py     # 접속 시 자동 최신버전 갱신 (19항목)
     python3 tests/e2e_staff_edit_print.py   # 🖨️ 원내 동의서·A5 안내문·인사 서식·임상 계산기 — 빈칸 입력·문구 수정·초기화·인쇄 CSS (98항목)
-    python3 tests/e2e_staff_paper_size.py   # 🖨️ staff-a5 A5(기본)/A4 용지 선택 — 미리보기 비율·@page·PDF 1장·148×210 vs 210×297mm·localStorage 유지·360 (41항목)
+    python3 tests/e2e_staff_paper_size.py   # 🖨️ staff-a5 서식별 기본 용지(안내문 A5·초진차트/신체검사표/약제 확인표 A4) — 전환·분류별 기억·미리보기 비율·@page·PDF 1장·360 (72항목)
     python3 tests/e2e_staff_pending_alert.py # 🔔 스태프 메인 발송 대기 알림 — 검진서·심장보고서 고대비 경고 배너·.has-pending 카드·sticky 스트립·배지·탭 제목·30초 폴링·AA 대비·reduced-motion (193항목)
     python3 tests/e2e_guardian_portal.py    # 🐾 마이 위케어(보호자용 앱 guardian.html + 스태프 관리 staff-guardian.html) — 링크+뒤4자리 로그인·5회 잠금·보고서/접종/보험서류·심장보고서 클라우드 가져오기·보안·반응형 (118항목)
     python3 tests/e2e_checkup_inline_buttons.py
@@ -48,12 +48,14 @@ Playwright(Python) + chromium 이 필요하고, 검사 파일이 작업 폴더�
 - **유지** — 기존 id/셀렉터·경량 조회·30초 폴링·`new-alert` 펄스+토스트·탭 제목·`@media print` 숨김(배너·배지·스트립). 모든 텍스트 WCAG AA ≥ 4.5:1 (테스트가 계산해 확인).
 - **검증** — `python3 tests/e2e_staff_pending_alert.py` (193항목, 360/673/1440 · 대비 · reduced-motion · 인쇄 · 클릭 점프). 스크린샷 `downloads/staff-pending-loud-1440.png`, `staff-pending-loud-360.png` (+ `-scrolled`).
 
-## 🖨️ 원내 접수표·서식 A5 / A4 용지 선택 인쇄 (2027-01-01 · staff-a5 ?v=0101a1)
+## 🖨️ 원내 접수표·서식 서식별 기본 용지 — 안내문 A5 · 초진차트/신체검사표/약제 확인표 A4 (2027-01-01 · staff-a5 ?v=0101a2)
 
-- **staff-a5.html** — 상단 툴바에 글씨 큰 **`A5 (기본)` / `A4`** 토글 추가. A4 선택 시 A5 서식(148×210mm)을 210×297mm 한 장에 꽉 차게 1.412배 확대(`zoom`)하고, 미리보기도 A4 비율로 표시, `@page`는 동적으로 `A4 portrait`. 인쇄 버튼 라벨도 `A4 인쇄`로 바뀌고 A4에서는 ‘A4에 같은 서류 2부’ 버튼 숨김(A5에서는 그대로). A5 기본값·레이아웃·2부 인쇄·빈칸 입력·본문 수정·빠른 입력·KST 연도·Pretendard 모두 유지.
-- **선택 기억** — `localStorage['wecare_staff_paper']` 에 `A5`/`A4`만 저장(환자 입력값은 저장하지 않음). 선택 전에는 저장하지 않아 기본 A5.
-- **다른 원내 서식** — `staff-consents.html`은 이미 `A4 한 장 / A5 두 쪽` 토글(A4 기본), `staff-forms.html`·`handout.html`·`consent.html`·`discharge.html`·`dose.html`·`cri_calculator.html` 등은 A4 기본(변경 없음). `staff.html`의 A5 섹션 제목·안내·링크 라벨을 `A5·A4 바로 인쇄`로 갱신하고 링크 `?v=0101a1`.
-- **검증** — `e2e_staff_paper_size.py` 41 PASS(13종 A5·A4 PDF 각각 1장 · 148×210 / 210×297mm · 넘침 0 · 1440/360 가로 넘침 0 · 콘솔 오류 0) · `e2e_staff_edit_print.py` 98 · `e2e_staff_safety.py` · `e2e_pretendard_fonts.py` 223 · `e2e_clinic_pages.py` PASS. 캡처 `downloads/staff-a5-preview-a4-first-1440.png`, `downloads/staff-a5-a4-first-render.png` 등.
+- **기본값 규칙** — `staff-a5.html` 13종 각각 `data-cat`(handout/form)·`data-paper`(A5/A4) 를 갖는다. **보호자 안내문 10종**(접종 부작용·수술 후·스케일링 후·귀 진료 후·안약 주의사항·안약표·슬개골 수술 후·심장병·소염진통제·항암제)은 **A5 기본**, **원내 서식 3종**(초진차트·신체검사표·약제 확인표)은 **A4 기본**. 서식을 열거나 드롭다운으로 바꿀 때마다 그 서식의 기본 용지가 자동 적용된다.
+- **직접 바꾸면 분류별로 기억** — 툴바 `A5` / `A4` 토글을 누르면 현재 서식의 분류 키 `localStorage['wecare_staff_paper_handout']` 또는 `['wecare_staff_paper_form']` 에만 저장 — 안내문을 A4로, 초진차트를 A5로 바꿔도 서로 꼬이지 않는다. 옛 `wecare_staff_paper` 키는 무시하고 지운다. 환자 입력값은 저장하지 않고, 기본값으로 열기만 하면 저장하지 않는다.
+- **라벨** — 툴바 버튼은 현재 서식의 기본값에 맞춰 `A5 (기본) / A4` (안내문) 또는 `A5 / A4 (기본)` (서식)로 표시하고, 인쇄 버튼도 `A5 인쇄`/`A4 인쇄`로 바뀐다. A4에서는 `A4에 같은 서류 2부` 숨김(A5에서는 그대로).
+- **A4 확대** — A4 선택 시 그 서식(148×210mm · 약제 확인표 147.6×209mm)을 210×297mm 한 장에 꽉 차게 1.412배 확대(`zoom`), 미리보기도 A4 비율, `@page`는 `A4 portrait`.
+- **다른 원내 서식** — `staff-consents.html`(동의서 14종)은 이미 `A4 한 장 / A5 두 쪽` 토글(A4 기본), `staff-forms.html`(인사 4종)·`handout.html`·`consent.html`·`discharge.html`·`dose.html`·`cri_calculator.html` 등은 A4 기본(변경 없음). `staff.html` 섹션 제목을 `안내문 A5 · 서식 A4 바로 인쇄`로, 안내 문구·`?v=0101a2` 갱신.
+- **검증** — `e2e_staff_paper_size.py` 72 PASS(13종 기본 용지 자동 적용 · 분류별 기억·새로고침 유지 · 13종 기본 PDF 각 1장 148×210 / 210×297mm · 반대로 바꾼 5종 PDF 1장 · 13종 넘침 0 · 1440/360 가로 넘침 0 · 콘솔 오류 0) · `e2e_staff_edit_print.py` 98 · `e2e_staff_safety.py` · `e2e_pretendard_fonts.py` 223 · `e2e_clinic_pages.py` PASS. 캡처 `downloads/staff-a5-default-a4-form.png`, `downloads/staff-a5-default-a5-handout.png`, `downloads/staff-a5-default-a4-medcheck.png`, `downloads/staff-quick-a5-section.png`.
 
 ## 🖨️ 원내 동의서·A5 안내문·인사 서식·계산기 — 빈칸 입력 · 문구 수정 · 바로 인쇄/PDF (2026-12-28 · staff-a5/consents ?v=1228a1)
 
