@@ -14,8 +14,6 @@
 <meta name="application-name" content="위케어 스태프">
 <meta name="apple-mobile-web-app-title" content="위케어 스태프">
 
-
-
 <link rel="stylesheet" href="fonts/checkup/ui.css?v=20261227-1">
 <style>
 :root{
@@ -30,9 +28,10 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth;scroll-padding-top:76px}
 body{font-family:Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:var(--bg);color:var(--text);line-height:1.7;font-size:15px;min-height:100vh;-webkit-font-smoothing:antialiased;word-break:keep-all}
-.wrap{max-width:var(--max);margin:0 auto;padding:0 1.25rem}
+.wrap{max-width:var(--max);margin:0 auto;padding:2px 1.25rem 8px}
 a{color:inherit}
 ::selection{background:var(--accent-light);color:var(--navy)}
+button,input,select,textarea{font-family:inherit}
 
 /* ── TOPBAR ───────────────────────────── */
 .topbar{background:var(--navy);position:sticky;top:0;z-index:200;border-bottom:1px solid rgba(255,255,255,.08)}
@@ -40,112 +39,203 @@ a{color:inherit}
 .logo-text{color:#fff;font-size:13px;font-weight:500;line-height:1.3;white-space:nowrap}
 .logo-group{display:flex;align-items:center;gap:.5rem;min-width:0;text-decoration:none}
 .logo-mark{width:28px;height:28px;border-radius:8px;background:#fff;object-fit:contain;flex-shrink:0;padding:2px;box-shadow:0 1px 3px rgba(0,0,0,.28)}
-@media(max-width:520px){.logo-mark{width:26px;height:26px;padding:1px;border-radius:7px}}
-@media(max-width:420px){.logo-text{display:none}.logo-mark,.logo-mark img{width:24px;height:24px}.logo-group{gap:0}}
 .logo-text small{display:block;font-size:10px;font-weight:300;opacity:.65;letter-spacing:.08em;margin-top:1px}
 .topbar-btns{display:flex;gap:.4rem;flex-shrink:0}
-.tbtn{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:500;text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s,transform .15s;white-space:nowrap;border:none;font-family:inherit}
+.tbtn{display:inline-flex;align-items:center;gap:5px;padding:7px 12px;border-radius:8px;font-size:12px;font-weight:500;text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s;white-space:nowrap;border:none;font-family:inherit}
 .tbtn.call{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.22)}
 .tbtn.call:hover{background:rgba(255,255,255,.2)}
 .tbtn.kako{background:#FEE500;color:#1a1a1a;border:1px solid #FEE500}
 .tbtn.kako:hover{background:#f0d800}
 .tbtn.ghost{background:rgba(255,255,255,.06);color:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.14);font-size:11px}
 .tbtn.ghost:hover{background:rgba(255,255,255,.14)}
+@media(max-width:520px){.logo-mark{width:26px;height:26px;padding:1px;border-radius:7px}}
+@media(max-width:420px){.logo-text{display:none}.logo-mark,.logo-mark img{width:24px;height:24px}.logo-group{gap:0}}
+@media(max-width:375px){.topbar-inner{padding:0 9px;gap:6px}.topbar-btns{gap:4px}.topbar .tbtn{padding:7px 6px;font-size:11px}}
 
-/* ── HERO ─────────────────────────────── */
-.hero{background:var(--navy);padding:1.9rem 1.25rem 2.6rem;position:relative;overflow:hidden}
+/* ── HERO · 핵심 도구 3 + 보조 3 ───────── */
+.hero{padding:15px 1.25rem 17px;background:linear-gradient(125deg,#154577,#10335e 51%,#0a2341);position:relative;overflow:hidden}
 .hero::after{content:"";position:absolute;right:-90px;top:-70px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle,rgba(126,184,247,.16),rgba(126,184,247,0) 68%)}
 .hero-inner{max-width:var(--max);margin:0 auto;position:relative;z-index:1}
-.hero-badge{display:inline-flex;align-items:center;gap:6px;font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:#9cc4f0;background:rgba(126,184,247,.13);border:1px solid rgba(126,184,247,.32);border-radius:999px;padding:4px 11px;margin-bottom:.85rem}
-.hero h1{font-size:24px;font-weight:700;color:#fff;line-height:1.45;letter-spacing:-.02em}
+.hero h1{font-size:23px;font-weight:750;color:#fff;line-height:1.3;letter-spacing:-.04em;margin-bottom:9px}
 .hero h1 span{color:#7eb8f7}
-.hero-desc{margin-top:.6rem;font-size:12.5px;color:rgba(255,255,255,.6);line-height:1.8}
 
-.tag{display:inline-block;font-size:9.5px;font-weight:700;letter-spacing:.04em;padding:2px 7px;border-radius:5px;background:var(--navy-xlight);border:1px solid var(--border);color:var(--text-muted);line-height:1.6}
-
-/* 원내 도구 */
-#tools{margin:20px 0;border-radius:16px;background:#fff;box-shadow:0 3px 12px #0a274508}
-#tools svg,.sop-link svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.tools-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 22px;border-radius:16px 16px 0 0;color:#fff;background:linear-gradient(108deg,#0b2b50,#123f60 65%,#104c5a)}
-.tools-head h2{display:flex;align-items:center;gap:11px;font-size:18px;letter-spacing:-.035em;line-height:1.4}
-.tools-head h2 svg{width:32px;height:24px;color:#73e0cc}
-.drug-guide,.sop-link{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;text-decoration:none}
-.drug-guide{min-height:44px;color:#e1f7f6}
-.drug-guide svg,.sop-link svg{width:16px;height:16px}
-.drug-guide:hover,.sop-link:hover{text-decoration:underline;text-underline-offset:4px}
-.drug-guide:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--border);border-top:0;border-radius:0 0 16px 16px;overflow:hidden}
-.tool-group{--ink:#235fa8;--wash:#eaf2fd}
-.tool-group+.tool-group{--ink:#05766c;--wash:#e3f6f1;border-left:1px solid #dce6ee}
-.tool{display:flex;align-items:center;gap:15px;padding:19px 22px;text-decoration:none;line-height:1.45;position:relative}
-.tool+.tool::before{content:"";position:absolute;top:0;left:22px;right:22px;height:1px;background:#e1eaf0}
-.tool-icon{width:44px;height:44px;padding:10px;border-radius:13px;color:var(--ink);background:var(--wash)}
-.tool-name{display:block;color:var(--navy-dark);font-size:17px;font-weight:700;letter-spacing:-.035em}
-.tool-desc{display:block;margin-top:3px;font-size:13px;color:#50657b;letter-spacing:-.015em}
-.tool-go{width:18px;height:18px;color:#60768c;margin-left:auto}
-.tool:is(:hover,:active,:focus-visible){background:var(--wash)}
-.tool:is(:hover,:active,:focus-visible) .tool-icon{background:var(--ink);color:white}
-.tool:is(:hover,:active,:focus-visible) .tool-go{color:var(--ink)}
-.tool:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+.primary-tools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.primary-tools>a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:11px;min-height:72px;padding:12px 13px;border-radius:15px;background:#ffffff12;border:1px solid #ffffff3d;color:#fff;text-decoration:none;line-height:1.4;transition:background .15s}
+.primary-tools>a>svg{width:40px;height:40px;padding:9px;border-radius:12px;background:#ffffff1a;stroke:#cfe4ff;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round;box-sizing:border-box;flex:none}
+.primary-tools>a span{min-width:0}
+.primary-tools>a b{display:block;font-size:18px;font-weight:750;line-height:1.3;letter-spacing:-.035em;color:#fff}
+.primary-tools>a small{display:block;margin-top:3px;font-size:13px;line-height:1.45;color:#cfe4ff;letter-spacing:-.015em}
+.primary-tools>a i{font-style:normal;font-size:18px;line-height:1;color:#cfe4ff}
+.primary-tools>a:hover,.primary-tools>a:focus-visible{background:#234f80;outline:3px solid #6fb1ff;outline-offset:-1px}
+.primary-tools>a.checkup{background:#1a4b7d;border-color:#ffffff45}
+.primary-tools>a.checkup:hover,.primary-tools>a.checkup:focus-visible{background:#22598f}
+.primary-tools>a.heart-report{background:#7a2e2a;border-color:#ffffff45}
+.primary-tools>a.heart-report:hover,.primary-tools>a.heart-report:focus-visible{background:#652421;outline-color:#ffb9a8}
+.primary-tools>a.guardian-portal{background:#11524b;border-color:#ffffff45}
+.primary-tools>a.guardian-portal:hover,.primary-tools>a.guardian-portal:focus-visible{background:#0c443e}
+.primary-tools>a.minor{min-height:50px;padding:8px 11px;gap:9px;background:#ffffff0d;border-color:#ffffff2b;border-radius:13px}
+.primary-tools>a.minor>svg{width:30px;height:30px;padding:7px;border-radius:9px;background:#ffffff12}
+.primary-tools>a.minor b{font-size:15px;letter-spacing:-.03em}
+.primary-tools>a.minor small{font-size:12px;margin-top:1px}
+.primary-tools>a.minor i{font-size:15px}
+.primary-tools>a.accounts{background:#6b4208;border-color:#ffffff40}
+.primary-tools>a.accounts:hover,.primary-tools>a.accounts:focus-visible{background:#56350a}
+.primary-tools>a.accounts .tags{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.primary-tools>a.accounts .tag{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.02em;padding:1px 6px;border-radius:5px;background:#ffffff1c;border:1px solid #ffffff4a;color:#ffeccb;line-height:1.5}
 @media(max-width:760px){
-  .tool{gap:11px;padding:16px}
-  .tool+.tool::before{left:16px;right:16px}
-  .tool-icon{width:40px;height:40px;padding:9px}
-  .tool-name{font-size:16px}
-  .tool-desc{font-size:12px}
-  .tools-head{padding:4px 16px}
+  .primary-tools>a{min-height:64px;padding:10px 11px;gap:9px}
+  .primary-tools>a>svg{width:34px;height:34px;padding:8px;border-radius:10px}
+  .primary-tools>a b{font-size:16px}
+  .primary-tools>a small{font-size:12px;margin-top:2px}
 }
-@media(max-width:670px){
-  .tools{grid-template-columns:1fr}
-  .tool-group+.tool-group{border-left:0;border-top:1px solid #dce6ee}
-  .tool{padding-block:14px}
-  .tools-head h2{font-size:17px;gap:8px}
-}
-@media(max-width:380px){
-  .tool{gap:9px;padding-inline:12px}
-  .tool-icon{width:36px;height:36px;padding:7px;border-radius:10px}
-  #tools .tools-head h2 svg{display:none}
+@media(max-width:640px){
+  .hero{padding:13px 16px 15px}
+  .hero h1{font-size:21px;margin-bottom:8px}
+  .primary-tools{grid-template-columns:1fr;gap:7px}
+  .primary-tools>a{min-height:58px;padding:9px 11px}
+  .primary-tools>a.minor{min-height:44px;padding:7px 11px}
+  .primary-tools>a.minor>svg{width:26px;height:26px;padding:6px;border-radius:8px}
+  .primary-tools>a.minor b{font-size:14px}
+  .primary-tools>a.minor small{display:none}
 }
 
-/* 보호자 안내 링크 */
-#guardian{margin:20px 0;background:white;border-radius:16px;box-shadow:0 3px 12px #0a274508}
+/* ── 패널 (핵심 섹션 공통) ─────────────── */
+.panel{background:#fff;border:1px solid #d4e1ee;border-radius:16px;padding:13px 15px 15px;margin:11px 0;box-shadow:0 2px 10px #0a27450a}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.panel-head h2{font-size:17px;font-weight:750;letter-spacing:-.035em;line-height:1.35;color:var(--navy-dark);display:flex;align-items:center;gap:7px}
+.panel-head h2 svg{width:18px;height:18px;color:#0f766e}
+#tools svg,.panel-head svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+
+/* ── A5 안내문 · A4 서식 / 동의서 ──────── */
+:is(#quick-a5,#consent-hub){scroll-margin-top:78px}
+:is(#quick-a5,#consent-hub) .a5-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:2px}
+:is(#quick-a5,#consent-hub) h2{font-size:18px;line-height:1.35;letter-spacing:-.035em;color:var(--navy-dark)}
+:is(#quick-a5,#consent-hub) .a5-title small{display:block;color:#526679;font-size:12px;line-height:1.5;margin-top:2px}
+:is(#quick-a5,#consent-hub) .a5-view{display:inline-flex;align-items:center;min-height:36px;color:#0b6762;font-weight:700;font-size:13px;text-decoration:none;border:1px solid #b7d6cf;background:#f0faf7;border-radius:9px;padding:5px 10px;white-space:nowrap}
+:is(#quick-a5,#consent-hub) .a5-view:hover,:is(#quick-a5,#consent-hub) .a5-view:focus-visible{background:#0b6762;color:#fff}
+:is(#quick-a5,#consent-hub) .a5-group{font-size:12px;color:#4a6076;font-weight:700;margin:8px 0 4px}
+:is(#quick-a5,#consent-hub) .a5-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+:is(#quick-a5,#consent-hub) .a5-row{display:flex;align-items:stretch;background:#f8fbfe;border:1px solid #cfdcea;border-radius:10px;min-width:0;overflow:hidden}
+:is(#quick-a5,#consent-hub) .a5-row a{display:flex;align-items:center;font-size:14px;font-weight:650;text-decoration:none;padding:8px 9px;line-height:1.3;color:#10335e;min-height:42px;letter-spacing:-.02em}
+:is(#quick-a5,#consent-hub) .a5-row a:first-child{flex:1;min-width:0}
+:is(#quick-a5,#consent-hub) .a5-row a+a{font-size:12px;font-weight:650;color:#48647d;border-left:1px solid #e1eaf2;background:#f1f6fa;flex:none}
+:is(#quick-a5,#consent-hub) .a5-row a:hover,:is(#quick-a5,#consent-hub) .a5-row a:focus-visible{color:#084e4a;background:#e0f3ef}
+@media(max-width:885px){:is(#quick-a5,#consent-hub) .a5-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:650px){:is(#quick-a5,#consent-hub) .a5-list{grid-template-columns:1fr 1fr}:is(#quick-a5,#consent-hub) .a5-row a{font-size:13px;padding:8px 6px}:is(#quick-a5,#consent-hub) .a5-row a+a{font-size:12px;padding:8px 7px}}
+@media(max-width:360px){:is(#quick-a5,#consent-hub) .a5-list{grid-template-columns:1fr}}
+#consent-hub h2 em{font-size:12px;font-weight:700;color:#076d64;font-style:normal;margin-left:3px}
+#consent-hub .wc-law{font-size:12px;line-height:1.7;color:#455f74;margin-top:8px}
+#consent-hub .wc-law a{color:#096a60;font-weight:bold;text-decoration:underline;text-underline-offset:3px}
+#consent-hub .wc-law a+a{margin-left:8px;white-space:nowrap}
+
+/* ── 검색 (슬림 1줄) ───────────────────── */
+.staff-search{margin:11px 0 0;padding:7px 10px;background:#fff;border:1px solid #bcdad4;border-radius:13px}
+.staff-search label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.staff-search-controls{display:flex;gap:6px}
+.staff-search input{min-width:0;flex:1;border:1px solid #c6d6e5;border-radius:9px;padding:8px 12px;font:inherit;font-size:15px;background:#f8fbfd;color:#14385d}
+.staff-search input:focus{outline:2px solid #117d73;outline-offset:1px}
+.staff-search button{border:1px solid #b8cadd;border-radius:9px;background:#fff;color:#14385d;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}
+.staff-search [hidden]{display:none!important}
+.staff-results{list-style:none;padding:0;margin:6px 0 0}
+.staff-results li{display:flex;align-items:center;gap:8px;border-top:1px solid #e4edf5;padding:8px 0}
+.staff-results a{flex:1;min-width:0;color:#14385d;text-decoration:none;font-weight:700;overflow-wrap:anywhere}
+.staff-results a:hover{text-decoration:underline}
+.staff-results small{display:block;font-size:12px;color:#516882;font-weight:400;margin-top:1px}
+.staff-result-status{font-size:12.5px;color:#516882;margin:6px 0 0}
+.staff-result-status:empty{display:none}
+.staff-search button[data-copy]{color:#0b605b;font-weight:700;flex-shrink:0}
+.staff-results .cbtn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:72px;min-height:36px;padding:5px 8px;border:0;border-radius:9px;background:#edf4fa;color:#204d74;font-size:13px;font-weight:650;line-height:1.4;cursor:pointer;flex:none}
+.staff-results .cbtn svg{width:16px;height:16px;display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.staff-results .cbtn .copied,.staff-results .cbtn.done .copy-idle{display:none}
+.staff-results .cbtn.done .copied{display:block}
+.staff-results .cbtn:hover{color:white;background:var(--navy)}
+.staff-results .cbtn.done{color:white;background:var(--accent)}
+.staff-results .cbtn:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media(max-width:420px){.staff-search{padding:6px 8px}.staff-search-controls button{padding:6px 8px}}
+
+/* ── 오늘의 점검 ───────────────────────── */
+.day-check{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:14px 0}
+.day-check>div{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.day-check small{font-size:12px;color:#516882}
+.sop-link{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;text-decoration:none;margin-left:auto;color:#0b6762;min-height:36px}
+.sop-link svg{display:block;flex:none;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.sop-link:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+@media(max-width:500px){.day-check>div{row-gap:0}.day-check small{order:1;width:100%}}
+.day-check>a{background:white;border:1px solid #d4e1ee;border-radius:12px;padding:14px;display:grid;gap:7px;text-decoration:none;color:#14385d;font-size:14px}
+.day-check a:focus-visible,.day-check a:hover{border-color:#117d73}
+.day-check a span{font-size:13px;color:#365573;font-variant-numeric:tabular-nums}
+.day-check progress{width:100%;height:8px;accent-color:#087567;display:block}
+.day-check a[data-full=true]{background:#edf9f6;border-color:#b5e3d8}
+
+/* ── 재고 ──────────────────────────────── */
+.sec-head{display:flex;align-items:baseline;gap:8px;margin:15px 2px 7px}
+.sec-head h2{font-size:16px;font-weight:750;letter-spacing:-.03em;color:var(--navy-dark)}
+.sec-head small{font-size:12px;color:#526679}
+.stock-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.shelf{--accent:#185ead;--tint:#edf5ff;border-radius:14px;background:#fff;border:1px solid #d4e1ee;padding:10px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.shelf.heartworm{--accent:#086859;--tint:#e3f6f0}
+.shelf>a{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:10px;text-decoration:none;color:var(--navy-dark)}
+.shelf>a svg{display:block;width:36px;height:36px;padding:8px;border-radius:10px;stroke:var(--accent);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;background:var(--tint);box-sizing:border-box}
+.shelf b{display:block;font-size:16px;font-weight:750;letter-spacing:-.03em;line-height:1.35}
+.shelf small{display:block;font-size:12px;color:#526679;line-height:1.4}
+.shelf i{font-style:normal;color:var(--accent);font-size:16px;line-height:1}
+.shelf .tasks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto}
+.shelf .tasks a{display:flex;align-items:center;justify-content:center;min-height:40px;padding:4px 2px;text-align:center;border-radius:9px;background:var(--tint);color:var(--accent);font-size:14px;font-weight:700;text-decoration:none;letter-spacing:-.02em}
+.shelf .tasks a:hover,.shelf .tasks a:focus-visible{background:var(--accent);color:#fff}
+.shelf a:focus-visible,.tasks a:focus-visible{outline:3px solid #0f766e;outline-offset:2px}
+@media(max-width:640px){.stock-grid{grid-template-columns:1fr}}
+
+/* ── 원내 도구 ─────────────────────────── */
+.drug-guide{display:inline-flex;align-items:center;min-height:36px;font-size:13px;font-weight:700;color:#0b6762;text-decoration:none;white-space:nowrap}
+.drug-guide:hover,.drug-guide:focus-visible{text-decoration:underline;text-underline-offset:4px}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin-top:9px}
+.tool-group{--ink:#235fa8;--wash:#eaf2fd;display:grid;gap:7px;min-width:0}
+.tool-group+.tool-group{--ink:#05766c;--wash:#e3f6f1}
+.tool{display:flex;align-items:center;gap:11px;padding:10px 12px;background:#f8fbfe;border:1px solid #d9e4ef;border-radius:12px;text-decoration:none;line-height:1.4;min-width:0}
+.tool:hover,.tool:focus-visible{background:var(--wash);border-color:var(--ink)}
+.tool-icon{width:38px;height:38px;padding:9px;border-radius:11px;color:var(--ink);background:var(--wash);flex:none}
+.tool-name{display:block;color:var(--navy-dark);font-size:16px;font-weight:750;letter-spacing:-.03em}
+.tool-desc{display:block;margin-top:1px;font-size:12.5px;color:#50657b;letter-spacing:-.015em}
+.tool-go{width:16px;height:16px;margin-left:auto;color:#60768c;flex:none}
+@media(max-width:640px){.tools{grid-template-columns:1fr}}
+
+/* ── 인사 서류 (접힘) ──────────────────── */
+.fold{margin:11px 0;background:#fff;border:1px solid #d4e1ee;border-radius:14px}
+.fold>summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:11px 15px;cursor:pointer;list-style:none;font-size:15px;color:var(--navy-dark)}
+.fold>summary::-webkit-details-marker{display:none}
+.fold>summary::after{content:"▾";margin-left:auto;color:#526679;font-size:13px;line-height:1}
+.fold[open]>summary::after{content:"▴"}
+.fold>summary b{font-weight:750;letter-spacing:-.03em}
+.fold>summary span{font-size:12px;color:#526679}
+.fold>summary:focus-visible{outline:3px solid #0f766e;outline-offset:-3px;border-radius:14px}
+.hr-print{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0;padding:11px 15px 13px;border-top:1px solid #e4edf5}
+.hr-print a{display:flex;gap:6px;align-items:center;justify-content:space-between;background:#f8fbfe;border:1px solid #d4e1ee;border-radius:10px;padding:11px 12px;color:#10335e;text-decoration:none;font-size:14px;font-weight:650}
+.hr-print a:hover,.hr-print a:focus-visible{border-color:#117d73}
+.hr-print a span{font-size:12px;color:#087567;white-space:nowrap}
+@media(max-width:540px){.hr-print{grid-template-columns:1fr}}
+
+/* ── 보호자 안내 링크 ──────────────────── */
 :where(#guardian) svg,.cbtn svg{display:block;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-#guardian .tools-head{min-height:56px}
-.copybox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--border);border-top:none;border-radius:0 0 16px 16px}
-.copygroup{--ink:#235fa8;padding:16px 22px 6px}
-.copygroup+.copygroup{--ink:#087368;border-left:1px solid #e1eaf0}
-.copygroup h3{color:var(--ink);font-size:13px;letter-spacing:-.015em;line-height:1.6;margin-bottom:2px}
-.copyrow{display:flex;align-items:center;gap:8px;min-height:58px}
+.copybox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;margin-top:4px}
+.copygroup{--ink:#235fa8;padding:4px 0 2px;min-width:0}
+.copygroup+.copygroup{--ink:#087368;border-left:1px solid #e1eaf0;padding-left:18px}
+.copygroup h3{color:var(--ink);font-size:12.5px;letter-spacing:-.015em;line-height:1.6;margin-bottom:1px}
+.copyrow{display:flex;align-items:center;gap:8px;min-height:46px}
 .copyrow+.copyrow{border-top:1px solid #e7edf2}
-.copen{flex:1;display:flex;align-items:center;gap:10px;min-height:44px;text-decoration:none;font-size:15px;line-height:1.45;letter-spacing:-.03em;font-weight:650;color:var(--navy-dark);overflow-wrap:anywhere}
-.cicon{width:20px;height:20px;color:var(--ink)}
+.copen{flex:1;min-width:0;display:flex;align-items:center;gap:9px;min-height:44px;text-decoration:none;font-size:14.5px;line-height:1.45;letter-spacing:-.03em;font-weight:650;color:var(--navy-dark);overflow-wrap:anywhere}
+.cicon{width:19px;height:19px;color:var(--ink)}
 .cname::after{content:"";display:inline-block;width:12px;height:12px;margin-left:5px;background:currentColor;opacity:.55;mask:url("data:image/svg+xml,%3Csvg viewBox='0 0 16 16' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M3 13 13 3M4 3h9v9' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
 .copen:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
-.cbtn,.staff-results .cbtn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:80px;min-height:38px;padding:6px 8px;border:0;border-radius:9px;background:#edf4fa;color:#204d74;font-size:13px;font-weight:650;line-height:1.4;cursor:pointer;flex:none}
+.cbtn{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-width:72px;min-height:36px;padding:5px 8px;border:0;border-radius:9px;background:#edf4fa;color:#204d74;font-size:13px;font-weight:650;line-height:1.4;cursor:pointer;flex:none}
 .cbtn svg{width:16px;height:16px}
 .cbtn .copied,.cbtn.done .copy-idle{display:none}
 .cbtn.done .copied{display:block}
-.cbtn:hover,.staff-results .cbtn:hover{color:white;background:var(--navy)}
-.cbtn.done,.staff-results .cbtn.done{color:white;background:var(--accent)}
+.cbtn:hover{color:white;background:var(--navy)}
+.cbtn.done{color:white;background:var(--accent)}
 .copen:focus-visible,.cbtn:focus-visible{outline:3px solid var(--accent);outline-offset:2px;border-radius:7px}
-@media(max-width:760px){
-  #guardian .tools-head{min-height:52px}
-  .copygroup{padding:13px 16px 5px}
-  .copen{gap:8px;font-size:14px}
-  .cbtn{min-width:76px;padding-inline:6px}
-}
-@media(max-width:700px){
-  .copybox{grid-template-columns:1fr}
-  .copygroup+.copygroup{border-left:0;border-top:1px solid #dce6ee}
-  .copyrow{min-height:56px}
-  .cbtn{min-height:44px}
-}
-@media(max-width:380px){
-  .copygroup{padding-inline:12px}
-  .copyrow{gap:5px}
-  .cbtn,.staff-results .cbtn{min-width:54px;padding-inline:6px}
-  .cbtn svg,.cbtn.done svg.copied{display:none}
-}
+@media(max-width:760px){.copen{gap:8px;font-size:14px}.cbtn{min-width:70px;padding-inline:6px}}
+@media(max-width:700px){.copybox{grid-template-columns:1fr;gap:0}.copygroup+.copygroup{border-left:0;border-top:1px solid #dce6ee;padding-left:0;margin-top:4px;padding-top:6px}.copyrow{min-height:48px}.cbtn{min-height:44px}}
+@media(max-width:380px){.copyrow{gap:5px}.cbtn,.staff-results .cbtn{min-width:54px;padding-inline:6px}.cbtn svg{display:none}}
 
 /* ── FOOTER ───────────────────────────── */
 .foot{background:var(--navy);margin-top:2.2rem;padding:1.6rem 1.25rem}
@@ -163,105 +253,8 @@ a{color:inherit}
 
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media print{.topbar,.hero,.foot-btns,#guardian{display:none !important}body{background:#fff}}
-
-button,input,select,textarea{font-family:inherit}
-.hero{padding:2rem 1.25rem 2.25rem;background:linear-gradient(125deg,#154577,#10335e 51%,#0a2341)}
-.hero h1{font-size:27px;font-weight:750;letter-spacing:-.04em}
-.primary-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin-top:20px}
-.primary-tools a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:13px;color:#10335e;background:white;padding:18px 16px;border-radius:16px;box-shadow:0 6px 14px #04162f18;text-decoration:none;align-items:center}
-.primary-tools a:hover,.primary-tools a:focus-visible{background:#e7f2ff;outline:3px solid #6fb1ff}
-.primary-tools svg{fill:none;stroke:#2d6cc0;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
-.primary-tools span{grid-column:1/-1;min-width:0;overflow-wrap:anywhere}.primary-tools i{grid-area:1/2;font-style:normal;font-size:21px;line-height:1}
-.primary-tools b{display:block;font-size:20px;line-height:1.35;letter-spacing:-.04em}.primary-tools small{display:block;margin-top:5px;font-size:14px;line-height:1.45;color:#506681}
-@media(max-width:799px){
-  .hero{padding:18px 16px 22px}.hero h1{font-size:22px}
-  .primary-tools{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
-  .primary-tools a{gap:10px;padding:14px 12px}
-  .primary-tools b{font-size:18px}.primary-tools small{font-size:13px}
-}
-@media(max-width:359px){
-  .primary-tools{grid-template-columns:1fr;gap:8px}
-  .primary-tools a{grid-template-columns:25px minmax(0,1fr) auto;padding:11px 12px}
-  .primary-tools i{grid-area:1/3}.primary-tools span{grid-column:2}
-  .primary-tools small{margin-top:2px}
-}
-@media(max-width:375px){.topbar-inner{padding:0 9px;gap:6px}.topbar-btns{gap:4px}.topbar .tbtn{padding:7px 6px;font-size:11px}.logo-text{display:none}}
-
-.primary-tools{grid-template-columns:repeat(2,minmax(0,1fr))}
-.shelf{--accent:#185ead;--tint:#edf5ff;border-radius:18px;background:white;padding:15px;display:flex;flex-direction:column;gap:12px}
-.shelf.heartworm{--accent:#086859;--tint:#e3f6f0}
-.primary-tools .shelf>a,.primary-tools>a{grid-template-columns:auto 1fr auto;gap:13px}
-.primary-tools .shelf>a{padding:4px;box-shadow:none}
-.primary-tools a span{grid-column:2}
-.primary-tools a i{grid-area:1/3}
-.shelf svg{stroke:var(--accent);background:var(--tint);width:48px;height:48px;padding:10px;border-radius:14px;box-sizing:border-box}
-.shelf .tasks{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto}
-.primary-tools .tasks a{display:flex;align-items:center;justify-content:center;min-height:46px;padding:6px 2px;text-align:center;background:var(--tint);color:var(--accent);font-size:15px;font-weight:700;box-shadow:none;border-radius:11px}
-.primary-tools .tasks a:hover,.primary-tools .tasks a:focus-visible{background:var(--accent);color:white}
-.primary-tools>a{background:#ffffff12;color:white;border:1px solid #ffffff38}
-.primary-tools>a small,.primary-tools>a svg{color:#cfe4ff;stroke:#cfe4ff}
-.primary-tools>a:hover,.primary-tools>a:focus-visible{background:#234f80}
-@media(max-width:650px){
- .primary-tools{grid-template-columns:1fr}
- .shelf{padding:12px;gap:9px}
- .primary-tools>a{padding:12px 16px}
- .primary-tools>a b{font-size:16px}
- .primary-tools>a small{display:none}
- .primary-tools .shelf>a{gap:10px}
- .shelf svg{width:40px;height:40px;padding:8px}
- .shelf small{margin-top:1px}
-}
-.primary-tools>a.handout{grid-column:1/-1;background:#0b605b;border-color:#ffffff3d}
-.primary-tools>a.handout:hover,.primary-tools>a.handout:focus-visible{background:#09534f}
-.primary-tools>a.handout svg,.primary-tools>a.handout small{color:#cef6ed;stroke:#cef6ed}
-.primary-tools>a.accounts{grid-column:1/-1;background:#734505;border-color:#ffffff3d}
-.primary-tools>a.accounts:hover,.primary-tools>a.accounts:focus-visible{background:#5d3804}
-.primary-tools>a.accounts svg,.primary-tools>a.accounts small{color:#ffe6b3;stroke:#ffe6b3}
-.primary-tools>a.accounts .tags{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
-.primary-tools>a.accounts .tag{background:#ffffff1c;border-color:#ffffff4a;color:#ffeccb;font-size:10px;padding:2px 7px;line-height:1.5;letter-spacing:.02em}
-.primary-tools>a.heart-report{grid-column:1/-1;background:#7a2e2a;border-color:#ffffff3d}
-.primary-tools>a.heart-report:hover,.primary-tools>a.heart-report:focus-visible{background:#652421}
-.primary-tools>a.heart-report svg,.primary-tools>a.heart-report small{color:#ffd9cf;stroke:#ffd9cf}
-
-.shelf a:focus-visible,.tasks a:focus-visible,.staff-search a:focus-visible{outline:3px solid #0f766e;outline-offset:3px}.staff-search{border-color:#bcdad4}.staff-results a{color:#123d39}.staff-search button{min-height:40px}
 </style>
 <style>
-.hr-print{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:20px 0}.hr-print div{grid-column:1/-1}.hr-print small{color:#516882;margin-left:6px}.hr-print a{display:flex;gap:6px;align-items:center;justify-content:space-between;background:white;border:1px solid #d4e1ee;border-radius:12px;padding:14px;color:#10335e;text-decoration:none;font-size:15px}.hr-print a:hover,.hr-print a:focus-visible{border-color:#117d73}.hr-print a span{font-size:13px;color:#087567;white-space:nowrap}@media(max-width:540px){.hr-print{grid-template-columns:1fr}}
-.day-check{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:15px 0}
-.day-check>div{grid-column:1/-1;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.day-check small{font-size:12px;color:#516882}
-.sop-link{margin-left:auto;color:#0b6762;min-height:36px}
-.sop-link:focus-visible{outline:2px solid currentColor;outline-offset:2px}
-@media(max-width:500px){.day-check>div{row-gap:0}.day-check small{order:1;width:100%}}
-.day-check>a{background:white;border:1px solid #d4e1ee;border-radius:12px;padding:14px;display:grid;gap:7px;text-decoration:none;color:#14385d;font-size:14px}
-.day-check a:focus-visible,.day-check a:hover{border-color:#117d73}
-.day-check a span{font-size:13px;color:#365573;font-variant-numeric:tabular-nums}
-.day-check progress{width:100%;height:8px;accent-color:#087567;display:block}
-.day-check a[data-full=true]{background:#edf9f6;border-color:#b5e3d8}
-.staff-search{margin:16px 0 12px;padding:16px;background:#fff;border:1px solid #d4e1ee;border-radius:14px}.staff-search label{display:block;font-size:15px;font-weight:750;color:#14385d;margin-bottom:8px}.staff-search-controls{display:flex;gap:8px}.staff-search input{min-width:0;flex:1;border:1px solid #b8cadd;border-radius:9px;padding:10px 12px;font:inherit;font-size:16px;background:#f8fbfd;color:#14385d}.staff-search input:focus{outline:2px solid #117d73;outline-offset:2px}.staff-search button{border:1px solid #b8cadd;border-radius:9px;background:#fff;color:#14385d;padding:8px 12px;font:inherit;font-size:14px;cursor:pointer}.staff-search [hidden]{display:none!important}.staff-results{list-style:none;padding:0;margin:8px 0 0}.staff-results li{display:flex;align-items:center;gap:8px;border-top:1px solid #e4edf5;padding:9px 0}.staff-results a{flex:1;min-width:0;color:#14385d;text-decoration:none;font-weight:700;overflow-wrap:anywhere}.staff-results a:hover{text-decoration:underline}.staff-results small{display:block;font-size:12px;color:#516882;font-weight:400;margin-top:2px}.staff-result-status{font-size:13px;color:#516882;margin:8px 0 0}.staff-search button[data-copy]{color:#0b605b;font-weight:700;flex-shrink:0}@media(max-width:420px){.staff-search{padding:13px}.staff-search-controls button{padding:8px}}
-
-/* 스태프 창에서 서류별 A5 인쇄 및 미리보기 */
-:is(#quick-a5,#consent-hub){margin:20px 0 22px;scroll-margin-top:78px}
-:is(#quick-a5,#consent-hub) .a5-title{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:9px}
-:is(#quick-a5,#consent-hub) h2{font-size:17px;line-height:1.4;color:#10335e}
-:is(#quick-a5,#consent-hub) .a5-title small{display:block;color:#50677e;font-size:12px;line-height:1.55;margin-top:3px}
-:is(#quick-a5,#consent-hub) .a5-view{color:#0b6762;font-weight:700;font-size:13px;text-decoration:none;border-bottom:1px solid #8bbaae;padding:5px 0}
-:is(#quick-a5,#consent-hub) .a5-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
-:is(#quick-a5,#consent-hub) .a5-row{display:flex;align-items:stretch;background:#fff;border-radius:10px;border:1px solid #c8d9e6;min-width:0;overflow:hidden}
-:is(#quick-a5,#consent-hub) .a5-row a{display:flex;align-items:center;font-size:14px;text-decoration:none;padding:10px 9px;line-height:1.35;color:#10335e;min-height:45px}
-:is(#quick-a5,#consent-hub) .a5-row a:first-child{flex:1;gap:7px}
-:is(#quick-a5,#consent-hub) .a5-row svg{flex:none;width:16px;height:16px;stroke:#0f766e;fill:none;stroke-width:1.8}
-:is(#quick-a5,#consent-hub) .a5-row a+a{font-size:12px;color:#48647d;border-left:1px solid #e1eaf2;background:#f7fafc}
-:is(#quick-a5,#consent-hub) .a5-row a:hover,:is(#quick-a5,#consent-hub) .a5-row a:focus-visible{color:#084e4a;background:#e0f3ef;outline-offset:-3px}
-:is(#quick-a5,#consent-hub) .a5-group{font-size:12px;color:#50677e;font-weight:700;margin:10px 0 5px}
-@media(max-width:885px){:is(#quick-a5,#consent-hub) .a5-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:650px){:is(#quick-a5,#consent-hub) .a5-list{grid-template-columns:1fr 1fr}:is(#quick-a5,#consent-hub) .a5-row a{font-size:13px;padding:8px 6px;letter-spacing:-.04em}:is(#quick-a5,#consent-hub) .a5-row svg{display:none}:is(#quick-a5,#consent-hub) .a5-row a+a{font-size:12px;padding:9px}}
-@media(max-width:360px){:is(#quick-a5,#consent-hub) .a5-list{grid-template-columns:1fr}}
-#consent-hub h2 em{font-size:12px;font-weight:700;color:#076d64;font-style:normal;margin-left:4px}
-#consent-hub .wc-law{font-size:12px;line-height:1.7;color:#455f74;margin-top:10px}
-#consent-hub .wc-law a{color:#096a60;font-weight:bold;text-decoration:underline;text-underline-offset:3px}
-#consent-hub .wc-law a+a{margin-left:8px;white-space:nowrap}
-
 /* 발송 대기 보고서 알림 (검진서·심장보고서 완료 → 발송 완료 전) — 고대비 빨강·주황 경고 배너 */
 .pending-alert{position:relative;margin:0 0 16px;padding:0;border-radius:18px;background:#fff4ee;border:3px solid #b91c1c;box-shadow:0 0 0 4px #dc262638,0 14px 34px #04162f66;color:#7f1d1d;overflow:hidden;animation:paGlow 2.8s ease-in-out infinite}
 .pending-alert[hidden]{display:none!important}
@@ -345,18 +338,12 @@ button,input,select,textarea{font-family:inherit}
   </section>
   <h1>위케어 <span>스태프</span></h1>
   <nav class="primary-tools" aria-label="주요 원내 도구">
-    <div class="shelf inventory"><a href="https://wecare-intelligence.vercel.app/inventory"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l10 5v10l-10 5-10-5V7zM2 7l10 5 10-5M12 12v10M7 5l10 5"/></svg><span><b>용품 재고</b><small>출고 · 입고 · 원내소진</small></span><i aria-hidden="true">→</i></a>
-      <div class="tasks"><a href="https://wecare-intelligence.vercel.app/inventory?task=empty">품절 확인</a><a href="https://wecare-intelligence.vercel.app/inventory?task=orders">발주 · 소진 예상</a></div>
-    </div>
-    <div class="shelf heartworm"><a href="https://wecare-intelligence.vercel.app/heartworm"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C8 17.5 2 13.4 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 5.4-6 9.5-10 13Z"/><path d="M6 11h3l2-4 2 8 2-4h3"/></svg><span><b>심장사상충 재고</b><small>예방약 잔량 · 입출고</small></span><i aria-hidden="true">→</i></a>
-      <div class="tasks"><a href="https://wecare-intelligence.vercel.app/heartworm?task=count">마감 실사</a><a href="https://wecare-intelligence.vercel.app/heartworm?task=issues">차이 확인</a></div>
-    </div>
-    <a href="https://wecare-emr-app.vercel.app/"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14 M5 2h14q3 0 3 3v14q0 3-3 3H5q-3 0-3-3V5q0-3 3-3"/></svg><span><b>위케어 EMR</b><small>접수 · 진료 · 수납</small></span><i aria-hidden="true">→</i></a>
-    <a href="checkup.html"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h10l5 5v15H5z M14 2v6h6M9 12h7M9 16h5"/></svg><span><b>건강검진 보고서</b><small>결과 입력 · 보고서 작성</small><em class="pending-badge" data-pending-badge="checkup" hidden></em></span><i aria-hidden="true">→</i></a>
-    <a class="heart-report" href="heart-report.html" data-keywords="심장보고서 심장 보고서 심초음파 에코 MINE ACVIM TR PH MMVD 보호자 보고서 심부전 HCM 심초음파판독 플러스벳 캡처 환자별 임시저장"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C8 17.5 2 13.4 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 5.4-6 9.5-10 13Z"/><path d="M5.5 11.5h3l1.7-3.2 3.4 7 1.8-3.8h3.1"/></svg><span><b>심장 보고서</b><small>플러스벳 캡처 · 심초음파 자동 입력 · 환자별 임시저장 · HTML/PDF</small><em class="pending-badge" data-pending-badge="heart" hidden></em></span><i aria-hidden="true">→</i></a>
-    <a class="guardian-portal" href="staff-guardian.html" data-keywords="마이 위케어 보호자 앱 전용 링크 뒤 4자리 심장보고서 접종내역 접종 예방접종 심장사상충 내원 보험 서류 영수증 세부내역서 소견서 진단서 보호자 공개"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18.5h4M9.5 8.5h5M12 6v5"/></svg><span><b>마이 위케어 관리</b><small>보호자용 앱 · 링크 발급 · 보고서·접종·보험 서류</small></span><i aria-hidden="true">→</i></a>
-    <a class="handout" href="handout.html"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h10l6 6v14H4zM14 2v6h6M12 10v8m-3-3 3 3 3-3"/></svg><span><b>보호자 안내문 PDF</b><small>내용 붙여넣기 · A4 미리보기 · PDF 다운로드</small></span><i aria-hidden="true">→</i></a>
-    <a class="accounts" href="accounts.html"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></svg><span><b>🔑 거래처·사이트 계정</b><small>도매몰 · 택배 · 검역본부 아이디·비번 (직원 PIN으로 열림)</small><span class="tags"><span class="tag">직원용</span><span class="tag">PIN 잠금</span></span></span><i aria-hidden="true">→</i></a>
+    <a class="checkup" href="checkup.html"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h10l5 5v15H5z M14 2v6h6M9 12h7M9 16h5"/></svg><span><b>건강검진 보고서</b><small>결과 입력 · 보고서 작성</small><em class="pending-badge" data-pending-badge="checkup" hidden></em></span><i aria-hidden="true">→</i></a>
+    <a class="heart-report" href="heart-report.html" data-keywords="심장보고서 심장 보고서 심초음파 에코 MINE ACVIM TR PH MMVD 보호자 보고서 심부전 HCM 심초음파판독 플러스벳 캡처 환자별 임시저장"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C8 17.5 2 13.4 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 5.4-6 9.5-10 13Z"/><path d="M5.5 11.5h3l1.7-3.2 3.4 7 1.8-3.8h3.1"/></svg><span><b>심장 보고서</b><small>플러스벳 캡처 · 심초음파 자동 입력 · HTML/PDF</small><em class="pending-badge" data-pending-badge="heart" hidden></em></span><i aria-hidden="true">→</i></a>
+    <a class="guardian-portal" href="staff-guardian.html" data-keywords="마이 위케어 보호자 앱 전용 링크 뒤 4자리 심장보고서 접종내역 접종 예방접종 심장사상충 내원 보험 서류 영수증 세부내역서 소견서 진단서 보호자 공개"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18.5h4M9.5 8.5h5M12 6v5"/></svg><span><b>마이 위케어 관리</b><small>링크 발급 · 보고서·접종·보험 서류</small></span><i aria-hidden="true">→</i></a>
+    <a class="minor" href="https://wecare-emr-app.vercel.app/"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14 M5 2h14q3 0 3 3v14q0 3-3 3H5q-3 0-3-3V5q0-3 3-3"/></svg><span><b>위케어 EMR</b><small>접수 · 진료 · 수납</small></span><i aria-hidden="true">→</i></a>
+    <a class="minor handout" href="handout.html"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2h10l6 6v14H4zM14 2v6h6M12 10v8m-3-3 3 3 3-3"/></svg><span><b>보호자 안내문 PDF</b><small>A4 미리보기 · PDF 저장</small></span><i aria-hidden="true">→</i></a>
+    <a class="minor accounts" href="accounts.html"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3M12 15v2"/></svg><span><b>🔑 거래처·사이트 계정</b><small>도매몰 · 택배 · 검역본부 (직원 PIN)</small><span class="tags"><span class="tag">직원용</span><span class="tag">PIN 잠금</span></span></span><i aria-hidden="true">→</i></a>
   </nav>
 </div></header>
 <main class="wrap">
@@ -369,9 +356,51 @@ button,input,select,textarea{font-family:inherit}
   </div>
   <section class="staff-search" aria-label="원내 도구 검색" hidden>
     <label for="staffSearch">원내 도구 빠른 검색</label>
-    <div class="staff-search-controls"><input id="staffSearch" type="search" placeholder="예: 수액, 동의서, 재고, 퇴원, 카톡" autocomplete="off"><button id="staffSearchClear" type="button" hidden>초기화</button></div>
-    <p id="staffResultStatus" class="staff-result-status" role="status" aria-live="polite">원내 도구와 서류, 보호자 안내 링크를 검색합니다.</p>
+    <div class="staff-search-controls"><input id="staffSearch" type="search" placeholder="원내 도구·서류 검색 — 예: 수액, 동의서, 재고" autocomplete="off"><button id="staffSearchClear" type="button" hidden>초기화</button></div>
+    <p id="staffResultStatus" class="staff-result-status" role="status" aria-live="polite"></p>
     <ul id="staffResults" class="staff-results" aria-label="검색 결과" hidden></ul>
+  </section>
+  <section id="quick-a5" class="panel" aria-label="A5·A4 바로 인쇄">
+    <div class="a5-title"><div><h2>A5 안내문 · A4 서식 인쇄</h2><small>서류명은 기본 용지로 바로 인쇄 · ‘입력’은 빈칸을 채워 인쇄 (인쇄 화면에서 A5/A4 전환)</small></div><a class="a5-view" href="staff-a5.html?v=0101a2" target="_blank" rel="noopener">전체 보기 · A5/A4</a></div>
+    <div class="a5-group">보호자 안내</div>
+    <div class="a5-list">
+      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#vaccine" data-keywords="백신 예방접종 부작용 백신알레르기 접종후" target="_blank" rel="noopener" aria-label="접종 후 관리 A5·A4 인쇄"><b>접종 후 관리</b></a><a href="staff-a5.html?v=0101a2#vaccine" target="_blank" rel="noopener" aria-label="접종 후 관리 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#op" data-keywords="수술 마취 퇴원 실밥 넥카라 중성화 수술후 관리법" target="_blank" rel="noopener" aria-label="수술 후 관리 A5·A4 인쇄"><b>수술 후 관리</b></a><a href="staff-a5.html?v=0101a2#op" target="_blank" rel="noopener" aria-label="수술 후 관리 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#dental" data-keywords="스케일링 이후 치과 치아관리 폴리싱 양치 발치 마취" target="_blank" rel="noopener" aria-label="스케일링 후 관리 A5·A4 인쇄"><b>스케일링 후 관리</b></a><a href="staff-a5.html?v=0101a2#dental" target="_blank" rel="noopener" aria-label="스케일링 후 관리 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#ear" data-keywords="귀진료 청소 귀약 외이염 세정제 이어 귀청소" target="_blank" rel="noopener" aria-label="귀 진료 후 관리 A5·A4 인쇄"><b>귀 진료 후 관리</b></a><a href="staff-a5.html?v=0101a2#ear" target="_blank" rel="noopener" aria-label="귀 진료 후 관리 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#eye" data-keywords="점안 안연고 눈 안약 주의사항 안약 투약 안약투여" target="_blank" rel="noopener" aria-label="안약 넣는 법 A5·A4 인쇄"><b>안약 넣는 법</b></a><a href="staff-a5.html?v=0101a2#eye" target="_blank" rel="noopener" aria-label="안약 넣는 법 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#eyechart" data-keywords="안약표 점안표 안약시간표 안압 IOP 스케줄 오른쪽 왼쪽" target="_blank" rel="noopener" aria-label="안약 시간표 A5·A4 인쇄"><b>안약 시간표</b></a><a href="staff-a5.html?v=0101a2#eyechart" target="_blank" rel="noopener" aria-label="안약 시간표 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#knee" data-keywords="슬개골 탈구 슬개골탈구수술 무릎 정형외과 엑스레이 운동제한 재활" target="_blank" rel="noopener" aria-label="슬개골 수술 후 A5·A4 인쇄"><b>슬개골 수술 후</b></a><a href="staff-a5.html?v=0101a2#knee" target="_blank" rel="noopener" aria-label="슬개골 수술 후 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#heart" data-keywords="심장병환자 심부전 수면호흡수 호흡곤란 심장약 SRR" target="_blank" rel="noopener" aria-label="심장병·호흡수 A5·A4 인쇄"><b>심장병·호흡수</b></a><a href="staff-a5.html?v=0101a2#heart" target="_blank" rel="noopener" aria-label="심장병·호흡수 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#nsaid" data-keywords="강아지 개 진통제 비스테로이드 소염진통제 부작용 NSAID 약" target="_blank" rel="noopener" aria-label="강아지 소염진통제 A5·A4 인쇄"><b>강아지 소염진통제</b></a><a href="staff-a5.html?v=0101a2#nsaid" target="_blank" rel="noopener" aria-label="강아지 소염진통제 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#chemo" data-keywords="항암제 부작용 경구항암제 항암치료 배설물 종양 장갑" target="_blank" rel="noopener" aria-label="항암 치료 후 A5·A4 인쇄"><b>항암 치료 후</b></a><a href="staff-a5.html?v=0101a2#chemo" target="_blank" rel="noopener" aria-label="항암 치료 후 미리보기 및 입력">입력</a></div>
+    </div>
+    <div class="a5-group">접수·진료용 빈 서식</div>
+    <div class="a5-list">
+      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#first" data-keywords="초진차트 초진표 접수 신규 고객 문진 보호자등록 처음 진료" target="_blank" rel="noopener" aria-label="초진 접수표 A4·A5 인쇄"><b>초진 접수표</b></a><a href="staff-a5.html?v=0101a2#first" target="_blank" rel="noopener" aria-label="초진 접수표 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#exam" data-keywords="신체검사표 신체검사보고서 신체검사 보고서 신체검진 바이탈 BCS 청진 PE 초진 진찰 체형 점수" target="_blank" rel="noopener" aria-label="신체검사표 A4·A5 인쇄"><b>신체검사표</b></a><a href="staff-a5.html?v=0101a2#exam" target="_blank" rel="noopener" aria-label="신체검사표 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#medcheck" data-keywords="소독약 및 주사약 주사제 희석 원내 약제 확인 기록지" target="_blank" rel="noopener" aria-label="약제 확인표 A4·A5 인쇄"><b>약제 확인표</b></a><a href="staff-a5.html?v=0101a2#medcheck" target="_blank" rel="noopener" aria-label="약제 확인표 미리보기 및 입력">입력</a></div>
+    </div>
+  </section>
+  <section id="consent-hub" class="panel" aria-label="진료 동의서">
+    <div class="a5-title"><div><h2>진료 동의서 <em>14종</em></h2><small>서류명은 A4로 바로 인쇄 · ‘입력’은 빈칸을 채워 인쇄</small></div><a class="a5-view" href="staff-consents.html?v=1228a1" target="_blank" rel="noopener">전체 보기</a></div>
+    <div class="a5-list">
+      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#op" data-term="수술동의서 공통 외과 수술 동의서" target="_blank" rel="noopener" aria-label="일반 수술 동의서 A4 바로 인쇄"><b>일반 수술</b></a><a href="staff-consents.html?v=1228a1#op" target="_blank" rel="noopener" aria-label="일반 수술 동의서 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#anesthesia" data-term="진정 ASA 추가검사 심폐소생술 마취 동의서" target="_blank" rel="noopener" aria-label="마취 동의서 A4 바로 인쇄"><b>마취</b></a><a href="staff-consents.html?v=1228a1#anesthesia" target="_blank" rel="noopener" aria-label="마취 동의서 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#blood" data-term="전혈 혈장 혈액 수혈 동의서" target="_blank" rel="noopener" aria-label="수혈 동의서 A4 바로 인쇄"><b>수혈</b></a><a href="staff-consents.html?v=1228a1#blood" target="_blank" rel="noopener" aria-label="수혈 동의서 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#admit" data-term="야간 전원 입원 동의서" target="_blank" rel="noopener" aria-label="입원 동의서 A4 바로 인쇄"><b>입원</b></a><a href="staff-consents.html?v=1228a1#admit" target="_blank" rel="noopener" aria-label="입원 동의서 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#knee" data-term="슬개골탈구수술 정형외과 슬개골 탈구 수술 동의서" target="_blank" rel="noopener" aria-label="슬개골 탈구 동의서 A4 바로 인쇄"><b>슬개골 탈구</b></a><a href="staff-consents.html?v=1228a1#knee" target="_blank" rel="noopener" aria-label="슬개골 탈구 동의서 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#spleen" data-term="비장적출 비장적출술 비장 절제술 동의서" target="_blank" rel="noopener" aria-label="비장 절제 동의서 A4 바로 인쇄"><b>비장 절제</b></a><a href="staff-consents.html?v=1228a1#spleen" target="_blank" rel="noopener" aria-label="비장 절제 동의서 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#hydro" data-term="자궁 수종 자궁수종 수술 동의서" target="_blank" rel="noopener" aria-label="자궁수종 동의서 A4 바로 인쇄"><b>자궁수종</b></a><a href="staff-consents.html?v=1228a1#hydro" target="_blank" rel="noopener" aria-label="자궁수종 동의서 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#pyo" data-term="자궁 축농증 자궁축농증 수술 동의서" target="_blank" rel="noopener" aria-label="자궁축농증 동의서 A4 바로 인쇄"><b>자궁축농증</b></a><a href="staff-consents.html?v=1228a1#pyo" target="_blank" rel="noopener" aria-label="자궁축농증 동의서 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#foreign" data-term="이물수술 이물제거 장절개 위장관 이물 제거 수술 동의서" target="_blank" rel="noopener" aria-label="위장관 이물 동의서 A4 바로 인쇄"><b>위장관 이물</b></a><a href="staff-consents.html?v=1228a1#foreign" target="_blank" rel="noopener" aria-label="위장관 이물 동의서 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#spay" data-term="중성화수술암컷 난소 암컷 중성화 수술 동의서" target="_blank" rel="noopener" aria-label="암컷 중성화 동의서 A4 바로 인쇄"><b>암컷 중성화</b></a><a href="staff-consents.html?v=1228a1#spay" target="_blank" rel="noopener" aria-label="암컷 중성화 동의서 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#neuter" data-term="중성화수술수컷 잠복고환 수컷 중성화 수술 동의서" target="_blank" rel="noopener" aria-label="수컷 중성화 동의서 A4 바로 인쇄"><b>수컷 중성화</b></a><a href="staff-consents.html?v=1228a1#neuter" target="_blank" rel="noopener" aria-label="수컷 중성화 동의서 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#hernia" data-term="탈장수술 탈장 교정 수술 동의서" target="_blank" rel="noopener" aria-label="탈장 교정 동의서 A4 바로 인쇄"><b>탈장 교정</b></a><a href="staff-consents.html?v=1228a1#hernia" target="_blank" rel="noopener" aria-label="탈장 교정 동의서 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#mass" data-term="피하종괴 종양 조직검사 피부·피하 종괴 절제 동의서" target="_blank" rel="noopener" aria-label="피부 종괴 동의서 A4 바로 인쇄"><b>피부 종괴</b></a><a href="staff-consents.html?v=1228a1#mass" target="_blank" rel="noopener" aria-label="피부 종괴 동의서 미리보기 및 입력">입력</a></div>
+      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#farewell" data-term="임종 요청 장례 안락사 요청 및 동의서" target="_blank" rel="noopener" aria-label="안락사 동의서 A4 바로 인쇄"><b>안락사</b></a><a href="staff-consents.html?v=1228a1#farewell" target="_blank" rel="noopener" aria-label="안락사 동의서 미리보기 및 입력">입력</a></div>
+    </div>
+    <div class="wc-law">법정 중대진료는 구두 설명 후 <a href="https://www.law.go.kr/LSW/flDownload.do?flSeq=163594673" target="_blank" rel="noopener noreferrer">별지 제11호서식 원본</a>에도 동의를 받으세요. <a href="consent.html" target="_blank" rel="noopener" data-keywords="마취 입원 수술 동의서 예상 진료비 견적 비용 범위 자동 합산 고위험군">예상 비용표 열기</a></div>
   </section>
   <section class="day-check" aria-label="오늘의 점검">
     <div><b id="checkDay">오늘 점검</b><small>이 브라우저에 저장된 기록</small>
@@ -380,59 +409,21 @@ button,input,select,textarea{font-family:inherit}
     <a id="openTask" href="checklist.html?task=open" data-keywords="체크리스트 아이덱스 예약 수술 입원 점검표"><b>오픈 점검</b><span>목록 보기</span><progress max="16" value="0" aria-label="오픈 진행률"></progress></a>
     <a id="closeTask" href="checklist.html?task=close" data-keywords="체크리스트 청소 검체 산소 인계 점검표"><b>마감 점검</b><span>목록 보기</span><progress max="27" value="0" aria-label="마감 진행률"></progress></a>
   </section>
-  <section id="quick-a5" aria-label="A5·A4 바로 인쇄">
-    <div class="a5-title"><div><h2>안내문 A5 · 서식 A4 바로 인쇄</h2><small>보호자 안내문은 A5, 초진차트·신체검사표·약제 확인표는 A4가 기본입니다. 서류명을 누르면 기본 용지로 인쇄창이 열리고, 빈칸 입력·문구 수정 후 바로 인쇄하려면 ‘입력’을 누르세요. 인쇄 화면 위에서 A5/A4를 언제든 바꿀 수 있습니다.</small></div><a class="a5-view" href="staff-a5.html?v=0101a2" target="_blank" rel="noopener">전체 미리보기 · A5/A4 선택</a></div>
-    <div class="a5-group">보호자 안내</div>
-    <div class="a5-list">
-      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#vaccine" data-keywords="백신 예방접종 부작용 백신알레르기 접종후" target="_blank" rel="noopener" aria-label="접종 후 관리 A5·A4 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>접종 후 관리</b></a><a href="staff-a5.html?v=0101a2#vaccine" target="_blank" rel="noopener" aria-label="접종 후 관리 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#op" data-keywords="수술 마취 퇴원 실밥 넥카라 중성화 수술후 관리법" target="_blank" rel="noopener" aria-label="수술 후 관리 A5·A4 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>수술 후 관리</b></a><a href="staff-a5.html?v=0101a2#op" target="_blank" rel="noopener" aria-label="수술 후 관리 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#dental" data-keywords="스케일링 이후 치과 치아관리 폴리싱 양치 발치 마취" target="_blank" rel="noopener" aria-label="스케일링 후 관리 A5·A4 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>스케일링 후 관리</b></a><a href="staff-a5.html?v=0101a2#dental" target="_blank" rel="noopener" aria-label="스케일링 후 관리 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#ear" data-keywords="귀진료 청소 귀약 외이염 세정제 이어 귀청소" target="_blank" rel="noopener" aria-label="귀 진료 후 관리 A5·A4 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>귀 진료 후 관리</b></a><a href="staff-a5.html?v=0101a2#ear" target="_blank" rel="noopener" aria-label="귀 진료 후 관리 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#eye" data-keywords="점안 안연고 눈 안약 주의사항 안약 투약 안약투여" target="_blank" rel="noopener" aria-label="안약 넣는 법 A5·A4 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>안약 넣는 법</b></a><a href="staff-a5.html?v=0101a2#eye" target="_blank" rel="noopener" aria-label="안약 넣는 법 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#eyechart" data-keywords="안약표 점안표 안약시간표 안압 IOP 스케줄 오른쪽 왼쪽" target="_blank" rel="noopener" aria-label="안약 시간표 A5·A4 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>안약 시간표</b></a><a href="staff-a5.html?v=0101a2#eyechart" target="_blank" rel="noopener" aria-label="안약 시간표 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#knee" data-keywords="슬개골 탈구 슬개골탈구수술 무릎 정형외과 엑스레이 운동제한 재활" target="_blank" rel="noopener" aria-label="슬개골 수술 후 A5·A4 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>슬개골 수술 후</b></a><a href="staff-a5.html?v=0101a2#knee" target="_blank" rel="noopener" aria-label="슬개골 수술 후 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#heart" data-keywords="심장병환자 심부전 수면호흡수 호흡곤란 심장약 SRR" target="_blank" rel="noopener" aria-label="심장병·호흡수 A5·A4 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>심장병·호흡수</b></a><a href="staff-a5.html?v=0101a2#heart" target="_blank" rel="noopener" aria-label="심장병·호흡수 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#nsaid" data-keywords="강아지 개 진통제 비스테로이드 소염진통제 부작용 NSAID 약" target="_blank" rel="noopener" aria-label="강아지 소염진통제 A5·A4 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>강아지 소염진통제</b></a><a href="staff-a5.html?v=0101a2#nsaid" target="_blank" rel="noopener" aria-label="강아지 소염진통제 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#chemo" data-keywords="항암제 부작용 경구항암제 항암치료 배설물 종양 장갑" target="_blank" rel="noopener" aria-label="항암 치료 후 A5·A4 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>항암 치료 후</b></a><a href="staff-a5.html?v=0101a2#chemo" target="_blank" rel="noopener" aria-label="항암 치료 후 미리보기 및 입력">입력</a></div>
+  <section id="stock" aria-label="재고 관리">
+    <div class="sec-head"><h2>재고</h2><small>출고·입고와 마감 실사</small></div>
+    <div class="stock-grid">
+    <div class="shelf inventory"><a href="https://wecare-intelligence.vercel.app/inventory"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l10 5v10l-10 5-10-5V7zM2 7l10 5 10-5M12 12v10M7 5l10 5"/></svg><span><b>용품 재고</b><small>출고 · 입고 · 원내소진</small></span><i aria-hidden="true">→</i></a>
+      <div class="tasks"><a href="https://wecare-intelligence.vercel.app/inventory?task=empty">품절 확인</a><a href="https://wecare-intelligence.vercel.app/inventory?task=orders">발주 · 소진 예상</a></div>
     </div>
-    <div class="a5-group">접수·진료용 빈 서식</div>
-    <div class="a5-list">
-      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#first" data-keywords="초진차트 초진표 접수 신규 고객 문진 보호자등록 처음 진료" target="_blank" rel="noopener" aria-label="초진 접수표 A4·A5 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>초진 접수표</b></a><a href="staff-a5.html?v=0101a2#first" target="_blank" rel="noopener" aria-label="초진 접수표 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#exam" data-keywords="신체검사표 신체검사보고서 신체검사 보고서 신체검진 바이탈 BCS 청진 PE 초진 진찰 체형 점수" target="_blank" rel="noopener" aria-label="신체검사표 A4·A5 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>신체검사표</b></a><a href="staff-a5.html?v=0101a2#exam" target="_blank" rel="noopener" aria-label="신체검사표 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-a5.html?v=0101a2&amp;print=1#medcheck" data-keywords="소독약 및 주사약 주사제 희석 원내 약제 확인 기록지" target="_blank" rel="noopener" aria-label="약제 확인표 A4·A5 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>약제 확인표</b></a><a href="staff-a5.html?v=0101a2#medcheck" target="_blank" rel="noopener" aria-label="약제 확인표 미리보기 및 입력">입력</a></div>
+    <div class="shelf heartworm"><a href="https://wecare-intelligence.vercel.app/heartworm"><svg width="25" height="25" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C8 17.5 2 13.4 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 5.4-6 9.5-10 13Z"/><path d="M6 11h3l2-4 2 8 2-4h3"/></svg><span><b>심장사상충 재고</b><small>예방약 잔량 · 입출고</small></span><i aria-hidden="true">→</i></a>
+      <div class="tasks"><a href="https://wecare-intelligence.vercel.app/heartworm?task=count">마감 실사</a><a href="https://wecare-intelligence.vercel.app/heartworm?task=issues">차이 확인</a></div>
+    </div>
     </div>
   </section>
-  <section id="consent-hub" aria-label="진료 동의서">
-    <div class="a5-title"><div><h2>진료 동의서 <em>14종</em></h2><small>서류명을 누르면 A4 한 장으로 인쇄합니다. 빈칸 입력·문구 수정 후 인쇄(A4/A5)하려면 ‘입력’을 누르세요.</small></div><a class="a5-view" href="staff-consents.html?v=1228a1" target="_blank" rel="noopener">전체 미리보기</a></div>
-    <div class="a5-list">
-      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#op" data-term="수술동의서 공통 외과 수술 동의서" target="_blank" rel="noopener" aria-label="일반 수술 동의서 A4 바로 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>일반 수술</b></a><a href="staff-consents.html?v=1228a1#op" target="_blank" rel="noopener" aria-label="일반 수술 동의서 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#anesthesia" data-term="진정 ASA 추가검사 심폐소생술 마취 동의서" target="_blank" rel="noopener" aria-label="마취 동의서 A4 바로 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>마취</b></a><a href="staff-consents.html?v=1228a1#anesthesia" target="_blank" rel="noopener" aria-label="마취 동의서 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#blood" data-term="전혈 혈장 혈액 수혈 동의서" target="_blank" rel="noopener" aria-label="수혈 동의서 A4 바로 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>수혈</b></a><a href="staff-consents.html?v=1228a1#blood" target="_blank" rel="noopener" aria-label="수혈 동의서 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#admit" data-term="야간 전원 입원 동의서" target="_blank" rel="noopener" aria-label="입원 동의서 A4 바로 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>입원</b></a><a href="staff-consents.html?v=1228a1#admit" target="_blank" rel="noopener" aria-label="입원 동의서 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#knee" data-term="슬개골탈구수술 정형외과 슬개골 탈구 수술 동의서" target="_blank" rel="noopener" aria-label="슬개골 탈구 동의서 A4 바로 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>슬개골 탈구</b></a><a href="staff-consents.html?v=1228a1#knee" target="_blank" rel="noopener" aria-label="슬개골 탈구 동의서 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#spleen" data-term="비장적출 비장적출술 비장 절제술 동의서" target="_blank" rel="noopener" aria-label="비장 절제 동의서 A4 바로 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>비장 절제</b></a><a href="staff-consents.html?v=1228a1#spleen" target="_blank" rel="noopener" aria-label="비장 절제 동의서 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#hydro" data-term="자궁 수종 자궁수종 수술 동의서" target="_blank" rel="noopener" aria-label="자궁수종 동의서 A4 바로 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>자궁수종</b></a><a href="staff-consents.html?v=1228a1#hydro" target="_blank" rel="noopener" aria-label="자궁수종 동의서 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#pyo" data-term="자궁 축농증 자궁축농증 수술 동의서" target="_blank" rel="noopener" aria-label="자궁축농증 동의서 A4 바로 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>자궁축농증</b></a><a href="staff-consents.html?v=1228a1#pyo" target="_blank" rel="noopener" aria-label="자궁축농증 동의서 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#foreign" data-term="이물수술 이물제거 장절개 위장관 이물 제거 수술 동의서" target="_blank" rel="noopener" aria-label="위장관 이물 동의서 A4 바로 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>위장관 이물</b></a><a href="staff-consents.html?v=1228a1#foreign" target="_blank" rel="noopener" aria-label="위장관 이물 동의서 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#spay" data-term="중성화수술암컷 난소 암컷 중성화 수술 동의서" target="_blank" rel="noopener" aria-label="암컷 중성화 동의서 A4 바로 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>암컷 중성화</b></a><a href="staff-consents.html?v=1228a1#spay" target="_blank" rel="noopener" aria-label="암컷 중성화 동의서 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#neuter" data-term="중성화수술수컷 잠복고환 수컷 중성화 수술 동의서" target="_blank" rel="noopener" aria-label="수컷 중성화 동의서 A4 바로 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>수컷 중성화</b></a><a href="staff-consents.html?v=1228a1#neuter" target="_blank" rel="noopener" aria-label="수컷 중성화 동의서 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#hernia" data-term="탈장수술 탈장 교정 수술 동의서" target="_blank" rel="noopener" aria-label="탈장 교정 동의서 A4 바로 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>탈장 교정</b></a><a href="staff-consents.html?v=1228a1#hernia" target="_blank" rel="noopener" aria-label="탈장 교정 동의서 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#mass" data-term="피하종괴 종양 조직검사 피부·피하 종괴 절제 동의서" target="_blank" rel="noopener" aria-label="피부 종괴 동의서 A4 바로 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>피부 종괴</b></a><a href="staff-consents.html?v=1228a1#mass" target="_blank" rel="noopener" aria-label="피부 종괴 동의서 미리보기 및 입력">입력</a></div>
-      <div class="a5-row"><a href="staff-consents.html?v=1228a1&amp;print=1#farewell" data-term="임종 요청 장례 안락사 요청 및 동의서" target="_blank" rel="noopener" aria-label="안락사 동의서 A4 바로 인쇄"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h2"/></svg><b>안락사</b></a><a href="staff-consents.html?v=1228a1#farewell" target="_blank" rel="noopener" aria-label="안락사 동의서 미리보기 및 입력">입력</a></div>
-    </div>
-    <div class="wc-law">법정 중대진료는 구두 설명 후 <a href="https://www.law.go.kr/LSW/flDownload.do?flSeq=163594673" target="_blank" rel="noopener noreferrer">별지 제11호서식 원본</a>에도 동의를 받으세요. <a href="consent.html" target="_blank" rel="noopener" data-keywords="마취 입원 수술 동의서 예상 진료비 견적 비용 범위 자동 합산 고위험군">예상 비용표 열기</a></div>
-  </section>
-  <section class="hr-print" aria-label="인사 서류">
-    <div><b>인사 서류</b><small> A4 바로 수정 · 인쇄 · 빈 양식</small></div>
-    <a href="staff-forms.html?v=1228a1#standard" target="_blank" rel="noopener"><b>표준 근로계약서</b><span>수정 · 인쇄 ↗</span></a>
-    <a href="staff-forms.html?v=1228a1#renew" target="_blank" rel="noopener"><b>연장 근로계약서</b><span>수정 · 인쇄 ↗</span></a>
-    <a href="staff-forms.html?v=1228a1#part" target="_blank" rel="noopener"><b>파트타임 근로계약서</b><span>수정 · 인쇄 ↗</span></a>
-    <a href="staff-forms.html?v=1228a1#resign" target="_blank" rel="noopener"><b>사직서</b><span>수정 · 인쇄 ↗</span></a>
-  </section>
-  <section id="tools" aria-labelledby="tools-title">
-    <div class="tools-head">
-      <h2 id="tools-title"><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M1 13h7l4-10 6 18 4-12 3 4h6"/></svg>원내 도구</h2>
-      <a class="drug-guide" href="https://wecarevetp.netlify.app/" target="_blank" rel="noopener noreferrer" aria-label="바른복약 100종 (외부 사이트, 새 창)" data-keywords="약물 용법 복약지도 주의사항 보호자 약 검색">바른복약 100종<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 18 6M7 6h11v11"/></svg></a>
+  <section id="tools" class="panel" aria-labelledby="tools-title">
+    <div class="panel-head">
+      <h2 id="tools-title">원내 도구</h2>
+      <a class="drug-guide" href="https://wecarevetp.netlify.app/" target="_blank" rel="noopener noreferrer" aria-label="바른복약 100종 (외부 사이트, 새 창)" data-keywords="약물 용법 복약지도 주의사항 보호자 약 검색">바른복약 100종 ↗</a>
     </div>
     <div class="tools">
       <div class="tool-group" role="group" aria-label="진료 계산">
@@ -461,13 +452,18 @@ button,input,select,textarea{font-family:inherit}
       </div>
     </div>
   </section>
-
-  <section id="guardian" aria-labelledby="guardian-title">
-    <div class="tools-head">
-      <h2 id="guardian-title">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6M11 6l2-2a5 5 0 0 1 7 7l-3 3a5 5 0 0 1-6 .8M13 18l-2 2a5 5 0 0 1-7-7l3-3a5 5 0 0 1 6-.8"/></svg>
-        보호자 안내 링크
-      </h2>
+  <details class="fold" id="hr-print">
+    <summary><b>인사 서류</b><span>근로계약서 · 사직서 (수정·인쇄)</span></summary>
+    <div class="hr-print">
+      <a href="staff-forms.html?v=1228a1#standard" target="_blank" rel="noopener"><b>표준 근로계약서</b><span>수정 · 인쇄 ↗</span></a>
+      <a href="staff-forms.html?v=1228a1#renew" target="_blank" rel="noopener"><b>연장 근로계약서</b><span>수정 · 인쇄 ↗</span></a>
+      <a href="staff-forms.html?v=1228a1#part" target="_blank" rel="noopener"><b>파트타임 근로계약서</b><span>수정 · 인쇄 ↗</span></a>
+      <a href="staff-forms.html?v=1228a1#resign" target="_blank" rel="noopener"><b>사직서</b><span>수정 · 인쇄 ↗</span></a>
+    </div>
+  </details>
+  <section id="guardian" class="panel" aria-labelledby="guardian-title">
+    <div class="panel-head">
+      <h2 id="guardian-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6M11 6l2-2a5 5 0 0 1 7 7l-3 3a5 5 0 0 1-6 .8M13 18l-2 2a5 5 0 0 1-7-7l3-3a5 5 0 0 1 6-.8"/></svg>보호자 안내 링크</h2>
     </div>
     <div class="copybox">
       <div class="copygroup">
@@ -589,10 +585,13 @@ button,input,select,textarea{font-family:inherit}
     if(!link||!title)return;
     searchable.push({href:link.getAttribute('href'),title:title.trim(),group:group,desc:(desc||'').trim(),target:link.getAttribute('target'),copy:copy,visible:normalizeSearch(link.textContent),hay:normalizeSearch(title+' '+group+' '+(desc||'')+' '+link.getAttribute('href'))});
   }
-  document.querySelectorAll('.primary-tools .shelf>a,.primary-tools>a').forEach(function(a){
+  document.querySelectorAll('.primary-tools>a').forEach(function(a){
     addSearch(a,a.querySelector('b')?.textContent,'주요 원내 도구',(a.querySelector('small')?.textContent||'')+' '+(a.dataset.keywords||''));
   });
-  document.querySelectorAll('.primary-tools .tasks>a,.day-check a').forEach(function(a){addSearch(a,a.querySelector('b')?.textContent||a.textContent,'오늘 업무',a.dataset.keywords)});
+  document.querySelectorAll('#stock .shelf>a').forEach(function(a){
+    addSearch(a,a.querySelector('b')?.textContent,'재고 관리',(a.querySelector('small')?.textContent||'')+' '+(a.dataset.keywords||''));
+  });
+  document.querySelectorAll('#stock .tasks>a,.day-check a').forEach(function(a){addSearch(a,a.querySelector('b')?.textContent||a.textContent,'오늘 업무',a.dataset.keywords)});
   document.querySelectorAll('#quick-a5 [data-keywords]').forEach(function(a){addSearch(a,a.querySelector('b').textContent,'A5·A4 바로 인쇄','진료 서식 보호자 빈칸 입력 문구 수정 A4 A5 바로 인쇄 '+a.dataset.keywords)});
   document.querySelectorAll('#consent-hub [data-term]').forEach(function(a){addSearch(a,a.querySelector('b').textContent+' 동의서','A4 동의서 바로 인쇄','A5 빈칸 입력 문구 수정 바로 인쇄 '+a.dataset.term)});
   document.querySelectorAll('.hr-print a').forEach(function(a,i){addSearch(a,a.querySelector('b').textContent,'인사 서류','A4 바로 수정·인쇄 빈칸 입력 문구 수정 '+['신규 입사 표준근로계약서','재계약 연장계약서','알바 단시간 근로계약서','퇴직 퇴사'][i])});
@@ -621,7 +620,7 @@ button,input,select,textarea{font-family:inherit}
     var terms=query.split(/\s+/).map(normalizeSearch).filter(Boolean);
     staffClear.hidden=!query;
     staffResults.replaceChildren();
-    if(!key){staffResults.hidden=true;staffStatus.textContent='원내 도구와 서류, 보호자 안내 링크를 검색합니다.';return}
+    if(!key){staffResults.hidden=true;staffStatus.textContent='';return}
     var matches=searchable.filter(function(r){return r.hay.includes(key)||terms.every(function(term){return r.hay.includes(term)})});
     // 제목, 화면에 보이는 설명, 보조 검색어 순으로 표시한다.
     function priority(r){return normalizeSearch(r.title).includes(key)?0:r.visible.includes(key)?1:2}
@@ -712,4 +711,3 @@ button,input,select,textarea{font-family:inherit}
 </script>
 </body>
 </html>
-
